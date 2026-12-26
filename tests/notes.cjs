@@ -48,6 +48,10 @@ const { serve, site, browser, run, assert } = require("./site.cjs");
         window.last = (x) => x.findLastIndex((v) => v !== 0);
         window.company = [{ voice: "Warm", frequency: 196, start: 0, duration: 1.4 }, { voice: "Pluck", frequency: 392, start: 0.31, duration: 0.6 },
           { voice: "Rain", start: 0, duration: 1.2 }, { voice: "Choir", frequency: 233, start: 0.05, duration: 1.1 }];
+        // notes whose numbers are long: some 150 of them fill the 32 KB in which Csound keeps what it has not read yet
+        window.many = (count, seconds) => Array.from({ length: count }, (_, i) => ({ voice: ["Vibes", "Pluck", "Marimba", "Bell", "Organ"][i % 5],
+          frequency: 220 * 2 ** (i * 7 % 36 / 12), start: Math.floor(i * 0.618034 % 1 * seconds * 48000) / 48000, duration: 0.08 + i % 7 / 97,
+          gain: 0.05 + i % 11 / 371, pan: Math.sin(i), brightness: Math.abs(Math.cos(i)), motion: 0.31234567, seed: 1 + i }));
       }, ours.url + "notes-1.js");
     },
     "many renders at once, of recordings not yet fetched": async () => {
@@ -83,6 +87,22 @@ const { serve, site, browser, run, assert } = require("./site.cjs");
     "two renders are equal, sample for sample": async () => {
       assert.equal(await page.evaluate(async () => { const [a, b] = await Promise.all([render(company), render(company)]);
         return Math.max(same(...[a, b].map((s) => s.getChannelData(0))), same(...[a, b].map((s) => s.getChannelData(1)))); }), 0);
+    },
+    "a large score is the sum of its parts": async () => {
+      // at a rate, so in a Csound, of its own: whether one that writes where it should not is caught at it depends on what
+      // it did before. When messages did not end their lines, 1,200 notes and more always were.
+      const r = await page.evaluate(async () => Promise.all([2000, 300].map(async (count) => {
+        const notes = many(count, 3), groups = Array.from({ length: count / 100 }, (_, i) => notes.slice(100 * i, 100 * i + 100));
+        const [all, ...parts] = (await Promise.all([notes, ...groups].map((n) => render(n, { duration: 3.3, sampleRate: 44100 })))).map((s) => s.getChannelData(0));
+        return [count, same(all, all.map((_, k) => parts.reduce((sum, p) => sum + p[k], 0))), peak(all)]; })));
+      for (const [count, differs, top] of r) { assert(top > 0.05); assert(differs < 1e-6, `${count} notes: ${differs} apart`); }
+    },
+    "twenty thousand notes: each is there, on its frame": async () => {
+      const r = await page.evaluate(async () => {
+        const APART = 480, x = (await render(Array.from({ length: 20000 }, (_, i) => ({ voice: "Hat", start: i * APART / 24000, duration: 0.016 })), { sampleRate: 24000 })).getChannelData(0);
+        let differ = 0; for (let i = APART; i < x.length; i++) if (x[i] !== x[i % APART]) differ++;
+        return [x.length / 24000, differ, peak(x.subarray(0, APART))]; });
+      assert(r[0] > 399.9); assert.equal(r[1], 0); assert(r[2] > 0.01);
     },
     "a note and its mirror image are exactly equal, and a note on one side is silent on the other": async () => {
       const r = await page.evaluate(async () => {
@@ -154,6 +174,17 @@ const { serve, site, browser, run, assert } = require("./site.cjs");
         return out;
       });
       for (const [late, differs, top] of r) { assert(Math.abs(late) < 1e-9, `late ${late}`); assert(top > 0.05); assert.equal(differs, 0); }
+    },
+    "hundreds asked for at once, and not read before the context runs again, are the samples they render to": async () => {
+      const r = await page.evaluate(async () => {
+        const later = (s) => new Promise((r) => setTimeout(r, s * 1000)), notes = many(600, 1.5);
+        await context.suspend();
+        const from = Math.ceil((context.currentTime + 0.4) * 48000);
+        synth.note(notes.map((n) => ({ ...n, start: (from + Math.round(n.start * 48000)) / 48000 })));
+        await later(0.2); await context.resume();
+        while (context.currentTime * 48000 < from + 1.9 * 48000) await later(0.05);
+        const y = (await render(notes, { duration: 1.7 })).getChannelData(0); return [same(cut(from, y.length), y), peak(y)]; });
+      assert(r[1] > 0.05); assert(r[0] < 1e-6, `${r[0]} apart`);
     },
     "with no start it begins at once, and stop() ends everything asked for": async () => {
       const r = await page.evaluate(async () => {

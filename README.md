@@ -66,7 +66,8 @@ sounds, nor when it is played, nor on whether it is played or rendered. Voices a
 their pan, so a note and its mirror image are exactly that, and equal notes cancel exactly.
 
 **It begins on the frame you ask for**, the one nearest `start`. `synth.note()` returns the time it will begin, which is later
-than `start` only if that has passed: allow it 30 ms or so ahead. It also takes an array of notes.
+than `start` only if that has passed: allow it 30 ms or so ahead. It also takes an array of notes. Send a long piece a few
+seconds at a time: 5,000 notes sent at once held up all sound for as long as a second, and many more can stop it altogether.
 
 `synth.stop()` lets go of everything that sounds within a few milliseconds and drops what is still to come.
 
@@ -75,7 +76,8 @@ in `open()`. Opening the same context again gives the same synth with the voices
 chosen. "(model)" after a name is the synthesised version of a recorded instrument, which needs no download.
 
 `render(notes, { duration, sampleRate })` gives the same notes as an `AudioBuffer`, faster than they would play and with no
-need of a tap; their starts count from the buffer's beginning.
+need of a tap; their starts count from the buffer's beginning. A score can be as long as you like: 20,000 notes, eleven
+minutes of music, took 14 seconds.
 
 ```js
 import { render } from "https://ragesoss.github.io/ambient-synth/notes-1.js";

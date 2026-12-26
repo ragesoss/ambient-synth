@@ -7,7 +7,7 @@
 import { boot, fill, start } from "./boot.js";
 import { score, STOP } from "./notes.js";
 
-const BLOCK = 128;
+const BLOCK = 128, PART = 375;  // how many samples to a block, and how many blocks are computed at a time
 let Processor, processor, port;
 
 Object.assign(globalThis, {
@@ -46,9 +46,18 @@ const does = {
   // a recording: [table, samples] each
   async keep({ tables }) { await fill(cs, tables, () => perform(1)); },
 
+  // A part at a time, with the notes that begin in it: Csound keeps 16 KB for each note still to begin, and goes through
+  // them all to place another
   async render({ notes, frames, rate }) {
-    for (const lines of score(notes.map((n) => ({ ...n, stops })), -(blocks + 1) * BLOCK, rate)) await cs.inputMessage(lines);
-    const [left, right] = perform(Math.ceil(frames / BLOCK));
+    const length = Math.ceil(frames / BLOCK), parts = Array.from({ length: Math.ceil(length / PART) }, () => []);
+    for (const n of notes) parts[Math.floor(n.frame / BLOCK / PART)]?.push({ ...n, stops });  // none that begins after the end
+    const zero = -(blocks + 1) * BLOCK, left = new Float32Array(length * BLOCK), right = new Float32Array(length * BLOCK);
+    for (const [i, part] of parts.entries()) {
+      for (const lines of score(part, zero, rate)) await cs.inputMessage(lines);
+      const [l, r] = perform(Math.min(PART, length - i * PART));
+      left.set(l, i * PART * BLOCK);
+      right.set(r, i * PART * BLOCK);
+    }
     // whatever was cut off by the end does not reach into the next
     stops += 1;
     await cs.inputMessage(`i ${STOP} 0 0.01 ${stops}`);

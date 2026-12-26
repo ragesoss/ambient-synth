@@ -13,6 +13,10 @@ export async function boot(context, library, orchestra, channels) {
   const messages = [];
   cs.removeAllListeners("message");  // the library's own, which logs them all
   cs.on("message", (m) => { messages.push(m); messages.splice(0, messages.length - 30); });
+  // Every message must end its line. Csound 6.18 keeps those it has not read yet in 32 KB; when another does not fit, it
+  // makes room for exactly that one, and then writes an end of line that is missing one byte past the room it made.
+  const { inputMessage } = cs;
+  cs.inputMessage = (lines) => inputMessage(`${lines}\n`);
   for (const option of ["-odac", "-d", "-m0"]) await cs.setOption(option);
   if (await cs.compileOrc(orchestra) !== 0) throw new Error("the orchestra did not compile:\n" + messages.join("\n"));
   await cs.readScore("f 0 z\n");
