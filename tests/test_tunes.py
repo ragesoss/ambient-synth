@@ -1,0 +1,183 @@
+"""The tunes (tunes/*.json) and the line that plays them (ambient/breaks.py)."""
+
+import copy
+import math
+
+import pytest
+
+from ambient import breaks, tunes
+from ambient.breaks import Break, FreeSpan, Note
+from ambient.presets import CREDITS, WHOLE
+from ambient.sounds import PATTERNS
+from ambient.state import DEFAULT, MOODS, merge
+
+from playing import play
+
+NAMES = ["Cedar Point Reel", "Cognitive Surrender", "Mode Collapse", "Perplexity Waltz", "Solventless Hop"]
+every_tune = pytest.mark.parametrize("name", NAMES)
+
+
+def state_of(name, **melody):
+    s = copy.deepcopy(MOODS[name])
+    s["melody"].update(melody)
+    s["evolve"]["rate"] = 0.0
+    return s
+
+
+def a_break(name, pull, seed=1, density=1.0, voice=None):
+    s, t = state_of(name), tunes.TUNES[name]
+    idiom = breaks.IDIOMS.get(voice or s["layers"]["melody"]["voice"], breaks.ANY)
+    chords, scales = tunes.by_beat(s, t)
+    return Break(t.in_key(s["key"], idiom), chords, scales, pull, seed, t.k, idiom, density)
+
+
+def line(br, pass_i=0):
+    return [x for j in range(len(br.tune.phrases())) for x in br.phrase(pass_i, j) if isinstance(x, Note)]
+
+
+def kept(notes, tune):
+    """The share of the tune's notes that are there, at their place and pitch class."""
+    there = {(round(n.t, 3), n.midi % 12) for n in notes}
+    return sum((round(n.t, 3), n.midi % 12) in there for n in tune.notes) / len(tune.notes)
+
+
+# the files
+
+def test_these_tunes_and_no_others():
+    assert sorted(tunes.TUNES) == NAMES
+
+
+@every_tune
+def test_a_tune_is_whole(name):
+    t = tunes.TUNES[name]
+    assert sum(t.melody.parts) == t.melody.bars
+    assert sum(e["beats"] for e in t.loop) == t.melody.beats / t.k  # the chart is as long as the melody
+    assert all(0 <= n.t < t.melody.beats and n.dur > 0 for n in t.melody.notes)
+    assert all(a.t < b.t and a.end <= b.t + 1e-6 for a, b in zip(t.melody.notes, t.melody.notes[1:]))
+
+
+@every_tune
+def test_its_preset_plays_it_and_says_whose_it_is(name):
+    s, t = MOODS[name], tunes.TUNES[name]
+    assert name in WHOLE and tunes.playing(s) is t and s["melody"]["style"] == "Tune"
+    assert CREDITS[name]["text"] == t.credit and t.credit
+
+
+def test_no_licence_is_claimed_for_cedar_point_reel():
+    t = tunes.TUNES["Cedar Point Reel"]
+    assert "Marcel Ardans" in t.credit and "AI model" in t.credit
+    assert t.terms is None and t.terms_url is None and t.source.startswith("https://lessonswithmarcel.com/")
+    assert CREDITS["Cedar Point Reel"]["terms"] is None
+    for other in set(NAMES) - {t.name}:
+        assert tunes.TUNES[other].terms == "CC BY 4.0" and tunes.TUNES[other].credit == "Composed by Sage Ross"
+
+
+# the line
+
+@every_tune
+def test_as_written_it_is_the_tune(name):
+    for seed in range(5):
+        for density in (0.5, 1.0, 1.5):
+            br = a_break(name, 1.0, seed, density)
+            assert line(br) == br.tune.notes
+
+
+@every_tune
+def test_the_pull_says_how_much_of_it_is_kept(name):
+    shares = []
+    for pull in (1.0, 0.75, 0.5, 0.25):
+        got = [kept(line(br), br.tune) for br in (a_break(name, pull, seed) for seed in range(12))]
+        shares.append(sum(got) / len(got))
+    assert shares[0] == 1.0 and shares == sorted(shares, reverse=True) and shares[3] < 0.6
+
+
+@every_tune
+def test_in_the_middle_its_phrases_land_where_the_tunes_do(name):
+    landed = []
+    for seed in range(12):
+        br = a_break(name, 0.5, seed)
+        there = {(round(n.t, 3), n.midi % 12) for n in line(br)}
+        for j in range(len(br.tune.phrases())):
+            arr = br.tune.arrival(j)
+            landed.append((round(arr.t, 3), arr.midi % 12) in there)
+            assert not any(s.t0 <= arr.t < s.t1 for s in br.phrase(0, j) if isinstance(s, FreeSpan))
+    assert sum(landed) / len(landed) > 0.85
+
+
+@every_tune
+def test_it_has_its_own_dice(name):
+    assert line(a_break(name, 0.5, 4)) == line(a_break(name, 0.5, 4)) != line(a_break(name, 0.5, 5))
+
+
+@every_tune
+def test_it_stays_on_the_instrument(name):
+    for voice in ("Fiddle", "Banjo", "Dobro", "Acoustic guitar", "Harmonica"):
+        idiom = breaks.IDIOMS.get(voice, breaks.ANY)
+        for pull in (1.0, 0.5):
+            notes = line(a_break(name, pull, voice=voice))
+            outside = [n.midi for n in notes if not idiom.lo <= n.midi <= idiom.hi]
+            assert not outside, (voice, pull, outside)
+
+
+@every_tune
+def test_the_density_thins_it_and_fills_it(name):
+    counts = {d: sum(len(line(a_break(name, 0.6, seed, d))) for seed in range(8)) for d in (0.5, 1.0, 1.5)}
+    assert counts[0.5] < 0.75 * counts[1.0] and counts[1.5] >= counts[1.0]
+
+
+@every_tune
+def test_the_conductor_plays_it_as_written_the_first_time_through(name):
+    """Each note of the tune, at its beat, in its pitch, with nothing between."""
+    s, t = state_of(name, pull=1.0), tunes.TUNES[name]
+    s["shape"]["swing"] = 0.0
+    from ambient.sounds import instr
+    lead = instr("melody", s["layers"]["melody"]["voice"])
+    beat = 60 / (50 + 100 * s["shape"]["tempo"]) / t.k  # one of the tune's
+    c, notes = play(s, t.melody.beats * beat + 1)
+    end = 0.1 + t.melody.beats * beat - 1e-6
+    got = [n for n in notes if int(n[1]) == lead and n[0] < end]
+    want = c.breaker.tune.notes
+    assert len(got) == len(want)
+    for g, w in zip(got, want):
+        assert g[0] == pytest.approx(0.1 + w.t * beat, abs=0.03), (name, w)
+        assert abs(1200 * math.log2(g[3] / (440 * 2 ** ((w.midi - 69) / 12)))) < 30  # just intonation moves it a little
+
+
+@every_tune
+def test_the_band_is_the_same_whatever_the_line_plays(name):
+    from ambient.sounds import instr
+    bands = []
+    for pull, seed in ((1.0, 1), (0.5, 1), (0.5, 2), (0.2, 3)):
+        s = state_of(name, pull=pull)
+        lead = instr("melody", s["layers"]["melody"]["voice"])
+        _, notes = play(s, 20, break_seed=seed)
+        bands.append([n for n in notes if abs(int(n[1])) != lead])
+    assert bands[0] and all(b == bands[0] for b in bands)
+
+
+def test_the_tune_line_away_from_a_tune_is_a_free_line():
+    s = merge(DEFAULT, {"melody": {"style": "Tune", "pull": 0.8}, "harmony": {"style": "Loop", "loop": [1, 4, 5, 1]}})
+    c, notes = play(s, 20)
+    assert c.breaker is None and notes
+
+
+# three beats to the bar
+
+def in_three(**beat):
+    return merge(DEFAULT, {"key": "G", "scale": "major", "shape": {"tempo": 0.5, "swing": 0.0, "notes": 0.6},
+                           "harmony": {"style": "Loop", "loop": [1, 4, 5, 1], "metre": 3, "rhythm": 1.0}, "beat": beat})
+
+
+@pytest.mark.parametrize("part, pattern", [(p, x) for p in ("drums", "bass", "chords", "pulse") for x in PATTERNS[p] if x != "Off"])
+def test_every_pattern_plays_in_three(part, pattern):
+    """It sounds, and nothing it is made of lies outside the bar's twelve sixteenths."""
+    c, notes = play(in_three(**{part: pattern}), 24)
+    steps = [e["k"] for e in c.events if e["kind"] == "step"]
+    assert notes and set(steps) <= set(range(12)) and 11 in steps
+
+
+def test_the_chords_of_three_change_on_the_bar():
+    c, _ = play(in_three(), 24)
+    changes = [e["t"] - 0.1 for e in c.events if e["kind"] == "chord"]
+    bar = 3 * 60 / 100
+    assert len(changes) > 8 and all(abs(t / bar - round(t / bar)) < 1e-6 for t in changes)

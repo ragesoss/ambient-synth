@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ambient synth</title>
+<meta name="description" content="Music that plays itself, from settings in plain words: ambient, bands, and fiddle tunes.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<meta name="theme-color" content="#0b0d12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0b0d12; --bg2: #11141b; --card: #151922; --card2: #1b2030; --text: #e8eaf0; --muted: #8e95a6;
+  --line: #262c3a; --chip: #1e2331; --chip-on: #e8eaf0; --chip-on-text: #0b0d12;
+  --home: hsl(38 92% 58%); --play: hsl(38 92% 58%); --warn: #ff8a5c;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+[hidden] { display: none !important; }  /* a panel's own display (the stage's flex) must not show it when its tab is closed */
+body {
+  background: radial-gradient(ellipse at 40% 45%, #171c2b 0%, var(--bg) 70%);
+  color: var(--text); font: 15px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+button, input, select { font: inherit; color: inherit; touch-action: manipulation; }
+#app {
+  height: 100vh; height: 100dvh; display: grid; grid-template-rows: auto 1fr auto;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+
+/* top bar */
+#bar { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: rgba(11, 13, 18, .7); min-width: 0; overflow: hidden; }
+#bar a.about { color: var(--muted); text-decoration: none; font-size: 14px; white-space: nowrap; }
+#bar .title { font-weight: 650; white-space: nowrap; letter-spacing: .02em; }
+#playBtn {
+  border: 0; border-radius: 999px; background: var(--play); color: #1a1205; font-weight: 700;
+  padding: 0 24px; height: 40px; cursor: pointer; flex: none; box-shadow: 0 0 18px hsl(38 92% 58% / .35);
+}
+#playBtn.on { background: #2a2f3d; color: var(--text); box-shadow: none; }
+.vol { display: flex; align-items: center; gap: 8px; flex: 1 1 180px; min-width: 120px; max-width: 360px; }
+.vol input { flex: 1; accent-color: var(--home); min-width: 60px; }
+.vol .v { font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 52px; }
+.lock { border: 0; background: transparent; color: #5d6578; width: 26px; height: 26px; padding: 0; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; flex: none; vertical-align: middle; }
+.lock svg { width: 15px; height: 15px; }
+.lock:hover { background: var(--chip); }
+.lock.on { color: var(--home); }
+.hrow { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+#evoStrip { display: flex; align-items: center; gap: 6px; flex: 1 1 260px; min-width: 120px; overflow: hidden; }
+#evolveBtn { border: 1px solid var(--line); background: var(--chip); border-radius: 999px; height: 34px; padding: 0 14px; cursor: pointer; flex: none; color: var(--muted); }
+#evolveBtn.on { border-color: hsl(150 70% 55%); color: hsl(150 70% 65%); box-shadow: 0 0 12px hsl(150 70% 55% / .3); }
+#evoRing { flex: none; display: none; }
+#evoStrip.on #evoRing { display: block; }
+#evoLog { display: flex; gap: 5px; overflow: hidden; flex: 1; min-width: 0; mask-image: linear-gradient(to right, #000 80%, transparent); }
+.evochip { flex: none; border: 1px solid var(--line); border-left: 3px solid var(--cat); background: var(--chip); border-radius: 8px;
+  padding: 3px 8px; font-size: 12px; cursor: pointer; white-space: nowrap; color: var(--text); }
+.evochip.new { animation: evonew 1.6s ease-out; }
+.evochip.mine { border-style: dashed; border-left-style: solid; }
+.evochip .who { font-size: 10px; color: var(--muted); margin-right: 4px; text-transform: uppercase; letter-spacing: .06em; }
+.history .who { color: var(--muted); font-size: 11px; margin-right: 6px; }
+@keyframes evonew { 0% { background: hsl(150 60% 30%); transform: translateY(-3px); } 100% { background: var(--chip); transform: none; } }
+/* a setting that evolution just changed glows, and fades back */
+.evo-flash { animation: evoflash 2.8s ease-out; border-radius: 10px; }
+@keyframes evoflash { 0%, 20% { box-shadow: 0 0 0 2px hsl(150 70% 55%), 0 0 18px hsl(150 70% 55% / .6); background-color: hsl(150 60% 30% / .25); }
+  100% { box-shadow: 0 0 0 2px transparent, 0 0 0 transparent; background-color: transparent; } }
+.tabhead button.evo-pending, #tabbar button.evo-pending { position: relative; border-color: hsl(150 70% 55%); color: hsl(150 70% 70%); }
+.tabhead button[data-badge]::after, #tabbar button[data-badge]::after { content: attr(data-badge); position: absolute; top: -6px; right: -4px;
+  background: hsl(150 70% 45%); color: #06110b; font-size: 10.5px; font-weight: 700; border-radius: 999px; padding: 1px 5px; }
+@media (max-width: 679px) { #evoLog .evochip:not(:first-child) { display: none; } }
+.compass { position: relative; width: 100%; max-width: 330px; aspect-ratio: 1; margin: 6px auto 4px; touch-action: none; cursor: crosshair; }
+.compass svg { width: 100%; height: 100%; display: block; border-radius: 12px; }
+.compass .ax { font-size: 11px; fill: #c9cedb; }
+.compass .lm { font-size: 10px; fill: #8e95a6; }
+.history { font-size: 12.5px; margin-top: 6px; }
+#moodsPop { position: fixed; z-index: 20; top: 58px; right: 12px; width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 80px);
+  overflow: auto; background: rgba(21, 25, 34, .97); border: 1px solid var(--line); border-radius: 16px; padding: 14px;
+  box-shadow: 0 12px 40px rgba(0,0,0,.6); display: none; }
+#moodsPop.show { display: block; }
+#moodsBtn { border: 1px solid var(--line); background: var(--chip); border-radius: 999px; height: 34px; padding: 0 14px; cursor: pointer; flex: none; }
+.big-slider .value { font-size: 20px; font-weight: 650; color: var(--text); }
+details.more summary { cursor: pointer; list-style: none; }
+details.more summary::before { content: "▸ "; color: var(--muted); }
+details.more[open] summary::before { content: "▾ "; }
+.history .row { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-top: 1px solid var(--line); }
+.history .row:first-child { border-top: 0; }
+.history .ago { color: var(--muted); white-space: nowrap; }
+.lastchange { font-size: 12px; color: hsl(150 60% 65%); margin-top: 4px; max-width: 260px; }
+#sleep { border: 1px solid var(--line); background: var(--chip); border-radius: 8px; padding: 6px 8px; }
+#status { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-left: auto; }
+
+/* layout */
+#layout { display: grid; gap: 10px; padding: 10px; min-height: 0; min-width: 0; }
+.col { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
+.panel {
+  background: color-mix(in srgb, var(--card) 88%, transparent); border: 1px solid var(--line); border-radius: 16px;
+  padding: 12px 14px; overflow: auto; min-height: 0; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+}
+.tabcol { display: flex; flex-direction: column; min-height: 0; min-width: 0; flex: 1 1 0; }
+.tabhead { display: flex; gap: 6px; margin-bottom: 8px; }
+.tabhead button, #tabbar button {
+  flex: 1; border: 1px solid var(--line); background: var(--chip); border-radius: 10px;
+  padding: 8px 6px; font-weight: 600; cursor: pointer; color: var(--muted);
+}
+.tabhead button.sel, #tabbar button.sel { background: var(--chip-on); border-color: var(--chip-on); color: var(--chip-on-text); }
+.tabcol > .panel { flex: 1 1 0; }
+#tabbar { display: none; gap: 4px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg2); }
+#tabbar.show { display: flex; }
+@media (max-width: 899px) { #bar .title, .vol .label, #status { display: none; } }
+@media (max-width: 679px) {
+  /* a phone: the bar in two rows (play, volume, presets; then evolution and sleep) */
+  #bar { gap: 8px; padding: 6px 10px; flex-wrap: wrap; row-gap: 6px; }
+  .vol .v { display: none; }
+  #playBtn { padding: 0 16px; height: 36px; }
+  .vol { flex: 1 1 80px; min-width: 70px; }
+  #moodsBtn { height: 34px; padding: 0 12px; }
+  #evoStrip { order: 5; flex: 1 1 200px; min-width: 0; }
+  #sleep { order: 6; max-width: 104px; padding: 4px 2px; font-size: 13px; margin-left: auto; }
+  #evoStrip + #sleep, #sleep { flex: none; }
+  #tabbar button { font-size: 12.5px; padding: 9px 2px; }
+}
+
+/* content */
+h2 { font-size: 16px; margin: 0 0 2px; font-weight: 650; }
+h3 { font-size: 14px; margin: 0; font-weight: 650; }
+.what { font-size: 12.5px; color: var(--muted); margin: 0 0 8px; }
+.value { font-size: 12.5px; margin: 4px 0 0; font-variant-numeric: tabular-nums; color: #c9cedb; }
+.sect { padding: 10px 0; border-top: 1px solid var(--line); }
+.sect:first-of-type { border-top: 0; padding-top: 2px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  border: 1px solid var(--line); background: var(--chip); border-radius: 999px; color: var(--text);
+  padding: 6px 12px; cursor: pointer; min-height: 34px; text-align: left;
+}
+.chip small { display: block; font-size: 11px; opacity: .7; }
+.chip.sel { background: var(--chip-on); border-color: var(--chip-on); color: var(--chip-on-text); }
+.chip.sq { border-radius: 10px; }
+.slider input[type=range], .lvl input { width: 100%; accent-color: var(--home); min-height: 28px; margin: 0; }
+.ends { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-top: -4px; }
+.lvl { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.lvl span { font-size: 13px; }
+.lvl .v { color: var(--muted); min-width: 56px; text-align: right; font-variant-numeric: tabular-nums; }
+.lvl input { flex: 1; }
+.layer.off .lvl { opacity: .4; }
+.inset { background: var(--card2); border-radius: 10px; padding: 8px 10px; }
+.grid2 { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 13.5px; }
+.grid2 .k { color: var(--muted); }
+.mono { font-variant-numeric: tabular-nums; }
+.help { margin: 6px 0; }
+.help summary { cursor: pointer; color: var(--home); }
+
+/* the stage: keys, the wheel, and what is playing in its corners */
+.stage { display: flex; flex-direction: column; padding: 10px 12px; overflow: hidden auto; }
+.keyrow { display: grid; grid-template-columns: repeat(12, 1fr) auto; gap: 4px; flex: none; align-items: center; }
+.keyrow .chip { padding: 5px 0; text-align: center; border-radius: 8px; min-height: 32px; min-width: 0; font-weight: 600; }
+.stagebody { position: relative; flex: 1 0 0; min-height: 300px; margin-top: 8px; }  /* a lower window scrolls */
+.stagebody .wheel { position: absolute; z-index: 1; }
+#field { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; }
+.corner { position: absolute; max-width: 240px; font-size: 13px; z-index: 2; }
+.corner.tl { left: 0; top: 0; } .corner.tr { right: 0; top: 0; text-align: right; }
+.corner.bl { left: 0; bottom: 0; } .corner.br { right: 0; bottom: 0; text-align: right; }
+.stagebody.stacked { display: flex; flex-direction: column; min-height: 428px; }
+.stagebody.stacked .corner { position: static; max-width: none; }
+.stagebody.stacked .toprow, .stagebody.stacked .botrow { display: flex; justify-content: space-between; gap: 10px; flex: none; overflow: hidden; }
+.stagebody.stacked .toprow { height: 96px; }
+.stagebody.stacked .toprow .corner { min-width: 0; } .stagebody.stacked .toprow .tl { flex: 1 1 0; } .stagebody.stacked .toprow .tr { flex: 0 1 auto; max-width: 50%; }
+.stagebody.stacked .botrow { height: 112px; }
+.stagebody.stacked .botrow .sline { display: none; }
+.stagebody.stacked .wheelslot { flex: 1 1 0; position: relative; min-height: 0; }
+.credit { flex: none; margin: 8px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
+.credit b { color: var(--text); font-weight: 600; margin-right: 4px; } .credit a, #tuneCredits a { color: inherit; }
+.cap { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.chordname { font-size: 30px; font-weight: 700; line-height: 1.1; margin: 2px 0; }
+.chordname .num { margin-right: 10px; }
+/* the progression: its chords in a row, the one sounding lit in its root's colour */
+.prog { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; align-items: center; }
+.corner .prog { max-height: 78px; overflow: hidden; }  /* a long chart: three rows, round the chord that sounds */
+.prog .c { min-width: 28px; padding: 1px 6px; border-radius: 7px; border: 1px solid var(--line); text-align: center; font-weight: 650; font-size: 13px; }
+.prog .c.now { color: #0b0d12; border-color: transparent; }
+.prog .lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-right: 2px; }
+.loopedit { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.loopedit .c { min-width: 54px; padding: 4px 8px; border-radius: 10px; border: 2px solid var(--line); background: var(--chip); text-align: center; cursor: pointer; }
+.loopedit .c b { display: block; font-size: 17px; }
+.loopedit .c small { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.loopedit .c.sel { border-color: var(--text); }
+.loopedit .c.now { box-shadow: 0 0 0 2px var(--home); }
+.loopedit .c.add { border-style: dashed; background: transparent; }
+.degpick .chip.sub { opacity: .65; font-style: italic; }
+.degpick .chip.borrowed { border-style: dashed; }
+/* a part's header: its name, a lock for all of it, its presets */
+.parthead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.parthead h2 { margin: 0; }
+.partlock { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: var(--chip);
+  border-radius: 999px; padding: 2px 10px 2px 6px; font-size: 12px; cursor: pointer; color: var(--muted); }
+.partlock svg { width: 14px; height: 14px; }
+.partlock.on { color: var(--home); border-color: var(--home); }
+.partlock.some { color: var(--text); }
+/* the presets window: the toggles for what a preset brings, then the presets */
+.aspects { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 2px; }
+.aspects .chip { border-radius: 999px; padding: 6px 14px; font-weight: 600; }
+.aspects .chip.sel::before { content: "✓ "; }
+.moods .chip.part { border-style: dashed; }
+.subhead { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 6px 0 2px; }
+[data-tab].partlocked::after { content: " 🔒"; font-size: 10px; }
+.savebox { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.savebox input[type=text] { background: var(--chip); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; min-width: 140px; flex: 1; }
+.yours .chip { position: relative; padding-right: 26px; }
+.yours .x { position: absolute; right: 6px; top: 4px; color: var(--muted); }
+.scalename { font-size: 17px; font-weight: 650; }
+.notes { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.note { border-radius: 8px; padding: 3px 7px; font-size: 12px; text-align: center; min-width: 52px; background: var(--card2); border: 1px solid var(--line); }
+.note b { display: block; font-size: 14px; }
+.big { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
+
+/* the wheel */
+.wheel svg { overflow: visible; user-select: none; -webkit-user-select: none; display: block; }
+.wheel canvas.fx { position: absolute; left: 0; top: 0; pointer-events: none; }
+.wheel .band { fill: none; stroke: #1c2230; }
+.wheel .tick { stroke: #2a3142; }
+.wheel .tick.beat { stroke: #45506a; stroke-width: 2; }
+.wheel .bandlab { font-size: 10px; fill: #5d6578; }
+.sline { font-size: 12.5px; margin-top: 4px; }
+.sline .k { color: var(--muted); }
+#legendBtn { position: absolute; left: 50%; transform: translateX(-50%); bottom: 0; z-index: 3; font-size: 12px; padding: 3px 10px; min-height: 26px; }
+.stagebody.stacked #legendBtn { left: 0; bottom: 116px; transform: none; }
+/* narrower than 480 px: the progression on one line, the chord's notes on one row */
+.stagebody.tight { min-height: 412px; }
+.stagebody.tight .prog { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.stagebody.tight .prog .c { flex: none; }
+.stagebody.stacked.tight .toprow { height: 112px; } .stagebody.stacked.tight .botrow { height: 80px; } .stagebody.stacked.tight #legendBtn { bottom: 84px; }
+.stagebody.tight .notes { flex-wrap: nowrap; overflow: hidden; }
+.stagebody.tight .notes .note { padding: 2px 5px; font-size: 11px; }
+#legend { position: absolute; z-index: 4; left: 50%; bottom: 32px; transform: translateX(-50%); width: min(560px, 96%);
+  background: rgba(17, 20, 27, .94); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; font-size: 12.5px;
+  display: none; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+#legend.show { display: block; }
+.legendside { position: absolute; left: 0; top: 50%; transform: translateY(-50%); z-index: 2; font-size: 12px; display: none; }
+.legendside.show { display: block; }
+.legendside .row { display: grid; grid-template-columns: 30px 1fr; gap: 6px; align-items: center; padding: 1px 0; }
+.legendside .row.off { opacity: .35; }
+.legendside h3 { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 7px 0 1px; }
+.legendside svg { display: block; }
+#legend .row { display: grid; grid-template-columns: 34px 1fr; gap: 8px; align-items: center; padding: 3px 0; }
+#legend svg { display: block; }
+#legend h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 6px 0 2px; }
+.wheel .ring { fill: none; stroke: #2a3142; stroke-dasharray: 3 5; }
+.wheel .ring.et { stroke: #3a4256; stroke-dasharray: 2 3; }
+.wheel .spoke { stroke: #1f2533; }
+.wheel .link { opacity: .55; stroke-linecap: round; }
+.wheel .link.et { stroke-dasharray: 4 3; }
+.wheel .tonic { fill: var(--home); filter: drop-shadow(0 0 10px hsl(38 92% 58% / .6)); }
+.wheel .tname { fill: #1a1205; font-weight: 800; font-size: 16px; }
+.wheel .tdeg { fill: #1a1205; font-size: 11px; font-weight: 600; }
+.wheel .node { cursor: pointer; }
+.wheel .node .hit { fill: transparent; }
+.wheel .node .dot { stroke-width: 1.5; }
+.wheel .node.et .dot { stroke-dasharray: 2 2; }
+.wheel .node.et.on .dot { stroke-dasharray: none; }
+.wheel .node .lab { font-size: 12px; fill: var(--muted); }
+.wheel .node.on .lab { font-weight: 700; }
+.wheel .node .rat { font-size: 10.5px; fill: #6d7486; }
+
+/* moods */
+.moods { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
+.moods .chip { border-radius: 12px; font-weight: 600; min-height: 48px; }
+#surprise { border: 2px dashed var(--home); background: transparent; }
+
+/* the scale's pitches */
+.pitchlist { font-size: 13px; margin-top: 6px; }
+.pitchlist .row { display: grid; grid-template-columns: 64px 1fr; gap: 8px; padding: 3px 0; border-top: 1px solid var(--line); }
+.pitchlist .row:first-child { border-top: 0; }
+.pitchlist .lab { font-weight: 700; }
+.pitchlist .p { margin-right: 12px; white-space: nowrap; }
+.pitchlist .p small { color: var(--muted); }
+
+#toast { position: fixed; left: 50%; bottom: calc(70px + env(safe-area-inset-bottom)); transform: translateX(-50%); max-width: min(560px, 92vw); background: var(--card); border: 1px solid var(--warn); color: var(--warn); border-radius: 12px; padding: 10px 14px; font-size: 14px; display: none; z-index: 10; white-space: pre-wrap; box-shadow: 0 4px 18px rgba(0,0,0,.5); }
+#toast.show { display: block; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="bar">
+    <span class="title">Ambient synth</span>
+    <button id="playBtn">Play</button>
+    <div class="vol"><span class="v label">Volume</span><input type="range" id="volume" min="0" max="1" step="0.01"><span class="v" id="volume-value"></span><span id="volumeLock"></span></div>
+    <button id="moodsBtn" title="Moods, songs, styles, and your own presets">Presets</button>
+    <div id="evoStrip">
+      <button id="evolveBtn" title="Evolution: the music changes its own settings">Evolve</button>
+      <svg id="evoRing" width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="#2a3142" stroke-width="3"/><circle id="evoArc" cx="12" cy="12" r="9" fill="none" stroke="hsl(150 70% 55%)" stroke-width="3" stroke-dasharray="0 57" transform="rotate(-90 12 12)" stroke-linecap="round"/></svg>
+      <div id="evoLog"></div>
+    </div>
+    <select id="sleep" title="Sleep timer">
+      <option value="0">Sleep: off</option><option value="15">Sleep: 15 min</option>
+      <option value="30">Sleep: 30 min</option><option value="60">Sleep: 1 h</option>
+    </select>
+    <span id="status">loading…</span>
+    <a class="about" href="about.html" title="What this is, whose tunes these are, and the code">About</a>
+  </header>
+  <main id="layout"></main>
+  <nav id="tabbar"></nav>
+</div>
+<div id="toast"></div>
+
+<div hidden id="panels">
+  <section class="panel stage" data-id="stage" data-title="Wheel">
+    <div class="keyrow" id="keys" title="The key: the home note, in the middle of the wheel"></div>
+    <p class="credit" id="credit" hidden></p>
+    <div class="stagebody" id="stagebody">
+      <canvas id="field"></canvas>
+      <div class="corner tl" id="cTL"></div>
+      <div class="corner tr" id="cTR"></div>
+      <div class="corner bl" id="cBL"></div>
+      <div class="corner br" id="cBR"><div class="cap">Time</div><div id="timeText"></div></div>
+      <div class="legendside" id="legendSide"></div>
+      <button class="chip" id="legendBtn">Legend</button>
+      <div id="legend"></div>
+      <div class="wheel" id="wheel"></div>
+    </div>
+  </section>
+
+  <section class="panel" data-id="harmony" data-title="Harmony">
+    <div class="parthead"><h2>Harmony</h2><span id="partlock-harmony"></span></div>
+    <p class="what">The scale and the chords: a preset sets the scale, the progression and how the chords are made; not the key.</p>
+    <div class="hrow sect"><h3>Scale <span class="what" id="scaleTuning"></span></h3><span id="tonesLock"></span></div>
+    <p class="what">The notes everything is made of. A preset fills the wheel; then add or remove pitches on it. The key is above the wheel.</p>
+    <div class="chips" id="presets"></div>
+    <div class="sect" id="progSect">
+      <div class="hrow"><h3>Progression</h3><span id="progStyleLock"></span></div>
+      <p class="what">How the chords move: freely, in cycles that come home, or round a set loop. Chords are named
+        by the scale degree they stand on (I is the home chord), so a progression fits any key and scale.</p>
+      <div class="chips" id="progStyles"></div>
+      <p class="value" id="progStyleAbout"></p>
+      <div class="prog" id="progPanelStrip"></div>
+      <div class="hrow" style="margin-top:8px"><h3 style="font-size:13px">Beats to the bar</h3><span id="metreLock"></span></div>
+      <div class="chips" id="metre"></div>
+      <div id="progFunctional"></div>
+      <div id="progLoop">
+        <div class="hrow" style="margin-top:8px"><h3 style="font-size:13px">The loop <span class="what" id="loopName"></span></h3><span id="loopLock"></span></div>
+        <div class="loopedit" id="loopEdit"></div>
+        <div class="chips degpick" id="degPick"></div>
+        <p class="what" style="margin:10px 0 4px">Common progressions, in this scale</p>
+        <div class="chips" id="loopPresets"></div>
+        <details class="sect more"><summary><h3 style="display:inline; font-size:13px">Paste a chart</h3></summary>
+          <p class="what">Letter names, bar by bar, in the key above the wheel: <span class="mono">| C / | F G | Am / |</span>.
+            Two chords in a bar share it; <span class="mono">/</span> carries the chord on; a bass note after a slash is left out.</p>
+          <textarea id="chartText" rows="5" style="width:100%; background:var(--chip); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px; font:13px/1.4 ui-monospace, monospace"></textarea>
+          <div class="chips" style="margin-top:6px"><button class="chip" id="chartUse">Use this chart</button></div>
+        </details>
+      </div>
+      <div class="chips" style="margin-top:8px" id="keepRow"><button class="chip" id="keepChords" title="Make the chords in the strip above a loop that repeats">Keep these chords as a loop</button></div>
+      <div id="progAlways"></div>
+      <div class="chips" style="margin-top:8px; align-items:center"><button class="chip" id="plain" title="Every chord a major or minor triad">Major and minor triads only</button><span id="plainLock"></span></div>
+      <p class="what" id="plainAbout" style="margin-top:4px"></p>
+    </div>
+    <div class="sect">
+      <h3>Tuning</h3>
+      <p class="what">Which tunings' pitches the wheel offers. Turn both on to mix them.</p>
+      <div class="chips" id="families"></div>
+      <div class="chips" style="margin-top:8px; align-items:center"><button class="chip" id="adaptive">Retune each chord pure</button><span id="adaptiveLock"></span></div>
+      <p class="what" id="adaptiveAbout" style="margin-top:6px"></p>
+    </div>
+    <div class="sect">
+      <h3>In the scale</h3>
+      <div class="pitchlist" id="pitchList"></div>
+      <div class="inset grid2" id="scaleInfo" style="margin-top:8px"></div>
+      <details class="what help"><summary>How to read the wheel</summary>
+        The home note is in the middle; the twelve tones are around the rim, clockwise from the top.
+        Each bead is a pitch, at its exact place around the circle, in its colour: the colour follows the
+        place, from amber at the home note round the colour wheel. Just ratios lie inside, nearer the middle (and
+        bigger) the simpler the ratio: the fifth, 3/2, is nearest. Equal-tempered pitches lie on the dashed outer ring.
+        Filled: in the scale. Tap a bead to add or remove that pitch; tap a tone's name to add or remove the tone.
+        With more than one pitch for a tone, each chord uses the one purest against its root.
+        While it plays: white halos and a dashed white shape mark the chord (the thickest halo is its root);
+        a diamond marks each melody note, with a dotted line through the last few; a square, each bass line note;
+        a triangle, each arpeggio note; a star, each glint. Around the outside, the drum band is the bar:
+        its sixteenths clockwise from the top, with lanes for kick, snare and clap, hats and rim, and a white playhead.
+      </details>
+    </div>
+  </section>
+
+  <section class="panel" data-id="melody" data-title="Melody">
+    <div class="parthead"><h2>Melody</h2><span id="partlock-melody"></span></div>
+    <p class="what">The line a listener follows: its shape, how busy it is, where it sits. Its voice is under Sound.</p>
+    <p class="value" id="melodyVoiceNote"></p>
+    <div id="slot-line"></div>
+    <div id="slot-notes"></div>
+    <details class="sect more"><summary><h3 style="display:inline">Range, leaps and register</h3></summary><div id="slot-melody-more"></div></details>
+  </section>
+
+  <section class="panel" data-id="beat" data-title="Beat">
+    <div class="parthead"><h2>Beat</h2><span id="partlock-beat"></span></div>
+    <p class="what">The groove: the tempo and feel, and what each part in time plays. Who plays it is under Sound.</p>
+    <div id="slot-tempo" class="big-slider"></div>
+    <div class="sect"><h3>Feel</h3><div id="slot-feel"></div></div>
+    <div id="pat-drums"></div>
+    <div id="pat-bass"></div>
+    <div id="pat-chords"></div>
+    <div id="pat-pulse"></div>
+  </section>
+
+  <section class="panel" data-id="flow" data-title="Flow">
+    <h2>Flow</h2>
+    <p class="what">How the music changes its own settings over time: evolution. (How the chords move is
+      under Harmony.) Locked settings (<svg width="11" height="11" viewBox="0 0 24 24" style="vertical-align:-1px"><path fill="currentColor" d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>) only change by hand: not by evolution, a preset or Surprise me. Each part (Harmony, Melody, Beat, Sound) can be locked whole at the top of its tab.</p>
+    <div class="sect">
+      <h3>Evolution</h3>
+      <p class="what" style="margin:2px 0 0">The music changes its own settings, a few at a time, to wander through what is possible.</p>
+      <div id="evolveSliders"></div>
+    </div>
+    <div class="sect">
+      <div class="hrow"><h3>Direction</h3><button class="chip" id="noDirection">No direction</button></div>
+      <p class="what" style="margin:2px 0 0">Tap or drag to point the evolution somewhere: it wanders toward it, changing what is unlocked.
+        The white dot is where the music is now, the line where it has been; the moods are landmarks.</p>
+      <div class="compass" id="compass"></div>
+      <p class="value" id="heading" style="text-align:center"></p>
+      <div id="pullBox"></div>
+    </div>
+    <div class="chips" style="margin:4px 0 10px"><button class="chip" id="nudge">Nudge now</button><button class="chip" id="undo">Undo last change</button></div>
+    <div class="sect">
+      <div class="hrow"><h3>Locked</h3><span class="chips"><button class="chip" id="lockAll">Lock all</button><button class="chip" id="unlockAll">Unlock all</button></span></div>
+      <p class="what" id="lockedList" style="margin-top:6px"></p>
+    </div>
+    <div class="sect">
+      <h3>Recent changes</h3>
+      <div class="history" id="history"></div>
+    </div>
+  </section>
+
+  <section class="panel" data-id="sound" data-title="Sound">
+    <div class="parthead"><h2>Sound</h2><span id="partlock-sound"></span></div>
+    <p class="what">The band and the room: who plays each part and how loud, the atmosphere, the space, the echo, the light.</p>
+    <div id="slot-pad"></div>
+    <div id="slot-bass"></div>
+    <div id="slot-melody"></div>
+    <div id="slot-pulse"></div>
+    <div id="slot-drums"></div>
+    <div id="slot-texture"></div>
+    <div class="sect"><h3>The room</h3><div id="slot-sound"></div></div>
+  </section>
+</div>
+
+<div id="moodsPop">
+  <div class="hrow"><h2>Presets</h2><button class="chip" id="moodsClose">Close</button></div>
+  <h3 class="subhead">What a preset brings</h3>
+  <div class="aspects" id="aspects"></div>
+  <p class="what" id="aspectsAbout" style="margin:4px 0 8px"></p>
+  <h3 class="subhead">Fiddle tunes</h3>
+  <div class="moods" id="tunes"></div>
+  <p class="what" id="tuneCredits"></p>
+  <h3 class="subhead">Moods, songs and styles</h3>
+  <div class="moods" id="moods"></div>
+  <div class="moods" style="margin-top:6px"><button class="chip" id="surprise">Surprise me<small></small></button></div>
+  <h3 class="subhead">Yours</h3>
+  <div class="moods yours" id="yours"></div>
+  <div class="savebox"><input type="text" id="saveName" placeholder="Name the sound now" maxlength="40">
+    <button class="chip" id="saveBtn">Save</button></div>
+</div>
+
+@SCRIPTS@
+</body>
+</html>

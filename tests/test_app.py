@@ -1,0 +1,182 @@
+"""The page's requests and their answers (ambient/app.py), and what the page is asked to do."""
+
+import json
+
+import pytest
+
+from ambient import samples
+from ambient.app import App
+
+
+class Page:
+    def __init__(self, kept=None):
+        self.app, self.now, self.batches, self.wanted, self.keep = App(kept), 0.0, [], {}, None
+
+    def ask(self, method, path, **body):
+        out = json.loads(self.app.request(self.now, 0.05, method, path, json.dumps(body) if body else None))
+        return self.took(out)
+
+    def took(self, out):
+        self.batches += [out["batch"]] if "batch" in out else []
+        self.wanted |= out.get("wanted", {})
+        self.keep = out.get("keep", self.keep)
+        return out
+
+    def ok(self, method, path, **body):
+        out = self.ask(method, path, **body)
+        assert out["status"] == 200, out
+        return out["data"]
+
+    def listen(self, seconds):
+        for _ in range(round(seconds / 0.2)):
+            self.now += 0.2
+            self.took(json.loads(self.app.tick(self.now, 0.05)))
+
+    def notes(self):
+        return [n for b in self.batches for n in b["notes"]]
+
+
+@pytest.fixture
+def page(monkeypatch):
+    monkeypatch.setattr(samples, "LOADED", set())
+    return Page()
+
+
+def test_what_the_page_is_built_from(page):
+    o = page.ok("GET", "/api/options")
+    assert [x["id"] for x in o["families"]] == ["equal", "just"]
+    assert [x["pitch"] for x in o["palette"]["2"]] == ["ET", "9/8", "10/9"]
+    assert o["layers"]["melody"]["voices"][0]["id"] == "Off" and o["patterns"]["drums"][0]["id"] == "Off"
+    assert [a["id"] for a in o["aspects"]] == ["key", "harmony", "melody", "beat", "sound"]
+    assert sum(p["tune"] for p in o["presets"]) == 5 and all(p["credit"] for p in o["presets"] if p["tune"])
+    s = page.ok("GET", "/api/status")
+    assert s["playing"] is False and s["state"]["key"]
+
+
+def test_change_play_preset_surprise_stop(page):
+    s = page.ok("PATCH", "/api/state", key="A", shape={"bright": 0.9})
+    assert s["state"]["key"] == "A" and s["state"]["shape"]["bright"] == 0.9
+    assert page.ask("PATCH", "/api/state", scale="grumpy")["status"] == 400
+    assert page.ok("POST", "/api/play")["playing"] is True
+    assert page.batches[-1]["start"] and page.batches[-1]["notes"]
+    vol = s["state"]["volume"]
+    m = page.ok("POST", "/api/preset/Deep")
+    assert sorted(map(int, m["state"]["tones"])) == [0, 2, 3, 5, 7, 8, 10] and m["state"]["volume"] == vol
+    assert m["explain"]["scale"]["name"] == "Natural minor (Aeolian)"
+    assert page.ask("POST", "/api/preset/Nope")["status"] == 404
+    assert page.ask("GET", "/api/nothing")["status"] == 404
+    assert page.ok("POST", "/api/surprise")["version"] > m["version"]
+    s = page.ok("POST", "/api/stop")
+    assert s["playing"] is False and s["fading"] is True
+
+
+def test_the_notes_keep_coming_a_little_ahead_of_the_clock(page):
+    page.ok("POST", "/api/preset/Techno")
+    page.ok("POST", "/api/play")
+    page.listen(10)
+    at = [n[0] for n in page.notes()]
+    assert len(at) > 50 and max(at) > 10 and max(at) < 13
+
+
+def test_nothing_sounds_until_play(page):
+    page.ok("POST", "/api/preset/Cedar Point Reel")
+    page.listen(2)
+    assert not page.notes() and not page.ok("GET", "/api/status")["playing"]
+    assert set(page.wanted) >= {"guitar"}  # but its recordings are asked for
+
+
+def test_a_recording_is_asked_for_once_and_then_played(page):
+    page.ok("POST", "/api/preset/Cognitive Surrender")
+    assert set(page.wanted) >= {"dobro", "upright"}
+    asked = page.wanted
+    page.wanted = {}
+    page.ok("POST", "/api/play")
+    page.listen(4)
+    assert not page.wanted and not any(n[1] >= 200 for n in page.notes())
+    json.loads(page.app.arrived(page.now, 0.05, "dobro"))
+    page.batches.clear()
+    page.listen(8)
+    assert any(int(n[1]) == samples.STRUNG + samples.INDEX["dobro"] for n in page.notes())
+    assert all(len(p) == 3 for parts in asked.values() for p in parts)
+
+
+def test_settings_are_kept_for_the_next_visit(page):
+    page.ok("PATCH", "/api/state", key="Bb")
+    page.ok("POST", "/api/saved", name="Mine")
+    again = Page(json.dumps(page.keep))
+    s = again.ok("GET", "/api/status")
+    assert s["state"]["key"] == "Bb" and [y["name"] for y in s["saved"]] == ["Mine"]
+    for broken in ("", "{", "[]", '{"state": {"key": "H"}}', '{"state": 3, "saved": 4}'):
+        assert Page(broken).ok("GET", "/api/status")["state"]["key"]
+
+
+def test_tones_can_be_edited_one_by_one(page):
+    s = page.ok("PATCH", "/api/state", scale="major")
+    tones = dict(s["state"]["tones"])
+    del tones["11"]
+    tones["10"] = ["9/5", "16/9"]
+    s = page.ok("PATCH", "/api/state", tones=tones)
+    assert s["explain"]["scale"]["name"] == "Mixolydian"
+    assert s["explain"]["scale"]["tuning"] == "just intonation, your ratios"
+    s = page.ok("PATCH", "/api/state", scale="dorian", family="equal")
+    assert s["state"]["tones"]["3"] == ["ET"] and s["explain"]["scale"]["tuning"] == "equal temperament"
+    assert page.ask("PATCH", "/api/state", tones={"4": ["6/5"]})["status"] == 400
+
+
+def test_events_follow_the_music(page):
+    page.ok("PATCH", "/api/state", beat={"drums": "House"}, shape={"tempo": 0.7})
+    page.ok("POST", "/api/play")
+    page.listen(1)
+    e = page.ok("GET", "/api/events?since=0")
+    assert {"step", "drum"} <= {x["kind"] for x in e["events"]} and e["audible"] is not None
+    page.listen(1)
+    later = page.ok("GET", f"/api/events?since={e['seq']}")
+    assert later["events"] and all(x["seq"] > e["seq"] for x in later["events"])
+
+
+def test_your_changes_are_in_the_history_and_undo_covers_them(page):
+    before = page.ok("GET", "/api/status")["state"]
+    for x in (0.5, 0.6, 0.7):  # a slider dragged: one change
+        s = page.ok("PATCH", "/api/state", shape={"bright": x})
+    h = s["evolving"]["history"]
+    assert len(h) == 1 and h[0]["by"] == "you" and h[0]["items"][0]["path"] == "shape.bright"
+    assert page.ok("PATCH", "/api/state", key="F#")["evolving"]["history"][0]["what"].startswith("Key:")
+    s = page.ok("POST", "/api/preset/Deep")
+    assert s["evolving"]["history"][0]["what"] == "Preset: Deep" and len(s["evolving"]["history"]) == 3
+    assert page.ok("POST", "/api/evolve/undo")["state"]["key"] == "F#"
+    page.ok("POST", "/api/evolve/undo")
+    s = page.ok("POST", "/api/evolve/undo")
+    assert s["state"]["shape"]["bright"] == before["shape"]["bright"] and not s["evolving"]["history"]
+    s = page.ok("PATCH", "/api/state", evolve={"rate": 0.2}, locks={"key": True})  # not music: not a change
+    assert not s["evolving"]["history"]
+
+
+def test_presets_whole_or_only_some_aspects_and_your_own(page):
+    before = page.ok("PATCH", "/api/state", key="F#")["state"]
+    s = page.ok("POST", "/api/preset/Rock band", aspects=["beat"])
+    assert s["state"]["beat"]["drums"] == "Rock" and s["state"]["key"] == "F#"
+    assert s["state"]["layers"] == before["layers"] and s["state"]["harmony"] == before["harmony"]
+    s = page.ok("POST", "/api/preset/Rock band", aspects=["harmony", "sound"])
+    assert s["state"]["key"] == "F#" and s["explain"]["preset_match"]["Rock band"] == ["harmony", "beat", "sound"]
+    s = page.ok("POST", "/api/preset/Rock band")  # all of it: the key too
+    assert s["state"]["key"] == "G" and len(s["explain"]["preset_match"]["Rock band"]) == 5
+    assert page.ask("POST", "/api/preset/Rock band", aspects=["tempo"])["status"] == 400
+    page.ok("POST", "/api/saved", name="My rock")
+    page.ok("POST", "/api/preset/Dawn")
+    s = page.ok("POST", "/api/saved/My rock", aspects=["beat"])
+    assert s["state"]["beat"]["drums"] == "Rock" and s["state"]["key"] == "E"  # Dawn's key stays
+    assert page.ok("DELETE", "/api/saved/My rock")["saved"] == []
+
+
+def test_a_tune_begins_from_its_top(page):
+    page.ok("POST", "/api/preset/Dawn")
+    page.ok("POST", "/api/play")
+    page.listen(7)
+    before = page.ok("GET", "/api/events?since=0")["seq"]
+    s = page.ok("POST", "/api/preset/Mode Collapse")
+    assert s["state"]["harmony"]["metre"] == 3
+    page.listen(3)
+    since = page.ok("GET", f"/api/events?since={before}")["events"]
+    steps = [e["k"] for e in since if e["kind"] == "step"]
+    assert steps[:14] == [*range(12), 0, 1]
+    assert since[0]["t"] - (page.now - 3) < 1.2  # after what had been sent ahead

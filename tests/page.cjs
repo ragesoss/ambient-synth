@@ -1,0 +1,107 @@
+// The page itself, in a browser:  node tests/page.cjs [chromium|webkit]
+const fs = require("fs"), path = require("path");
+const { serve, site, browser, run, assert } = require("./site.cjs");
+const TUNES = { "Cedar Point Reel": "Marcel Ardans", "Cognitive Surrender": "Sage Ross", "Mode Collapse": "Sage Ross", "Perplexity Waltz": "Sage Ross", "Solventless Hop": "Sage Ross" };
+
+// In every page, before its own scripts: what it connects to the speakers can be listened to
+const HOOK = () => {
+  const connect = AudioNode.prototype.connect;
+  AudioNode.prototype.connect = function (to, ...a) { if (to instanceof AudioDestinationNode) window.lastNode = this; return connect.call(this, to, ...a); };
+  // { seconds, rms, peak, bad }: what reaches the speakers from now on
+  window.listen = async (seconds) => {
+    if (!window.keep) {
+      await lastNode.context.audioWorklet.addModule("data:text/javascript," + encodeURIComponent(`registerProcessor("keep", class extends AudioWorkletProcessor {
+        constructor() { super(); this.port.onmessage = () => { this.port.postMessage([this.sum, this.top, this.n, this.bad]); this.clear(); }; this.clear(); }
+        clear() { this.sum = this.top = this.n = this.bad = 0; }
+        process([sides]) { for (const side of sides) for (const v of side) { this.n++; if (v - v !== 0) this.bad++; else { this.sum += v * v; this.top = Math.max(this.top, Math.abs(v)); } } return true; } })`));
+      window.keep = new AudioWorkletNode(lastNode.context, "keep", { channelCount: 2, channelCountMode: "explicit" });
+      lastNode.connect(keep);
+    }
+    const take = () => new Promise((r) => { keep.port.onmessage = ({ data }) => r(data); keep.port.postMessage(0); });
+    await take(); await new Promise((r) => setTimeout(r, 1000 * seconds));
+    const [sum, top, n, bad] = await take();
+    return { rms: 10 * Math.log10(sum / n + 1e-20), peak: 20 * Math.log10(top + 1e-10), bad };
+  };
+};
+
+(async () => {
+  const which = process.argv[2] || "chromium", ours = await site(), b = await browser(which);
+  const context = await b.newContext({ viewport: { width: 1280, height: 800 } }), said = [], elsewhere = [];
+  await context.addInitScript(HOOK);
+  const watch = (page) => {
+    page.on("console", (m) => said.push(`${m.type()} ${m.text()}`));
+    page.on("pageerror", (e) => said.push(`error ${e.message}`));
+    page.on("request", (r) => { if (!/^(data|blob):/.test(r.url()) && !r.url().startsWith(ours.origin)) elsewhere.push(r.url()); });
+    return page;
+  };
+  const page = watch(await context.newPage());
+  const ready = () => page.waitForFunction(() => document.getElementById("status").textContent === "stopped", null, { timeout: 14000 });
+  const shows = (text) => page.waitForFunction((t) => document.getElementById("playBtn").textContent === t, text, { timeout: 9000 });
+  // For that long: everything that can be pressed whose inside the page replaces. A press on it at that moment is lost in Safari.
+  const replaced = (seconds) => page.evaluate(async (seconds) => {
+    const found = new Set(), o = new MutationObserver((all) => { for (const m of all) { const e = m.target.closest("button, a, label, select, summary"); if (e) found.add(e.id || e.className || e.textContent); } });
+    o.observe(document.body, { subtree: true, childList: true }); await new Promise((r) => setTimeout(r, 1000 * seconds)); o.disconnect();
+    return [...found];
+  }, seconds);
+  const choose = async (tune) => { await page.click("#moodsBtn"); await page.click(`#tunes [data-value="${tune}"]`); };
+
+  const failed = await run({
+    "it loads, silent until Play is tapped": async () => {
+      await page.goto(ours.url); await ready();
+      if (which === "chromium") assert.equal(await page.evaluate(() => lastNode.context.state), "suspended");
+      assert.deepEqual(await replaced(2.2), []);
+    },
+    ...Object.fromEntries(Object.entries(TUNES).map(([tune, maker], i) => [`${tune} plays, and says whose it is`, async () => {
+      await choose(tune);
+      if (!i) { await page.click("#playBtn", { delay: 1200 }); await shows("Stop"); }  // held while the page renders
+      await page.waitForTimeout(1200);
+      const [heard, gone] = await Promise.all([page.evaluate(() => listen(2)), replaced(2)]);
+      assert.deepEqual(gone, []);
+      assert(heard.bad === 0 && heard.rms > -40 && heard.rms < -12 && heard.peak < -0.5, JSON.stringify(heard));
+      const credit = await page.textContent("#credit");
+      assert(credit.includes(tune) && credit.includes(maker), credit);
+      return `${heard.rms.toFixed(1)} dB, peak ${heard.peak.toFixed(1)}`;
+    }])),
+    "Stop is heard at once, and Play begins again in time": async () => {
+      await page.click("#playBtn"); await shows("Play"); await page.waitForTimeout(700);
+      const heard = await page.evaluate(() => listen(0.5));
+      assert(heard.rms < -55, `after Stop: ${heard.rms} dB`);
+      await page.evaluate(async () => {
+        const { Engine } = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/engine.js`, location.href)), { apply } = Engine.prototype;
+        Engine.prototype.apply = async function (batch) { await apply.call(this, batch); if (batch.start) window.ahead = Math.min(...batch.notes.map(([at]) => at)) - this.time(); };
+      });
+      await page.click("#playBtn"); await page.waitForFunction(() => window.ahead != null, null, { timeout: 5000 });
+      const ahead = await page.evaluate(() => window.ahead);
+      assert(ahead > 0.02, `the first note came ${-ahead} s late`);
+      return `its first note ${Math.round(1000 * ahead)} ms ahead`;
+    },
+    "settings are kept for the next visit": async () => {
+      await page.click('#keys [data-value="Ab"]'); await page.waitForTimeout(300);
+      await page.reload(); await ready();
+      assert.equal(await page.evaluate(() => document.querySelector("#keys .sel").dataset.value), "Ab");
+    },
+    "every link within the site leads somewhere": async () => {
+      const found = [];
+      for (const from of ["", "about.html", "licences/"]) {
+        await page.goto(ours.url + from); if (!from) await ready();
+        for (const link of await page.evaluate(() => [...document.links].map((a) => a.href))) if (link.startsWith(ours.origin)) { found.push(link); assert.equal((await fetch(link)).status, 200, link); }
+      }
+      return `${found.length} links`;
+    },
+    "on none of its pages was anything said, missing, or asked of another site": async () => { assert.deepEqual(said, []); assert.deepEqual(ours.missing, []); assert.deepEqual(elsewhere, []); },
+    "the README's example plays, from another site": async () => {
+      const readme = fs.readFileSync(path.join(__dirname, "..", "README.md"), "utf8"), example = readme.match(/```html\n([^]*?)```/)[1];
+      const other = await serve((q, r) => { r.writeHead(200, { "Content-Type": "text/html" }); r.end("<!DOCTYPE html>" + example.replace("https://ragesoss.github.io/ambient-synth/", ours.url)); });
+      const its = await context.newPage(), faults = [];
+      its.on("pageerror", (e) => faults.push(e.message)); its.on("console", (m) => faults.push(m.text()));
+      await its.goto(other.origin); await its.waitForFunction(() => document.getElementById("play").onclick, null, { timeout: 9000 });
+      await its.click("#play"); await its.waitForTimeout(150);
+      const heard = await its.evaluate(() => listen(1));
+      other.close();
+      assert.deepEqual(faults, []); assert(heard.rms > -40, `${heard.rms} dB`);
+    },
+  });
+  await b.close(); ours.close();
+  console.log(`${which}: ${failed ? `${failed} failed` : "all passed"}`);
+  process.exit(failed ? 1 : 0);
+})().catch((e) => { console.log("FAIL", e.message.slice(0, 1500)); process.exit(1); });

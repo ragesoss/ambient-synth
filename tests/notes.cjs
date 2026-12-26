@@ -1,0 +1,180 @@
+// Single notes (web/notes.js), as another site's page would use them:  node tests/notes.cjs [chromium|webkit]
+const { serve, site, browser, run, assert } = require("./site.cjs");
+
+(async () => {
+  const which = process.argv[2] || "chromium", ours = await site(), b = await browser(which);
+  // the other site's page: it opens the voices by itself, before anyone has tapped, and tapes what they play
+  const other = await serve((q, r) => { r.writeHead(200, { "Content-Type": "text/html" }); r.end(`<!DOCTYPE html><button>Play</button><script type="module">
+    import { open } from "${ours.url}notes-1.js";
+    try {
+      const context = window.context = new AudioContext({ sampleRate: 48000 }), began = performance.now();
+      window.before = context.state;
+      const synth = await open(context, { voices: ["Dobro"] });
+      window.took = performance.now() - began;
+      window.after = context.state;
+      await context.audioWorklet.addModule("data:text/javascript," + encodeURIComponent(\`registerProcessor("tape", class extends AudioWorkletProcessor {
+        process([i]) { this.port.postMessage([currentFrame, (i[0] || new Float32Array(128)).slice(), (i[1] || new Float32Array(128)).slice()]); return true; } })\`));
+      const node = new AudioWorkletNode(context, "tape"), tape = [];
+      node.port.onmessage = ({ data }) => tape.push(data);
+      synth.output.connect(node).connect(context.destination);
+      // what sounded from a frame of the context's on
+      window.cut = (frame, length, side = 0) => { const out = new Float32Array(length); for (const t of tape) { const o = t[0] - frame; if (o > -128 && o < length) for (let i = 0; i < 128; i++) if (o + i >= 0 && o + i < length) out[o + i] = t[1 + side][i]; } return out; };
+      window.synth = synth;
+    } catch (e) { window.fault = e.message; }
+  </script>`); });
+  const page = await b.newPage(), said = [];
+  page.on("console", (m) => said.push(`${m.type()} ${m.text()}`));
+  page.on("pageerror", (e) => said.push(`error ${e.message}`));
+  await page.goto(other.origin);
+
+  const failed = await run({
+    "opened before a tap: it waits, and says nothing": async () => {
+      // by the page's own script: what a test runs in the page counts as a tap
+      await page.waitForFunction(() => window.synth || window.fault, null, { timeout: 12000 });
+      assert.equal(await page.evaluate(() => window.fault), undefined);
+      await page.waitForTimeout(2300);
+      assert.deepEqual(said, []);
+      const [took, before, after] = await page.evaluate(() => [window.took, window.before, window.after]);
+      if (which === "chromium") assert.deepEqual([before, after], ["suspended", "suspended"]);
+      return `ready in ${(took / 1000).toFixed(1)} s, the context ${before}, then ${after}`;
+    },
+    "a page of another site can import it": async () => {
+      await page.evaluate(async (url) => {
+        Object.assign(window, await import(url));
+        window.same = (a, b, n = a.length) => { let d = 0; for (let i = 0; i < n; i++) d = Math.max(d, Math.abs(a[i] - b[i])); return d; };
+        window.sides = (s) => [s.getChannelData(0), s.getChannelData(1)];
+        window.peak = (x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+        window.first = (x) => x.findIndex((v) => v !== 0);
+        window.last = (x) => x.findLastIndex((v) => v !== 0);
+        window.company = [{ voice: "Warm", frequency: 196, start: 0, duration: 1.4 }, { voice: "Pluck", frequency: 392, start: 0.31, duration: 0.6 },
+          { voice: "Rain", start: 0, duration: 1.2 }, { voice: "Choir", frequency: 233, start: 0.05, duration: 1.1 }];
+      }, ours.url + "notes-1.js");
+    },
+    "many renders at once, of recordings not yet fetched": async () => {
+      const r = await page.evaluate(async () => { const n = { voice: "Banjo", frequency: 392, start: 0, duration: 0.5 };
+        const all = await Promise.all(Array.from({ length: 12 }, (_, i) => render([i % 3 ? n : { ...n, voice: "Harmonica" }])));
+        const x = all.map((s) => s.getChannelData(0)); return x.map((s, i) => [peak(s) > 0.02, same(s, x[i % 3 ? 1 : 0])]); });
+      assert(r.every(([sounds, differs]) => sounds && differs === 0), JSON.stringify(r));
+    },
+    "every voice: the same note, later and in company, is the same samples": async () => {
+      const found = await page.evaluate(async () => {
+        const out = [], names = voices.map((v) => v.name), GAP = 1;
+        // each voice's note alone in its second, on whole blocks; then all again, each moved by an odd number of frames,
+        // with other notes sounding throughout; and those others alone
+        const note = (voice, i, by) => ({ voice, frequency: 330, start: (i * GAP * 48000 + by) / 48000, duration: 0.6, gain: 0.5, pan: -0.4 });
+        const long = Array.from({ length: Math.ceil(names.length * GAP / 1.3) }, (_, i) => company.map((n) => ({ ...n, start: n.start + 1.3 * i }))).flat();
+        const duration = names.length * GAP + 2, by = (i) => 128 * (i % 5) + 1 + (i * 37) % 127;
+        const [plain, mixed, others] = await Promise.all([render(names.map((v, i) => note(v, i, 0)), { duration }),
+          render([...long, ...names.map((v, i) => note(v, i, by(i)))], { duration }), render(long, { duration })]);
+        const [a, b, c] = [plain, mixed, others].map((s) => s.getChannelData(0));
+        names.forEach((name, i) => {
+          let worst = 0, top = 0, late = 0; const from = i * GAP * 48000;
+          for (let k = 0; k < 0.6 * 48000; k++) { top = Math.max(top, Math.abs(a[from + k])); worst = Math.max(worst, Math.abs(b[from + by(i) + k] - c[from + by(i) + k] - a[from + k])); }
+          for (let k = 0.6 * 48000; k < GAP * 48000; k++) late = Math.max(late, Math.abs(a[from + k]));
+          out.push({ name, worst, top, late });
+        });
+        return out;
+      });
+      // the difference of two sums, each rounded to 24 bits
+      const bad = found.filter((f) => f.worst > 5e-7 || f.top < 0.01 || f.late > 0);
+      assert.deepEqual(bad, []);
+      return `${found.length} voices, ${Math.max(...found.map((f) => f.worst)).toExponential(1)} at most`;
+    },
+    "two renders are equal, sample for sample": async () => {
+      assert.equal(await page.evaluate(async () => { const [a, b] = await Promise.all([render(company), render(company)]);
+        return Math.max(same(...[a, b].map((s) => s.getChannelData(0))), same(...[a, b].map((s) => s.getChannelData(1)))); }), 0);
+    },
+    "a note and its mirror image are exactly equal, and a note on one side is silent on the other": async () => {
+      const r = await page.evaluate(async () => {
+        const n = { voice: "Bell", frequency: 443.7, start: 0.0123, duration: 0.9, gain: 0.158, pan: -0.86 };
+        const [pair, one, hard] = await Promise.all([render([n, { ...n, pan: 0.86 }]), render([n]), render([{ ...n, pan: 1 }])]);
+        const [l, r] = sides(one);
+        return { pair: same(...sides(pair)), pan: peak(r) / peak(l), hard: sides(hard).map(peak) };
+      });
+      assert.equal(r.pair, 0); assert.equal(r.hard[0], 0); assert(r.hard[1] > 0.02);
+      assert(Math.abs(r.pan - Math.tan(0.14 * Math.PI / 4)) < 1e-6, `balance ${r.pan}`);
+    },
+    "gain is exact": async () => {
+      assert.equal(await page.evaluate(async () => { const n = { voice: "Vibes", frequency: 440, start: 0, duration: 0.5, gain: 0.25 };
+        const [a, b] = await Promise.all([render([n]), render([{ ...n, gain: 0.5 }])]);
+        return same(a.getChannelData(0).map((v) => 2 * v), b.getChannelData(0)); }), 0);
+    },
+    "a note begins on its frame and is over at its end": async () => {
+      const r = await page.evaluate(async () => Promise.all([0, 1, 127, 128, 12345].map(async (frame) => {
+        // a sine: its first sample is 0, its second is not
+        const x = (await render([{ voice: "Marimba", frequency: 500, start: frame / 48000, duration: 0.4 }], { duration: 1 })).getChannelData(0);
+        return [frame, first(x) - frame, last(x) - frame]; })));
+      for (const [frame, begins, ends] of r) { assert.equal(begins, 1, `asked for ${frame}, began ${begins} later`); assert(ends < 0.4 * 48000 && ends > 0.39 * 48000, `ends ${ends}`); }
+    },
+    "the frequency asked for is the one that sounds": async () => {
+      const r = await page.evaluate(async () => Promise.all([["Vibes", 441.3], ["Pluck", 880], ["Pluck", 82.4], ["Sub", 61.7], ["Dobro", 261.63], ["Acoustic guitar", 220]].map(async ([voice, hz]) => {
+        const x = (await render([{ voice, frequency: hz, start: 0, duration: 1.2, motion: 0 }])).getChannelData(0), n = 9600;
+        // how far the partial at hz gets ahead in 200 frames
+        const at = (from) => { let re = 0, im = 0; for (let i = 0; i < n; i++) { const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / n), p = 2 * Math.PI * hz * i / 48000; re += w * x[from + i] * Math.cos(p); im -= w * x[from + i] * Math.sin(p); } return Math.atan2(im, re); };
+        let sum = 0, k = 0; for (let from = 4800; from + n + 200 < 28800; from += 200, k++) { let d = at(from + 200) - at(from) - 2 * Math.PI * hz * 200 / 48000; sum += d - 2 * Math.PI * Math.round(d / (2 * Math.PI)); }
+        return [voice, hz, 1200 * Math.log2(1 + sum / k / (2 * Math.PI * 200 / 48000) / hz)]; })));
+      for (const [voice, hz, cents] of r) assert(Math.abs(cents) < (/Dobro|guitar/.test(voice) ? 6 : 0.7), `${voice} at ${hz}: ${cents.toFixed(2)} cents off`);
+      return r.map(([v, , c]) => `${v} ${c.toFixed(2)}`).join(", ") + " cents";
+    },
+    "what cannot be played is refused": async () => {
+      const r = await page.evaluate(async () => { const n = { voice: "Vibes", frequency: 440, start: 0, duration: 1 };
+        return Promise.all([{ voice: "Kazoo" }, { frequency: undefined }, { frequency: NaN }, { duration: undefined }, { pan: 2 }, { gain: "loud" }, { voice: "Fiddle (model)", frequency: 41 }].map((o) =>
+          render([{ ...n, ...o }]).then(() => "played", (e) => e.message))); });
+      assert(r.every((m) => m !== "played"), r.join(" | "));
+      assert(/no voice "Kazoo"/.test(r[0]) && /frequency/.test(r[1]), r.join(" | "));
+    },
+    "opened again, it is the same one, with the voices added": async () => {
+      assert.deepEqual(await page.evaluate(async () => [await open(context) === synth, await open(context, { voices: ["Upright", "Dobro"] }) === synth, [...synth.has].sort()]), [true, true, ["dobro", "upright"]]);
+    },
+    "a note asked for before the tap sounds when it comes": async () => {
+      await page.evaluate(() => { window.asked = Math.round(context.currentTime * 48000); synth.note({ voice: "Upright", frequency: 98, duration: 0.6, gain: 0.5 }); });
+      await page.click("button"); await page.evaluate(() => context.resume());
+      const r = await page.evaluate(async () => { await new Promise((r) => setTimeout(r, 900)); const y = (await render([{ voice: "Upright", frequency: 98, start: 0, duration: 0.6, gain: 0.5 }])).getChannelData(0);
+        const all = cut(asked, 48000), from = first(all) - first(y); return [from / 48000, peak(y), same(all.slice(from, from + y.length), y)]; });
+      assert(r[0] >= 0 && r[0] < 0.2, `began at ${r[0]}`); assert(r[1] > 0.05); assert.equal(r[2], 0);
+    },
+    "voices added while a note sounds leave it as it was": async () => {
+      const differs = await page.evaluate(async () => { const n = { voice: "Organ", frequency: 220, start: context.currentTime + 0.1, duration: 2.5, gain: 0.4 }; synth.note(n);
+        await new Promise((r) => setTimeout(r, 300)); await open(context, { voices: ["Banjo", "Fiddle"] }); const added = context.currentTime;
+        await new Promise((r) => setTimeout(r, Math.max(0, n.start + 2.8 - context.currentTime) * 1000));
+        const y = (await render([{ ...n, start: 0 }])).getChannelData(0); return [added < n.start + 2.5, same(cut(Math.round(n.start * 48000), y.length), y), peak(y)]; });
+      assert(differs[0], "they took longer to come than the note lasted"); assert(differs[2] > 0.05); assert.equal(differs[1], 0);
+    },
+    "played live, a note is the samples it renders to, on its own frame": async () => {
+      const r = await page.evaluate(async () => {
+        const later = (s) => new Promise((r) => setTimeout(r, s * 1000)), out = [];
+        const t = context.currentTime + 0.25, asked = [
+          { voice: "Dobro", frequency: 293.7, start: t, duration: 0.5, gain: 0.5, pan: -1 }, { voice: "Vibes", frequency: 523.3, start: t + 0.0371, duration: 0.7, gain: 0.5, pan: 1 }];
+        const given = synth.note(asked);
+        await later(1.5);
+        for (const [i, n] of asked.entries()) {
+          const frame = Math.round(n.start * 48000), x = cut(frame, 0.75 * 48000, i), y = (await render([{ ...n, start: 0 }], { duration: 0.75 })).getChannelData(i);
+          out.push([given[i] - frame / 48000, same(x, y), peak(x)]);
+        }
+        return out;
+      });
+      for (const [late, differs, top] of r) { assert(Math.abs(late) < 1e-9, `late ${late}`); assert(top > 0.05); assert.equal(differs, 0); }
+    },
+    "with no start it begins at once, and stop() ends everything asked for": async () => {
+      const r = await page.evaluate(async () => {
+        const later = (s) => new Promise((r) => setTimeout(r, s * 1000));
+        const now = context.currentTime, a = synth.note({ voice: "Organ", frequency: 220, duration: 5, attack: 0.01 }), b = synth.note({ voice: "Organ", frequency: 330, start: now + 0.6, duration: 1 });
+        await later(0.4); const stopped = context.currentTime; synth.stop();
+        const c = synth.note({ voice: "Vibes", frequency: 880, start: now + 0.8, duration: 0.3, gain: 0.5 });
+        await later(0.9);
+        const x = cut(Math.round(now * 48000), 1.2 * 48000);
+        const level = (from, to) => peak(x.slice(Math.round((from - now) * 48000), Math.round((to - now) * 48000)));
+        return { late: a - now, before: level(a + 0.1, stopped), after: level(stopped + 0.08, now + 0.79), next: level(c, c + 0.3) };
+      });
+      assert(r.late > 0 && r.late < 0.15, `began ${r.late} s after`); assert(r.before > 0.05); assert.equal(r.after, 0); assert(r.next > 0.05);
+      return `${(1000 * r.late).toFixed(0)} ms from asking to its first sample`;
+    },
+    "a recorded voice that was not opened is refused": async () => {
+      assert.match(await page.evaluate(() => { try { synth.note({ voice: "Harmonica", frequency: 440, duration: 1 }); return "played"; } catch (e) { return e.message; } }), /open\(context/);
+    },
+    "nothing was said or missing": async () => { assert.deepEqual(said, []); assert.deepEqual(ours.missing, []); },
+  });
+  await b.close(); ours.close(); other.close();
+  console.log(`${which}: ${failed ? `${failed} failed` : "all passed"}`);
+  process.exit(failed ? 1 : 0);
+})().catch((e) => { console.log("FAIL", e.message.slice(0, 1500)); process.exit(1); });

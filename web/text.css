@@ -1,0 +1,16 @@
+/* The pages to read: about.html and licences/index.html */
+:root { color-scheme: dark; }
+body { margin: 0; background: #0b0d12; color: #e8eaf0; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 680px; margin: 0 auto; padding: 28px 18px 60px; }
+h1 { font-size: 26px; line-height: 1.2; margin: 0 0 14px; }
+h2 { font-size: 18px; margin: 34px 0 6px; }
+p, ul { margin: 0 0 12px; }
+ul { padding-left: 20px; }
+li { margin: 5px 0; }
+a { color: hsl(38 92% 66%); }
+a:focus-visible { outline: 2px solid; outline-offset: 2px; }
+.play { display: inline-block; margin: 6px 14px 6px 0; padding: 9px 22px; border-radius: 999px; background: hsl(38 92% 58%); color: #1a1205; font-weight: 700; text-decoration: none; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 6px 10px 6px 0; border-top: 1px solid #262c3a; }
+th { color: #8e95a6; font-weight: 600; border-top: 0; }
+.muted { color: #a4abbb; }
