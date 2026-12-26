@@ -7,13 +7,14 @@ import pytest
 
 from ambient import breaks, tunes
 from ambient.breaks import Break, FreeSpan, Note
+from ambient.conductor import GRACE_S
 from ambient.presets import CREDITS, WHOLE
 from ambient.sounds import PATTERNS
 from ambient.state import DEFAULT, MOODS, merge
 
 from playing import play
 
-NAMES = ["Cedar Point Reel", "Cognitive Surrender", "Mode Collapse", "Perplexity Waltz", "Solventless Hop"]
+NAMES = ["Cedar Point Reel", "Cherokee Shuffle", "Cognitive Surrender", "Mode Collapse", "Perplexity Waltz", "Solventless Hop"]
 every_tune = pytest.mark.parametrize("name", NAMES)
 
 
@@ -38,7 +39,7 @@ def line(br, pass_i=0):
 def kept(notes, tune):
     """The share of the tune's notes that are there, at their place and pitch class."""
     there = {(round(n.t, 3), n.midi % 12) for n in notes}
-    return sum((round(n.t, 3), n.midi % 12) in there for n in tune.notes) / len(tune.notes)
+    return sum((round(n.t, 3), n.midi % 12) in there for n in tune.melody) / len(tune.melody)
 
 
 # the files
@@ -53,7 +54,10 @@ def test_a_tune_is_whole(name):
     assert sum(t.melody.parts) == t.melody.bars
     assert sum(e["beats"] for e in t.loop) == t.melody.beats / t.k  # the chart is as long as the melody
     assert all(0 <= n.t < t.melody.beats and n.dur > 0 for n in t.melody.notes)
-    assert all(a.t < b.t and a.end <= b.t + 1e-6 for a, b in zip(t.melody.notes, t.melody.notes[1:]))
+    line = t.melody.melody
+    assert all(a.t < b.t and a.end <= b.end + 1e-6 for a, b in zip(line, line[1:]))  # one may ring on under the next
+    assert all(any(n.t == x.t and n.midi < x.midi for x in line) for n in t.melody.notes if n.how == "double")
+    assert {n.how for n in t.melody.notes} <= {"pick", "slide-in", "double", *breaks.LEGATO}
 
 
 @every_tune
@@ -68,8 +72,23 @@ def test_no_licence_is_claimed_for_cedar_point_reel():
     assert "Marcel Ardans" in t.credit and "AI model" in t.credit
     assert t.terms is None and t.terms_url is None and t.source.startswith("https://lessonswithmarcel.com/")
     assert CREDITS["Cedar Point Reel"]["terms"] is None
-    for other in set(NAMES) - {t.name}:
-        assert tunes.TUNES[other].terms == "CC BY 4.0" and tunes.TUNES[other].credit == "Composed by Sage Ross"
+
+
+def test_the_authors_own_tunes_say_their_licence():
+    for name in ("Cognitive Surrender", "Mode Collapse", "Perplexity Waltz", "Solventless Hop"):
+        assert tunes.TUNES[name].terms == "CC BY 4.0" and tunes.TUNES[name].credit == "Composed by Sage Ross"
+
+
+def test_cherokee_shuffle_is_played_as_on_the_dobro():
+    """Its slides, hammer-ons and double stops are the player's, kept while their notes are the tune's."""
+    t = tunes.TUNES["Cherokee Shuffle"].melody
+    ways = [n.how for n in t.notes]
+    assert {w: ways.count(w) for w in set(ways)} == {"pick": 82, "slide": 20, "slide-in": 6, "hammer": 2, "double": 6}
+    assert [t.arrival(j).midi for j in range(8)] == [66, 57, 66, 57, 76, 57, 76, 57]
+    assert [t.repeats(j) for j in range(8)] == [None, None, 0, 1, None, None, 4, 5]
+    changed = [n for seed in range(12) for n in line(a_break("Cherokee Shuffle", 0.5, seed))
+               if n.by in ("substitute", "anticipate", "passing")]
+    assert changed and all(n.how not in breaks.LEGATO for n in changed)  # another note cannot be slid to from the last
 
 
 # the line
@@ -135,7 +154,7 @@ def test_the_conductor_plays_it_as_written_the_first_time_through(name):
     beat = 60 / (50 + 100 * s["shape"]["tempo"]) / t.k  # one of the tune's
     c, notes = play(s, t.melody.beats * beat + 1)
     end = 0.1 + t.melody.beats * beat - 1e-6
-    got = [n for n in notes if int(n[1]) == lead and n[0] < end]
+    got = [n for n in notes if int(n[1]) == lead and n[0] < end and n[2] != GRACE_S * 1.2]  # a slide in begins with one
     want = c.breaker.tune.notes
     assert len(got) == len(want)
     for g, w in zip(got, want):

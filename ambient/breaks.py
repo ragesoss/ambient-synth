@@ -41,8 +41,8 @@ class Note:
     t: float
     dur: float
     midi: int
-    how: str = "pick"  # pick; slide-in (picked `bend` semitones below and slid up); hammer, pull (sounded from the
-    # note before, with no pick); double (a double stop's added note)
+    how: str = "pick"  # pick; slide-in (picked `bend` semitones below and slid up); slide, hammer, pull (LEGATO:
+    # sounded from the note before, with no pick); double (a double stop's added note)
     bend: int = 0
     by: str = "tune"  # the tune's own note, or the move that made it
 
@@ -71,6 +71,7 @@ class Idiom:
 
 
 DOUBLE = (3, 4, 8, 9)  # semitones under a note a double stop may add
+LEGATO = {"slide": (-5, 5), "hammer": (1, 4), "pull": (-4, -1)}  # how far from the note before each is played
 _GUITAR = Idiom(40, 79, weights=(("slide-in", 2), ("hammer", 3), ("pull", 2), ("double", 1), ("triplet", 1)))
 IDIOMS = {  # by the melody's voice
     "Dobro": Idiom(43, 77, (1, 2, 3), (43, 47, 50, 55, 59, 62), True, True,
@@ -104,7 +105,12 @@ def accent(n: Note, bar: int) -> float:
         v = 0.78
     else:
         v = 0.9 if n.dur >= 1 - EPS else 0.68
-    return v * {"hammer": 0.75, "pull": 0.75, "double": 0.8}.get(n.how, 1.0)
+    return v * (0.75 if n.how in LEGATO else 0.8 if n.how == "double" else 1.0)
+
+
+def picked(n: Note) -> str:
+    """How a note is played once it is no longer the tune's: it cannot be sounded from the note before."""
+    return "pick" if n.how in LEGATO else n.how
 
 
 def bell(d: float) -> float:
@@ -127,8 +133,13 @@ class Tune:
     def beats(self) -> int:
         return self.bars * self.bar
 
+    @property
+    def melody(self) -> list[Note]:
+        """Its notes without the double stops' added ones."""
+        return [n for n in self.notes if n.how != "double"]
+
     def range(self) -> tuple[int, int]:
-        ms = [n.midi for n in self.notes]
+        ms = [n.midi for n in self.melody]
         return min(ms), max(ms)
 
     def moved(self, semitones: int, idiom: Idiom) -> "Tune":
@@ -136,7 +147,7 @@ class Tune:
         instrument's range (the fewest octaves that do)."""
         def missed(octaves: int) -> tuple[int, int]:
             by = semitones + 12 * octaves
-            return sum(not idiom.lo <= n.midi + by <= idiom.hi for n in self.notes), abs(octaves)
+            return sum(not idiom.lo <= n.midi + by <= idiom.hi for n in self.melody), abs(octaves)
         by = semitones + 12 * min((0, 1, -1, 2, -2), key=missed)
         return replace(self, key=(self.key + semitones) % 12, notes=[replace(n, midi=n.midi + by) for n in self.notes])
 
@@ -157,9 +168,9 @@ class Tune:
                 return j
         return len(self.phrases()) - 1
 
-    def within(self, b0: int, b1: int) -> list[Note]:
-        """The notes starting in these bars."""
-        return [n for n in self.notes if b0 * self.bar - EPS <= n.t < b1 * self.bar - EPS]
+    def within(self, b0: int, b1: int, notes: list[Note] | None = None) -> list[Note]:
+        """The melody's notes starting in these bars, or those of `notes`."""
+        return [n for n in (self.melody if notes is None else notes) if b0 * self.bar - EPS <= n.t < b1 * self.bar - EPS]
 
     def arrival(self, j: int) -> Note:
         """The phrase's arrival: the longest note starting in its last bar (the later of two as long)."""
@@ -303,7 +314,7 @@ class Break:
         if key not in self.done:
             b0, b1 = self.tune.phrases()[j]
             t0, t1 = b0 * self.tune.bar, b1 * self.tune.bar
-            notes = [self._fit(n) for n in self.tune.within(b0, b1)]
+            notes = [self._fit(n) for n in self.tune.within(b0, b1, self.tune.notes)]
             d = self.departure(pass_i, j)
             if d <= EPS:
                 plan = notes
@@ -332,10 +343,11 @@ class Break:
         """The synth's bar a time falls in."""
         return int(math.floor((t + EPS) / (self.tune.bar * self.k)))
 
-    def _vary(self, mel: list[Note], j: int, d: float, t0: float, t1: float, earlier: list | None,
+    def _vary(self, notes: list[Note], j: int, d: float, t0: float, t1: float, earlier: list | None,
               prev_last: int | None) -> list:
         p, rng, tune, bar = PARAMS, self.rng, self.tune, self.tune.bar
         b = bell(d)
+        mel = [n for n in notes if n.how != "double"]
         arr = self._fit(tune.arrival(j))
         approach = [n for n in mel if arr.t - 2 - EPS <= n.t < arr.t - EPS][-2:]
         after = [n for n in mel if n.t > arr.t + EPS]
@@ -365,7 +377,7 @@ class Break:
                 c = [x for x in self._tones_near(n.midi, n.t, 5) if x % 12 != n.midi % 12]
                 if c:
                     w = [1 / (1 + abs(x - n.midi)) for x in c]
-                    n = replace(n, midi=rng.choices(c, w)[0], by="substitute")
+                    n = replace(n, midi=rng.choices(c, w)[0], how=picked(n), by="substitute")
             out.append(n)
         mel = out
 
@@ -382,7 +394,7 @@ class Break:
                     out.pop()
                 else:
                     out[-1] = replace(prev, dur=min(prev.dur, at - prev.t))
-                pushed = replace(n, t=at, dur=n.dur + 0.5, by="anticipate")
+                pushed = replace(n, t=at, dur=n.dur + 0.5, how=picked(n), by="anticipate")
                 if n == arr:
                     arr = pushed
                 guard = {arr, *approach}
@@ -416,7 +428,7 @@ class Break:
                 nxt_strong = strong(mel[i + 1].t, bar) if i + 1 < len(mel) else True
                 m = self._passing(out[-1].midi if out else None, n, nxt, nxt_strong)
                 if m is not None:
-                    n = replace(n, midi=m, by="passing")
+                    n = replace(n, midi=m, how=picked(n), by="passing")
             out.append(n)
         mel = out
 
@@ -476,12 +488,17 @@ class Break:
                     continue
             out.append(n)
             i += 1
+        # the tune's double stops, where their note stayed
+        kept = {(round(n.t, 4), n.midi) for n in out if n.by == "tune"}
+        tops = {round(n.t, 4): n.midi for n in notes if n.how != "double"}
+        out += [n for n in notes if n.how == "double" and (round(n.t, 4), tops.get(round(n.t, 4))) in kept]
         plan = self._clean(out) + [FreeSpan(a * span, (a + 1) * span) for a in sorted(free)]
         return sorted(plan, key=lambda x: x.t if isinstance(x, Note) else x.t0)
 
     def _next_tune_note(self, t: float) -> int:
         """The tune's next note from a time on, round to its first."""
-        return next((n.midi for n in self.tune.notes if n.t >= t - EPS), self.tune.notes[0].midi)
+        melody = self.tune.melody
+        return next((n.midi for n in melody if n.t >= t - EPS), melody[0].midi)
 
     def _passing(self, prev: int | None, n: Note, nxt: int, nxt_strong: bool) -> int | None:
         """Another weak note between its neighbours: a note of the scale within a fourth of it (or the half step under
@@ -560,7 +577,8 @@ class Break:
                      (1.5, 0, room - 1.5, "pick")]
         else:
             return []
-        return [Note(arr.t + o, d, arr.midi + x, how, 0, "lick") for o, x, d, how in shape if d > EPS]
+        out = [Note(arr.t + o, d, arr.midi + x, how, 0, "lick") for o, x, d, how in shape if d > EPS]
+        return [replace(out[0], how=arr.how, bend=arr.bend), *out[1:]]  # begun as the tune's own note there is
 
     def _approach(self, arr: Note, prev: int | None) -> list[Note]:
         """Three eighths into an arrival, from the side the note before it is on: by the scale, or from below by half
@@ -632,8 +650,8 @@ class Break:
                 replace(nxt, t=t + 2 * third, dur=nxt.end - (t + 2 * third), by="triplet")], True
 
     def _clean(self, mel: list[Note]) -> list[Note]:
-        """In the instrument's range, sorted, no note over the next, a hammer-on or a pull-off only where it can be
-        played (up to four semitones, up or down)."""
+        """In the instrument's range, sorted, no note over the next, a slide, a hammer-on or a pull-off only where it
+        can be played (`LEGATO`)."""
         out = sorted((self._fit(n) for n in mel), key=lambda n: (n.t, n.how == "double"))
         main = [n for n in out if n.how != "double"]
         res, prev = [], None
@@ -643,9 +661,9 @@ class Break:
                 continue
             later = [x.t for x in main if x.t > n.t + EPS]
             n = replace(n, dur=max(0.05, min(n.dur, (min(later) if later else n.end) - n.t)))
-            if n.how in ("hammer", "pull") and prev is not None:
-                step = n.midi - prev.midi
-                if not 1 <= (step if n.how == "hammer" else -step) <= 4:
+            if n.how in LEGATO and prev is not None:
+                lo, hi = LEGATO[n.how]
+                if n.midi == prev.midi or not lo <= n.midi - prev.midi <= hi:
                     n = replace(n, how="pick")
             res.append(n)
             prev = n

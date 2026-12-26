@@ -49,7 +49,7 @@ function tabGroup(ids, key, bottom) {
   const col = el("div", "tabcol");
   const head = bottom ? $("tabbar") : el("div", "tabhead");
   if (bottom) $("tabbar").classList.add("show"); else col.append(head);
-  const wanted = location.hash.slice(1);  // a link like #evolve opens that tab
+  const wanted = location.hash.slice(1);  // a link like #evolve opens that tab (one like #dawn, a preset: follow())
   if (!ids.includes(activeTab[key])) activeTab[key] = ids.includes(wanted) ? wanted : ids[0];
   for (const id of ids) {
     const b = el("button", "", esc(panels[id].dataset.title));
@@ -110,6 +110,28 @@ async function playOrStop() {
   starting = false; render(status);
 }
 const patch = (change) => send("PATCH", "/api/state", change);
+
+/* ---------- the address: a preset's link, for as long as all of it is what is set ---------- */
+const TITLE = document.title;
+const hashOf = (name) => "#" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+let following = null;  // the preset a link asks for, until it is set
+async function follow() {
+  following = options.presets.find((p) => hashOf(p.id) === location.hash)?.id;
+  if (following) {
+    seenHistory = null;  // what the link sets is no news to mark on the tabs
+    await send("POST", `/api/preset/${encodeURIComponent(following)}`);
+  }
+  following = null;
+}
+function renderAddress(s) {
+  if (loading || following) return;
+  const name = options.presets.find((p) => s.explain.preset_match[p.id].length === options.aspects.length)?.id;
+  const hash = name ? hashOf(name) : "";
+  // cleared once something is changed: the page opened again here would set the preset over it
+  if (location.hash !== hash) history.replaceState(null, "", hash || location.pathname + location.search);
+  document.title = name ? `${name} · ${TITLE}` : TITLE;
+}
+window.addEventListener("hashchange", follow);
 let toastTimer = null;
 function toast(msg) {
   $("toast").textContent = msg || ""; $("toast").classList.toggle("show", !!msg);
@@ -1687,6 +1709,7 @@ function render(s) {
       `<span class="k">Steps</span><span class="mono">${esc(ex.scale.steps)}</span>` +
       `<span class="k">Sound</span><span>${esc(ex.scale.about)}</span>`;
   }
+  renderAddress(s);
   renderStage(s);
   renderCredit(s);
   renderPitchList(s);
@@ -1903,6 +1926,7 @@ buildLegend();
 status = seen() || baked.status;
 layout();
 render(status);
+follow();
 requestAnimationFrame(frame);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) synth.wake(); });
 synth.loaded.then(() => { loading = false; poll(); pollEvents(); }, (e) => {

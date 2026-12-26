@@ -2,8 +2,10 @@
 
 A tune's file has its key and scale, the beats in its bar, its tempo, and one time through it as it is played: its
 chart in letter names, a row to a part, bar by bar ("/": the chord goes on), and its melody, a note at a time ([start,
-length, MIDI number], in the tune's beats from its first bar; the pickup into that bar is apart). A fiddle tune felt in
-two (`in_two`) is laid two of its bars to a bar here, at half its tempo: its eighths are the grid's sixteenths.
+length, MIDI number], in the tune's beats from its first bar; the pickup into that bar is apart), with how it is played
+where it is not plainly picked (`breaks.Note`: "slide", "hammer", "double", or "slide-in" and from how far below). A
+fiddle tune felt in two (`in_two`) is laid two of its bars to a bar here, at half its tempo: its eighths are the grid's
+sixteenths.
 """
 
 import json
@@ -42,12 +44,12 @@ def _read(path: Path) -> Tune:
     d = json.loads(path.read_text(encoding="utf-8"))
     k, bar, bars = 2 if d["in_two"] else 1, d["metre"], sum(d["parts"])
     loop = parse_chart("\n".join(d["chart"]), d["key"], music.preset_slots(d["scale"]), bar)
-    notes = [breaks.Note(t, dur, midi) for t, dur, midi in d["melody"]]
+    notes = [breaks.Note(*n) for n in d["melody"]]
     if d["pickup"]:  # played at the end of each time through, into the next: what is there gives way to it
         end = bars * bar
         start = end + d["pickup"][0][0]
         notes = [replace(n, dur=min(n.dur, start - n.t)) for n in notes if n.t < start - breaks.EPS]
-        notes += [breaks.Note(end + t, dur, midi) for t, dur, midi in d["pickup"]]
+        notes += [breaks.Note(end + t, *n) for t, *n in d["pickup"]]
     return Tune(d["name"], d["key"], d["scale"], bar, k, (d["bpm"] - 50) / 100, d["swing"],
                 [{**e, "beats": e["beats"] / k} for e in loop],
                 breaks.Tune(music.KEYS.index(d["key"]), bars, bar, tuple(d["parts"]), notes),

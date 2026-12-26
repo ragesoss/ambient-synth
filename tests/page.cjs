@@ -1,7 +1,7 @@
 // The page itself, in a browser:  node tests/page.cjs [chromium|webkit]
 const fs = require("fs"), path = require("path");
 const { serve, site, browser, run, assert } = require("./site.cjs");
-const TUNES = { "Cedar Point Reel": "Marcel Ardans", "Cognitive Surrender": "Sage Ross", "Mode Collapse": "Sage Ross", "Perplexity Waltz": "Sage Ross", "Solventless Hop": "Sage Ross" };
+const TUNES = { "Cedar Point Reel": "Marcel Ardans", "Cherokee Shuffle": "Tommy Jackson", "Cognitive Surrender": "Sage Ross", "Mode Collapse": "Sage Ross", "Perplexity Waltz": "Sage Ross", "Solventless Hop": "Sage Ross" };
 
 // In every page, before its own scripts: what it connects to the speakers can be listened to
 const HOOK = () => {
@@ -36,6 +36,7 @@ const HOOK = () => {
   };
   const page = watch(await context.newPage());
   const ready = () => page.waitForFunction(() => document.getElementById("status").textContent === "stopped", null, { timeout: 14000 });
+  const at = (hash) => page.waitForFunction((h) => location.hash === h, hash, { timeout: 5000 });
   const shows = (text) => page.waitForFunction((t) => document.getElementById("playBtn").textContent === t, text, { timeout: 9000 });
   // For that long: everything that can be pressed whose inside the page replaces. A press on it at that moment is lost in Safari.
   const replaced = (seconds) => page.evaluate(async (seconds) => {
@@ -79,6 +80,25 @@ const HOOK = () => {
       await page.click('#keys [data-value="Ab"]'); await page.waitForTimeout(300);
       await page.reload(); await ready();
       assert.equal(await page.evaluate(() => document.querySelector("#keys .sel").dataset.value), "Ab");
+    },
+    "a link to a preset opens on it, and the address follows what is chosen": async () => {
+      await page.goto("about:blank"); await page.goto(`${ours.url}#mode-collapse`); await ready(); await at("#mode-collapse");
+      assert((await page.textContent("#credit")).includes("Mode Collapse"));
+      assert.equal(await page.title(), "Mode Collapse · Ambient synth");
+      assert.equal(await page.locator(".evo-pending").count(), 0);
+      await choose("Cherokee Shuffle"); await at("#cherokee-shuffle");
+      await page.evaluate(() => { location.hash = "#night-drive"; });  // another link, with the page open
+      await page.waitForFunction(() => document.title.startsWith("Night drive"), null, { timeout: 5000 });
+      const { names, tabs } = await page.evaluate(() => ({ names: JSON.parse(document.getElementById("baked").textContent).options.presets.map((p) => p.id),
+        tabs: [...document.querySelectorAll("[data-tab]")].map((b) => b.dataset.tab) }));
+      const links = names.map((n) => n.toLowerCase().replace(/[^a-z0-9]+/g, "-"));
+      assert(new Set([...links, ...tabs]).size === links.length + new Set(tabs).size && links.every((l) => /^[a-z0-9-]+$/.test(l)));
+      return `${links.length} presets`;
+    },
+    "once something is changed the address is plain, and opening it again keeps the change": async () => {
+      await page.click('#keys [data-value="Eb"]'); await at("");
+      await page.reload(); await ready(); await page.waitForTimeout(300);
+      assert.equal(await page.evaluate(() => document.querySelector("#keys .sel").dataset.value + location.hash), "Eb");
     },
     "every link within the site leads somewhere": async () => {
       const found = [];

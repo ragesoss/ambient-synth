@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from ambient import samples
+from ambient import samples, tunes
 from ambient.app import App
 
 
@@ -48,7 +48,7 @@ def test_what_the_page_is_built_from(page):
     assert [x["pitch"] for x in o["palette"]["2"]] == ["ET", "9/8", "10/9"]
     assert o["layers"]["melody"]["voices"][0]["id"] == "Off" and o["patterns"]["drums"][0]["id"] == "Off"
     assert [a["id"] for a in o["aspects"]] == ["key", "harmony", "melody", "beat", "sound"]
-    assert sum(p["tune"] for p in o["presets"]) == 5 and all(p["credit"] for p in o["presets"] if p["tune"])
+    assert {p["id"] for p in o["presets"] if p["tune"]} == set(tunes.TUNES) and all(p["credit"] for p in o["presets"] if p["tune"])
     s = page.ok("GET", "/api/status")
     assert s["playing"] is False and s["state"]["key"]
 
