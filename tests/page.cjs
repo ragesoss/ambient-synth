@@ -1,7 +1,7 @@
 // The page itself, in a browser:  node tests/page.cjs [chromium|webkit]
 const fs = require("fs"), path = require("path");
 const { serve, site, browser, run, assert } = require("./site.cjs");
-const TUNES = { "Cedar Point Reel": "Marcel Ardans", "Cherokee Shuffle": "Tommy Jackson", "Cognitive Surrender": "Sage Ross", "Mode Collapse": "Sage Ross", "Perplexity Waltz": "Sage Ross", "Solventless Hop": "Sage Ross" };
+const TUNES = { "Cedar Point Reel": "Marcel Ardans", "Cherokee Shuffle": "Tommy Jackson; public domain", "Cognitive Surrender": "Sage Ross", "Mode Collapse": "Sage Ross", "Perplexity Waltz": "Sage Ross", "Solventless Hop": "Sage Ross" };
 
 // In every page, before its own scripts: what it connects to the speakers can be listened to
 const HOOK = () => {
