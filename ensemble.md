@@ -529,7 +529,8 @@ so long, and takes that for a slower tempo. If it allows for 0.02 seconds, `late
 
 - What was read is what `render(player.record())` has there: each note is played by itself, and all are added up. An event that would change
   what was read already is refused; a musician gives none. (By a millionth it can differ, where a curve is cut.)
-- Read no further than all who play into it have been advanced: what they decide on by then is still to be added.
+- Read no further than all who play into it have been advanced: what they decide on by then is still to be added. What your program plays can
+  go into it too, as [single notes](README.md#single-notes-from-your-own-page) that have an `id` and a `part` besides.
 - `Stream(stems=True)` gives the parts by themselves too, `read(t)["stems"]["melody"]`; `{"band": ["pad", "bass"]}` puts some together.
   `voices={"Dobro": "Dobro (string)"}` plays the same notes with another voice, if that does not fade out more slowly: who plays the note does
   not know of it. `sample_rate` is another rate.

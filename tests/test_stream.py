@@ -114,6 +114,20 @@ def test_two_who_hear_each_other_one_of_them_only_the_sound():
     assert max(both[1:]) < 155 and between > 0.385
 
 
+def test_what_a_program_plays_itself_goes_into_the_same_sound():
+    """As single notes with an `id` and a `part`, and nothing else that they do not need; from the moment on that it has heard."""
+    player, sound, own, heard, t = musician(HOP, seed=1, plays="melody"), Stream(stems=True), [], [], 0.0
+    while t < 6:
+        t = round(t + 0.02, 6)
+        sound.add(player.advance(t)["events"])
+        heard.append(sound.read(t))
+        if len(own) * 0.75 <= t:
+            own.append({"id": f"mine:{len(own)}", "part": "bass", "voice": "Upright", "frequency": 98, "start": t, "duration": 0.6})
+            sound.add(own[-1:])
+    whole = render({"events": [*player.record()["events"], *own]}, stems=True, duration=t)
+    assert len(own) == 9 and all(same(np.concatenate([x["stems"][part] for x in heard]), whole["stems"][part]) for part in ("melody", "bass")) and same(np.concatenate([x["mix"] for x in heard]), whole["mix"])
+
+
 # A note that sounds
 
 NOTE = {"id": "a", "part": "melody", "voice": "Vibes", "frequency": 440, "start": 0.1, "duration": 0.5, "gain": 0.3}

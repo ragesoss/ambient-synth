@@ -340,7 +340,7 @@ What a phrase leaves out:
   Their gains keep the balance between the parts, so that a whole band is about as loud as the synth at its usual volume.
 - A slide from one note to the next is two notes, and a slide into the phrase's very first note is left out.
 - A chord that sounds on from one phrase into the next is struck again.
-- The tunes are the six above. There is no way to give it another.
+- The tunes are the six above. A [performance](#performances-to-compare) can have a tune of your own.
 
 `credit` says whose tune or chords a preset plays, under what terms (`terms`, or `null` where none are stated) and where to
 read about them (`url`). It goes for whatever is made from that preset: say it where that is heard.
