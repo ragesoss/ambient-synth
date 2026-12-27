@@ -13,6 +13,7 @@ import random
 class Throw:
     """The dice for one decision: here, the next numbers of a set that all share."""
     told = None  # how it is to come out, if it was told
+    chances = None  # what it is given instead of its usual chance: a number, or some of its kinds with a number each (ambient/moves.py)
 
     def __init__(self, rng: random.Random):
         self.rng = rng
@@ -53,15 +54,19 @@ class Decided(Throw):
     """A decision with dice of its own, and a record of it: its chance, what it chose from, and what came of it. The dice
     are thrown also when it was told how to come out: what else hangs on them stays the same."""
 
-    def __init__(self, record: dict, rng: random.Random, told=None):
+    def __init__(self, record: dict, rng: random.Random, told=None, chances=None):
         super().__init__(rng)
-        self.record, self.told = record, told
+        self.record, self.told, self.chances = record, told, chances
         self.record["outcome"] = False
         self.notes: list[str] = []  # the names of the notes that it made or changed
         self.gone: list[str] = []  # and of those that it took away
         self.name_of = lambda note: note if isinstance(note, str) else note.id
 
     def chance(self, p):
+        if isinstance(self.chances, dict):  # how likely it is hangs on which kinds there can be: known when it picks one
+            self.usual, self.fell = p, self.rng.random()
+            return True
+        p = p if self.chances is None else self.chances
         self.record["chance"] = round(min(1.0, max(0.0, p)), 4)
         happens = super().chance(p)
         return happens if self.told is None else self.told is not False
@@ -71,12 +76,24 @@ class Decided(Throw):
 
     def pick(self, options, weights=None, also=()):
         self.record["from"] = [*options, *(x for x in also if x not in options)]
+        happens = True
+        if isinstance(self.chances, dict):
+            weights = self.of_each(options, weights or [1] * len(options))
+            whole = sum(weights)
+            self.record["chance"], happens = round(whole, 4), self.fell < whole if self.told is None else self.told is not False
         if weights is not None:
-            self.record["odds"] = [round(w / sum(weights), 4) for w in weights] + [0] * (len(self.record["from"]) - len(options))
-        picked = super().pick(options, weights)
+            whole = sum(weights) or 1
+            self.record["odds"] = [round(w / whole, 4) for w in weights] + [0] * (len(self.record["from"]) - len(options))
+        picked = super().pick(options, weights if weights and sum(weights) else None)
         if self.told is None or isinstance(self.told, bool):
-            return picked
+            return picked if happens else None
         return self.told if self.told in self.record["from"] else None
+
+    def of_each(self, kinds, weights) -> list[float]:
+        """How likely each of these kinds is: as it was given, or else as it usually is here, as far as those leave room."""
+        usual = [0.0 if k in self.chances else self.usual * w / sum(weights) for k, w in zip(kinds, weights)]
+        room = 1 - sum(self.chances.get(k, 0) for k in kinds)
+        return [self.chances.get(k, u * min(1.0, room / sum(usual)) if u else 0.0) for k, u in zip(kinds, usual)]
 
     def settle(self, outcome, *notes, gone=()):
         self.record["outcome"] = outcome
@@ -94,11 +111,11 @@ class Decisions:
     seeds of some that are thrown for anew. `seeds`: a beat -> the seed that all there is thrown with, where that is another.
 
     `gone` makes it firm: nothing happens but what is told to. It says which notes each decision took away that is as it was, and
-    `asked` is the one decision that is not."""
+    `asked` is the one decision that is not. `moves`: what is decided -> the chance that it has instead of its usual one."""
 
     def __init__(self, seed: str, told: dict | None = None, again: dict | None = None, seeds: dict | None = None,
-                 gone: dict | None = None, asked: str | None = None):
-        self.seed, self.told, self.again, self.seeds = seed, told or {}, again or {}, seeds or {}
+                 gone: dict | None = None, asked: str | None = None, moves: dict | None = None):
+        self.seed, self.told, self.again, self.seeds, self.moves = seed, told or {}, again or {}, seeds or {}, moves or {}
         self.firm, self.gone, self.asked = gone is not None, gone or {}, asked or ""
         self.made: dict[str, Decided] = {}
 
@@ -126,7 +143,7 @@ class Decisions:
     def throw(self, name: str, part: str, what: str, beat: float, place: str, own: str | None = None) -> Decided:
         told, seed = self.told.get(name, None if self.open(name) else False), self.seed_of(name, place, own)
         record = {"id": name, "part": part, "what": what, "beat": beat, **({"seed": seed} if seed != self.seed else {})}
-        self.made[name] = made = Decided(record, self.dice(name, place, own), told)
+        self.made[name] = made = Decided(record, self.dice(name, place, own), told, self.moves.get(what))
         return made
 
 

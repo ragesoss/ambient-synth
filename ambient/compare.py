@@ -17,9 +17,13 @@ BLOCK_S = 128 / 48000  # what changes as a note sounds does so from one block of
 # can depend on their length from their first moment on
 FADES = {**{v: 0.08 for (layer, v) in VOICES if layer == "melody"}, "Dobro (string)": 0.08, "Dobro (model)": 0.1, "Guitar": 0.1, "Acoustic guitar (model)": 0.08,
          "Upright": 0.05, "Sub": 0.05, "Soft": 0.05, "Fifths": 0.05, "Reese": 0.05}
-HEARD = ("voice", "frequency", "start", "duration", "gain", "pan", "brightness", "motion", "seed", "attack", "release", "vibrato")
+HEARD = ("voice", "frequency", "start", "duration", "gain", "pan", "brightness", "motion", "attack", "release", "vibrato")
 RECORDED = {v for _, v in VOICES}
 OF_STRING = {"Dobro (string)": ("string", "open", "pick")}  # and these only with a voice that has strings
+# And its seed only with a voice that has chance in its sound: the others are the same with any (tests/test_offline.py listens to them all)
+BY_CHANCE = {"Pluck", "Flute", "Felt", "Harp", "Guitar", "Fiddle (model)", "Banjo (model)", "Acoustic guitar (model)", "Dobro (model)", "Harmonica (model)",
+             "Warm", "Glass", "Choir", "Air", "String section", "Upright (model)", "Short pluck", "Wind", "Rain", "Vinyl", "Kick", "Snare", "Clap", "Hat", "Rim",
+             "Acoustic kick", "Acoustic snare", "Acoustic hat", "Cross-stick", "Dobro (string)"}
 
 
 def compare(one: dict, other: dict, voices: dict) -> dict:
@@ -99,7 +103,7 @@ class Seen:
 
 def heard(e: dict) -> tuple[str, ...]:
     """What of a single note there is to hear."""
-    return HEARD + OF_STRING.get(e["voice"], ())
+    return HEARD + OF_STRING.get(e["voice"], ()) + (("seed",) if e["voice"] in BY_CHANCE else ())
 
 
 class Causes:
@@ -131,7 +135,7 @@ class Causes:
         out = {i: self.near(i) for i in self.notes}
         for i in [i for i in out if not out[i]]:
             beside = [x for x in self.beside(i) if out.get(x)]
-            out[i] = beside[:1] if beside and self.same_pitch(i) else self.around(i)
+            out[i] = beside[:1] if beside and self.same_pitch(i) else self.around(i) or [x for x in self.leads_to(i) if out.get(x)]
         while True:  # what is left follows from the note beside it, and that from the one beside it
             more = {i: beside[:1] for i in out if not out[i] and (beside := [x for x in self.beside(i) if out.get(x)])}
             if not more:
@@ -151,6 +155,16 @@ class Causes:
                             break
                         k += by
         return list(dict.fromkeys(out))
+
+    def leads_to(self, i: str) -> list[str]:
+        """The note of the tune that a bar of the free line leads to, or a filled note, if that is a different one: however far away."""
+        for p in self.both:
+            n = p.notes.get(i, {})
+            if n.get("part") == "melody" and n["by"] in ("free", "fill"):
+                later, own = p.lines["melody"][p.nth[i] + 1:], i.rpartition(":")[0]
+                after = next((x for x in later if p.notes[x]["by"] != "free" and x.rpartition(":")[0] != own), None)
+                return [after] if after in self.changed else []
+        return []
 
     def same_pitch(self, i: str) -> bool:
         return len({p.notes[i].get("midi") for p in self.both if i in p.notes}) == 1
@@ -215,12 +229,27 @@ def moved(a: Seen, b: Seen) -> list[dict]:
 
 def sounding_differently(one: dict, other: dict) -> tuple[list, dict | None]:
     """The stretches of time, [from, to] in seconds, that single notes sound in which the other does not have, or not from then on:
-    outside of them the two are the same sound. And the first of these notes."""
+    outside of them the two are the same sound. And the first of these notes. What they are called does not count."""
     key = lambda e: tuple(str(x) if isinstance(x := e.get(k), list) else x for k in heard(e))
-    both = [{(e["id"], e["start"]): e for e in p["events"]} for p in (one, other)]
-    there = [{key(e) for e in events.values()} for events in both]
-    alone = sorted((e["start"] + (apart(e, both[1 - i][k]) if k in both[1 - i] else 0), e["start"] + e["duration"], e["id"])
-                   for i in (0, 1) for k, e in both[i].items() if key(e) not in there[1 - i])
+    there, only = [Counter(key(e) for e in p["events"]) for p in (one, other)], []
+    for i, p in enumerate((one, other)):
+        more = there[i] - there[1 - i]
+        only.append([])
+        for e in reversed(p["events"]):
+            if more[key(e)] > 0:
+                more[key(e)] -= 1
+                only[i].append(e)
+    together: dict = {}  # those that begin at once on one voice
+    for i in (0, 1):
+        for e in only[i]:
+            together.setdefault((e["start"], e["voice"]), ([], []))[i].append(e)
+    alone = []
+    for these in together.values():
+        while all(these):  # two of them are the same until they part: first the two that are so for the longest
+            t, _, x, y = max(((apart(e, f), e["id"] == f["id"], -x, -y) for x, e in enumerate(these[0]) for y, f in enumerate(these[1])))
+            alone += [(e["start"] + t, e["start"] + e["duration"], e["id"]) for e in (these[0].pop(-x), these[1].pop(-y))]
+        alone += [(e["start"], e["start"] + e["duration"], e["id"]) for own in these for e in own]
+    alone.sort()
     out: list = []
     for t0, t1, _ in alone:
         if out and t0 <= out[-1][1]:
@@ -234,8 +263,8 @@ def sounding_differently(one: dict, other: dict) -> tuple[list, dict | None]:
 
 
 def apart(e: dict, f: dict) -> float:
-    """From when on two single notes that begin together do not sound the same, s."""
-    if any(e.get(k) != f.get(k) for k in ("voice", "pan", "motion", "seed", "attack", "release", *OF_STRING.get(e["voice"], ()))):
+    """From when on two single notes of one voice that begin together do not sound the same, s."""
+    if any(e.get(k) != f.get(k) for k in heard(e) if k not in ("duration", "frequency", "gain", "brightness", "vibrato")):
         return 0
     out = [min(e["duration"], f["duration"]) - FADES.get(e["voice"], 1e9)] if e["duration"] != f["duration"] else []
     for k in ("frequency", "gain", "brightness"):

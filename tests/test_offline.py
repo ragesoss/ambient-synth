@@ -16,7 +16,7 @@ np = pytest.importorskip("numpy")
 if not shutil.which("csound"):
     pytest.skip("needs csound", allow_module_level=True)
 
-from ambient.compare import FADES  # noqa: E402
+from ambient.compare import BY_CHANCE, FADES  # noqa: E402
 from ambient.curves import note_at  # noqa: E402
 from ambient.offline import play, render, voices  # noqa: E402
 from ambient.perform import compare, perform, vary  # noqa: E402
@@ -45,6 +45,16 @@ def test_every_voice_sounds_and_at_other_rates_too():
         for i, n in enumerate(notes):
             its = np.abs(sound[i * rate // 2:(i + 1) * rate // 2])
             assert 0.01 < its.max() < 1.5 and its[-rate // 20:].max() == 0, n["voice"]
+
+
+def test_in_which_voices_a_seed_is_heard():
+    names, low = list(voices()), {"bass": 82.4, "drum": 60}
+    notes = [{"voice": name, "frequency": low.get(voices()[name]["kind"], 293.665), "start": 1.5 * i + 0.5 * k, "duration": 0.45, "seed": seed}
+             for i, name in enumerate(names) for k, seed in enumerate((1, 2, 7919))]
+    sound = play(notes, 1.5 * len(names))
+    its = lambda i, k: sound[24000 * (3 * i + k):24000 * (3 * i + k + 1)]
+    heard = {name for i, name in enumerate(names) if any((its(i, 0) != its(i, k)).any() for k in (1, 2))}
+    assert heard == BY_CHANCE
 
 
 def test_a_note_is_the_same_wherever_it_is():

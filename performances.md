@@ -42,6 +42,7 @@ an `Error` that says why. Nothing that you give is changed.
 | `phrases` | how many phrases, 1 to 100: time after time through the tune | once through the tune; 4 where none is played |
 | `parts` | who plays: any of `melody`, `pad` (the chords), `bass`, `pulse` (the rhythm), `drums`, `texture` (the atmosphere) | all that the state has |
 | `fidelity`, `density` | how much of the tune the line keeps, and how many notes it has, 0 to 1: as for [`phrase`](README.md#composition-from-your-own-page) | the state's |
+| `moves` | how likely each thing is that they do with a tune, one by one: see [there](#what-they-do-with-a-tune) | as the fidelity has it |
 | `timing` | the clock, and how early, late, loud or soft each musician is: see [Time](#time) | all keep perfect time |
 | `articulation` | the melody in strokes, with slides that can be heard, vibrato and strings that are stopped: see [Hands and strings](#hands-and-strings) | each note by itself |
 | `recordings` | `false`: the synthesised instruments, which need no download | `true` |
@@ -104,7 +105,8 @@ dice of another.
 | `{ change: "melody", voice: "Fiddle" }` | a part on another instrument |
 | `{ decide: "melody:6.5:ornament", as: "hammer" }` | a decision comes out as you say: `false`, `true`, or one of its `from`. With a `seed` instead of `as`, it is thrown for again |
 | `{ branch: 32, seed: 7 }` | from beat 32 on everything is thrown for again; before it nothing changes |
-| `{ timing: { tempo: 120 } }` | another [timing](#time) for the same notes. What it does not name stays as it was; `null` takes something away |
+| `{ moves: { fill: 1 } }` | [other chances](#what-they-do-with-a-tune) for what they do with the tune, and the same dice. What it does not name stays as it was; `null` takes something back |
+| `{ timing: { tempo: 120 } }` | another [timing](#time) for the same notes; `null` in the same way |
 | `{ articulation: { vibrato: 0.2 } }` | the same notes [played otherwise](#hands-and-strings); `null` in the same way |
 | `{ change: "melody:24", string: 2 }` | the same note on another string; and more that [a hand can do](#hands-and-strings) with one note |
 
@@ -155,6 +157,54 @@ for (const seed of [7, 8, 9]) {
   // told from the first at first.start, 13.35 seconds: { start: 13.35, events: ["melody:35.5"] }
 }
 ```
+
+## What they do with a tune
+
+Below fidelity 1 the musicians play with a tune, and each thing that they do with it is a decision. `moves` gives any of them a chance
+of its own, each time that it can be made, in place of the one that comes of the fidelity. With `fidelity: 1` all the rest is as
+written: that is one mechanism by itself.
+
+```js
+import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
+import { perform, vary, compare } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+
+const state = await preset("Cherokee Shuffle");
+const play = (moves) => perform(state, { seed: 1, fidelity: 1, moves });
+const written = await play({});                          // 116 notes of melody, as the tune has them
+const filled = await play({ fill: 1 });                  // 321: every held note is filled
+const slid = await play({ ornament: { "slide-in": 0.3 } });    // 17 more of its notes are slid into
+const slid6 = await play({ ornament: { "slide-in": 0.6 } });   // 48: the same 17, and others
+const led = await play({ approach: { chromatic: 1 } });  // each phrase lands from below, by half steps
+
+(await compare(written, led)).first;  // { start: 3.711764, events: ["melody:12:approach:0"] }
+```
+
+`{ fill: 0.5 }` is the chance that a note is filled at all. `{ fill: { run: 0.4, roll: 0.1 } }` is that of some kinds, together 1 at
+most. What you do not name, a move or a kind, stays as likely as it was. The dice are the same at any chance, so what is done at 0.3 is
+done at 0.6 as well.
+
+| `moves.` | is | each time that |
+| --- | --- | --- |
+| `substitute` | another note of its chord | a note is on a strong beat, 1 or 3 of four, 1 of three |
+| `passing` | another note, between its neighbours | a note is on none |
+| `anticipate` | an eighth early, tied over the beat | a note is on a strong beat |
+| `fill` | in eighths, `arpeggio`, `run` or `neighbour`, or in triplets, `roll` (the Banjo and the Dobro, in four) | a note lasts a beat or more |
+| `ornament` | `slide-in`, `hammer`, `pull`, `double` or `triplet`, where the instrument can | a picked note lasts half a beat or more |
+| `octave` | the first half of a phrase an octave higher or lower | a phrase begins, and there is room |
+| `approach` | three eighths that lead into it, from `above`, from `below`, or `chromatic` | a phrase lands |
+| `lick` | a run on the note that it lands on | a phrase lands on the home note over its major chord, for two beats or more, in four |
+| `free` | a bar of the band's that leaves the tune | a phrase does not land in that bar |
+| `slide`, `slide-in` | the hand's way from note to note | a line of their own is played on a string, with no tune or in a bar that leaves it |
+| `walk-up`, `rest` | the bass walks to the next chord; it leaves a note out | it plays `Walk-ups`; it plays `Funk` |
+| `ghost` | a soft hat | the drums' hat has nothing |
+| `play`, `glint` | a note of the pulse | it plays `Arp` or `Arp 16ths`; it plays `Glints` |
+
+The note on which a phrase lands and the two before it are never substituted or passing, and it comes early only at a fidelity of 0.6 or
+less. The first note of a phrase is not substituted above 0.3. At fidelity 0 there is no tune to do anything with. How likely each was,
+and what there was to choose from, its decision says: `chance`, `from`, `odds`.
+
+How many notes a phrase has is no move but the `density`. For one phrase, and at any fidelity, it can be told:
+`{ decide: "melody:0:density", as: 5 }` leaves the five that carry it.
 
 ## Time
 
@@ -369,8 +419,8 @@ performance says.
 | `compare(one, other).` | is |
 | --- | --- |
 | `same` | whether nothing is different |
-| `first` | the first moment that can sound different: `{ start, events }` |
-| `sound` | the stretches of time, `[from, to]` in seconds, in which something sounds that the other does not have. Outside of them the samples are the same. Of a single note that both have, but which goes on otherwise in the other, it is what comes after they part |
+| `first` | the first moment that can sound different: `{ start, events }`. In 490 pairs made at random the first sample that was different came 0 to 0.06 seconds later |
+| `sound` | the stretches of time, `[from, to]` in seconds, in which something sounds that the other does not have. Outside of them the samples are the same. Of two single notes that begin alike, whatever they are called, it is what comes after they part |
 | `composition`, `decisions`, `notes`, `gestures`, `events` | layer by layer the names of what is `added` and what is `gone`, and what is `changed`: `{ id, midi: [60, 62] }`, the first and the other |
 | `notes.because` | what each note that is not the same hangs on: `asked`, `timing`, `articulation`, or the name of a decision, a chord, a beat or a phrase, `branch:32`, or the note beside it |
 | `moved` | what is the same but comes later or sooner: `[{ from: "20", beats: -4, seconds: -1.5 }]` |

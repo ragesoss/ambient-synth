@@ -13,13 +13,14 @@
 { decide: a decision, as: how it is to come out }   or { decide, seed }: it is thrown for again
 { branch: a beat, seed }   from there on everything is thrown for again
 { timing: what of it is to be otherwise }   (ambient/timing.py)
+{ moves: how likely some of the players' moves are to be }   (ambient/moves.py)
 { articulation: what of it is to be otherwise }   (ambient/articulation.py). With one, a note of the melody can have more to it,
     where it is changed or put in: slide, vibrato, off, level, brightness, again and, on a string, string, rings, damp
 
 All but a part are given by their names. A place is a number of beats from the start, or a name.
 """
 
-from . import articulation, asked, form, timing
+from . import articulation, asked, form, moves, timing
 from .articulation import HAND, STRUNG
 from .asked import said
 from .breaks import IDIOMS
@@ -27,8 +28,8 @@ from .sounds import LAYERS
 from .state import Invalid
 from .strings import FRETS
 
-ABOUT = ("change", "omit", "insert", "repeat", "decide", "branch", "timing", "articulation")
-BY_ITSELF = ("timing", "articulation")
+ABOUT = ("change", "omit", "insert", "repeat", "decide", "branch", "moves", "timing", "articulation")
+BY_ITSELF = ("moves", "timing", "articulation")
 FORM = ("beat", "bar", "phrase")
 HOWS = ("pick", "slide-in", "slide", "hammer", "pull", "double")
 NOTE = ("midi", "beat", "beats", "how", "bend", "gain", "late")
@@ -48,7 +49,7 @@ def harmonic(e: dict) -> bool:
 
 def read(x, take, propagate: bool) -> dict:
     """An intervention for this performance (ambient/take.py). It says whether the players answer it (`propagate`), if it did
-    not say so itself; a branch they always do."""
+    not say so itself; a branch, and other chances for their moves, they always do."""
     if not isinstance(x, dict):
         raise Invalid(f'an intervention is an object, such as {{ change: "melody:12", midi: 62 }}, not {said(x)}')
     about = [k for k in ABOUT if k in x]
@@ -66,6 +67,8 @@ def read(x, take, propagate: bool) -> dict:
             what = {"beats": asked.whole(what["beats"], "beats", 1, 64)}
     elif about == "branch":
         what, may = form.named(c, what, "branch", whole=True), ("seed",)
+    elif about == "moves":
+        what = moves.read(what)
     elif about == "timing":
         what = timing.read(what, c, take.options["parts"])
     elif about == "articulation":
@@ -105,7 +108,7 @@ def read(x, take, propagate: bool) -> dict:
     if "bend" in e and e.get("how", take.notes.get(what, {}).get("how")) != "slide-in":
         raise Invalid("a bend is for a note that is slid into: how: \"slide-in\"")
     on_its_string(e if about == "change" else what if isinstance(what, dict) else {}, take)
-    e["propagate"] = about == "branch" or asked.yes_or_no(x.get("propagate", propagate), "propagate")
+    e["propagate"] = about in ("branch", "moves") or asked.yes_or_no(x.get("propagate", propagate), "propagate")
     if about == "insert" and not formal(e):
         e["id"] = take.new_name("chord" if "chord" in what else what["part"], what["beat"])
     return e

@@ -372,7 +372,8 @@ differing(await render(one), await render(other));   // sample by sample
 It works from Python too, without a browser. How to use it, and what it does not do: [performances.md](performances.md).
 
 They play tunes of your own as well, a melody, chords or both, with pickups, crooked bars and other endings, on the instruments that you
-choose: [tunes.md](tunes.md).
+choose: [tunes.md](tunes.md). And each thing that they do with a tune can be had by itself, as often as you say: only fills, only slides
+into notes, only runs into the end of a phrase.
 
 ## How it works
 

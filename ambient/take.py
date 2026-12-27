@@ -12,7 +12,7 @@ over. What was edited by hand before stays, but where they play something else n
 
 import copy
 
-from . import articulation, breaks, form, material, music, samples, timing, tunes
+from . import articulation, breaks, form, material, moves, music, samples, timing, tunes
 from .articulation import HAND, STRUNG
 from .asked import said
 from .conductor import MELODY_RING
@@ -30,6 +30,7 @@ from .timing import PLACED, Time
 
 BACKING = ("pad", "bass", "pulse")
 CHOSEN = ("name", "pitches", "voices", "item")  # what a chord is, wherever it is
+LIKELY = ("chance", "from", "odds")  # what a decision could have come to
 
 
 class Take:
@@ -40,6 +41,7 @@ class Take:
         self.tune = material.read(brought) if brought else tunes.playing(self.state) if plays else None  # the tune that they play
         self.told: dict[str, object] = {}  # what the players are told of a decision: how it comes out
         self.again: dict[str, str] = {}  # ... or the seed to throw for it with
+        self.moves: dict = options.get("moves") or {}  # ... or, of all of one kind, how likely they are (ambient/moves.py)
         self.untouched = True  # it is what they play of themselves
         self.composition: dict = {}
         self.spec: dict = {}  # the timing that is asked for (ambient/timing.py)
@@ -61,7 +63,7 @@ class Take:
             if not n.get("dynamics", True):
                 del n["dynamics"]
             t.notes[n["id"]] = n
-        t.spec, t.time, t.hands = timing.asked_in(p), Time.given(p), articulation.asked_in(p)
+        t.moves, t.spec, t.time, t.hands = moves.asked_in(p), timing.asked_in(p), Time.given(p), articulation.asked_in(p)
         t.decisions = {d["id"]: copy.deepcopy(d) for d in p["decisions"]}
         t.untouched = not v["interventions"]
         for e in v["interventions"]:
@@ -74,7 +76,7 @@ class Take:
     def begin(self, given: dict | None = None, hands: dict | None = None) -> "Take":
         """The players play what the state says, for the first time. `given`, `hands`: the timing and the articulation that are asked
         for. It is the same notes on the same strings, whatever they are."""
-        dice = Decisions(self.seed)
+        dice = Decisions(self.seed, moves=self.moves)
         with self.recorded():
             self.composition = form.compose(self.state, dice, self.options["phrases"], self.tune, self.options.get("range"))
         self.time = Time(self.composition)
@@ -96,7 +98,7 @@ class Take:
 
     def dice(self) -> Decisions:
         """The players' own dice, and what they are told."""
-        return Decisions(self.seed, dict(self.told), dict(self.again), form.thrown_with(self.composition))
+        return Decisions(self.seed, dict(self.told), dict(self.again), form.thrown_with(self.composition), moves=self.moves)
 
     def ours(self) -> None:
         """Whether this composer can play it again."""
@@ -120,7 +122,7 @@ class Take:
         return self.play(Decisions(
             self.seed, {name: d["outcome"] for name, d in was.items()} | (told or {}),
             {name: d.get("seed", self.seed) for name, d in was.items()} | (again or {}), form.thrown_with(self.composition),
-            {name: d["gone"] for name, d in was.items()}, asked))
+            {name: d["gone"] for name, d in was.items()}, asked, self.moves))
 
     def of_themselves(self) -> tuple[dict, dict]:
         """What the players play of themselves, as things are."""
@@ -137,6 +139,8 @@ class Take:
                 self.decisions.pop(name, None)
             elif a is None or any(a.get(k) != b.get(k) for k in ("outcome", "seed", "notes", "gone")):
                 self.decisions[name] = b
+            elif name in self.decisions and any(a.get(k) != b.get(k) for k in LIKELY):
+                self.decisions[name] = {k: x for k, x in self.decisions[name].items() if k not in LIKELY} | {k: b[k] for k in LIKELY if k in b}
         for name in {**was[0], **now[0]}:
             a, b, mine = was[0].get(name), now[0].get(name), self.notes.get(name)
             if a == b or not which(name):
@@ -184,6 +188,8 @@ class Take:
             self.retime(timing.merged(self.spec, e["timing"]))
         elif "articulation" in e:
             self.rehand(articulation.merged(self.hands, e["articulation"]))
+        elif "moves" in e:
+            self.play_otherwise(moves.merged(self.moves, e["moves"]))
         elif e["propagate"]:
             self.answer(e)
         else:
@@ -278,6 +284,12 @@ class Take:
         self.decisions = {**{i: d for i, d in decided.items() if d["beat"] < at - EPS},
                           **{i: d for i, d in self.decisions.items() if d["beat"] >= at - EPS and d["part"] == "harmony"},
                           **{i: d for i, d in made.items() if d["beat"] >= at - EPS}}
+
+    def play_otherwise(self, chances: dict) -> None:
+        """Other chances for their moves, and the same dice: what they play otherwise for it, and nothing else."""
+        was, self.moves = self.of_themselves(), chances
+        self.take_over(was, self.play(self.dice()))
+        self.under_its_chords()
 
     # Its time
 

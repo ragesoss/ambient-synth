@@ -520,7 +520,11 @@ class Line(breaks.Break):
     def _vary(self, notes, j, d, *before):
         if not self.tune.between(*self.tune.span(j)):
             return notes
-        made = set(self.band.dice.made)
+        known = set(self.band.dice.made)
         plan = super()._vary(notes, j, d, *before)
-        came = any(x.record["outcome"] for name, x in self.band.dice.made.items() if name not in made)
-        return plan if came or d > EPS else notes
+        if d > EPS:
+            return plan
+        # at fidelity 1 what no move is about stays as written, also a note that rings on under the next
+        made = [x for name, x in self.band.dice.made.items() if name not in known and x.record["outcome"]]
+        written, about = {n.id: n for n in notes}, {i for x in made for i in x.notes}
+        return [written[x.id] if isinstance(x, Note) and x.id in written.keys() - about else x for x in plan] if made else notes

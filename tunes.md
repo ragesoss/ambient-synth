@@ -135,7 +135,8 @@ each time through.
 | `musicians` | who plays a part: `{ melody: "Fiddle", bass: "Off" }`. Which voices a part can have it says if you name one that it has not |
 | `range` | the lowest and the highest note of the melody, `[55, 79]`, an octave apart at least |
 
-They are there for the synth's own tunes and presets too. Everything else is in the state: which patterns the band plays (`state.beat`), how
+They are there for the synth's own tunes and presets too. How far they go from the tune is the `fidelity`, and each thing that they do
+with it can have [a chance of its own](performances.md#what-they-do-with-a-tune). Everything else is in the state: which patterns the band plays (`state.beat`), how
 big the chords are (`state.harmony.size`), how many notes there are (`state.shape.notes`). With a tune of your own the state's key,
 scale, metre, tempo and chords are the tune's. The melody is moved by whole octaves to where the instrument plays it best; a note that
 is still out of its range is played an octave higher or lower.

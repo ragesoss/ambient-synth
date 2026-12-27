@@ -475,6 +475,7 @@ class Break:
         out = []
         for n in mel:
             if (strong(place(n.t), bar) and out and n.t - 0.5 >= t0 - EPS and (n != arr or d >= 0.4) and not self.told(n, "beat")
+                    and not (self.own and self._bar_of(n.t - 0.5) in free)  # (there it would not be played)
                     and (throw := self.throw("anticipate", n)).chance(p.anticipate * d)):
                 prev, at, gone = out[-1], n.t - 0.5, []
                 if self.told(prev, "beats"):
@@ -705,7 +706,8 @@ class Break:
             kinds = ["below", "chromatic"]
         else:
             kinds = ["above", "below", "chromatic"]
-        kind = throw.pick(kinds, also=("above", "below", "chromatic")) if len(kinds) > 1 or throw.told else kinds[0]
+        asks = len(kinds) > 1 or throw.told or throw.chances is not None
+        kind = throw.pick(kinds, also=("above", "below", "chromatic")) if asks else kinds[0]
         if kind is None:
             return [], None
         if kind == "chromatic":

@@ -252,6 +252,23 @@ def test_every_kind_of_decision_can_come_out_otherwise(which):
     assert sum(met.values()) > 9 and len(met) >= 4, met
 
 
+def test_two_notes_that_sound_alike_are_no_difference():
+    """Whatever they are called: two players are told apart when they part, and not before."""
+    p = perform(MOODS["Solventless Hop"], seed=42, parts=["melody"])
+    a, b = (copy.deepcopy(p) for _ in range(2))
+    e, f = (next(e for e in x["events"] if e["start"] > 2 and e["duration"] > 0.3) for x in (a, b))
+    f |= {"id": "melody:other", "seed": e["seed"] + 1}
+    assert compare(a, b)["first"] is None and compare(a, b)["sound"] == []
+    f["duration"] = round(e["duration"] + 0.5, 6)  # until one of them begins to fade
+    first = compare(a, b)["first"]
+    assert e["start"] + e["duration"] - 0.1 < first["start"] <= e["start"] + e["duration"] and first["events"] == [e["id"], "melody:other"]
+    b["events"].append({**e, "id": "melody:twice"})  # and two at once are louder than one
+    assert compare(a, b)["first"]["start"] == e["start"]
+    v = {"Banjo": "Banjo (model)"}  # its plucks begin as noise, with chance in it
+    f["duration"], _ = e["duration"], b["events"].pop()
+    assert compare(a, b)["first"] is None and compare(a, b, voices=v)["first"]["start"] == e["start"]
+
+
 def test_a_decision_says_what_it_did():
     p = SOLVENTLESS
     d = next(d for d in p["decisions"] if d["what"] == "ornament" and d["outcome"] == "slide-in")

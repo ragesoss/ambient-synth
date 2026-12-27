@@ -61,13 +61,14 @@ print(json.dumps([json.loads(App().answer(json.dumps(c))) for c in json.load(sys
     "tunes of others' are played as Python plays them here": async () => {
       const tape = await page.evaluate(async () => {
         const N = Array.from({ length: 40 }, (_, i) => [i * 2 / 3, 2 / 3, 60 + (i * 7) % 13]), out = [];
+        const moves = [{ fill: 0.5, ornament: { "slide-in": 0.3, double: 0.4 } }, { approach: { chromatic: 1 }, "walk-up": 0 }, { free: 0.3, lick: 1, passing: 0.9 }];
         const tunes = [{ key: "Am", notes: N }, { key: "Bb", chords: "Bb | Gm7 | Cm7 F7 | Bb/D" }, { key: "D", bars: [4, 4, 3, 5, 4, 4, 4], tempo: 210.5, notes: [[-0.5, 0.5, 61], ...N], phrases: [3, 4], chords: "D | G | A | D | G A | % | D" },
           { key: "G", metre: 3, form: "AAB", sections: { A: { notes: [[-1, 1, 62], [0, 2, 67], [2, 1, 71]], endings: [{ notes: [[0, 3, 69]] }, { bars: [3, 2], notes: [[0, 5, 67]] }] }, B: { notes: [[0, 3, 74], [3, 3, 72]] } } }, { notes: N }];
         for (const [k, tune] of tunes.entries()) {
           const keep = async (name, given, options = {}) => { const answer = await (name === "inspect" ? T : P)[name](...given, options).catch((e) => ({ error: e.message })); out.push([[name, given, options], JSON.stringify(answer)]); return answer; };
           await keep("inspect", [tune]);
-          const p = await keep("perform", [await C.preset(["Cherokee Shuffle", "Solventless Hop", "Dawn"][k % 3])], { seed: k, tune, phrases: 5, musicians: { melody: ["Fiddle", "Dobro"][k % 2] }, ...(k % 2 ? { key: "E", range: [50, 80] } : {}) });
-          if (!p.error) await keep("vary", [p], { interventions: [{ change: "melody", voice: "Banjo" }, { omit: p.composition.bars[2].id }, { branch: 7, seed: 2 }], propagate: true });
+          const p = await keep("perform", [await C.preset(["Cherokee Shuffle", "Solventless Hop", "Dawn"][k % 3])], { seed: k, tune, phrases: 5, musicians: { melody: ["Fiddle", "Dobro"][k % 2] }, ...(k % 2 ? { key: "E", range: [50, 80] } : { moves: moves[k % 3] }) });
+          if (!p.error) await keep("vary", [p], { interventions: [{ change: "melody", voice: "Banjo" }, { omit: p.composition.bars[2].id }, { moves: moves[(k + 1) % 3] }, { branch: 7, seed: 2 }], propagate: true });
         }
         return JSON.stringify(out); });
       const calls = JSON.parse(tape), native = here(calls.map(([[name, given, options]]) => [name, given, options]));

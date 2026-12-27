@@ -19,7 +19,7 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-from . import asked, compose, material, score, tunes
+from . import asked, compose, material, moves as chances, score, tunes
 from .asked import OWN, plain, said
 from .interventions import read, voice_of
 from .sounds import OFF, PATTERN_OFF
@@ -30,11 +30,12 @@ MOST, LONGEST = 100, 4096  # phrases to ask for; beats in a performance, whateve
 LAYERS = ("provenance", "composition", "clock", "musicians", "decisions", "notes", "gestures", "events", "voices", "duration")
 
 
-def perform(state, *, seed, tune=None, key=None, musicians=None, range=None, phrases=OWN, fidelity=OWN, density=OWN, parts=score.PARTS,
-            recordings=True, timing=None, articulation=None) -> dict:
+def perform(state, *, seed, tune=None, key=None, musicians=None, range=None, phrases=OWN, fidelity=OWN, density=OWN, moves=None,
+            parts=score.PARTS, recordings=True, timing=None, articulation=None) -> dict:
     """The first phrases of what a state plays: once through its tune, or four, if it is not said how many. `tune`: another than its
     own (ambient/material.py); `key`: another than the tune's. `musicians`: other instruments for its parts, and `range`: the lowest and
-    the highest note of the melody. `timing`: the clock, and how each musician goes by it, if they are not to keep perfect time
+    the highest note of the melody. `moves`: how likely what they do with the tune is, one by one, where that is not to follow from the
+    fidelity (ambient/moves.py). `timing`: the clock, and how each musician goes by it, if they are not to keep perfect time
     (ambient/timing.py). `articulation`: how the melody is played by hand, if it is to be more than notes by themselves
     (ambient/articulation.py)."""
     state, key, options = asked.whole_state(state), key and material.key_of(key), {}
@@ -62,6 +63,8 @@ def perform(state, *, seed, tune=None, key=None, musicians=None, range=None, phr
     options |= {"phrases": phrases, "parts": [p for p in score.PARTS if p in parts], "recordings": asked.yes_or_no(recordings, "recordings")}
     if range is not None:
         options["range"] = asked.span(range, "range", 12, 120, 12)
+    if moves is not None:
+        options["moves"] = plain(chances.merged({}, chances.read(plain(moves))))
     return finished(Take(state, asked.seed(seed), options).begin(plain(timing), plain(articulation)), state, None, [])
 
 
