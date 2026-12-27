@@ -8,7 +8,7 @@ begun from anywhere along it. What a call is given it leaves as it was.
 import copy
 import random
 
-from . import asked, breaks, evolve as evolution, harmony, music, score, tunes
+from . import asked, breaks, evolve as evolution, harmony, material, music, score, tunes
 from .asked import OWN
 from .conductor import bpm
 from .presets import CREDITS, WHOLE
@@ -70,15 +70,15 @@ def tune(state) -> dict | None:
         chords.append({"beat": at, "beats": e["beats"] * t.k, "name": music.chord_symbol(pcs, names), "pitches": pcs})
         at += e["beats"] * t.k
     return {
-        "name": t.name, "credit": CREDITS[t.name], "key": state["key"], "metre": t.metre,
-        "tempo": round(60 / beat, 3), "swing": state["shape"]["swing"],
+        "name": t.name, "credit": CREDITS[t.name], "key": state["key"], "scale": material.scale_name(slots), "metre": t.metre,
+        "tempo": round(60 / beat, 3), "swing": state["shape"]["swing"], "in_two": t.k == 2,
         "bars": here.bars, "beats": here.beats, "duration": _s(here.beats * beat),
         "parts": [{"name": letters[i], **stretch(*p), "repeats": here.again(parts, i),
                    "phrases": [j for j, (b0, _) in enumerate(phrases) if p[0] <= b0 < p[1]]} for i, p in enumerate(parts)],
         "phrases": [{"part": next(i for i, p in enumerate(parts) if p[0] <= b0 < p[1]), **stretch(b0, b1),
                      "repeats": here.repeats(j), "arrival": here.arrival(j).t} for j, (b0, b1) in enumerate(phrases)],
         "chords": chords,
-        "notes": [{"beat": n.t, "beats": n.dur, "midi": n.midi, "how": n.how} for n in here.notes],
+        "notes": [{"beat": n.t, "beats": n.dur, "midi": n.midi, "how": n.how, **({"bend": n.bend} if n.bend else {})} for n in here.notes],
     }
 
 
@@ -86,7 +86,8 @@ def phrase(state, *, seed, index=0, fidelity=OWN, density=OWN, parts=("melody",)
     """A phrase of what a state plays (ambient/score.py): its notes, as web/notes.js takes them, from the phrase's start, each
     with why it is there; and how it was played."""
     state = asked.whole_state(state)
-    t, line = tunes.playing(state), set_line(state, fidelity, density)
+    t = tunes.playing(state)
+    line = set_line(state, fidelity, density, t)
     parts = asked.names(list(parts) if isinstance(parts, tuple) else parts, "parts", score.PARTS)
     found = score.phrase(state, asked.seed(seed), asked.whole(index, "index", 0, 10 ** 9 if t else FURTHEST), parts,
                          asked.yes_or_no(recordings, "recordings"))
@@ -115,9 +116,9 @@ def settings() -> list[dict]:
 
 # What the calls share
 
-def set_line(state: dict, fidelity, density) -> bool:
-    """How a state's line plays its tune, if that is asked for; and whether it plays one."""
-    line = state["melody"]["style"] == "Tune" and tunes.playing(state) is not None
+def set_line(state: dict, fidelity, density, t) -> bool:
+    """How a state's line plays the tune `t`, if that is asked for; and whether it plays one."""
+    line = state["melody"]["style"] == "Tune" and t is not None
     for name, given, setting in (("fidelity", fidelity, "pull"), ("density", density, "density")):
         if given is not OWN:
             if not line:

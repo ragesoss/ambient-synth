@@ -12,7 +12,7 @@ over. What was edited by hand before stays, but where they play something else n
 
 import copy
 
-from . import articulation, breaks, form, music, samples, timing, tunes
+from . import articulation, breaks, form, material, music, samples, timing, tunes
 from .articulation import HAND, STRUNG
 from .asked import said
 from .conductor import MELODY_RING
@@ -36,6 +36,8 @@ class Take:
     def __init__(self, state: dict, seed: str, options: dict, foreign: str | None = None):
         """`foreign`: the version of the composer that played it, if that is another."""
         self.state, self.seed, self.options, self.foreign = copy.deepcopy(state), seed, options, foreign
+        brought, plays = options.get("tune"), self.state["melody"]["style"] == "Tune"
+        self.tune = material.read(brought) if brought else tunes.playing(self.state) if plays else None  # the tune that they play
         self.told: dict[str, object] = {}  # what the players are told of a decision: how it comes out
         self.again: dict[str, str] = {}  # ... or the seed to throw for it with
         self.untouched = True  # it is what they play of themselves
@@ -74,7 +76,7 @@ class Take:
         for. It is the same notes on the same strings, whatever they are."""
         dice = Decisions(self.seed)
         with self.recorded():
-            self.composition = form.compose(self.state, dice, self.options["phrases"])
+            self.composition = form.compose(self.state, dice, self.options["phrases"], self.tune, self.options.get("range"))
         self.time = Time(self.composition)
         self.notes, self.decisions = self.play(dice)
         self.settle()
@@ -364,12 +366,12 @@ class Take:
 
     def on(self, part: str, voice: str) -> None:
         """Another instrument for a part. A tune goes to the octave that it is played in there."""
-        t = tunes.playing(self.state) if self.composition["melody"] is not None else None
         old, self.state = self.state, copy.deepcopy(self.state)
         self.state["layers"][part]["voice"] = voice
-        if part == "melody" and t:
-            lies = [t.in_key(s["key"], breaks.IDIOMS.get(s["layers"]["melody"]["voice"], breaks.ANY)).notes[0].midi for s in (old, self.state)]
-            c, by = self.composition, lies[1] - lies[0]
+        if part == "melody" and self.composition["melody"] is not None:
+            c = self.composition
+            lies = [self.tune.in_key(c["key"], form.idiom(c, s["layers"]["melody"]["voice"])).notes[0].midi for s in (old, self.state)]
+            by = lies[1] - lies[0]
             self.composition = {**c, "melody": [{**n, "midi": n["midi"] + by} for n in c["melody"]], "range": [m + by for m in c["range"]],
                                 "after": {**c["after"], "midi": c["after"]["midi"] + by}}
 

@@ -69,10 +69,37 @@ def names(x, name: str, known=None) -> list:
     return x
 
 
+def parts_of(x, name: str, known) -> dict:
+    """What is said of each part, by its name."""
+    if x is not None and not isinstance(x, dict):
+        raise Invalid(f"{name} is an object, each part by its name, not {said(x)}")
+    names(list(x or ()), name, known)
+    return x or {}
+
+
+def span(x, name: str, low: int, high: int, least: int) -> list[int]:
+    """From one whole number to another, at least so much higher."""
+    if not isinstance(x, list) or len(x) != 2:
+        raise Invalid(f"{name} is [its lowest, its highest], not {said(x)}")
+    lo, hi = (whole(v, name, low, high) for v in x)
+    if hi - lo < least:
+        raise Invalid(f"{name} goes at least {least} higher, not from {lo} to {hi}")
+    return [lo, hi]
+
+
 def yes_or_no(x, name: str) -> bool:
     if not isinstance(x, bool):
         raise Invalid(f"{name} is true or false, not {said(x)}")
     return x
+
+
+def plain(x):
+    """The same in any browser, and when it was kept as JSON: with 6 decimals, and a whole number is one."""
+    if isinstance(x, float):
+        return int(x) if x.is_integer() else round(x, 6)
+    if isinstance(x, dict):
+        return {k: plain(v) for k, v in x.items()}
+    return [plain(v) for v in x] if isinstance(x, (list, tuple)) else x
 
 
 def said(x) -> str:

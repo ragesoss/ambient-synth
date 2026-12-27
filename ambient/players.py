@@ -52,8 +52,10 @@ class Players(Conductor):
 
     def lay_out(self) -> None:
         """The grid: each sixteenth's place in a bar of the synth's (None: held), where those bars begin, and the chords. After a
-        jump in the tune a bar begins there, wherever in it that is."""
-        c, n, last = self.composition, 4 * self.composition["metre"], None
+        jump in the tune a bar begins there, wherever in it that is. On the beats of a pickup into the first bar the melody is
+        alone."""
+        c, bars, last = self.composition, form.Bars(self.composition), None
+        self.alone = {i for b in c["bars"] if "from" in b for i in range(round(b["beat"]), round(b["beat"] + b["beats"]))}
         self.grid: list[int | None] = []
         self.tops: list[int] = []
         for i, beat in enumerate(c["beats"]):
@@ -61,9 +63,10 @@ class Players(Conductor):
             if b is None:
                 self.grid += [None] * self.per
                 continue
-            if last is None or b * self.per % n == 0 or b != last + 1:
+            at = bars.in_band(b)
+            if last is None or at == 0 or b != last + 1:
                 self.tops.append(i * self.per)
-            self.grid += [(b * self.per + s) % n for s in range(self.per)]
+            self.grid += [at * self.per + s for s in range(self.per)]
             last = b
         self.chords_there = form.chords_of(c)
         self.starts = [round(x["beat"] * self.per) for x in c["chords"]] + [len(self.grid)]
@@ -112,12 +115,21 @@ class Players(Conductor):
         h = self.state["harmony"]
         if h["style"] != "Loop":
             return None
-        whole, n = timeline(h)[1], self.steps_in_bar()
-        at = form.source(self.composition["beats"][self.tops[max(0, self.bar)] // self.per])
-        return None if whole % n else (at * self.per // n % (whole // n), whole // n)
+        c, n = self.composition, self.steps_in_bar()
+        whole = c["once"] * self.per if "once" in c else timeline(h)[1]
+        at = form.source(c["beats"][self.tops[max(0, self.bar)] // self.per])
+        return None if whole % n or "lines" in c else (at * self.per // n % (whole // n), whole // n)
+
+    def step_s(self):
+        c = self.composition
+        return 60 / c["tempo"] / self.per if "once" in c else super().step_s()
+
+    def compass(self, wide=0.5):
+        return self.composition.get("compass") or super().compass(wide)
 
     def chord_due(self, k):
-        return self.slot_at(self.steps) != self.slot
+        comes_in = (self.steps - 1) // self.per in self.alone and not self.waits()
+        return self.slot_at(self.steps) != self.slot or comes_in
 
     def chord_span(self, t, k):
         slot = self.slot_at(self.steps)
@@ -147,7 +159,8 @@ class Players(Conductor):
         at = self.steps if k is None else self.steps + k - self.k_now
         place, first = self.place(at), self.steps - self.k_now
         name = f"{self.part}:{place}:{what}"
-        if what == "stabs" and self.pattern("chords") != "Stabs" or what == "acid" and self.pattern("bass") != "Acid line":
+        if (what == "stabs" and self.pattern("chords") != "Stabs" or what == "acid" and self.pattern("bass") != "Acid line"
+                or self.part != "melody" and self.waits()):
             return Decided({}, self.dice.dice(name, place))  # no one plays by it
         made = self.dice.throw(name, self.part, what, round(at / self.per, 6), place)
         made.name_of = lambda step, part=self.part: f"{part}:{self.place(first + step)}"
@@ -157,6 +170,10 @@ class Players(Conductor):
     def luck(self, what, which=""):
         place = self.place(self.steps)
         return self.dice.dice(f"{self.part}:{place}:{which}:{what}", place)
+
+    def waits(self) -> bool:
+        """Whether the band still waits for the first bar, and the melody is alone."""
+        return self.steps // self.per in self.alone
 
     # Whose turn it is
 
@@ -168,6 +185,8 @@ class Players(Conductor):
         self.holding = True
         super().chord(t, k)
         self.holding = False
+        if self.waits():  # the first bar is this chord's first, for the bass
+            self.root_bar = self.bar + 1
 
     def acid_line(self, pcs):
         self.part = "bass"
@@ -176,22 +195,28 @@ class Players(Conductor):
         return line
 
     def plan_bass(self, k0):
-        self.turn_of("bass")
-        super().plan_bass(k0)
+        if not self.waits():
+            self.turn_of("bass")
+            super().plan_bass(k0)
 
     def drums(self, t, k):
-        self.turn_of("drums", self.swung(k))
-        super().drums(t, k)
+        if not self.waits():
+            self.turn_of("drums", self.swung(k))
+            super().drums(t, k)
 
     def bass_line(self, t, k):
-        self.turn_of("bass", self.swung(k))
-        super().bass_line(t, k)
+        if not self.waits():
+            self.turn_of("bass", self.swung(k))
+            super().bass_line(t, k)
 
     def chords(self, t, k, new_chord):
-        self.turn_of("pad", self.swung(k))
-        super().chords(t, k, new_chord)
+        if not self.waits():
+            self.turn_of("pad", self.swung(k))
+            super().chords(t, k, new_chord)
 
     def pulse(self, t, tp, k):
+        if self.waits():
+            return
         pattern = self.pattern("pulse")
         self.turn_of("pulse", 0.0 if pattern == "Heartbeat" else self.swung(k))
         if pattern.startswith("Arp"):  # where it is in its figure: by the beat, whichever of its notes were played
@@ -340,7 +365,7 @@ class Players(Conductor):
 
     def note(self, part: str, v: dict, name: str, beat: float, beats: float, level: float, sounds: dict, hz=None, timing=None, **more) -> None:
         gain = level * self.state["layers"][part]["level"] * 10 ** (BALANCE[part][v["name"]] / 20)
-        if gain > 0:
+        if gain > 0 and (part in ("melody", "texture") or not self.waits()):
             pitched = {"midi": self.midi} if self.midi is not None else {}
             self.notes.append({
                 "id": name, "part": part, "voice": v["name"], "beat": round(beat, 6), "beats": round(beats, 6), **pitched,
@@ -368,7 +393,7 @@ class Written(breaks.Tune):
     def __init__(self, c: dict):
         super().__init__(music.KEYS.index(c["key"]), 0, c["metre"], (), [
             Note(n["beat"], n["beats"], n["midi"], n["how"], n.get("bend", 0), "tune", n["id"]) for n in c["melody"]])
-        self.c, self.places = c, [form.source(b) for b in c["beats"]]
+        self.c, self.places, self.lies = c, [form.source(b) for b in c["beats"]], form.Bars(c)
 
     @cached_property
     def melody(self):
@@ -389,7 +414,11 @@ class Written(breaks.Tune):
         at = i
         while self.places[at] is None and at:  # held: as much further on in the bar
             at -= 1
-        return ((self.places[at] or 0) % self.bar + t - at) % self.bar
+        return (self.lies.place(self.places[at] or 0) + t - at) % self.bar
+
+    def downbeat(self, j):
+        t0 = self.span(j)[0]
+        return next((b["beat"] + b["beats"] for b in self.c["bars"] if "from" in b and b["beat"] == t0), t0)
 
     def phrase_of(self, t):
         return next((j for j in reversed(range(len(self.c["phrases"]))) if self.span(j)[0] <= t + EPS), 0)
@@ -413,8 +442,8 @@ class Line(breaks.Break):
         self.band, slots, home = band, band.slots(), music.KEYS.index(s["key"])
         chords = [tuple(band.chords_there[band.slot_at(i * band.per)]["pitches"]) for i in range(len(c["beats"]) + 2 * c["metre"])]
         scales = [frozenset((home + x) % 12 for x in chord_scale(slots, [(p - home) % 12 for p in pcs])) for pcs in chords]
-        super().__init__(Written(c), chords, scales, s["melody"]["pull"], "", band.k,
-                         breaks.IDIOMS.get(band.voice("melody"), breaks.ANY), breaks.density_of(s["melody"]["density"]))
+        super().__init__(Written(c), chords, scales, s["melody"]["pull"], "", band.k, form.idiom(c, band.voice("melody")),
+                         breaks.density_of(s["melody"]["density"]))
         self.asked = {n["id"]: n["asked"] for n in c["melody"] if "asked" in n}  # what of a note no move may change
         self.still = False  # the density changes nothing: the phrase is as written
 
@@ -473,12 +502,12 @@ class Line(breaks.Break):
         return None if dice.open(name) else [i for i, n in enumerate(line) if n.id not in dice.gone.get(name, ())]
 
     def _held_to(self, mel, want, j, walls, doubled, rng, throw):
-        keep, (t0, t1) = self.as_before(mel, throw), self.tune.span(j)
+        keep, t1 = self.as_before(mel, throw), self.tune.span(j)[1]
         if keep is None:
             line = super()._held_to(mel, want, j, walls, doubled, rng, throw)
             return mel if want < len(mel) <= len(line) else line  # with nothing left out it stays as it is
         if len(keep) < len(mel):
-            return self._hold(mel, keep, max(n.end for n in mel), self._must(mel, j, t0), rng, walls)
+            return self._hold(mel, keep, max(n.end for n in mel), self._must(mel, j), rng, walls)
         dice = self.band.dice
         more = [i for i in self._fillable(mel, doubled) if dice.told.get(f"{mel[i].id}:more") or dice.asked == f"{mel[i].id}:more"]
         filled = {i: f for i in more if (f := self._more(mel, i, t1, rng))}

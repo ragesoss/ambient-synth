@@ -1,5 +1,5 @@
-// What the synth's own Python answers (ambient/calls.py), for web/compose.js and web/perform.js: in a worker that the first
-// call starts, one for the page. What is given and what is answered is plain JSON.
+// What the synth's own Python answers (ambient/calls.py), for web/compose.js, web/perform.js and web/tunes.js: in a worker that
+// the first call starts, one for the page. What is given and what is answered is plain JSON.
 
 import { paths } from "./presets.js";
 

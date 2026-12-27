@@ -6,6 +6,11 @@ tune is played, the melody as written. Each of these has a name too: what it is 
 "chord:16", "bar:16@2", "melody:41.5". It keeps that name wherever it goes. `seeds` says which stretch of beats is thrown for
 with which seed.
 
+A tune that was brought (ambient/material.py) can have more to it. `once` is how many beats one time through it has. `lines`, if its
+bars are not all alike: [the beat that a bar begins on, where in the band's bar that is] each. The beats of a pickup into its first
+bar are of the time before the first, "127@0", and there the melody is alone. `compass` is the lowest and the highest note that the
+melody may have, if that was asked for.
+
 An edit of the form is a list of pieces, from where to where each is taken (`spliced`): what lies on the beats goes along, a
 copy under a name of its own.
 """
@@ -13,12 +18,14 @@ copy under a name of its own.
 import math
 import random
 import re
+from bisect import bisect_right
+from dataclasses import replace
 
 from . import asked, harmony, music, tunes
-from .breaks import EPS, IDIOMS, ANY
+from .breaks import EPS, IDIOMS, ANY, Idiom
 from .conductor import bpm
 from .dice import Decisions, beat_of
-from .melody import Melodist
+from .melody import FORMS, Melodist
 from .state import Invalid
 
 SCATTERED = 4  # bars to a phrase where the line has none
@@ -57,51 +64,144 @@ def renamed(name: str, time: int) -> str:
 
 # Laying it out
 
-def compose(state: dict, dice: Decisions, phrases: int) -> dict:
-    """The first `phrases` phrases of what a state plays: of its tune, time after time through it, or of what the synth makes
+def compose(state: dict, dice: Decisions, phrases: int, t: tunes.Tune | None = None, compass: list[int] | None = None) -> dict:
+    """The first `phrases` phrases of what a state plays: of its tune `t`, time after time through it, or of what the synth makes
     up."""
-    t = tunes.playing(state) if state["melody"]["style"] == "Tune" else None
     k = t.k if t else 1
     c = {"tune": t and t.name, "key": state["key"], "metre": state["harmony"]["metre"], "in_two": k == 2,
          "tempo": round(bpm(state["shape"]["tempo"]) * k, 6), "times": 1,
-         "beats": [], "bars": [], "phrases": [], "chords": [], "melody": None}
-    (_of_a_tune if t else _made_up)(c, state, t or dice, phrases)
+         "beats": [], "bars": [], "phrases": [], "chords": [], "melody": None, **({"compass": compass} if compass else {})}
+    if t is None:
+        _made_up(c, state, dice, phrases)
+    else:
+        if not isinstance(t, tunes.Tune):
+            _brought(c, t)
+        _of_a_tune(c, state, t, dice, phrases)
     return {**c, "seeds": seeded([dice.seed] * len(c["beats"]))}
 
 
-def _of_a_tune(c: dict, state: dict, t: tunes.Tune, count: int) -> None:
-    here = t.in_key(state["key"], IDIOMS.get(state["layers"]["melody"]["voice"], ANY))
-    spans, bar, once = [here.span(j) for j in range(len(here.phrases()))], t.metre, here.beats
-    letters = [name for name, (b0, b1) in zip(here.letters(), here.part_bars()) for _ in range(b0, b1)]
-    named = {}  # a note of the tune's -> its name the first time through
+def idiom(c: dict, voice: str) -> Idiom:
+    """What an instrument does with a melody's note, and the notes that it may have."""
+    own, compass = IDIOMS.get(voice, ANY), c.get("compass")
+    return replace(own, lo=max(own.lo, compass[0]), hi=min(own.hi, compass[1])) if compass else own
+
+
+def _brought(c: dict, t) -> None:
+    """What only a tune has that was brought: whose it is, its own tempo, and where its bars are."""
+    c |= {"credit": t.credit, "tempo": t.bpm or c["tempo"], "once": t.melody.beats}
+    lines, at, bars = [], 0, t.melody.lines
+    for b, (beat, end) in enumerate(zip(bars, bars[1:])):
+        before = lines[-1][1] if lines and bars[b - 1] + t.metre == beat else None  # laid in two, a bar goes on from the one before
+        begins = any(b == b0 for b0, _ in t.melody.phrases())
+        lines.append([beat, t.metre if t.k == 2 and before == 0 and not begins else 0])
+    if any(beat % (t.metre * t.k) != at for beat, at in lines):
+        c["lines"] = lines
+
+
+def _of_a_tune(c: dict, state: dict, t, dice: Decisions, count: int) -> None:
+    here = t.in_key(state["key"], idiom(c, state["layers"]["melody"]["voice"]))
+    spans, once, lead = [here.span(j) for j in range(len(here.phrases()))], here.beats, getattr(here, "lead", [])
+    parts = [name for name, (b0, b1) in zip(here.letters(), here.part_bars()) for _ in range(b0, b1)]
+    named, bars = {}, Bars(c)  # a note of the tune's -> its name the first time through
     for n in here.notes:
-        name = f"melody:{number(n.t)}" + (":double" if n.how == "double" else "")
+        name = f"melody:{n.id or number(n.t)}" + (":double" if n.how == "double" and not n.id else "")
         named[id(n)] = name if name not in named.values() else name + ":2"
-    c["melody"], c["range"] = [], list(here.range())
+    if here.notes:
+        c["melody"], c["range"] = [], list(here.range())
+    into = _pickup(c, here, bars) if lead else 0  # its pickup's beats: they come first
     for q in range(count):
         again, j = divmod(q, len(spans))
-        (b0, b1), at = spans[j], len(c["beats"])
+        (b0, b1), (l0, l1), at = spans[j], here.phrases()[j], len(c["beats"])
         name = (lambda x: x) if not again else lambda x, time=again + 1: renamed(x, time)
+        top = 0 if q == 0 else at  # the first phrase has the pickup with it
         c["beats"] += [name(f"beat:{b}")[5:] for b in range(b0, b1)]
-        c["bars"] += [{"id": name(f"bar:{b}"), "beat": at + b - b0, "beats": bar} for b in range(b0, b1, bar)]
-        notes = here.between(b0, b1, here.notes)
-        arrival, repeats = here.arrival(j), here.repeats(j)
+        c["bars"] += [{"id": name(f"bar:{here.line(b)}"), "beat": at + here.line(b) - b0, "beats": here.line(b + 1) - here.line(b)} for b in range(l0, l1)]
+        notes, repeats, arrival = here.between(b0, b1, here.notes), here.repeats(j), here.arrival(j)
+        if lead and b1 == once and q + 1 < count:  # another time through follows: there it leads into that
+            notes = here.between(b0, b1, here.into_another())
+            named |= {id(n): f"melody:{n.id}" for n in notes}
+            arrival = next((n for n in notes if arrival and n.id == arrival.id), max((n for n in notes if n.how != "double"), key=lambda n: n.dur, default=None))
         c["phrases"].append({
-            "id": name(f"phrase:{b0}"), "beat": at, "beats": b1 - b0, "part": letters[b0 // bar], "time": again + 1,
-            "repeats": None if repeats is None else name(f"phrase:{spans[repeats][0]}"), "arrival": name(named[id(arrival)]),
-            "approach": [name(named[id(n)]) for n in here.between(arrival.t - 2, arrival.t)[-2:] if n.t >= b0 - EPS]})
-        c["melody"] += [{"id": name(named[id(n)]), "beat": round(at + n.t - b0, 6), "beats": round(n.dur, 6), "midi": n.midi,
-                         "how": n.how, **({"bend": n.bend} if n.bend else {})} for n in notes]
+            "id": name(f"phrase:{b0}"), "beat": top, "beats": at + b1 - b0 - top, "part": parts[l0], "time": again + 1,
+            "repeats": None if repeats is None else name(f"phrase:{spans[repeats][0]}"), "arrival": arrival and name(named[id(arrival)]),
+            "approach": [name(named[id(n)]) for n in here.between(arrival.t - 2, arrival.t, notes) if n.how != "double"][-2:] if arrival else []})
+        if here.notes:
+            c["melody"] += [{"id": name(named[id(n)]), "beat": round(at + n.t - b0, 6), "beats": round(n.dur, 6), "midi": n.midi,
+                             "how": n.how, **({"bend": n.bend} if n.bend else {})} for n in notes]
     c["times"] = 1 + (count - 1) // len(spans)
     # the chords, on past the end to the one that comes next
-    end, at, loop = len(c["beats"]), 0, state["harmony"]["loop"]
-    for i in range((end // once + 1) * len(loop)):
-        again, i = divmod(i, len(loop))
-        item, name = _chord(state, i, at, loop[i]["beats"] * t.k), f"chord:{number(at - again * once)}"
-        _lay(c, renamed(name, again + 1) if again else name, item, end)
-        at += item["beats"]
-    after = spans[count % len(spans)][0]
-    c["after"]["midi"] = next((n.midi for n in here.melody if n.t >= after - EPS), here.melody[0].midi)
+    end, chart = len(c["beats"]), _chart(state, t)
+    for x in chart if into else ():
+        if x["beat"] + x["beats"] > once - into + EPS:
+            begins = max(x["beat"], once - into)
+            _lay(c, f"chord:{number(begins)}@0", {**x, "beat": begins - once + into, "beats": x["beat"] + x["beats"] - begins}, end)
+    for i in range(((end - into) // once + 1) * len(chart)):
+        again, i = divmod(i, len(chart))
+        x = chart[i]
+        name = f"chord:{number(x['beat'])}"
+        _lay(c, renamed(name, again + 1) if again else name, {**x, "beat": round(into + again * once + x["beat"], 6)}, end)
+    if here.notes:
+        after = spans[count % len(spans)][0]
+        c["after"]["midi"] = next((n.midi for n in here.melody if n.t >= after - EPS), here.melody[0].midi)
+    elif state["melody"]["style"] != "Scattered":
+        _shaped(c, state, dice, bars)
+
+
+def _pickup(c: dict, here, bars: "Bars") -> int:
+    """The beats of a pickup, at the beginning: those that would lead there from the time before."""
+    into, once = -math.floor(here.lead[0].t + EPS), here.beats
+    first = once - into
+    c["beats"] += [f"{b}@0" for b in range(first, once)]
+    c["bars"].append({"id": f"bar:{first}@0", "beat": 0, "beats": into, "from": bars.place(first)})
+    c["melody"] += [{"id": renamed(f"melody:{n.id}", 0), "beat": round(n.t + into, 6), "beats": round(n.dur, 6), "midi": n.midi, "how": n.how,
+                     **({"bend": n.bend} if n.bend else {})} for n in here.lead]
+    return into
+
+
+def _shaped(c: dict, state: dict, dice: Decisions, bars: "Bars") -> None:
+    """Over chords that have no melody the free line's phrases are as long as the tune's: what each bar of one is (melody.FORMS), and
+    whether it asks or answers. It answers where it ends at home."""
+    home, motif = music.KEYS.index(state["key"]), state["melody"]["style"] == "Motif"
+    for p in c["phrases"]:
+        own = [b for b in c["bars"] if p["beat"] <= b["beat"] < p["beat"] + p["beats"]]
+        tops = [b for b in own if bars.in_band(source(c["beats"][b["beat"]])) == 0]
+        rng, form = dice.dice(f"melody:{c['beats'][p['beat']]}:form", c["beats"][p["beat"]]), []
+        while (left := len(tops) - len(form)) > 0:
+            form += [*rng.choice(FORMS[min(x for x in FORMS if x >= min(left, 8))])[:min(left, 8) - 1], "cad"]
+        for b in own:
+            b["form"] = "a" if motif else form[max(0, sum(x["beat"] <= b["beat"] for x in tops) - 1)]
+        if not motif:
+            p["kind"] = "answer" if chord_at(c, p["beat"] + p["beats"] - 0.5)["pitches"][0] == home else "question"
+
+
+def _chart(state: dict, t) -> list[dict]:
+    """The chords of one time through a tune."""
+    if not isinstance(t, tunes.Tune):
+        return t.chart(state)
+    at, out = 0, []
+    for i, e in enumerate(state["harmony"]["loop"]):
+        out.append(_chord(state, i, at, e["beats"] * t.k))
+        at += out[-1]["beats"]
+    return out
+
+
+class Bars:
+    """Where the beats of a composition's tune lie, by their numbers in it: in its own bar, and in the band's, which has two of the
+    tune's bars where it is laid in two. Both are in beats, and in a bar that is longer than others they begin again."""
+
+    def __init__(self, c: dict):
+        self.bar, self.band, self.lines = c["metre"], c["metre"] * (2 if c["in_two"] else 1), c.get("lines") or [[0, 0]]
+        self.at = [beat for beat, _ in self.lines]
+
+    def line(self, b: int) -> list[int]:
+        return self.lines[bisect_right(self.at, b) - 1]
+
+    def place(self, b: int) -> int:
+        return (b - self.line(b)[0]) % self.bar
+
+    def in_band(self, b: int) -> int:
+        beat, begins = self.line(b)
+        return (begins + b - beat) % self.band
 
 
 def _made_up(c: dict, state: dict, dice: Decisions, count: int) -> None:

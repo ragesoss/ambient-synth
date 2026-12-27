@@ -14,13 +14,15 @@ It is played by the rules of the synth (ambient/players.py) but with other dice,
 """
 
 import hashlib
+import itertools
 import json
 from functools import lru_cache
 from pathlib import Path
 
-from . import asked, compose, score, tunes
-from .asked import OWN, said
-from .interventions import read
+from . import asked, compose, material, score, tunes
+from .asked import OWN, plain, said
+from .interventions import read, voice_of
+from .sounds import OFF, PATTERN_OFF
 from .state import Invalid
 from .take import Take
 
@@ -28,16 +30,38 @@ MOST, LONGEST = 100, 4096  # phrases to ask for; beats in a performance, whateve
 LAYERS = ("provenance", "composition", "clock", "musicians", "decisions", "notes", "gestures", "events", "voices", "duration")
 
 
-def perform(state, *, seed, phrases=OWN, fidelity=OWN, density=OWN, parts=score.PARTS, recordings=True, timing=None, articulation=None) -> dict:
-    """The first phrases of what a state plays: once through its tune, or four, if it is not said how many. `timing`: the clock,
-    and how each musician goes by it, if they are not to keep perfect time (ambient/timing.py). `articulation`: how the melody is
-    played by hand, if it is to be more than notes by themselves (ambient/articulation.py)."""
-    state = plain(asked.whole_state(state))  # as it will be in the performance
-    compose.set_line(state, fidelity, density)
-    t = tunes.playing(state) if state["melody"]["style"] == "Tune" else None
+def perform(state, *, seed, tune=None, key=None, musicians=None, range=None, phrases=OWN, fidelity=OWN, density=OWN, parts=score.PARTS,
+            recordings=True, timing=None, articulation=None) -> dict:
+    """The first phrases of what a state plays: once through its tune, or four, if it is not said how many. `tune`: another than its
+    own (ambient/material.py); `key`: another than the tune's. `musicians`: other instruments for its parts, and `range`: the lowest and
+    the highest note of the melody. `timing`: the clock, and how each musician goes by it, if they are not to keep perfect time
+    (ambient/timing.py). `articulation`: how the melody is played by hand, if it is to be more than notes by themselves
+    (ambient/articulation.py)."""
+    state, key, options = asked.whole_state(state), key and material.key_of(key), {}
+    if tune is not None:
+        options["tune"] = plain(tune)
+        brought = material.read(options["tune"])
+        state = material.stated(state, brought, key)
+    elif key:
+        state["key"] = key
+    for part, voice in asked.parts_of(musicians, "musicians", score.PARTS).items():
+        if voice == OFF and part in PATTERN_OFF:
+            state["beat"][part] = OFF
+        else:
+            state["layers"][part]["voice"] = OFF if voice == OFF else voice_of(part, voice)
+    state = plain(state)  # as it will be in the performance
+    t = tunes.playing(state) if tune is None else brought
+    compose.set_line(state, fidelity, density, t if t and t.melody.notes else None)
+    if tune is None and state["melody"]["style"] != "Tune":
+        t = None  # they play its chords, and a line of their own
     phrases = (len(t.melody.phrases()) if t else 4) if phrases is OWN else asked.whole(phrases, "phrases", 1, MOST)
+    lasts = [t.melody.span(j) for j, _ in enumerate(t.melody.phrases())] if t else []
+    if t and sum(end - beat for beat, end in itertools.islice(itertools.cycle(lasts), phrases)) > LONGEST:
+        raise Invalid(f"a performance has at most {LONGEST} beats, and {phrases} phrases of this tune have more")
     parts = asked.names(list(parts) if isinstance(parts, tuple) else parts, "parts", score.PARTS)
-    options = {"phrases": phrases, "parts": [p for p in score.PARTS if p in parts], "recordings": asked.yes_or_no(recordings, "recordings")}
+    options |= {"phrases": phrases, "parts": [p for p in score.PARTS if p in parts], "recordings": asked.yes_or_no(recordings, "recordings")}
+    if range is not None:
+        options["range"] = asked.span(range, "range", 12, 120, 12)
     return finished(Take(state, asked.seed(seed), options).begin(plain(timing), plain(articulation)), state, None, [])
 
 
@@ -101,15 +125,6 @@ def whole(p) -> dict:
     if not isinstance(p, dict) or any(k not in p for k in LAYERS):
         raise Invalid(f"a performance is an object, as perform() gives, not {said(p)}")
     return p
-
-
-def plain(x):
-    """The same in any browser, and when it was kept as JSON: with 6 decimals, and a whole number is one."""
-    if isinstance(x, float):
-        return int(x) if x.is_integer() else round(x, 6)
-    if isinstance(x, dict):
-        return {k: plain(v) for k, v in x.items()}
-    return [plain(v) for v in x] if isinstance(x, (list, tuple)) else x
 
 
 def name_of(p: dict) -> str:

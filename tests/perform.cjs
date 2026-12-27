@@ -21,8 +21,8 @@ print(json.dumps([json.loads(App().answer(json.dumps(c))) for c in json.load(sys
     page.on("request", (r) => asked.push(r.url()));
     await page.goto(other.origin);
     await page.evaluate(async (url) => {
-      const [P, C] = await Promise.all(["perform-1.js", "compose-1.js"].map((name) => import(url + name)));
-      Object.assign(window, { P, C, one: null, refusal: (call) => call.then(() => "answered", (e) => `${e.constructor.name}: ${e.message}`) });
+      const [P, C, T] = await Promise.all(["perform-1.js", "compose-1.js", "tunes-1.js"].map((name) => import(url + name)));
+      Object.assign(window, { P, C, T, one: null, refusal: (call) => call.then(() => "answered", (e) => `${e.constructor.name}: ${e.message}`) });
     }, ours.url);
     return page;
   };
@@ -31,8 +31,8 @@ print(json.dumps([json.loads(App().answer(json.dumps(c))) for c in json.load(sys
   const failed = await run({
     "nothing more than the code is fetched before the first call": async () => {
       const got = asked.filter((u) => u.startsWith(ours.origin)).map((u) => path.basename(u));
-      assert.deepEqual([...new Set(got)].sort(), ["boot.js", "compose-1.js", "compose.js", "composer.js", "curves.js", "notes.js", "perform-1.js", "perform.js", "presets.js", "voices.js"]);
-      const [composer, renderer, same] = await page.evaluate(() => [P.version, P.renderer, P.version === C.version]);
+      assert.deepEqual([...new Set(got)].sort(), ["boot.js", "compose-1.js", "compose.js", "composer.js", "curves.js", "notes.js", "perform-1.js", "perform.js", "presets.js", "tunes-1.js", "tunes.js", "voices.js"]);
+      const [composer, renderer, same] = await page.evaluate(() => [P.version, P.renderer, P.version === C.version && P.version === T.version]);
       assert(same && /^[0-9a-f]{12}$/.test(composer) && /^[0-9a-f]{12}$/.test(renderer) && composer !== renderer);
     },
     "every answer is the one Python gives here": async () => {
@@ -57,6 +57,23 @@ print(json.dumps([json.loads(App().answer(json.dumps(c))) for c in json.load(sys
       const calls = JSON.parse(tape), native = here(calls.map(([call]) => call));
       calls.forEach(([call, answer], i) => { if (answer !== JSON.stringify(native[i].answer)) assert.deepStrictEqual({ answer: JSON.parse(answer) }, native[i], JSON.stringify(call).slice(0, 80)); });
       return `${n} of them: ${took}`;
+    },
+    "tunes of others' are played as Python plays them here": async () => {
+      const tape = await page.evaluate(async () => {
+        const N = Array.from({ length: 40 }, (_, i) => [i * 2 / 3, 2 / 3, 60 + (i * 7) % 13]), out = [];
+        const tunes = [{ key: "Am", notes: N }, { key: "Bb", chords: "Bb | Gm7 | Cm7 F7 | Bb/D" }, { key: "D", bars: [4, 4, 3, 5, 4, 4, 4], tempo: 210.5, notes: [[-0.5, 0.5, 61], ...N], phrases: [3, 4], chords: "D | G | A | D | G A | % | D" },
+          { key: "G", metre: 3, form: "AAB", sections: { A: { notes: [[-1, 1, 62], [0, 2, 67], [2, 1, 71]], endings: [{ notes: [[0, 3, 69]] }, { bars: [3, 2], notes: [[0, 5, 67]] }] }, B: { notes: [[0, 3, 74], [3, 3, 72]] } } }, { notes: N }];
+        for (const [k, tune] of tunes.entries()) {
+          const keep = async (name, given, options = {}) => { const answer = await (name === "inspect" ? T : P)[name](...given, options).catch((e) => ({ error: e.message })); out.push([[name, given, options], JSON.stringify(answer)]); return answer; };
+          await keep("inspect", [tune]);
+          const p = await keep("perform", [await C.preset(["Cherokee Shuffle", "Solventless Hop", "Dawn"][k % 3])], { seed: k, tune, phrases: 5, musicians: { melody: ["Fiddle", "Dobro"][k % 2] }, ...(k % 2 ? { key: "E", range: [50, 80] } : {}) });
+          if (!p.error) await keep("vary", [p], { interventions: [{ change: "melody", voice: "Banjo" }, { omit: p.composition.bars[2].id }, { branch: 7, seed: 2 }], propagate: true });
+        }
+        return JSON.stringify(out); });
+      const calls = JSON.parse(tape), native = here(calls.map(([[name, given, options]]) => [name, given, options]));
+      calls.forEach(([call, answer], i) => { if (answer !== JSON.stringify(native[i].answer ?? native[i])) assert.deepStrictEqual(JSON.parse(answer), native[i].answer ?? native[i], JSON.stringify(call).slice(0, 80)); });
+      assert.equal(calls.filter(([, answer]) => answer.startsWith('{"error"')).length, 2);
+      return `${calls.length} of them`;
     },
     "the same performance is the same samples, and its parts are the mix": async () => {
       const r = await page.evaluate(async () => {
@@ -132,8 +149,8 @@ print(json.dumps([json.loads(App().answer(json.dumps(c))) for c in json.load(sys
       const words = [/needs a seed/, /unknown key 'H'/, /there is no note melody:8\.1 in this performance: near it are/, /needs interventions/, /a performance is an object/, /a performance is an object/, /there is no melody:999/];
       r.forEach((e, i) => { assert.match(e, /^Error: /); assert.match(e, words[i]); });
     },
-    ...Object.fromEntries(["README.md", "performances.md"].flatMap((doc) => [...fs.readFileSync(path.join(ROOT, doc), "utf8").matchAll(/```js\n([^]*?)```/g)].map(([, code]) => code)
-      .filter((code) => code.includes("perform-1.js")).map((code, i) => [doc, i, code]))
+    ...Object.fromEntries(["README.md", "performances.md", "tunes.md"].flatMap((doc) => [...fs.readFileSync(path.join(ROOT, doc), "utf8").matchAll(/```js\n([^]*?)```/g)].map(([, code]) => code)
+      .filter((code) => /(perform|tunes)-1\.js/.test(code)).map((code, i) => [doc, i, code]))
       .map(([doc, i, code]) => [`${doc}: example ${i + 1} runs`, async () => {
         const its = await open(), whole = code.replaceAll("https://ragesoss.github.io/ambient-synth/", ours.url);
         const r = await its.evaluate(async (code) => { try { await import(URL.createObjectURL(new Blob([code], { type: "text/javascript" }))); return "ran"; } catch (e) { return `FAULT ${e.stack || e}`; } }, whole);

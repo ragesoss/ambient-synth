@@ -132,9 +132,13 @@ class Tune:
     notes: list[Note]
     phrase_bars: int = 4
 
+    def line(self, b: int) -> int:
+        """The beat on which bar b begins (the end, after the last)."""
+        return b * self.bar
+
     @property
     def beats(self) -> int:
-        return self.bars * self.bar
+        return self.line(self.bars)
 
     @property
     def melody(self) -> list[Note]:
@@ -168,7 +172,7 @@ class Tune:
     def span(self, j: int) -> tuple[float, float]:
         """Phrase j's beats [start, end)."""
         b0, b1 = self.phrases()[j]
-        return b0 * self.bar, b1 * self.bar
+        return self.line(b0), self.line(b1)
 
     def place(self, t: float) -> float:
         """The beat of its bar that a time is on."""
@@ -178,21 +182,25 @@ class Tune:
         """The melody's notes starting in these beats, or those of `notes`."""
         return [n for n in (self.melody if notes is None else notes) if t0 - EPS <= n.t < t1 - EPS]
 
+    def downbeat(self, j: int) -> float:
+        """The beat on which phrase j's first bar begins: after its pickup, if it has one with it."""
+        return self.span(j)[0]
+
     def phrase_of(self, t: float) -> int:
         for j, (b0, b1) in enumerate(self.phrases()):
-            if b0 * self.bar - EPS <= t < b1 * self.bar - EPS:
+            if self.line(b0) - EPS <= t < self.line(b1) - EPS:
                 return j
         return len(self.phrases()) - 1
 
     def within(self, b0: int, b1: int, notes: list[Note] | None = None) -> list[Note]:
         """The melody's notes starting in these bars, or those of `notes`."""
-        return self.between(b0 * self.bar, b1 * self.bar, notes)
+        return self.between(self.line(b0), self.line(b1), notes)
 
-    def arrival(self, j: int) -> Note:
-        """The phrase's arrival: the longest note starting in its last bar (the later of two as long)."""
+    def arrival(self, j: int) -> Note | None:
+        """The phrase's arrival: the longest note starting in its last bar (the later of two as long). None: it has no notes."""
         b0, b1 = self.phrases()[j]
         last = self.within(b1 - 1, b1) or self.within(b0, b1)[-1:]
-        return max(reversed(last), key=lambda n: n.dur)
+        return max(reversed(last), key=lambda n: n.dur, default=None)
 
     def part_bars(self) -> list[tuple[int, int]]:
         """Bars [start, end) of each part."""
@@ -207,7 +215,7 @@ class Tune:
         return out
 
     def _shape(self, b0: int, b1: int) -> set:
-        return {(round(n.t - b0 * self.bar, 3), n.midi) for n in self.within(b0, b1)}
+        return {(round(n.t - self.line(b0), 3), n.midi) for n in self.within(b0, b1)}
 
     def again(self, stretches: list[tuple[int, int]], j: int) -> int | None:
         """The earlier of these stretches of bars that the j-th plays again (three quarters of its notes at the same
@@ -427,14 +435,15 @@ class Break:
         approach = [n for n in mel if arr.t - 2 - EPS <= n.t < arr.t - EPS][-2:]
         after = [n for n in mel if n.t > arr.t + EPS]
         guard = {arr, *approach}
-        head = [n for n in mel if abs(n.t - t0) < EPS]  # the phrase's first note, on its downbeat
+        top = tune.downbeat(j)
+        head = [n for n in mel if abs(n.t - top) < EPS]  # the phrase's first note, on its downbeat
 
         # whole bars of the synth's from the free line (never the one the phrase lands in)
         free: dict[int, Throw] = {}
         if d > p.free_from or self.own:
             pf = (max(0.0, d - p.free_from) / (1 - p.free_from)) ** 1.5
             land = {self._bar_of(n.t) for n in [arr, *approach]}
-            for a in range(self._bar_of(t0), self._bar_of(t1 - EPS) + 1):
+            for a in range(self._bar_of(top), self._bar_of(t1 - EPS) + 1):
                 if a not in land and (throw := self.throw("free", self.bar_span(a)[0])).chance(pf):
                     if not any(self._bar_of(n.t) == a and self.asked_for(n) for n in mel):
                         free[a] = throw
@@ -522,9 +531,9 @@ class Break:
         mel = out
 
         # half the phrase an octave away, back for the arrival
-        throw = self.throw("octave", t0)
+        throw = self.throw("octave", top)
         if throw.chance((p.octave + (p.octave_answer if earlier is not None else 0.0)) * b * min(1.0, 2 * d)):
-            half = t0 + (t1 - t0) / 2
+            half = top + (t1 - top) / 2
             part = [n for n in mel if n.t < half - EPS and n not in guard and not self.told(n, "midi")]
             if part:
                 lo, hi = tune.range()
@@ -824,10 +833,9 @@ class Break:
     def _held_to(self, mel: list[Note], want: int, j: int, walls: list[float], doubled: set, rng: random.Random, throw: Throw) -> list[Note]:
         """A phrase's notes at `want` of them, or itself. `walls`: where bars of the free line begin; `doubled`: when its double
         stops are."""
-        t0, t1 = self.tune.span(j)
         if want < len(mel):
-            return self._simplify(mel, want, j, t0, rng, walls)
-        return self._fill_to(mel, want, j, t1, doubled, rng) if want > len(mel) else mel
+            return self._simplify(mel, want, j, rng, walls)
+        return self._fill_to(mel, want, j, self.tune.span(j)[1], doubled, rng) if want > len(mel) else mel
 
     def _weight(self, n: Note, prev: Note | None, nxt: Note | None, rng: random.Random) -> float:
         """How surely a player simplifying keeps a note: the metre's weight; more where the chord changes and where
@@ -865,12 +873,11 @@ class Break:
         land = [i for i, n in enumerate(mel) if abs(n.t - arr.t) <= 0.5 + EPS and n.midi % 12 == arr.midi % 12]
         return min(land, key=lambda i: abs(mel[i].t - arr.t)) if land else None
 
-    def _simplify(self, mel: list[Note], want: int, j: int, t0: float, rng: random.Random,
-                  walls: list[float]) -> list[Note]:
+    def _simplify(self, mel: list[Note], want: int, j: int, rng: random.Random, walls: list[float]) -> list[Note]:
         """The phrase with `want` notes: its first and its arrival kept, the approach likelier, the rest by weight,
         none struck again just before the next phrase's first; each note left held to the next, none into a bar of the
         free line's (`walls`)."""
-        land_i, must = self._landing(mel, j), self._must(mel, j, t0)
+        land_i, must = self._landing(mel, j), self._must(mel, j)
         at = mel[land_i].t if land_i is not None else self.tune.arrival(j).t
         score = {}
         for i, n in enumerate(mel):
@@ -883,10 +890,10 @@ class Break:
         keep = [i for i in self._restrike(line, keep, end, walls) if i < len(mel)]
         return self._hold(mel, keep, end, must, rng, walls)
 
-    def _must(self, mel: list[Note], j: int, t0: float) -> set[int]:
+    def _must(self, mel: list[Note], j: int) -> set[int]:
         """The notes that a phrase does not go without: its first, its arrival, and what was asked for."""
         land = self._landing(mel, j)
-        return {i for i, n in enumerate(mel) if abs(n.t - t0) < EPS or i == land or self.asked_for(n)}
+        return {i for i, n in enumerate(mel) if abs(n.t - self.tune.downbeat(j)) < EPS or i == land or self.asked_for(n)}
 
     @staticmethod
     def _stop(t: float, stop: float, walls) -> float:

@@ -391,8 +391,9 @@ class Places:
         return self.those(n, ("accents", "accent", self.in_bar(n)))
 
     def in_bar(self, n: dict) -> float:
-        """From 0 to 1; more in a bar that was made longer."""
-        return (n["beat"] - self.bars[max(0, bisect_right(self.bars, n["beat"] + EPS) - 1)]) / self.c["metre"]
+        """From 0 to 1; more in a bar that was made longer. A pickup is in the end of one."""
+        i = max(0, bisect_right(self.bars, n["beat"] + EPS) - 1)
+        return (n["beat"] - self.bars[i] + self.c["bars"][i].get("from", 0)) / self.c["metre"]
 
     def those(self, n: dict, *which) -> dict:
         out = {}

@@ -1,0 +1,183 @@
+# Tunes of your own
+
+The synth's musicians can play any tune that you give them: a melody, chords, or both, as plain JSON. They play it by the rules by
+which they play the tunes that are here, and what comes of it is a [performance](performances.md) like any other: to change, to
+compare, and to render.
+
+```js
+import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
+import { inspect } from "https://ragesoss.github.io/ambient-synth/tunes-1.js";
+import { perform, render } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+
+const tune = {
+  name: "Amazing Grace", credit: "New Britain, traditional; public domain",
+  key: "G", metre: 3, tempo: 84,
+  chords: `G | G | C | G | G | G | D | D
+           G | G | C | G | G | D | G | G`,
+  notes: [  // [beat, beats, midi]: from which beat on, how long, and its pitch. Before beat 0 is a pickup
+    [-1, 1, 62], [0, 2, 67], [2, 0.5, 71], [2.5, 0.5, 67], [3, 2, 71], [5, 1, 69], [6, 2, 67], [8, 1, 64], [9, 2, 62], [11, 1, 62],
+    [12, 2, 67], [14, 0.5, 71], [14.5, 0.5, 67], [15, 2, 71], [17, 1, 69], [18, 5, 74], [23, 1, 71],
+    [24, 2, 74], [26, 0.5, 71], [26.5, 0.5, 67], [27, 2, 71], [29, 1, 69], [30, 2, 67], [32, 1, 64], [33, 2, 62], [35, 1, 62],
+    [36, 2, 67], [38, 0.5, 71], [38.5, 0.5, 67], [39, 2, 71], [41, 1, 69], [42, 5, 67],
+  ],
+};
+
+const form = await inspect(tune);  // what the musicians take it for
+form.phrases.map((p) => [p.beat, p.beats, p.repeats, p.arrival]);  // [[0, 12, null, 9], [12, 12, null, 18], [24, 12, 0, 33], [36, 12, null, 42]]
+form.found;                                                        // ["bars", "parts", "phrases", "arrivals"]: this they were not told
+
+const band = await preset("Cherokee Shuffle");  // who plays, and how they accompany
+const one = await perform(band, { seed: 1, tune });
+const sound = await render(one);
+```
+
+`tunes-1.js` has `inspect(tune)`, `version` and `load()`, which are as in [`perform-1.js`](performances.md).
+
+## What a tune says
+
+| `tune.` | is | if left out |
+| --- | --- | --- |
+| `key` | `"G"`, `"Bb"`; or with its scale, `"Am"`, `"D dorian"` | needed |
+| `notes` | the melody: `[beat, beats, midi]` each, or `{ beat, beats, midi, how, bend, id }` | there have to be chords, and the musicians make up a line over them |
+| `chords` | a chart, `"G \| C / D / \| G"`, or `{ beat, beats, name }` each | [found](#a-melody-alone-or-chords-alone) for the melody |
+| `metre` | 4 or 3: beats to a bar, and which patterns the band plays | 4 |
+| `tempo` | the tune's beats a minute, 20 to 600 | as the state has it |
+| `bars` | how many it has; or, if they are not all alike, the beats of each, `[4, 4, 2, 4]` | as many as it needs |
+| `phrases` | the bars of each, `[4, 4, 6]`; or `{ beat, arrival, repeats }` each | four bars each; what is left of a part goes to its last |
+| `parts` | the bars of each, `[8, 8]`; or `{ beat, name }` each | it is one part |
+| `sections`, `form` | instead of the last three, `notes` and `chords`: [sections](#sections-and-endings), and in which order they are played | |
+| `scale` | `lydian`, `major`, `mixolydian`, `dorian`, `minor`, `phrygian`, `locrian`, `major_pentatonic`, `minor_pentatonic`, `whole_tone`, `hirajoshi`, `chromatic`; or its notes in half steps above the key, `[0, 2, 4, 5, 7, 9, 10]` | what the key says, or `major` |
+| `tuning` | how the scale is tuned: `just` or `equal` | the state's |
+| `swing` | 0 to 1 | the state's |
+| `in_two` | whether it is felt in two, as reels are: the band plays two of its bars as one | so it is if it is in four and faster than 150 |
+| `name`, `credit` | what it is and whose, in words; a credit can also be `{ text, terms, url }` | `null` |
+
+What makes no sense is an `Error` that says why. What [`tune(state)`](README.md#composition-from-your-own-page) gives for one of the
+synth's own tunes is one too: change it, and hand it back. If you do not change it, they play what they play without it.
+
+**Beats count from the first bar**, from 0. A melody can begin before that with a pickup, of a bar at most. Then the performance begins
+there too, with the melody alone. When another time through follows, the pickup leads into it, and what the last bar has there gives way.
+
+**Of notes that begin together** the highest is the melody's, and the others go along with it (`how: "double"`). `how` is `pick`, `slide-in`
+(from `bend` half steps below), `slide`, `hammer` or `pull`. A note that does not say its `beats` lasts until the next one.
+
+**In a chart** `|` is a bar line, and so is a new line. The signs in a bar share it evenly, and two in a bar of three have two beats and
+one. `/` is the chord that goes on, and `%` the bar before again. A chord can be named as `C`, `Cm`, `C7`, `Cmaj7`, `Cm7`, `C6`, `Cm6`,
+`C9`, `Cadd9`, `Csus2`, `Csus4`, `C7sus4`, `Cdim`, `Cdim7`, `Cm7b5`, `Caug`, `C5`, and in some other ways that are common, and it is these
+notes and no more. `C/E` has the E in the bass. Any other chord is `{ beat, beats, pitches }`: its notes from 0 (C) to 11 (B), the
+bass first. Chords begin on a beat or half way to the next.
+
+**A bar can have any length** from 1 to 16 beats, and a phrase any number of bars. The band's pattern begins again after a bar that is
+shorter or longer than the others and, in two, with each phrase. A bar that is longer than the pattern begins it again too.
+
+**A phrase lands on its `arrival`**, the beat of a note. If you do not say which, it is the longest note that is heard in the phrase's last
+bar. `repeats` is the earlier phrase that it plays again, by its number: left out, it is found (three quarters of its notes the same), and `null` is
+none. Around the arrival the musicians vary the least, and a phrase that is played again they vary more.
+
+## Sections and endings
+
+```js
+import { inspect } from "https://ragesoss.github.io/ambient-synth/tunes-1.js";
+
+const tune = {
+  key: "D", tempo: 200, form: "AAB",
+  sections: {
+    A: {
+      chords: "D | G | D",
+      notes: [[-1, 1, 57], [0, 1, 62], [1, 1, 66], [2, 2, 69], [4, 1, 67], [5, 1, 71], [6, 2, 67], [8, 1, 69], [9, 1, 66], [10, 2, 62]],
+      endings: [
+        { chords: "A", notes: [[0, 1, 64], [1, 1, 61], [2, 1, 64]] },
+        { chords: "D", notes: [[0, 4, 62]] },
+      ],
+    },
+    B: {
+      bars: [4, 4, 2, 4],
+      chords: "G | D | A | D",
+      notes: [[0, 1, 71], [1, 1, 74], [2, 2, 71], [4, 1, 69], [5, 1, 66], [6, 2, 69], [8, 1, 64], [9, 1, 61], [10, 4, 62]],
+    },
+  },
+};
+
+const form = await inspect(tune);
+form.parts.map((p) => [p.name, p.beat, p.beats]);  // [["A", 0, 16], ["A", 16, 16], ["B", 32, 14]]
+form.bars;                                         // [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 2, 4]
+```
+
+A section has `bars`, `chords`, `notes`, `phrases` and `endings`, all counted from its own beginning, and an ending has `bars`, `chords`,
+`notes` and `arrival`, counted from the ending's. The second time a section is played it has the second ending, and so on; the last ending
+is for all times after that. A section's pickup is played in the bar before it. `form` is a string, or a list if the sections'
+names are longer. Without it they come in the order in which they are written.
+
+## What they take it for
+
+`inspect(tune)` gives the tune laid out from beginning to end, as one piece: `bars`, `parts`, `phrases` with their `arrival` and `repeats`,
+`chords` with their `pitches`, and `notes`. `found` names what you had not said: `bars`, `parts`, `phrases`, `arrivals`, `chords`. It is a
+tune too, and played it gives the same. So a form that you do not agree with you can correct there.
+
+Each note has an `id` there, the beat that it is named after: in a performance `"17.5"` is `melody:17.5`. If you move a note and leave it its
+`id`, it keeps its name, and [`compare`](performances.md) knows it again.
+
+## A melody alone, or chords alone
+
+A melody alone is given chords: major and minor triads of its key, one to a bar or to half of one, so that its long and its strong notes
+are in them, and that it ends at home. It is a simple guess. Given only the melodies of the six tunes here, it has their charts' own chord on 68
+of 100 beats, and it was tuned on these.
+
+Over chords alone the lead makes up a line, as it does in the presets that have no tune, in phrases as long as the tune's: another one
+each time through.
+
+## In another key, on other instruments
+
+| An option of `perform` | is |
+| --- | --- |
+| `tune` | the tune to play, instead of the state's own |
+| `key` | the key to play it in, `"A"` |
+| `musicians` | who plays a part: `{ melody: "Fiddle", bass: "Off" }`. Which voices a part can have it says if you name one that it has not |
+| `range` | the lowest and the highest note of the melody, `[55, 79]`, an octave apart at least |
+
+They are there for the synth's own tunes and presets too. Everything else is in the state: which patterns the band plays (`state.beat`), how
+big the chords are (`state.harmony.size`), how many notes there are (`state.shape.notes`). With a tune of your own the state's key,
+scale, metre, tempo and chords are the tune's. The melody is moved by whole octaves to where the instrument plays it best; a note that
+is still out of its range is played an octave higher or lower.
+
+The same tune by three musicians, each in the way of their instrument, and the same decisions on another instrument:
+
+```js
+import { preset, tune } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
+import { perform, vary } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+
+const band = await preset("Cherokee Shuffle");
+const its = await tune(band);
+its.notes[0].midi += 3;  // it begins on another note
+const [dobro, fiddle, mandolin] = await Promise.all(["Dobro", "Fiddle", "Mandolin"].map((melody) =>
+  perform(band, { seed: 1, tune: its, key: "G", fidelity: 0.7, musicians: { melody } })));
+
+const same = await vary(dobro, { interventions: { change: "melody", voice: "Fiddle" } });  // the Dobro's line, note for note
+```
+
+## In a performance
+
+- `composition.credit` is what the tune says. It goes for whatever is made from it.
+- `composition.once` is how many beats one time through it has. If its bars are not all alike, `composition.lines` says on which beat each
+  begins, and where in the band's bar that is.
+- The beats of a pickup at the beginning belong to the time before: they are named `47@0`, as is the note there, `melody:47@0`. They are
+  part of the first phrase, and their bar says how far into it they begin, `from`.
+- `provenance.options.tune` is the tune as you gave it, and `provenance.state` the state with its key, scale, metre, tempo and chords.
+
+## What is simple in it
+
+- The metre is 4 or 3. A tune in 6/8 can be written in bars of 3, or with triplets on its beats, `1 / 3` of a beat each.
+- On the synth's own page a band plays 50 to 150 beats a minute. Here it can play at any tempo, but nobody has listened to one at 400.
+- The band plays all the time. It has no stops, and there is no chart sign for silence.
+- One line plays the melody. A second voice is only the lower notes that go along with it.
+
+## From Python
+
+```python
+from ambient.compose import preset
+from ambient.material import inspect
+from ambient.perform import perform
+
+tune = {"key": "D", "tempo": 200, "chords": "D | G | A | D", "notes": [[0, 2, 74], [2, 2, 78], [4, 4, 79], [8, 2, 76], [10, 2, 73], [12, 4, 74]]}
+one = perform(preset("Cherokee Shuffle"), seed=1, tune=tune, musicians={"melody": "Fiddle"})
+```

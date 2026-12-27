@@ -32,9 +32,10 @@ NEXT_S = 0.02  # as soon after an attack its player can make the next, when timi
 
 
 def swung(c: dict, swing: float, beat: float) -> float:
-    """How late the swing makes a note that begins at a beat, in beats."""
-    per = 2 if c["in_two"] else 4
-    return SWUNG[c["metre"]][int((beat + EPS) % 1 * per)] * swing / 3 / per
+    """How late the swing makes a note that begins at a beat, in beats. One that comes just before the next sixteenth stays before it."""
+    per, late = 2 if c["in_two"] else 4, SWUNG[c["metre"]]
+    at, into = divmod((beat + EPS) % 1 * per, 1)
+    return min(late[int(at)] * swing / 3, late[int(at + 1) % per] * swing / 3 + 0.75 * (1 - into)) / per
 
 
 def sound(c: dict, shape: dict, seed: str, notes: list[dict], strings: tuple[int, ...] | None, time: Time, spec: dict,

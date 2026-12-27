@@ -1,11 +1,12 @@
-"""What other pages may ask the synth's Python for (web/composer.js): the calls of ambient/compose.py and ambient/perform.py."""
+"""What other pages may ask the synth's Python for (web/composer.js): the calls of ambient/compose.py, ambient/perform.py and
+ambient/material.py."""
 
 import json
 
-from . import asked, compose, perform
+from . import asked, compose, material, perform
 from .state import Invalid
 
-CALLS = compose.CALLS | perform.CALLS
+CALLS = compose.CALLS | perform.CALLS | material.CALLS
 
 
 class App:

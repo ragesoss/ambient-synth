@@ -23,7 +23,7 @@ from . import articulation, asked, form, timing
 from .articulation import HAND, STRUNG
 from .asked import said
 from .breaks import IDIOMS
-from .sounds import LAYERS, OFF
+from .sounds import LAYERS
 from .state import Invalid
 from .strings import FRETS
 
@@ -157,6 +157,13 @@ def put_in(what, take) -> dict:
     return {k: v if k in ("part", "chord", "voice") else field(k, v, what, take) for k, v in what.items()}
 
 
+def voice_of(part: str, voice) -> str:
+    """An instrument for a part, if it has that."""
+    if not isinstance(voice, str) or voice not in LAYERS[part]:
+        raise Invalid(f"the {part} has no voice {said(voice)}: there are {', '.join(LAYERS[part])}")
+    return voice
+
+
 def field(k: str, v, x: dict, take):
     c = take.composition
     if k == "midi":  # one that the instrument has or, if it has any, that web/notes.js takes
@@ -186,9 +193,7 @@ def field(k: str, v, x: dict, take):
         if v not in HOWS:
             raise Invalid(f"how is one of {', '.join(HOWS)}, not {said(v)}")
     elif k == "voice":
-        part = x["change"]
-        if v not in LAYERS[part] or v == OFF:
-            raise Invalid(f"the {part} has no voice {said(v)}: there are {', '.join(LAYERS[part])}")
+        return voice_of(x["change"], v)
     elif k == "to" and formal(x):
         if not isinstance(v, str) or v.partition(":")[0] not in FORM:
             raise Invalid(f"{x['change']} can be changed to a beat, a bar or a phrase, by its name, not {said(v)}")

@@ -322,6 +322,10 @@ class Conductor:
 
     # The grid
 
+    def compass(self, wide: float = 0.5) -> tuple[int, int]:
+        """The lowest and the highest note that a line of its own may have."""
+        return melody_range(self.state["shape"]["height"], wide)
+
     def tick(self) -> None:
         now = self.engine.time()
         if self.next_step < now:  # after a pause: catch up instead of piling notes
@@ -378,7 +382,7 @@ class Conductor:
         if top or new_chord:
             self.plan_bass(k)
         if top and shaped:  # this bar's melody, against the chords sounding in it
-            notes = self.scale_notes(*melody_range(s["shape"]["height"], s["melody"]["range"]))
+            notes = self.scale_notes(*self.compass(s["melody"]["range"]))
             self.melodist.plan_bar(self.bar, self.steps, ms, notes, self.chord_in_bar, self.lead_in_bar,
                                    self.respell_in_bar)
             if self.breaker is not None:  # the Tune line: the break's bar, or the free line's
@@ -925,7 +929,7 @@ class Conductor:
         v = self.voice("melody")
         if v == OFF:
             return
-        notes = self.scale_notes(*melody_range(s["shape"]["height"]))
+        notes = self.scale_notes(*self.compass())
         if not notes:
             return
         chord, throw = self.full or self.voicing, self.throw("pitch")

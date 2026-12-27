@@ -37,6 +37,8 @@ an `Error` that says why. Nothing that you give is changed.
 | An option of `perform` | is | if left out |
 | --- | --- | --- |
 | `seed` | a number or a string: the dice | needed |
+| `tune` | [a tune of your own](tunes.md), to be played instead of the state's | the state's |
+| `key`, `musicians`, `range` | another key, other instruments, `{ melody: "Fiddle" }`, and the lowest and highest note of the melody: see [there](tunes.md#in-another-key-on-other-instruments) | the state's |
 | `phrases` | how many phrases, 1 to 100: time after time through the tune | once through the tune; 4 where none is played |
 | `parts` | who plays: any of `melody`, `pad` (the chords), `bass`, `pulse` (the rhythm), `drums`, `texture` (the atmosphere) | all that the state has |
 | `fidelity`, `density` | how much of the tune the line keeps, and how many notes it has, 0 to 1: as for [`phrase`](README.md#composition-from-your-own-page) | the state's |

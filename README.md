@@ -218,12 +218,14 @@ tune.phrases[3];                     // { part: 1, bar: 12, bars: 6, beat: 48, b
 | `tune.` | is |
 | --- | --- |
 | `name`, `credit`, `key` | what it is, whose, and the key the state plays it in |
+| `scale` | its notes: `major`, `mixolydian`, `minor` and others, or in half steps above the key, `[0, 2, 4, 5, 7, 9, 10]` |
 | `metre`, `tempo`, `swing` | the beats in its bar, its beats a minute, and how much it swings, 0 to 1 |
+| `in_two` | whether it is felt in two: the band plays two of its bars as one |
 | `bars`, `beats`, `duration` | one time through it; `duration` in seconds |
 | `parts` | `{ name, bar, bars, beat, beats, start, duration, repeats, phrases }` each: `name` is a letter, the same one for a part that is played again, and `phrases` says which of the phrases are its own |
 | `phrases` | `{ part, bar, bars, beat, beats, start, duration, repeats, arrival }` each: `arrival` is the beat of the note it lands on |
 | `chords` | `{ beat, beats, name, pitches }` each: `pitches` count half steps up from C, the root first |
-| `notes` | the melody as written: `{ beat, beats, midi, how }` each, where the state's lead plays it. `how`: `pick`, `slide-in`, `slide`, `hammer`, `pull`, or `double` for the lower note of two |
+| `notes` | the melody as written: `{ beat, beats, midi, how }` each, where the state's lead plays it. `how`: `pick`, `slide-in` (from `bend` half steps below), `slide`, `hammer`, `pull`, or `double` for the lower note of two |
 
 Everything counts from 0. `beat` and `bar` are where a thing begins, `beats` and `bars` how long it is, in the tune's own;
 `start` and `duration` are the same in seconds. `repeats` is the earlier part or phrase that this one plays again (three
@@ -368,6 +370,9 @@ differing(await render(one), await render(other));   // sample by sample
 ```
 
 It works from Python too, without a browser. How to use it, and what it does not do: [performances.md](performances.md).
+
+They play tunes of your own as well, a melody, chords or both, with pickups, crooked bars and other endings, on the instruments that you
+choose: [tunes.md](tunes.md).
 
 ## How it works
 

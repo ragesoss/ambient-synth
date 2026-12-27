@@ -15,7 +15,8 @@ import { renderer } from "./voices.js";
 
 export { load, renderer, version };
 
-// Several phrases of what a state plays. options: seed, and if wanted phrases, fidelity, density, parts, recordings, timing, articulation
+// Several phrases of what a state plays. options: seed, and if wanted tune, key, musicians, range, phrases, fidelity, density, parts,
+// recordings, timing, articulation
 export const perform = (state, options = {}) => ask("perform", [state], options);
 
 // The same with interventions in it. options: interventions, one or an array, and if wanted propagate: the players answer them
