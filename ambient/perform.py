@@ -72,6 +72,8 @@ def vary(performance, *, interventions, propagate=False) -> dict:
     """The performance with these interventions in it, one after another (ambient/interventions.py): as edits that change
     nothing else or, with `propagate`, with all that the players make of them."""
     p = whole(performance)
+    if "reactions" in p:
+        raise Invalid("musicians who heard each other played this: change the plan, or what they go by, and let them play again")
     history, t = list(p["provenance"]["interventions"]), Take.of(p, version())
     asked.yes_or_no(propagate, "propagate")
     for x in interventions if isinstance(interventions, list) else [interventions]:
@@ -85,9 +87,14 @@ def vary(performance, *, interventions, propagate=False) -> dict:
 def finished(t: Take, state: dict, parent: str | None, history: list) -> dict:
     """A performance, as it is given."""
     p = {"provenance": {"parent": parent, "composer": t.foreign or version(), "seed": t.seed, "state": state, "options": t.options,
-                        "interventions": history}, **t.sounded()}
+                        "interventions": history}, **t.whole()}
     p["composition"] = {"credit": compose.credit(state), **p["composition"]}
-    p = plain(p | {"duration": p["clock"][-1]})
+    return named(p | {"duration": p["clock"][-1]})
+
+
+def named(p: dict) -> dict:
+    """A performance as it is given, with its name."""
+    p = plain(p)
     p["provenance"] = {"id": name_of(p), **p["provenance"]}
     return p
 

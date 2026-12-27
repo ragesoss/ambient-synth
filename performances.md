@@ -424,8 +424,8 @@ performance says.
 | `same` | whether nothing is different |
 | `first` | the first moment that can sound different: `{ start, events }`. In 490 pairs made at random the first sample that was different came 0 to 0.06 seconds later |
 | `sound` | the stretches of time, `[from, to]` in seconds, in which something sounds that the other does not have. Outside of them the samples are the same. Of two single notes that begin alike, whatever they are called, it is what comes after they part |
-| `composition`, `decisions`, `notes`, `gestures`, `events` | layer by layer the names of what is `added` and what is `gone`, and what is `changed`: `{ id, midi: [60, 62] }`, the first and the other |
-| `notes.because` | what each note that is not the same hangs on: `asked`, `timing`, `articulation`, or the name of a decision, a chord, a beat or a phrase, `branch:32`, or the note beside it |
+| `composition`, `decisions`, `notes`, `gestures`, `events` | layer by layer the names of what is `added` and what is `gone`, and what is `changed`: `{ id, midi: [60, 62] }`, the first and the other. For musicians who [heard each other](ensemble.md) also `reactions` |
+| `notes.because` | what each note that is not the same hangs on: `asked`, `timing`, `articulation`, `musicians` (what those go by who hear each other), or the name of a decision, a chord, a beat or a phrase, `branch:32`, or the note beside it |
 | `moved` | what is the same but comes later or sooner: `[{ from: "20", beats: -4, seconds: -1.5 }]` |
 
 What can be heard depends on the voices. If you render both with others, say so here too: `compare(one, other, { voices })`.
@@ -482,7 +482,7 @@ difference in a sample, so compare a sound from Python with another from Python.
 
 ## What is simple in it
 
-- The musicians do not hear each other. No one waits for who is late, or slows down with who slows down.
+- The musicians do not hear each other: no one waits for who is late, or slows down with who slows down. In [an ensemble](ensemble.md) they do.
 - When a hesitation leaves no time for the notes that come next, they follow 20 ms apart until it is caught up with.
 - Without an `articulation` a slide, a hammer-on or a pull-off is a new single note that takes the place of the one before, with the
   sound of a pick, and what lies between the two pitches is not heard; a note that is slid into has a short note before it; and only

@@ -7,6 +7,7 @@ come out.
 """
 
 import hashlib
+import math
 import random
 
 
@@ -48,6 +49,11 @@ class Own(random.Random):
             self.left = [int.from_bytes(digest[i:i + 8], "big") >> 11 for i in (24, 16, 8, 0)]
             self.thrown += 1
         return self.left.pop() / 2 ** 53
+
+
+def normal(rng: random.Random) -> float:
+    """A number that is thrown for: normally distributed, but never beyond 3."""
+    return min(3.0, max(-3.0, math.sqrt(-2 * math.log(1 - rng.random())) * math.cos(2 * math.pi * rng.random())))
 
 
 class Decided(Throw):

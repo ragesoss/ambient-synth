@@ -1,0 +1,408 @@
+# Musicians who hear each other
+
+In a [performance](performances.md) all go by one clock, and nobody hears anybody. Here each musician has a clock of its own. It hears
+when the others play, perhaps late and not quite right, and does something about it: it follows them, waits for who is late, or finds
+its place again. What it does hangs only on what it has heard by then, and all of that is written down.
+
+The bass comes in late. The soloist waits for it. The chords take that for a slower tempo:
+
+```js
+import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
+import { perform, compare, trace, render } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+import { ensemble } from "https://ragesoss.github.io/ambient-synth/ensemble-1.js";
+
+const plan = await perform(await preset("Solventless Hop"), { seed: 1 });  // what they mean to play
+const together = await ensemble(plan, { seed: 1, musicians: {
+  bass: { mishaps: [{ before: 16, pause: 0.8 }], follows: { melody: 0.25 } },  // 0.8 seconds late at beat 16
+  melody: { waits: { bass: 2 }, follows: { pad: 0.25 } },                      // waits for up to 2 seconds
+  pad: { follows: { melody: { phase: 0.25, tempo: 0.1 } } },                   // the chords
+} });
+
+together.reactions.find((r) => r.what === "goes on");
+// { at: 6.8, who: "melody", id: "melody:goes on:bass:16", what: "goes on", for: "bass", note: "bass:16", waited: 0.7 }
+const { clock } = together.musicians.pad;  // when the chords had each beat
+[12, 16, 20, 24, 28, 32].map((beat) => Math.round(240 / (clock[beat + 4] - clock[beat])));
+// [160, 147, 108, 150, 169, 164]: their tempo, bar by bar
+
+(await compare(plan, together)).first;  // { start: 5.877333, events: ["bass:12"] }: a note of the bass is held for longer
+const sound = await render(together, { stems: true });
+```
+
+| `ensemble-1.js` has | which is |
+| --- | --- |
+| `ensemble(plan, { seed, musicians, until })` | what musicians who hear each other make of a `plan`, which is what they mean to play: anything that [`perform` or `vary`](performances.md) gives. `until`: when to break off, in seconds. Left out, that is when all are done, or after ten times as long as planned |
+| `musician(plan, options)` | [one of them](#with-a-program-of-your-own), to play with a program of yours |
+| `version`, `load()` | as in `perform-1.js` |
+
+There is no real time in this: a clock is only a number. The 27 seconds above are played in about 0.1.
+
+## What a musician goes by
+
+`musicians` has it by the name of the part. By another name, say what that one `plays`: `{ band: { plays: ["pad", "bass"], ... } }` has
+one clock for both. What nobody plays comes as in the plan, and the others hear it.
+
+| An option of a musician | is | if left out |
+| --- | --- | --- |
+| `follows` | whom it follows, and how | nobody |
+| `waits` | for whom it waits, and for how long | nobody |
+| `hears` | how well it hears the others | at once, and right |
+| `reaction` | how long before it begins with a note it decides on it, in seconds: what it hears after that comes too late for this note | 0.15 |
+| `pace` | its own tempo, as a share of the plan's | 1 |
+| `steady` | how much of the way back to its own tempo it goes with each beat, 0 to 1 | 0: it stays at the tempo that others have brought it to |
+| `limits` | how slow and how fast others can make it, times its own tempo | `[0.1, 2]` |
+| `unsteady` | by itself, not all of its beats are of one length. `0.005`: mostly by less than 5 ms | 0 |
+| `mishaps` | what goes wrong | nothing |
+| `knows` | what it knows of what others play: `{ band: ["pad", "bass"] }`, which parts of the plan, or `{ you: 1 }`, only how many notes to a beat there can be | their parts; of somebody who plays none of them, 2 to a beat |
+| `plan` | what it has in mind, if that is another performance: another version of the tune, or other chords | what all have |
+| `begins` | when it begins, in seconds | 0 |
+| `seed` | dice of its own | the ensemble's |
+
+`follows`, `waits` and `hears` have it for each of the others by name, for `all` of them, or without any name, `hears: { latency: 0.03 }`,
+which is for all as well.
+
+| Of `follows` | is | if left out |
+| --- | --- | --- |
+| `phase` | how much of the distance to them it makes up for: with `0.25` a quarter in each beat, with `1` all at once. `follows: { bass: 0.25 }` is that alone | 0 |
+| `tempo` | how much of the distance goes into its tempo: with `0.1`, when they are 50 ms late each of its beats is 5 ms longer from then on | 0 |
+| `allows` | how much later than itself it expects to hear them, in seconds, such as a latency that it knows of | 0 |
+| `sure` | how sure it has to be of [which note it hears](#how-it-knows-what-it-hears) to go by it, 0 to 1 | 0.5 |
+| `beyond` | if they are farther away than so many seconds, it goes to where they are at once. What it comes to again it plays again; what it jumps over it does not play. With `{ seconds: 0.5, phase: 0.5, tempo: 0.1 }` it goes half of the way, and takes a tenth into its tempo | it never does |
+
+| Of `waits` | is | if left out |
+| --- | --- | --- |
+| `most` | how many seconds it waits at most. `waits: { bass: 2 }` is that alone | 2 |
+| `after` | how late they have to be for it to stop, in seconds | 0.1 |
+| `at` | at which of their notes it waits: the first in each `"bar"` or `"phrase"`, or the first from each of these beats on, `[16, 32]` | at all of them |
+
+| Of `hears` | is | if left out |
+| --- | --- | --- |
+| `latency` | how long the sound takes to get to it, in seconds | 0 |
+| `jitter` | how far off it is about when a note came. `0.005`: mostly by less than 5 ms | 0 |
+| `misses` | how likely it is not to hear a note | 0 |
+| `mishears` | how likely it is to take its pitch for another, up to six half steps away | 0 |
+| `place` | `true`: it is told which note it hears, and need not find out | `false` |
+
+| A mishap | does |
+| --- | --- |
+| `{ before: 16, pause: 0.8 }` | it comes in 0.8 seconds late at beat 16, and follows nobody until then |
+| `{ before: 16, pace: 0.9 }` | its own tempo is a tenth slower from there on |
+| `{ before: 16, to: 24 }` | it goes on somewhere else, as if it were there |
+
+## What it does
+
+**It hears** when somebody begins a note, and which pitch that has, and takes it for one of the notes that it expects of them. By how much
+that comes later than by its own clock, less what it `allows`, is how `late` they are; below 0 they are ahead.
+
+**It follows.** Its clock moves by a share of that, and its beats become longer or shorter by another. Both shares are for one beat: of two
+notes in a beat each counts for its half, and a chord counts once.
+
+**It waits.** If somebody does not come, its clock stands still, `after` seconds later than it expected them. It goes on with the note that it
+waited for. After `most` seconds it goes on without it, and waits for them no more until it has heard them again.
+
+**It decides** on a note `reaction` seconds before that begins, and nothing changes it after that. If it is so late that the next note is
+due as well, it leaves one out.
+
+**It holds a note** until, by its own clock, it is where that ends. So if it waits, what sounds goes on. What sounds at a moment never
+hangs on anything that comes later.
+
+## What comes of it
+
+A performance like any other, to compare, to trace and to render, with this in it:
+
+| In it | is |
+| --- | --- |
+| `reactions` | all that they heard and did, one after another |
+| `notes` | what they played. `timing.reacts` is how much later than in the plan a note came, in seconds, and `decided` when it was decided on. A note that is played again is called `melody:12:replay` |
+| `musicians.melody.clock` | when it had each beat of the plan |
+| `provenance` | the `parent` is the plan, and `options.ensemble` what they went by |
+
+| A reaction with `what:` | says that |
+| --- | --- |
+| `"hears"` | it heard a `note`, `from` whom and with which `midi`; what it took that for (`as`; `null`: for none that it expects), how `sure` it was, how `late` that came by its own clock, by how much this `moves` its clock, and at which `pace` it goes on, as a share of the plan's tempo |
+| `"misses"` | it did not hear one |
+| `"waits"`, `"goes on"`, `"gives up"` | it stopped `for` somebody and a `note` of theirs; it went on with that, or without, having `waited` for so many seconds |
+| `"leaves out"` | it left out a `note` that was so much too `late` |
+| `"mishap"` | something went wrong |
+
+Each has an `id`, `at` which second that was, and `who` it was. So four things can be told apart: what happened (`notes`), what could be
+heard of it (`at` and `midi`, with their errors), what was made of that (`as` and `sure`; and what else it could have been, in
+[a snapshot](#from-a-point-on-otherwise)), and what was decided from it (`moves`, `pace`, `decided`).
+
+`compare` says where two of them part, and which of that can be heard first:
+
+```js
+import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
+import { perform, compare, trace } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+import { ensemble } from "https://ragesoss.github.io/ambient-synth/ensemble-1.js";
+
+const plan = await perform(await preset("Solventless Hop"), { seed: 1 });
+const play = (tempo) => ensemble(plan, { seed: 1, musicians: {
+  bass: { mishaps: [{ before: 16, pause: 0.8 }], follows: { melody: 0.25 } },
+  melody: { waits: { bass: 2 }, follows: { pad: 0.25 } },
+  pad: { follows: { melody: { phase: 0.25, tempo } } } } });
+const one = await play(0.1), other = await play(0.3);
+
+const { reactions, first } = await compare(one, other);
+reactions.changed[0];  // { id: "pad:hears:melody:18", pace: [0.968992, 0.912409] }: this is where they part
+first;                 // { start: 8.192917, events: ["pad:21:0"] }: and from here on it can be heard
+
+(await trace(other, "pad:21:0")).reactions.since.map((r) => r.id);  // what the chords had heard since their last
+(await trace(other, "pad:hears:melody:18")).next.map((n) => n.id);  // what they played next after this
+```
+
+`vary` does not take what an ensemble played: change the plan, or what they go by, and let them play again.
+
+## With a program of your own
+
+`musician` gives one of them, or a whole band with one clock. Your program tells it what it plays, and hears what the musician decides on.
+This one plays beats of 0.41 seconds, and the band means to play them in 0.375:
+
+```js
+import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
+import { perform } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+import { musician } from "https://ragesoss.github.io/ambient-synth/ensemble-1.js";
+
+const plan = await perform(await preset("Solventless Hop"), { seed: 1 });
+const band = await musician(plan, { seed: 1, name: "band", plays: ["melody", "pad", "bass"],
+  knows: { you: 1 }, follows: { you: { phase: 0.25, tempo: 0.1 } } });
+
+for (let t = 0, beat = 0; !band.ended; t += 0.05) {
+  while (beat * 0.41 <= t) band.observe({ who: "you", at: beat++ * 0.41 });  // first all that you play until then
+  const { notes, reactions } = await band.advance(t);                       // then all that they decide on until then
+  // here your program would hear `notes`, and decide what it plays next
+}
+const { clock } = (await band.record()).musicians.melody;
+[1, 4, 8, 12, 16, 24, 32].map((beat) => Math.round(1000 * (clock[beat] - beat * 0.41)));
+// [-35, -72, -27, 14, 14, -4, 1]: how much later than yours each of these beats is, in ms
+```
+
+With `follows: { you: 0.25 }` they would stay 140 ms ahead of you: with every beat they would make up for a quarter of that, 35 ms, and be
+35 ms too early again at the next, as their own tempo would still be the plan's.
+
+| It has | which |
+| --- | --- |
+| `observe(notes)` | tells it what others play, one note or an array: `{ who, at }`, in seconds, with `midi` if it has a pitch, and with `beat` if it is to know which beat that is. Notes that another musician gives can be passed on as they are |
+| `advance(until)` | goes on until then, in seconds, and gives `{ notes, events, reactions, now, next, ended }` |
+| `snapshot()` | gives all that has become of it, as plain JSON |
+| `record(others)` | gives what it has played so far, as a performance; and with it what `others` have, an array of musicians |
+| `name`, `plays`, `now`, `next`, `ended` | say who it is, until when it was advanced, when it does the next thing if it hears nothing before (`null`: never), and whether it is done with the plan |
+
+- Tell it what was played until a time before you advance it to that time. Then it does the same in however many steps, and the same as in
+  an `ensemble`. What you tell it later it hears later, but still knows when that was.
+- The `notes` are those that it decided on. They begin `reaction` seconds after that, or later still.
+- The `events` are what is to sound, for [`notes-1.js`](README.md#single-notes-from-your-own-page). One can come again by the same `id`: it
+  sounds otherwise from now on, because it is held for longer, or not for as long. With `gone: true` it is not to sound after all.
+- To let several of them play with each other and with you, advance all by steps no longer than their shortest `reaction`, and pass on to
+  each what the others gave. That is what an `ensemble` does.
+
+## From a point on, otherwise
+
+A musician goes on from a snapshot as it would have; or with other options, from there on. The same plan is all that it needs besides.
+
+```js
+import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
+import { perform, compare } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+import { musician } from "https://ragesoss.github.io/ambient-synth/ensemble-1.js";
+
+const plan = await perform(await preset("Solventless Hop"), { seed: 1 });
+const player = await musician(plan, { seed: 1, plays: "melody", knows: { you: 1 }, follows: { you: { phase: 0.25, tempo: 0.1 } } });
+player.observe(Array.from({ length: 73 }, (_, beat) => ({ who: "you", at: 0.41 * beat })));  // all that you will play
+await player.advance(10);
+const snapshot = await player.snapshot();
+
+const from = async (more) => { const one = await musician(plan, { snapshot, ...more }); await one.advance(40); return one.record(); };
+const one = await from({}), other = await from({ steady: 0.2 });  // the same one, and one who wants its own tempo back
+(await compare(one, other)).first;                      // { start: 10.485751, events: ["melody:25.5"] }
+[one, other].map((p) => p.musicians.melody.clock[72]);  // [29.520001, 29.471506]: when each has come to the end
+```
+
+## Live
+
+What is decided 0.15 seconds ahead can be made to sound in time. A band that goes along with what you tap:
+
+```js
+import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
+import { perform } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+import { musician } from "https://ragesoss.github.io/ambient-synth/ensemble-1.js";
+import { open } from "https://ragesoss.github.io/ambient-synth/notes-1.js";
+
+const plan = await perform(await preset("Solventless Hop"), { seed: 1, timing: { tempo: 110 } });
+const context = new AudioContext(), synth = await open(context, { voices: plan.voices });
+synth.output.connect(context.destination);
+const button = document.body.appendChild(document.createElement("button"));
+button.textContent = "Tap each beat";
+
+let band, start;
+button.onpointerdown = async () => {
+  if (start) return band.observe({ who: "you", at: context.currentTime - start });
+  await context.resume();
+  start = context.currentTime + 0.2;
+  band = await musician(plan, { seed: 1, name: "band", plays: ["melody", "pad", "bass"], knows: { you: 1 }, follows: { you: { phase: 0.25, tempo: 0.1 } } });
+  for (const sent = new Set(); !band.ended; await new Promise((done) => setTimeout(done, 20))) {
+    const { events } = await band.advance(Math.max(band.now, context.currentTime - start));
+    for (const e of events.filter((e) => !e.gone && !sent.has(e.id))) { sent.add(e.id); synth.note({ ...e, start: start + e.start }); }
+  }
+};
+```
+
+- `notes-1.js` takes a note once: that it is held for longer after all, or stopped sooner, cannot be sent after it. So take a plan without
+  an `articulation`: with one, a note that is slid to is part of the one before.
+- What you hear comes a little after `context.currentTime`, by `context.outputLatency` where the browser has that, and so do your taps.
+  `allows` is for that.
+
+## How it knows what it hears
+
+It is not told which note it hears. It knows which notes to expect of the others, and when, and goes by the pitch (in any octave) and by
+the time since the one before. It keeps in mind all that this can have been: a few notes later it can turn out that it was somewhere
+else. `sure` is how much speaks for what it takes it for, against the rest.
+
+In the first example the chords know the soloist's first notes after the wait for what they are, but are sure of them by 0.27, then by 0.44,
+and with the third by 0.6: that is the first that they follow. With `hears: { place: true }` they follow two notes sooner.
+
+How often it was right, with four phrases of each of the six fiddle tunes, played four times (nothing was adjusted by these):
+
+| The other | the chords hear the melody | the melody hears the chords |
+| --- | --- | --- |
+| plays what is expected | 100% | 100% |
+| pauses for 1 to 8 beats | 100% | 98% |
+| goes on half as fast, twice as fast, or something between | 100% | 95% |
+| leaves out one note in ten | 99% | 94% |
+| goes on 2 to 8 beats before or after | 97%; right again after 3 notes, and nine times in ten after 6 | 87%; after 5, and after 11 |
+| plays another version of the tune | 83% | 100%: they are the same chords |
+
+By default it only goes by what it is at least half `sure` of. When the other had gone on somewhere else it was that sure, and wrong, 2% and
+6% of the time. Of somebody of whom it only knows how many notes to a beat there can be, it takes each for the nearest of these.
+
+## How people do it
+
+To make up for a share of the distance with each note, and to take a smaller share into the tempo, is the simplest rule by which people who
+tap along, clap or play together have been described.
+
+- In two string quartets that were measured, each player made up for about a quarter of the distance to each of the others with every
+  note, which theory says is best for four. In one of them the first violinist did so by 0.1, and the others by 0.2 (Wing and others, 2014).
+- Two people who clapped together at 90 beats a minute, and heard each other late, got slower and slower; and faster if the sound took
+  less than 6 ms (Chafe and others, 2010). The straight line through what was measured is 0.039 beats a minute faster every second, less
+  0.0068 for each ms. From that it follows that `tempo` is 0.033 and `allows` 0.006.
+
+Two musicians here who go by that, one note to a beat, get faster by so many beats a minute every second:
+
+| The sound takes | 0 ms | 9 | 20 | 35 | 54 | 77 |
+| --- | --- | --- | --- | --- | --- | --- |
+| people | 0.039 | −0.022 | −0.097 | −0.198 | −0.327 | −0.483 |
+| two musicians here, `phase: 0.25` | 0.039 | −0.021 | −0.089 | −0.171 | −0.259 | −0.347 |
+| ... with a tempo of their own, `steady: 0.1` | 0.006 | −0.003 | −0.013 | −0.026 | −0.041 | −0.057 |
+
+With `tempo: 0` they are slower at once, and stay so, however long the sound takes. How much they make up for with each beat hardly
+matters here. So for something like people, begin with `{ phase: 0.25, tempo: 0.03, allows: 0.006 }`.
+
+## Do they recover?
+
+The bass comes in late, the soloist waits, the chords take the wait for another tempo. What becomes of the tempo then?
+
+```js
+import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
+import { perform } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+import { ensemble } from "https://ragesoss.github.io/ambient-synth/ensemble-1.js";
+
+const plan = await perform(await preset("Solventless Hop"), { seed: 1, phrases: 8 });
+const play = (how, more) => ensemble(plan, { seed: 1, musicians: {
+  bass: { mishaps: [{ before: 16, pause: 0.8 }], follows: { melody: how }, ...more },
+  melody: { waits: { bass: 2 }, follows: { pad: how }, ...more },
+  pad: { follows: { melody: how }, ...more } } });
+const tempos = ({ musicians: { pad: { clock } } }) => Array.from({ length: 36 }, (_, bar) => Math.round(240 / (clock[4 * bar + 4] - clock[4 * bar])));
+
+tempos(await play({ phase: 0.25, tempo: 0.1 }));                                // they recover
+tempos(await play({ phase: 0, tempo: 0.03 }));                                  // they swing
+tempos(await play({ phase: 0.25, tempo: 0.1 }, { hears: { latency: 0.03 } }));  // they grind to a halt
+```
+
+| Beats a minute in bar | 4 | 5 | 6 | 7 | 8 | 10 | 12 | 14 | 16 | 18 | 20 | 24 | 28 | 32 | 36 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| they recover | 160 | 152 | 120 | 173 | 175 | 163 | 164 | 164 | 164 | 164 | 164 | 164 | 164 | 163 | 163 |
+| they swing | 160 | 160 | 138 | 123 | 130 | 201 | 234 | 162 | 112 | 134 | 223 | 127 | 160 | 193 | 113 |
+| they grind to a halt | 147 | 129 | 122 | 164 | 181 | 152 | 149 | 143 | 137 | 132 | 128 | 120 | 113 | 108 | 102 |
+
+And with small errors (`unsteady: 0.005`, `jitter: 0.005`) and `phase: 0.25`: the tempo in the last 16 of 72 beats, as a share of the plan's,
+in the middle one of ten trials.
+
+| | `tempo: 0` | 0.03 | 0.1 | 0.3 |
+| --- | --- | --- | --- | --- |
+| they hear each other at once | 1.00 | 1.01 | 1.07 | 1.18 (0.83 to 1.50) |
+| 10 ms later | 0.99 | 0.97 | 0.98 | 0.93 (0.71 to 1.16) |
+| 30 ms later | 0.98 | 0.90 | 0.85 | 0.48 |
+| 100 ms later | 0.93 | 0.72 | 0.50 | 0.27 |
+| 100 ms later, and nobody comes in late | 0.93 | 0.70 | 0.47 | 0.26 |
+| 100 ms later, with `allows: 0.1` | 0.99 | 0.98 | 1.23 | 1.67 |
+| 100 ms later, with `steady: 0.1` | 0.93 | 0.88 | 0.80 | 0.72 |
+
+- **They recover** if they make up for the distance, and take little of it into the tempo. One wait does no lasting harm: they are a little
+  faster after it, as the soloist who has waited hears the chords ahead.
+- **They swing** if they take the distance into the tempo and do not make up for it. Whoever is behind gets faster, and is still faster when
+  they meet. If two who hear each other on every beat make up for `a` of the distance together, each swing is √(1 − a) times as large
+  with every beat that passes: at 0 it never ends.
+- **They grind to a halt** if they hear each other late and do not allow for it: each takes the way of the sound for a slower tempo, and slows
+  down. It needs nobody who comes in late, and no wait.
+- **What holds them** is a tempo of one's own (`steady`), or one of them who follows nobody. To allow for the way of the sound does as well, as
+  long as they take little into the tempo; otherwise they then get faster and faster.
+- **Who waits for somebody who is always a little late** loses that every time. A soloist who follows nobody keeps the tempo at 30 ms; at
+  100, with `after: 0.1`, it stops for nearly every note of the bass, and they play at 0.84 of the tempo. With `after: 0.3` they keep it.
+
+## What is simple in it
+
+- They change when they play, and not what. Nobody goes along with another chord, or leaves room for what somebody else plays.
+- They hear when a note begins, and its pitch. Not how loud it is, or how long, nor anything of its sound; and they see nothing.
+- They do not learn: whom they follow, and how much, stays the same all the way through, unless you change it at a snapshot.
+- Each decides for itself. Two who wait for each other can both stand still, until one gives up.
+- Whoever plays several parts has one clock for all of them.
+
+## From Python
+
+The same, from a copy of this repository and with nothing to install:
+
+```python
+from ambient.compose import preset
+from ambient.ensemble import ensemble, musician
+from ambient.perform import perform
+
+plan = perform(preset("Solventless Hop"), seed=1)
+together = ensemble(plan, seed=1, musicians={
+    "bass": {"mishaps": [{"before": 16, "pause": 0.8}]}, "melody": {"waits": {"bass": 2}}, "pad": {"follows": {"melody": 0.25}}})
+
+band = musician(plan, seed=1, name="band", plays=["melody", "pad", "bass"], knows={"you": 1}, follows={"you": {"phase": 0.25, "tempo": 0.1}})
+t = beat = 0
+while not band.ended():
+    while beat * 0.41 <= t:
+        band.observe({"who": "you", "at": beat * 0.41})
+        beat += 1
+    did = band.advance(t)  # {"now", "next", "ended", "notes", "events", "reactions"}
+    t += 0.05
+band.record()["musicians"]["melody"]["clock"][32]  # 13.121
+```
+
+Here `ended` is a method, and `advance(until, heard)` can take what others played along with it. A step takes less than a thousandth of a
+second; in a browser, two.
+
+## Before you use it
+
+- The same plan, options and seed give the same, in Python and in any browser (tried in Chromium and WebKit). `version` says by which rules.
+- An error of hearing has dice by the name of the note that is heard, and the length of a beat by the name of the beat. So with other options
+  the same notes are misheard, and the same beats are long.
+- `composition.credit` goes for this as well: say it where it is heard.
+- The address stays as it is. If a later version ever has to work differently, it will be `ensemble-2.js`.
+
+## What it is based on
+
+- A computer that follows a player: R. Dannenberg, [An on-line algorithm for real-time accompaniment](https://www.cs.cmu.edu/afs/cs/Web/People/rbd/bib-accomp.html),
+  and B. Vercoe, The synthetic performer in the context of live performance, both in the Proceedings of the International Computer Music
+  Conference, 1984.
+- Two corrections, one of the place and one of the tempo: J. Mates, [A model of synchronization of motor acts to a stimulus
+  sequence](https://doi.org/10.1007/BF00203239), Biological Cybernetics 70, 1994. A share of the distance with each note: D. Vorberg and
+  H.-H. Schulze, Linear phase-correction in synchronization, Journal of Mathematical Psychology 46, 2002. What has been found in people:
+  B. Repp and Y.-H. Su, [Sensorimotor synchronization: a review of recent research](https://doi.org/10.3758/s13423-012-0371-2),
+  Psychonomic Bulletin & Review 20, 2013.
+- Four who play together: A. Wing, S. Endo, A. Bradbury and D. Vorberg, [Optimal feedback correction in string quartet
+  synchronization](https://pmc.ncbi.nlm.nih.gov/articles/PMC3928944/), Journal of the Royal Society Interface 11, 2014. The numbers above are as
+  told in A. Wing, S. Endo, T. Yates and A. Bradbury, [Perception of string quartet
+  synchronization](https://www.frontiersin.org/journals/psychology/articles/10.3389/fpsyg.2014.01115/full), Frontiers in Psychology 5, 2014.
+- Two who hear each other late: C. Chafe, J.-P. Cáceres and M. Gurevich, [Effect of temporal separation on synchronization in rhythmic
+  performance](https://ccrma.stanford.edu/~cc/vox/temporal-separation-perception.pdf), Perception 39, 2010.

@@ -1,14 +1,6 @@
 // Performances to compare (web/perform.js), as another site's page would use them:  node tests/perform.cjs [chromium|webkit]
 // What is answered in the browser is compared with what Python answers here, and what is said to differ with the samples.
-const fs = require("fs"), path = require("path"), { execFileSync } = require("child_process");
-const { serve, site, browser, run, assert } = require("./site.cjs");
-const ROOT = path.join(__dirname, "..");
-
-// The same calls, [name, [what is given], {options}] each, answered here
-const here = (calls) => JSON.parse(execFileSync("python3", ["-B", "-c", `import json, sys
-from ambient.calls import App
-print(json.dumps([json.loads(App().answer(json.dumps(c))) for c in json.load(sys.stdin)]))`],
-{ cwd: ROOT, input: JSON.stringify(calls), maxBuffer: 1e9 }));
+const path = require("path"), { serve, site, browser, here, examples, example, run, assert } = require("./site.cjs");
 
 (async () => {
   const which = process.argv[2] || "chromium", ours = await site(), b = await browser(which);
@@ -29,16 +21,8 @@ print(json.dumps([json.loads(App().answer(json.dumps(c))) for c in json.load(sys
   const page = await open();
 
   // What the documents show, each in a page of its own
-  const examples = ["README.md", "performances.md", "tunes.md"].flatMap((doc) => [...fs.readFileSync(path.join(ROOT, doc), "utf8").matchAll(/```js\n([^]*?)```/g)].map(([, code]) => code)
-    .filter((code) => /(perform|tunes)-1\.js/.test(code)).map((code, i) => [doc, i, code]));
-  const ran = [], example = async (code) => {
-    try {
-      const its = await open(), whole = code.replaceAll("https://ragesoss.github.io/ambient-synth/", ours.url);
-      const r = await its.evaluate(async (code) => { try { await import(URL.createObjectURL(new Blob([code], { type: "text/javascript" }))); return "ran"; } catch (e) { return `FAULT ${e.stack || e}`; } }, whole);
-      await its.close();
-      return r;
-    } catch (e) { return `FAULT ${e.message}`; }
-  };
+  const shown = ["README.md", "performances.md", "tunes.md"].flatMap((doc) => examples(doc, /(perform|tunes)-1\.js/).map((code, i) => [doc, i, code]));
+  const ran = [], runs = async (code) => { const its = await open(), r = await example(its, code, ours.url).catch((e) => `FAULT ${e.message}`); await its.close(); return r; };
 
   const failed = await run({
     "nothing more than the code is fetched before the first call": async () => {
@@ -181,8 +165,8 @@ print(json.dumps([json.loads(App().answer(json.dumps(c))) for c in json.load(sys
       const words = [/needs a seed/, /unknown key 'H'/, /there is no note melody:8\.1 in this performance: near it are/, /needs interventions/, /a performance is an object/, /a performance is an object/, /there is no melody:999/];
       r.forEach((e, i) => { assert.match(e, /^Error: /); assert.match(e, words[i]); });
     },
-    ...Object.fromEntries(examples.map(([doc, i], k) => [`${doc}: example ${i + 1} runs`, async () => {
-      for (let j = k; j < Math.min(k + 3, examples.length); j++) ran[j] ||= example(examples[j][2]);  // it, and the next two meanwhile
+    ...Object.fromEntries(shown.map(([doc, i], k) => [`${doc}: example ${i + 1} runs`, async () => {
+      for (let j = k; j < Math.min(k + 3, shown.length); j++) ran[j] ||= runs(shown[j][2]);  // it, and the next two meanwhile
       assert.equal(await ran[k], "ran");
     }])),
     "nothing was said, missing, or asked of another site": async () => {

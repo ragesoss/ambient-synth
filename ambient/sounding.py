@@ -55,24 +55,55 @@ def sound(c: dict, shape: dict, seed: str, notes: list[dict], strings: tuple[int
         out.append({**{k: x for k, x in n.items() if k != "dynamics"}, "start": round(time.at(beat) + sum(timing.values()), 6), "timing": timing,
                     **({"dynamics": dynamics} if dynamics else {})})
     in_turn(out)
-    out.sort(key=lambda n: (n["start"], n["part"], n["id"]))
-    played = [n for n in out if not n.get("missed")]
-    after, single, picks, events = one_at_a_time(played), {}, [], []
-    if player:
-        picks, events = in_strokes([n for n in played if player.plays(n)], player, after, time, shape, seed)
-        played = [n for n in played if not player.plays(n)]
-    for n in played:
-        if "ring" not in n["sounds"]:
-            single[n["id"]] = event(n, shape, seed, **held(n, after.get(n["id"]), time))
-    if strings and not player:
-        picks = on_strings([n for n in played if "ring" in n["sounds"]], Hand(strings), time, shape, seed, single)
-    for n in played:
-        if n.get("how") == "slide-in" and n["start"] >= GRACE_S:  # just before it, from as far below as it says
-            events.append(event({**n, "id": n["id"] + ":grace", "frequency": n["frequency"] * 2 ** (-n["bend"] / 12)}, shape, seed,
-                                start=n["start"] - GRACE_S, duration=GRACE_S * 1.2, gain=0.6 * n["gain"], note=n["id"]))
-        events.append(single[n["id"]])
-    events.sort(key=lambda e: e["start"])
-    return out, picks, events
+    return Sounding(shape, seed, strings, player).whole(out, time)
+
+
+class Sounding:
+    """What the strings do, and the single notes, for notes that have their starts already. They can be given a few at a time, in the
+    order in which they come: what a string holds, or a hand, goes on from what was before."""
+
+    def __init__(self, shape: dict, seed: str, strings: tuple[int, ...] | None, player: Player | None):
+        self.shape, self.seed, self.player, self.hand = shape, seed, player, Hand(strings) if strings and not player else None
+        self.held: dict[int, dict] = {}  # string -> the pick that it holds
+        self.single: dict[str, dict] = {}  # what is played otherwise: a note -> its single note
+
+    def whole(self, notes: list[dict], time, after: dict | None = None) -> tuple[list, list, list]:
+        """All of them at once: they, what the strings do, and the single notes. `time` says how long what they are meant to last is: `lasts`."""
+        out = sorted(notes, key=turn)
+        played = [n for n in out if not n.get("missed")]
+        return out, *self.play(played, time, one_at_a_time(played) if after is None else after)
+
+    def play(self, notes: list[dict], time, after: dict) -> tuple[list, list]:
+        """`after`: the next of each, where one is played at a time. What the strings do with these; and the single notes that come of them or,
+        because they go on, of those before."""
+        picks, events, player, shape, seed = [], [], self.player, self.shape, self.seed
+        if player:
+            picks, events = in_strokes([n for n in notes if player.plays(n)], player, after, time, shape, seed)
+            notes = [n for n in notes if not player.plays(n)]
+        events += self.single.values()
+        for n in notes:
+            if "ring" not in n["sounds"]:
+                self.single[n["id"]] = event(n, shape, seed, **held(n, after.get(n["id"]), time))
+        if self.hand:
+            picks = on_strings([n for n in notes if "ring" in n["sounds"]], self.hand, self.held, time, shape, seed, self.single)
+        for n in notes:
+            if n.get("how") == "slide-in" and n["start"] >= GRACE_S:  # just before it, from as far below as it says
+                events.append(event({**n, "id": n["id"] + ":grace", "frequency": n["frequency"] * 2 ** (-n["bend"] / 12)}, shape, seed,
+                                    start=n["start"] - GRACE_S, duration=GRACE_S * 1.2, gain=0.6 * n["gain"], note=n["id"]))
+            events.append(self.single[n["id"]])
+        events.sort(key=lambda e: e["start"])
+        return picks, events
+
+    def settle(self) -> set[str]:
+        """Of what is over nothing becomes any more: that is forgotten. The names of the others."""
+        self.single = {i: self.single[i] for i in (pick["notes"][-1]["id"] for pick in self.held.values())}
+        if self.player:
+            self.player.strokes = self.player.still()
+        return {*self.single, *(s.name for s in (self.player.strokes if self.player else ()))}
+
+
+def turn(n: dict) -> tuple:
+    return n["start"], n["part"], n["id"]
 
 
 def in_turn(notes: list[dict]) -> None:
@@ -113,22 +144,31 @@ def held(n: dict, after: dict | None, time: Time) -> dict:
     beats, cut = n["beats"], {}
     if after and n["beat"] + beats > after["beat"] + 1e-4:
         beats, cut = after["beat"] - n["beat"], {"cut": after["id"]}
-    out = length(n, time.lasts(n["beat"], beats, n["part"]))
+    out = length(n, beats, time)
+    if after and after.get("holds"):  # it will go on from this one, and has not begun
+        return out | {"duration": max(out["duration"], after["start"] - n["start"])}
     if after:
-        swing = after["timing"].get("swing", 0) - n["timing"].get("swing", 0)
-        meant, comes = time.lasts(n["beat"], after["beat"] - n["beat"]) + swing, after["start"] - n["start"]
-        if comes < meant - 1e-4 and (lasts := comes + max(0.0, out["duration"] - meant)) < out["duration"]:
-            return out | {"duration": lasts, "cut": after["id"]}
+        comes = after["start"] - n["start"]
+        if comes < meant(n, after, time) - 1e-4:
+            own, next_, by = time.planned(n, after)  # they go on together for as long as they were meant to
+            lasts = comes + max(0.0, length(own, beats, by)["duration"] - meant(own, next_, by))
+            if lasts < out["duration"]:
+                return out | {"duration": lasts, "cut": after["id"]}
     return out | cut
 
 
-def length(n: dict, held: float) -> dict:
-    """How long a note lasts that is held for so many seconds, and how it swells and dies away."""
-    how = n["sounds"]
-    if "swell" in how:  # a chord's
+def meant(n: dict, after: dict, time) -> float:
+    """How long after a note the next is meant to come."""
+    return time.lasts(n["beat"], after["beat"] - n["beat"]) + after["timing"].get("swing", 0) - n["timing"].get("swing", 0)
+
+
+def length(n: dict, beats: float, time) -> dict:
+    """How long a note lasts that is held for so many beats, and how it swells and dies away."""
+    how, held = n["sounds"], time.lasts(n["beat"], beats, n["part"], n["sounds"].get("share", 1.0))
+    if "swell" in how:  # a chord's: it swells for as long as it is expected to be held
         release = clamp(0.5 * held, 0.3, 10)
-        return {"duration": held + release, "attack": clamp(0.35 * held * how["swell"], 0.03, 7), "release": release}
-    out = {"duration": max(how.get("least", 0), how.get("share", 0) * held) + how.get("tail", 0)}
+        return {"duration": held + release, "attack": clamp(0.35 * time.expected(n["beat"], beats, n["part"]) * how["swell"], 0.03, 7), "release": release}
+    out = {"duration": max(how.get("least", 0), held if "share" in how else 0) + how.get("tail", 0)}
     return out | {k: how[k] for k in ("attack", "release") if k in how}
 
 
@@ -147,10 +187,10 @@ def event(n: dict, shape: dict, seed: str, duration: float, start: float | None 
         "brightness": shape["bright"], "motion": shape["motion"], "seed": 1 + zlib.crc32(f"{seed} {n['id']}".encode()) % 10 ** 9}
 
 
-def on_strings(notes: list[dict], hand: Hand, time: Time, shape: dict, seed: str, single: dict) -> list[dict]:
-    """The notes played by string, in order: each gets its string and its fret (if it has none yet) and its single note.
-    Returns what each pick sounds: its string, the notes that come of it, until when, and what ended it."""
-    picks, held = [], {}  # string -> the pick that it holds
+def on_strings(notes: list[dict], hand: Hand, held: dict, time: Time, shape: dict, seed: str, single: dict) -> list[dict]:
+    """The notes played by string, in order: each gets its string and its fret (if it has none yet) and its single note. `held`: string ->
+    the pick that it holds. Returns what each pick sounds: its string, the notes that come of it, until when, and what ended it."""
+    picks = []
 
     def stop(k: int, at: float, by: str) -> None:
         pick = held.pop(k, None)
@@ -198,14 +238,17 @@ def in_strokes(notes: list[dict], player: Player, after: dict, time: Time, shape
             return how["duration"], how.get("cut", "over")
         sounds, written = n["sounds"], long(n)
         asked = sounds.get("share") == 1 or "damped" in sounds  # its length is
-        rings = player.ring or sounds.get("ring") or (math.inf if asked else length(n, written)["duration"])
+        rings = player.ring or sounds.get("ring") or (math.inf if asked else length(n, n["beats"], time)["duration"])
         return (written, "damped") if asked and written < rings else (rings, "rang out")
 
     def long(n: dict) -> float:
         return time.lasts(n["beat"], n["beats"], n["part"])
 
+    def expected(n: dict) -> float:
+        return time.expected(n["beat"], n.get("written", n["beats"]), n["part"])
+
     gestures, events = [], []
-    for s in player.play(notes, lasts, long):
+    for s in player.play(notes, lasts, expected):
         n, gesture = s.notes[0], s.gesture(player.on(s))
         of_string = {k: gesture[k] for k in ("open", "pick") if k in gesture}
         gestures.append(gesture)

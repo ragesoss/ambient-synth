@@ -98,7 +98,8 @@ def main() -> None:
              for name, v in notes.voices().items()}
     paths = {"csound": f"../vendor/{CSOUND}/csound.js", "recordings": "../recordings/",
              "parts": {name: samples.parts(name) for name in samples.SAMPLES}}
-    # the composer, for other pages (web/compose.js, web/perform.js, web/tunes.js): the presets, the settings, and which version of it answers
+    # the composer, for other pages (web/compose.js, web/perform.js, web/tunes.js, web/ensemble.js): the presets, the settings, and which
+    # version of it answers
     known = {"paths": {"pyodide": f"../vendor/{PYODIDE}/"}, "presets": compose.presets(), "settings": compose.settings(),
              "version": perform.version()}
     # and what makes the samples: everything that they depend on
@@ -118,6 +119,7 @@ def main() -> None:
     (SITE / "compose-1.js").write_text(f'export * from "./{folder}/compose.js";\n')
     (SITE / "perform-1.js").write_text(f'export * from "./{folder}/perform.js";\n')
     (SITE / "tunes-1.js").write_text(f'export * from "./{folder}/tunes.js";\n')
+    (SITE / "ensemble-1.js").write_text(f'export * from "./{folder}/ensemble.js";\n')
 
     baked = {"paths": {"app": folder, "csound": f"vendor/{CSOUND}/csound.js", "pyodide": f"vendor/{PYODIDE}/",
                        "recordings": "recordings/"},

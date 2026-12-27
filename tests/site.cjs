@@ -1,11 +1,11 @@
 // The built site (_site/), served as GitHub Pages serves it, and a browser with its sound off.
 // Needs Playwright (https://playwright.dev): `npm install playwright` anywhere, and PLAYWRIGHT_NODE_PATH its node_modules;
 // or playwright-core, and CHROME_CHANNEL=chrome for the Chrome that is there already.
-const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
+const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert"), { execFileSync } = require("child_process");
 if (process.env.PLAYWRIGHT_NODE_PATH) module.paths.push(process.env.PLAYWRIGHT_NODE_PATH);
 const playwright = (() => { try { return require("playwright"); } catch (e) { return require("playwright-core"); } })();
 
-const SITE = path.join(__dirname, "..", "_site"), BASE = "/ambient-synth/";
+const ROOT = path.join(__dirname, ".."), SITE = path.join(ROOT, "_site"), BASE = "/ambient-synth/";
 const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json",
   ".wasm": "application/wasm", ".svg": "image/svg+xml", ".flac": "audio/flac", ".webmanifest": "application/manifest+json" };
 
@@ -38,6 +38,21 @@ async function browser(which) {
         ignoreDefaultArgs: ["--autoplay-policy=no-user-gesture-required"] } : {});
 }
 
+// The same calls, [name, [what is given], {options}] each, answered by Python here, one after another
+const here = (calls) => JSON.parse(execFileSync("python3", ["-B", "-c", `import json, sys
+from ambient.calls import App
+app = App()
+print(json.dumps([json.loads(app.answer(json.dumps(c))) for c in json.load(sys.stdin)]))`],
+{ cwd: ROOT, input: JSON.stringify(calls), maxBuffer: 1e9 }));
+
+// The code that a document shows, if a pattern is in it
+const examples = (doc, pattern) => [...fs.readFileSync(path.join(ROOT, doc), "utf8").matchAll(/```js\n([^]*?)```/g)].map(([, code]) => code).filter((code) => pattern.test(code));
+
+// That, run in a page with this site in place of the public one: "ran", or what went wrong
+const example = (page, code, url) => page.evaluate(async (code) => {
+  try { await import(URL.createObjectURL(new Blob([code], { type: "text/javascript" }))); return "ran"; } catch (e) { return `FAULT ${e.stack || e}`; }
+}, code.replaceAll("https://ragesoss.github.io/ambient-synth/", url));
+
 // Runs each test: a name and an async function, which has so many seconds. Says what failed and counts it
 async function run(tests, seconds = 15) {
   let failed = 0;
@@ -49,4 +64,4 @@ async function run(tests, seconds = 15) {
   return failed;
 }
 
-module.exports = { serve, site, browser, run, assert };
+module.exports = { serve, site, browser, here, examples, example, run, assert };

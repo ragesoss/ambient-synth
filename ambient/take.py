@@ -22,7 +22,7 @@ from .interventions import ABOUT, NOTE, formal, harmonic
 from .players import Players, strings_of
 from .samples import RING_S
 from .score import BALANCE, PARTS, VOICES, recorded
-from .sounding import sound
+from .sounding import Sounding, sound
 from .sounds import instr, phrase_trim, trim
 from .state import Invalid
 from .strings import OPEN
@@ -166,11 +166,18 @@ class Take:
                     self.notes[n["id"]] |= {"string": n["string"], "fret": n["fret"]}
 
     def sound(self, notes=None, time: Time | None = None, spec: dict | None = None) -> tuple[list, list, list]:
-        s, voice = self.state, self.voice()
+        return sound(self.composition, self.state["shape"], self.seed, list(self.notes.values()) if notes is None else notes, strings_of(self.voice()),
+                     time or self.time, self.spec if spec is None else spec, self.player())
+
+    def sounding(self) -> Sounding:
+        """What comes of notes that start when they say (ambient/musician.py)."""
+        return Sounding(self.state["shape"], self.seed, strings_of(self.voice()), self.player())
+
+    def player(self) -> articulation.Player | None:
+        """Who plays the melody in strokes, if that is asked for."""
+        s = self.state
         home = music.resolve_pitches(s["key"], s["tones"], [])
-        player = None if self.hands is None else articulation.player(self.hands, voice, lambda midi: music.freq(midi, s["key"], home))
-        return sound(self.composition, s["shape"], self.seed, list(self.notes.values()) if notes is None else notes, strings_of(voice),
-                     time or self.time, self.spec if spec is None else spec, player)
+        return None if self.hands is None else articulation.player(self.hands, self.voice(), lambda midi: music.freq(midi, s["key"], home))
 
     def voice(self) -> str:
         return self.state["layers"]["melody"]["voice"]
@@ -561,7 +568,7 @@ class Take:
 
     # What it comes to
 
-    def sounded(self) -> dict:
+    def whole(self) -> dict:
         """The notes, the gestures and the single notes, and what else a performance has besides where it comes from."""
         c, (notes, gestures, events) = self.composition, self.sound()
         heard, laid = {e["voice"] for e in events}, self.time.as_given()

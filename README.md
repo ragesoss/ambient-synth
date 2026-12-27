@@ -379,6 +379,10 @@ What is a tune known by? Its rhythm, contour, intervals, strong beats, arrivals,
 [disturbed while others are kept](tunes.md#some-of-it-kept-some-disturbed), and how much of each is left can be measured, also in what the
 musicians made of it.
 
+And they can hear each other: [ensemble.md](ensemble.md). Each then has a clock of its own, and follows the others as much as you say, waits
+for who is late, or loses its place and finds it again. It can hear them late, or wrong, and all that it heard and did about it is written
+down. One of them, or the whole band, can play with a program of yours, or along with what you tap.
+
 ## How it works
 
 `ambient/` is the music, in Python: what to play and when. [Pyodide](https://pyodide.org/) runs it in the browser, in a
@@ -387,7 +391,8 @@ browser's audio thread (`web/engine.js`) with the instruments of `ambient/orc/am
 same instruments, fitted by `tools/notes.py` to depend on nothing but the note. Composition for other pages (`web/compose.js`)
 asks the same Python, by way of `ambient/compose.py`; for a phrase, the synth plays into a list of notes instead of into Csound
 (`ambient/score.py`). So does a performance to compare (`web/perform.js`, `ambient/perform.py`), with dice for every decision
-(`ambient/dice.py`).
+(`ambient/dice.py`). Musicians who hear each other (`web/ensemble.js`, `ambient/ensemble.py`) play from such a performance, each by its own
+clock (`ambient/musician.py`), and work out what it is that they hear (`ambient/listening.py`).
 
 ```
 python3 tools/build.py                 # makes the site in _site/; needs only Python 3.10 or later
@@ -397,7 +402,7 @@ python3 -m http.server -d _site 8000   # and serves it at http://localhost:8000
 [Other projects that do the same, or a part of it](ecosystem.md), and the ideas they are based on, have a page of their own.
 
 Tests: `python3 -m pytest` for the music (needs pytest; for its sound without a browser also NumPy and `csound`), and `node tests/page.cjs`, `node tests/notes.cjs`,
-`node tests/compose.cjs` and `node tests/perform.cjs` for the built site in a browser (need
+`node tests/compose.cjs`, `node tests/perform.cjs` and `node tests/ensemble.cjs` for the built site in a browser (need
 [Playwright](https://playwright.dev/)). A push to `main` runs them, builds the site and publishes it
 (`.github/workflows/pages.yml`).
 

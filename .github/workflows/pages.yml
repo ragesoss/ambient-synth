@@ -34,6 +34,7 @@ jobs:
           export PLAYWRIGHT_NODE_PATH="$RUNNER_TEMP/playwright/node_modules" CHROME_CHANNEL=chrome
           node tests/compose.cjs
           node tests/perform.cjs
+          node tests/ensemble.cjs
           node tests/notes.cjs
           node tests/page.cjs
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

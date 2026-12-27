@@ -363,7 +363,7 @@ def motion(slide: dict, at: float, far: float, since: float, long: float) -> tup
 
 
 class Player:
-    """Who plays the notes one after another, in strokes."""
+    """Who plays the notes one after another, in strokes. Those that something can still become of are `still`."""
     strung = False
     ring: float | None = None  # for how long a string rings, if that is asked for
 
@@ -374,9 +374,19 @@ class Player:
     def plays(self, n: dict) -> bool:
         return by_hand(n, self.voice)
 
+    def lead(self, n: dict, before: dict | None) -> tuple[float, float]:
+        """How long before a note the hand leaves for it, s, and which share of the time since the note before that is at most (`motion`)."""
+        lift, slide = LIFT_S if self.strung else 0.0, n.get("articulation", {}).get("slide") or SLIDES["slide"]
+        if before is None or n.get("how") not in LEGATO:
+            return lift, 1.0
+        if "leaves" in slide:
+            return max(lift, -slide["leaves"]), 1.0
+        far = 12 * abs(math.log2(n["frequency"] / before["frequency"])) + abs(off(before, before["beats"]))
+        return max(lift, far / slide["speed"] - slide["arrives"]), 0.5
+
     def play(self, notes: list[dict], lasts, long) -> list[Stroke]:
         """`lasts`: how long a note sounds, if nothing else ends it, s, and what is said to have ended it then. `long`: for how many
-        seconds it is written."""
+        seconds it is written, as far as its player knows when it begins."""
         self.lasts, self.long = lasts, long
         attacks = [(n["start"] + t, i, n) for n in notes for i, t in enumerate([0, *n.get("articulation", {}).get("again", ())])]
         for at, nth, n in sorted(attacks, key=lambda x: x[:2]):
@@ -433,6 +443,9 @@ class Voice(Player):
         self.last: Stroke | None = None  # the line's
         self.sounding: list[Stroke] = []  # and with it what was added to its note
 
+    def still(self) -> list[Stroke]:
+        return self.sounding
+
     def on(self, s: Stroke) -> dict:
         return {}
 
@@ -485,6 +498,9 @@ class Strings(Player):
         self.in_tune = [in_tune(x) for x in self.hand.strings]
         self.open = [round(hz * 2 ** ((x - round(x)) / 12), 6) for hz, x in zip(self.in_tune, tuned)]
         self.sounding: dict[int, list[Stroke]] = {}  # what there is on each string: all in it goes where the hand goes
+
+    def still(self) -> list[Stroke]:
+        return [s for there in self.sounding.values() for s in there]
 
     def on(self, s: Stroke) -> dict:
         k = s.notes[0]["string"] - 1

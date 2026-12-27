@@ -12,6 +12,7 @@ from bisect import bisect_left, bisect_right
 from . import asked, form
 from .asked import said
 from .dice import Decisions
+from .dice import normal as thrown
 from .form import EPS
 from .score import PARTS
 from .state import Invalid
@@ -290,8 +291,8 @@ class Time:
         x = max(0.0, beat - i)
         return self.comes[i] + seconds(self.each("tempo")[i], x) if x < 1 else self.comes[-1] + (x - 1) * 60 / self.each("tempo")[i][1]
 
-    def lasts(self, beat: float, beats: float, part: str | None = None) -> float:
-        """How long a musician's note is that lasts so many beats."""
+    def lasts(self, beat: float, beats: float, part: str | None = None, share: float = 1.0) -> float:
+        """How long a musician's note is that lasts so many beats, or a share of that."""
         if self.even is not None:
             held = beats * self.even
         else:
@@ -300,7 +301,13 @@ class Time:
             on_it = abs(end - i) < EPS and i < self.beats and self.each("pause")[i]
             held = (self.over[i] if on_it and not on_it[1] else self.at(end)) - self.at(beat)
         late = [self.on(part, what, beat + beats, True) - self.on(part, what, beat) for what in LATE if (part, what) in self.lies]
-        return max(0.01, held + sum(late)) if late else held
+        return share * (max(0.01, held + sum(late)) if late else held)
+
+    # Of what is planned everything comes as expected. Who hears others can turn out to have been wrong (ambient/line.py)
+    expected = lasts
+
+    def planned(self, n: dict, after: dict) -> tuple:
+        return n, after, self
 
     def on(self, part: str, what: str, beat: float, end: bool = False) -> float:
         """How late or how loud a musician is at a place. `end`: for what ends there."""
@@ -357,9 +364,8 @@ def wander(c: dict, dice: Decisions, who: str, what: str, spec: dict, by: float,
 
 
 def normal(dice: Decisions, name: str, place: str, spec: dict) -> float:
-    """A number that is thrown for with dice of its own: normally distributed, but never beyond 3."""
-    rng = dice.dice(name, place, spec.get("seed"))
-    return min(3.0, max(-3.0, math.sqrt(-2 * math.log(1 - rng.random())) * math.cos(2 * math.pi * rng.random())))
+    """A number that is thrown for with dice of its own."""
+    return thrown(dice.dice(name, place, spec.get("seed")))
 
 
 def where(c: dict, name: str) -> int:

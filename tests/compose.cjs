@@ -1,14 +1,6 @@
 // The composer (web/compose.js), as another site's page would use it:  node tests/compose.cjs [chromium|webkit]
 // What it answers in the browser is compared with what Python answers here.
-const fs = require("fs"), path = require("path"), { execFileSync } = require("child_process");
-const { serve, site, browser, run, assert } = require("./site.cjs");
-const ROOT = path.join(__dirname, "..");
-
-// The same calls, [name, [what is given], {options}] each, answered here
-const here = (calls) => JSON.parse(execFileSync("python3", ["-B", "-c", `import json, sys
-from ambient.calls import App
-print(json.dumps([json.loads(App().answer(json.dumps(c))) for c in json.load(sys.stdin)]))`],
-{ cwd: ROOT, input: JSON.stringify(calls), maxBuffer: 1e9 }));
+const path = require("path"), { serve, site, browser, here, examples, example, run, assert } = require("./site.cjs");
 
 (async () => {
   const which = process.argv[2] || "chromium", ours = await site(), b = await browser(which);
@@ -113,14 +105,12 @@ print(json.dumps([json.loads(App().answer(json.dumps(c))) for c in json.load(sys
       said.splice(before);  // the browser says what it could not fetch
       await fresh.close();
     },
-    ...Object.fromEntries([...fs.readFileSync(path.join(ROOT, "README.md"), "utf8").matchAll(/```js\n([^]*?)```/g)].map(([, code]) => code).filter((code) => code.includes("compose") && !code.includes("perform-1.js"))
-      .map((code, i) => [`the README's example ${i + 1} runs`, async () => {
-        const its = await open(await b.newContext()), from = `import * as compose from "https://ragesoss.github.io/ambient-synth/compose-1.js";\n`;
-        const whole = (code.includes("import ") ? code : from + code).replaceAll("https://ragesoss.github.io/ambient-synth/", ours.url);
-        const r = await its.evaluate(async (code) => { try { const m = await import(URL.createObjectURL(new Blob([code], { type: "text/javascript" }))); return m.said ?? null; } catch (e) { return `FAULT ${e.stack || e}`; } }, whole);
-        await its.close();
-        assert(!/^FAULT/.test(r), r);
-      }])),
+    ...Object.fromEntries(examples("README.md", /compose/).filter((code) => !/(perform|ensemble)-1\.js/.test(code)).map((code, i) => [`the README's example ${i + 1} runs`, async () => {
+      const its = await open(await b.newContext()), from = `import * as compose from "https://ragesoss.github.io/ambient-synth/compose-1.js";\n`;
+      const r = await example(its, code.includes("import ") ? code : from + code, ours.url);
+      await its.close();
+      assert.equal(r, "ran");
+    }])),
     "nothing was said, missing, or asked of another site": async () => {
       assert.deepEqual(said, []); assert.deepEqual(ours.missing, []);
       assert.deepEqual(asked.filter((u) => ![ours.origin, other.origin, "blob:"].some((o) => u.startsWith(o))), []);
