@@ -79,8 +79,7 @@ def play(notes: list[dict], duration: float, rate: int = 48000) -> np.ndarray:
     frames = max(1, round(duration * rate))
     lines = [line(n, rate) for n in notes]
     table = voices()
-    needed = {table[n["voice"]]["recording"] for n in notes if "recording" in table[n["voice"]]}
-    code = tools().orchestra().replace("sr = 48000", f"sr = {rate}", 1) + "".join(map(recording, sorted(needed)))
+    code = orchestra({table[n["voice"]]["recording"] for n in notes if "recording" in table[n["voice"]]}, rate)
     with tempfile.TemporaryDirectory() as folder:
         for name, text in (("notes.orc", code), ("notes.sco", "\n".join([*lines, f"e {frames / rate + 0.1}", ""]))):
             (Path(folder) / name).write_text(text)
@@ -94,29 +93,40 @@ def play(notes: list[dict], duration: float, rate: int = 48000) -> np.ndarray:
     return sound[BLOCK:BLOCK + frames, :2].copy()
 
 
+def orchestra(recordings, rate: int) -> str:
+    """Csound code: all voices, with these recordings."""
+    return tools().orchestra().replace("sr = 48000", f"sr = {rate}", 1) + "".join(map(recording, sorted(recordings)))
+
+
 def recording(name: str) -> str:
     """Csound code: a recording's samples in their tables."""
     at = samples.parts(name)
     return "".join(f'giRoom{n} ftgen {n}, 0, -{length}, -1, "{ROOT / "recordings" / name}.flac", {start / 48000!r}, 0, 1\n' for n, start, length in at)
 
 
-def line(n: dict, rate: int) -> str:
+def span(n: dict, rate: int, length: str = "duration") -> tuple[int, int]:
+    """The sample that a note begins with, and how many it has: whole blocks."""
+    return math.floor(n.get("start", 0) * rate + 0.5), max(1, math.floor(n[length] * rate / BLOCK + 0.5)) * BLOCK
+
+
+def line(n: dict, rate: int, block: int | None = None) -> str:
     """The line that asks for a note (web/notes.js, `check` and `score`). It begins a block later than it is to: a note is sent
-    before it begins."""
+    before it begins. `block`: at once, for the note to begin in that block."""
     v = voices()[n["voice"]]
-    frames = max(1, math.floor(n["duration"] * rate / BLOCK + 0.5)) * BLOCK
-    frame, seconds = math.floor(n.get("start", 0) * rate + 0.5) + BLOCK, frames / rate
+    start, frames = span(n, rate)
+    meant = span(n, rate, "meant")[1] if "meant" in n else frames
+    frame, seconds = start + BLOCK, meant / rate
     attack, release = n.get("attack", min(0.004 if v["kind"] == "bass" else 0.3, seconds / 4)), n.get("release", min(0.05 if v["kind"] == "bass" else 0.6, seconds / 3))
     hz, level = curves.points(n, "frequency", 440)[0][1], v["level"]
     string = [hz, level, *tools().strung(n, hz, v), 0] if v["kind"] == "string" else None
     values = {"held": [hz, level, attack, release, 0, 0], "texture": [hz, level, attack, release, 0, 0], "bass": [hz, level, attack, release, 0, 0.5],
               "stab": [hz, level, 0, max(seconds - 0.02, 0.01), 0, 0], "drum": [level, max(seconds - 0.01, 0.01), hz, 0, 0, 0], "string": string}.get(v["kind"], [hz, level, 0, 0, 0, 0])
-    loud, pan, block = curves.points(n, "gain", 1), n.get("pan", 0), frame // BLOCK
+    loud, pan = curves.points(n, "gain", 1), n.get("pan", 0)
     gain = loud[0][1] if len(loud) == 1 else 1
-    sent = block // PART * PART * BLOCK / rate
+    sent, block = (frame // BLOCK // PART * PART * BLOCK / rate, frame // BLOCK) if block is None else (0, block)
     side = lambda pan: math.sin((1 + pan) * math.pi / 4)
-    fields = [3, sent, 0.01, block + 1, v["instrument"], seconds, *values, frame % BLOCK, gain * side(-pan), gain * side(pan),
-              curves.points(n, "brightness", 0.5)[0][1], n.get("motion", 0.5), n.get("seed", 1), 0, *curves.values(n)]
+    fields = [3, sent, 0.01, block + 1, v["instrument"], frames / rate, *values, frame % BLOCK, gain * side(-pan), gain * side(pan),
+              curves.points(n, "brightness", 0.5)[0][1], n.get("motion", 0.5), n.get("seed", 1), 0, *curves.values(n), 0 if meant == frames else seconds]
     return "i " + " ".join(repr(x if type(x) is int else float(x)) for x in fields)  # (NumPy's numbers too)
 
 

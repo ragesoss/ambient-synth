@@ -4,6 +4,9 @@ A voice that several parts play is here once, under its name in the melody if it
 its name, and "(model)" after it is its synthesized version.
 """
 
+import math
+from functools import lru_cache
+
 from . import samples, sounds
 
 KITS = {"Kick": (61, "An electronic kick: a sine that drops fast to its pitch."),
@@ -19,6 +22,21 @@ LOWEST = {"Fiddle (model)": 60}  # Hz: wgbow plays anything lower at 60
 # Voices of one name in two parts of the synth
 RENAMED = {("pad", "Strings"): "String section", ("bass", "Synth"): "Synth bass", ("bass", "Electric"): "Electric bass",
            ("pulse", "Pluck"): "Short pluck"}
+# In what time a note that is held grows, and in what time it dies away, s, if it does not say so: no more than a quarter, and a third, of its length
+SWELLS = {"held": (0.3, 0.6), "texture": (0.3, 0.6), "bass": (0.004, 0.05)}
+# So long before its end one of the others begins to fade out, s. Those that are not here do in the last moment
+FADES = {"Flute": 0.6, "Strings": 0.4, "Voice": 0.35, "Lead": 0.3, "Brass": 0.2, "Harp": 0.15, "Pluck": 0.1, "Guitar": 0.1, "Dobro (model)": 0.1,
+         **dict.fromkeys(("Dobro", "Dobro (string)", "Banjo", "Acoustic guitar", "Acoustic guitar (model)", "Nylon guitar", "Fiddle", "Fiddle (model)",
+                          "Harmonica", "Sync lead"), 0.08),
+         "Harmonica (model)": 0.07, "Saw stack": 0.06, "Organ lead": 0.06, "Chip": 0.05, "Mandolin": 0.05, "Short pluck": 0.05, "Banjo (model)": 0.04}
+LAST_S = 0.005
+# Before that these sound the same however long they last. The others have a shape that hangs on their length: on the one that they were
+# meant to have, if a note says that (`meant`)
+EVEN = {"Dobro", "Dobro (model)", "Dobro (string)", "Banjo", "Acoustic guitar", "Acoustic guitar (model)", "Nylon guitar", "Fiddle", "Harmonica",
+        "Guitar", "Pluck", "Short pluck", "Flute", "Lead", "Organ lead", "Upright", "Sub", "Soft", "Fifths", "Reese",
+        "Warm", "Glass", "Choir", "Organ", "Air", "Supersaw", "String section", "Wind", "Rain", "Waves", "Vinyl", "Stream"}
+MODELS = "", " (model)", " (string)"  # what else can play what a voice plays: one of these after its name
+BLOCKS_S = 0.008  # the sound is made in blocks of samples: what changes in it at one moment can do so from up to this long before
 
 
 def voices() -> dict[str, dict]:
@@ -43,3 +61,29 @@ def voices() -> dict[str, dict]:
     for name, (number, about) in KITS.items():
         found[name] = {"instrument": number, "kind": "drum", "about": about}
     return found
+
+
+@lru_cache
+def most(voice: str) -> tuple[float, float] | None:
+    """SWELLS, by the name of a voice; None: it is not held."""
+    v = voices().get(voice)
+    return SWELLS.get(v["kind"]) if v else None
+
+
+def swell(e: dict) -> tuple[float, float]:
+    """In what time a single note grows, and in what time it dies away, s (web/notes.js, `check`)."""
+    if not (longest := most(e["voice"])):
+        return 0.0, FADES.get(e["voice"], LAST_S)
+    long = e.get("meant", e.get("duration", math.inf))
+    return e.get("attack", min(longest[0], long / 4)), e.get("release", min(longest[1], long / 3))
+
+
+def fades(e: dict) -> float:
+    """How long before its end a single note begins to fade out, s."""
+    return swell(e)[1]
+
+
+def lets_go(voice: str, out: dict | None = None) -> float:
+    """How long before a single note is over its player lets go of it, s: before that whoever listens cannot know when that will be. `out`: what
+    else is known of how it sounds."""
+    return BLOCKS_S + max(fades({**(out or {}), "voice": voice + x}) for x in MODELS)

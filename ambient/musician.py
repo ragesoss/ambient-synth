@@ -33,6 +33,7 @@ from .sounding import PIECE, one_at_a_time
 from .state import Invalid
 from .take import Take
 from .timing import Time
+from .voices import BLOCKS_S
 
 GRID = 2  # onsets to a beat that are expected of somebody of whom nothing is known
 PACE = 0.1, 10  # how fast its own tempo can be, times the plan's
@@ -105,9 +106,9 @@ GIVEN = {"plays": None, "plan": None, "seed": None, "pace": 1, "limits": LIMITS,
 class About:
     """What is said of each of the others, by its name: what is said of `all` goes for those that have nothing of their own."""
 
-    def __init__(self, given, option: str):
+    def __init__(self, given, option: str, others):
         read, known = ABOUT[option]
-        by_name = isinstance(given, dict) and not given.keys() & known
+        by_name = isinstance(given, dict) and (given.keys() <= {*others, "all"} or not given.keys() & known)  # (somebody can be called tempo, or chords)
         self.each = {who: read(v, f"{option}.{who}") for who, v in (given if by_name else {} if given is None else {"all": given}).items() if v is not None}
         self.none = read({}, option)
 
@@ -190,6 +191,21 @@ class Plan:
                 out.append({"part": part, "beat": beat, "at": self.time.at(beat), "late": notes[0]["start"] - self.time.at(beat), "notes": notes, "lead": max(leads)})
         return self.attacked[part]
 
+    @cached_property
+    def attack(self) -> dict[str, dict]:
+        """Which of them each note is of."""
+        return {n["id"]: a for part in score.PARTS for a in self.attacks(part) for n in a["notes"]}
+
+    @cached_property
+    def lengths(self) -> dict[str, float]:
+        """How long its single notes are, s."""
+        return {e["id"]: e["duration"] for e in self.p["events"]}
+
+    @cached_property
+    def goes_on(self) -> dict[str, dict]:
+        """What goes on from each note, on its string or in its breath."""
+        return {a["id"]: self.notes[b["id"]] for g in self.p["gestures"] for a, b in zip(g["notes"], g["notes"][1:])}
+
     def after(self, part: str) -> dict[str, dict]:
         """The next of each note, where one is played at a time."""
         if part not in self.followed:
@@ -219,7 +235,7 @@ class Plan:
 
 
 # All that becomes of one, as a snapshot has it (besides what it makes of the others)
-STATE = ("t", "now", "own", "history", "relaxed", "coming", "count", "waiting", "gave_up", "mishaps", "mishap", "busy", "reactions", "named", "changes", "chart",
+STATE = ("t", "now", "own", "history", "relaxed", "coming", "count", "waiting", "gave_up", "mishaps", "mishap", "busy", "reactions", "named", "changes", "turned", "chart",
          "went", "harmony", "theirs", "odd", "onsets")
 
 
@@ -234,16 +250,18 @@ class Musician:
         for part in plays:
             if part not in there:
                 raise Invalid(f"{name} plays the {part}, and there is none in the plan: there are {', '.join(there)}")
-        self.reaction, self.steady = asked.number(given["reaction"], "reaction", 0, 10), asked.number(given["steady"], "steady", 0, 1)
+        # (what it does can change the sound from a little before on, which nobody is to have heard by then)
+        self.reaction, self.steady = max(BLOCKS_S, asked.number(given["reaction"], "reaction", 0, 10)), asked.number(given["steady"], "steady", 0, 1)
         self.unsteady, slow_fast = asked.number(given["unsteady"], "unsteady", 0, 0.2), given["limits"]
         if not isinstance(slow_fast, list) or len(slow_fast) != 2:
             raise Invalid(f"limits is [how slow, how fast] it can get, times its own tempo, such as [0.5, 2], not {said(slow_fast)}")
         self.limits = asked.number(slow_fast[0], "the slowest of the limits", 0.01, 1), asked.number(slow_fast[1], "the fastest of the limits", 1, 100)
         self.others = others
-        self.hears, self.follows, self.waits, self.yields = (About(given[x], x) for x in ABOUT)
+        self.hears, self.follows, self.waits, self.yields = (About(given[x], x, others) for x in ABOUT)
         if any(self.follows[who]["chords"] is not None for who in others if who in self.follows):
             plan.take.ours()  # it can play it with other chords
         self.changes: list[list] = []  # how each of its plans came of the one before: [the interventions, whether they propagate, the name of the reaction]
+        self.turned: list[list] = []  # and by which clock, and when
         self.chart = 0  # the last of them that was not only because of what it heard: from that it knows what the others play
         self.went: dict[str, int] = {}  # ... but for those whom it has heard play another chord since: from which of them it knows that
         self.mishaps = sorted((self.happens(x) for x in given["mishaps"] or ()), key=lambda x: x["at"])
@@ -256,9 +274,9 @@ class Musician:
         self.own = 1 / asked.number(given["pace"], "pace", *PACE)  # how long the plan's seconds are by its own tempo
         ahead = self.reaction + max(plan.attacks(part)[0]["lead"][0] for part in plays)
         self.t = self.now = asked.number(given["begins"], "begins", -1e6, 1e9) - ahead  # when it did the last thing; until when it was advanced
-        # Its clock: from when on, where it is in the plan then, how long a second of the plan is, whether it stands, and how many
+        # Its clock: from when on, where it is in the plan then, how long a second of the plan is, until when it stands, if it does, and how many
         # beats it has played more than the plan has until there, because it went back
-        self.history: list[list] = [[self.t, -ahead / self.own, self.own, False, 0]]
+        self.history: list[list] = [[self.t, -ahead / self.own, self.own, None, 0]]
         self.relaxed = 0.0  # on which beat it went back towards its own tempo last
         self.coming: list[dict] = []  # what it is still to hear
         self.count: dict[str, int] = {}  # how much of each it was given to hear
@@ -318,6 +336,7 @@ class Musician:
         self.plan = plan
         self.plans.append(plan)
         self.changes.append(change)
+        self.turned.append([len(self.history) - 1, t])
         self.awaited_of, self.kept_of, self.mishaps[self.mishap:] = {}, {}, [y for x in self.mishaps[self.mishap:] if (y := self.still_happens(x))]
         if whose is None:
             self.chart, self.went = len(self.changes), {}
@@ -426,15 +445,15 @@ class Musician:
     def where(self, t: float, clock: list | None = None) -> float:
         """Where it is in the plan at a time."""
         since, where, long, stands, _ = clock or self.history[-1]
-        if stands:
+        if stands is not None:
             return where
         if self.unsteady:
             begins, own = self.plan.begins, self.beaten(self.plan)
             return self.laid(self.laid(where, begins, own) + (t - since) / long, own, begins)
         return where + (t - since) / long
 
-    def turn(self, t: float, where: float, long: float | None = None, stands: bool = False, more: float | None = None) -> None:
-        """From now on its clock is there."""
+    def turn(self, t: float, where: float, long: float | None = None, stands: float | None = None, more: float | None = None) -> None:
+        """From now on its clock is there. `stands`: until when at the most, if it does."""
         last, (slow, fast) = self.history[-1], self.limits
         self.history.append([t, where, min(self.own / slow, max(self.own / fast, long or last[2])), stands, last[4] if more is None else more])
 
@@ -450,25 +469,10 @@ class Musician:
         """It goes back towards its own tempo, by so much in each beat."""
         _, _, long, stands, _ = self.history[-1]
         beat = self.plan.beat(self.where(t))
-        if beat > self.relaxed and not stands:
+        if beat > self.relaxed and stands is None:
             beats, self.relaxed = beat - self.relaxed, beat
             if self.steady and abs(long / self.own - 1) > 1e-9:
                 self.turn(t, self.where(t), self.own * (long / self.own) ** ((1 - self.steady) ** beats))
-
-    def passes(self, at, after: float) -> float:
-        """The first time from then on that it is there in the plan, or beyond. `at`: that, or what it is with so many beats more."""
-        first = max(0, bisect_right(self.history, after, key=lambda x: x[0]) - 1)
-        for i in range(first, len(self.history)):
-            clock, until = self.history[i], self.history[i + 1][0] if i + 1 < len(self.history) else math.inf
-            t, there = max(after, clock[0]), at(clock[4]) if callable(at) else at
-            if self.where(t, clock) >= there - 1e-9:
-                return t
-            if clock[3]:
-                if until == math.inf:
-                    return max(t, self.now)
-            elif (comes := self.comes(there, clock)) < until:
-                return max(t, comes)
-        return after
 
     # What it hears
 
@@ -596,7 +600,7 @@ class Musician:
         self.relax(t)
         self.waiting = {"for": who, "at": x["at"], "since": t, "note": x["name"], **({"round": self.round(t, x["beat"])} if goes_on else {})}
         if not goes_on:
-            self.turn(t, self.where(t), stands=True)
+            self.turn(t, self.where(t), stands=t + self.waits[who]["most"])
         self.reacts(t, {"id": f"{self.name}:waits:{x['name']}", "what": "waits", "for": who, "note": x["name"]})
 
     def round(self, t: float, beat: float) -> list[int]:
@@ -658,7 +662,7 @@ class Musician:
             there = to + here - x["at"]
             self.turn(t, there, more=self.history[-1][4] + self.plan.beat(here) - self.plan.beat(there))
             for line in self.lines.values():
-                line.k = next((k for k, a in enumerate(line.attacks) if a["at"] >= to - EPS), len(line.attacks))
+                line.goes_to(next((k for k, a in enumerate(line.attacks) if a["at"] >= to - EPS), len(line.attacks)), t)
             self.relaxed, self.harmony, self.theirs = self.plan.beat(there), [], []
             if self.waiting:  # it does not know any more where it is to wait
                 self.gave_up.append(self.waiting["for"])
@@ -698,7 +702,7 @@ class Musician:
             softer = self.yields[room[0]]["softer"]
             r = {"id": f"{self.name}:leaves room:{name}", "what": "leaves room", "for": room[0], "note": name, "more": room[1], **({} if softer is None else {"softer": softer})}
         if room and softer is None:
-            line.k += 1
+            line.goes_to(line.k + 1, t)
             self.reacts(t, r)
         elif (late := line.decide(t)) is not None:  # the next is due already
             self.reacts(t, {"id": f"{self.name}:leaves out:{name}", "what": "leaves out", "note": name, "late": late})
@@ -775,7 +779,7 @@ class Musician:
 
     def did(self, notes: list[dict], had: int) -> dict:
         return plain({"now": self.now, "next": self.next, "ended": self.ended(), "notes": sorted(notes, key=lambda n: n["start"]),
-                      "events": self.new_events() if notes or len(self.reactions) > had or self.waiting else [], "reactions": self.reactions[had:]})
+                      "events": self.new_events() if notes or len(self.reactions) > had else [], "reactions": self.reactions[had:]})
 
     def vary(self, *, interventions, propagate: bool = False) -> dict:
         """From now on it means to play something else: its plan with these interventions in it (ambient/perform.py). What it has decided on already
@@ -818,10 +822,11 @@ class Musician:
             self.ear(who).restore(its)
         for part, its in state["lines"].items():
             self.lines[part].restore(its)
-        faster, here = self.given.get("pace", 1) / before.get("pace", 1), self.where(self.now)
-        if faster != 1:
+        faster, here, stands = self.given.get("pace", 1) / before.get("pace", 1), self.where(self.now), self.history[-1][3]
+        until = None if stands is None else max(self.now, self.waiting["since"] + self.waits[self.waiting["for"]]["most"])
+        if faster != 1 or until != stands:
             self.own /= faster
-            self.turn(self.now, here, self.history[-1][2] / faster, self.history[-1][3])
+            self.turn(self.now, here, self.history[-1][2] / faster, until)
         if self.given.get("mishaps") != before.get("mishaps"):  # what is still to come of them
             self.mishaps, self.mishap = own, sum(x["at"] < here for x in own)
         self.ahead = None
@@ -857,11 +862,11 @@ class Musician:
                 if at < here - 1e-9:
                     if at > before - 1e-9:  # it jumps over it, or away from it
                         out[b] = clock[0], clock[4]
-                elif clock[3] or (comes := self.comes(at, clock)) >= until:
+                elif clock[3] is not None or (comes := self.comes(at, clock)) >= until:
                     break
                 else:
                     out[b] = comes, clock[4]
-            for b in range(bisect_right(self.plan.begins, here)) if last and last[3] and not clock[3] else ():  # it has waited, and is there since a moment ago
+            for b in range(bisect_right(self.plan.begins, here)) if last and last[3] is not None and clock[3] is None else ():  # it has waited, and is there since a moment ago
                 if (comes := self.comes(self.plan.begins[b], clock)) >= last[0]:
                     out[b] = comes, clock[4]
         for line in self.lines.values():

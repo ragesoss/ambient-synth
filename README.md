@@ -60,6 +60,7 @@ Any web page can play the synth's voices, a note at a time, on its own audio clo
 | `brightness`, `motion` | 0 to 1, as the synth's own controls | 0.5 |
 | `seed` | a whole number from 1: another seed is another take of the voice's chance (noise, drift) | 1 |
 | `attack`, `release` | seconds, for held voices and basses | 0.3 and 0.6 at most; a bass 0.004 and 0.05 |
+| `meant` | how long it was to be, if it ends sooner or later than that. Most voices take their shape from their length: with this it has the shape of a note so long, and only its end is elsewhere. So until it begins to fade out (its `release`, or 0.005 to 0.6 seconds before its end) it sounds the same, whenever it ends | as long as it is |
 | `vibrato` | see below | none |
 | `string`, `open`, `pick` | for `Dobro (string)`: on which of its six strings, 1 being the highest; what that sounds when it is open, in Hz; where it is picked, as a share of the whole string from the bridge | the highest that has the note; tuned to D B G D B G; 0.15, as in the recordings |
 

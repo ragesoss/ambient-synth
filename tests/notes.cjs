@@ -204,6 +204,17 @@ print(json.dumps([[values(n), [note_at(n, k / 16) for k in range(40)]] for n in 
         return [frame, first(x) - frame, last(x) - frame]; })));
       for (const [frame, begins, ends] of r) { assert.equal(begins, 1, `asked for ${frame}, began ${begins} later`); assert(ends < 0.4 * 48000 && ends > 0.39 * 48000, `ends ${ends}`); }
     },
+    "every voice: a note that ends sooner or later than it was meant to is the same until shortly before": async () => {
+      const r = await page.evaluate(async () => {
+        const slow = { Flute: 0.6, Strings: 0.4, Voice: 0.35, Lead: 0.3, Brass: 0.2, Harp: 0.15 }, note = { frequency: 220, attack: 0.05, release: 0.08, seed: 7, meant: 0.5 };
+        const [short, long] = (await Promise.all([0.75, 1].map((duration) => render(voices.map((v, i) => ({ ...note, voice: v.name, start: 1.25 * i, duration })))))).map((s) => s.getChannelData(0));
+        const out = voices.map(({ name }, i) => { const [a, b] = [short, long].map((x) => x.subarray(60000 * i, 60000 * (i + 1))), until = 35840 - (slow[name] ?? 0.1) * 48000;  // (it is a whole number of blocks long)
+          return [name, same(a.subarray(0, until), b), peak(a) > 0.005, last(a) < 36128, last(b) < 48128]; }).filter(([, differs, ...fine]) => differs || fine.includes(false));
+        const brass = { voice: "Brass", frequency: 330, start: 0, duration: 0.8 }, [plain, meant, other] = (await Promise.all([{}, { meant: 0.8 }, { meant: 2 }].map((more) => render([{ ...brass, ...more }])))).map((s) => s.getChannelData(0));
+        return [out, same(plain, meant), same(plain, other), await render([{ ...brass, meant: 0 }]).catch((e) => e.message)]; });
+      assert.deepEqual(r.slice(0, 2), [[], 0], JSON.stringify(r[0])); assert(r[2] > 0.001);
+      assert.equal(r[3], "a note's meant is a number from 0.01 to 3600, not 0");
+    },
     "the frequency asked for is the one that sounds": async () => {
       const r = await page.evaluate(async () => Promise.all([["Vibes", 441.3], ["Pluck", 880], ["Pluck", 82.4], ["Sub", 61.7], ["Dobro", 261.63], ["Acoustic guitar", 220]].map(async ([voice, hz]) => {
         const x = (await render([{ voice, frequency: hz, start: 0, duration: 1.2, motion: 0 }])).getChannelData(0), n = 9600;

@@ -173,7 +173,7 @@ class Conductor:
         self.mel_note: int | None = None
         self.arp_i = 0
         self.acid: list = []
-        self.stabs, self.comp = STABS[4][0], COMPS[4][0]
+        self.stabs, self.comp = STABS[4][0], None
         self.bass_last: int | None = None
         self.now: dict | None = None  # the chord most recently started
         self.written = 0  # how long what is being played is written, in sixteenths
@@ -696,7 +696,7 @@ class Conductor:
             nxt = min([x for x in strum if x > k] or [self.steps_in_bar()])
             length = nxt - k
         else:
-            if k == 0 and pat == "Comp":
+            if pat == "Comp" and (k == 0 or self.comp is None):  # (the first bar can have lost its beginning)
                 throw = self.throw("comp")
                 self.comp = throw.pick(COMPS[self.metre()])
                 throw.settle(self.comp)

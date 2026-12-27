@@ -182,7 +182,8 @@ function check(note, rate) {
   if (!bends && (pitch.length > 1 || note.vibrato)) throw new Error(`the pitch of a ${note.voice} does not change`);
   const loud = points(note, "gain", 1, 0, 100), bright = points(note, "brightness", 0.5, 0, 1);
   // whole blocks: a note's length must not depend on where in a block it begins
-  const frames = Math.max(1, Math.round(number("duration", undefined, 0.01, 3600) * rate / BLOCK)) * BLOCK, seconds = frames / rate;
+  const blocks = (seconds) => Math.max(1, Math.round(seconds * rate / BLOCK)) * BLOCK;
+  const frames = blocks(number("duration", undefined, 0.01, 3600)), meant = blocks(number("meant", note.duration, 0.01, 3600)), seconds = meant / rate;
   const gain = loud.length > 1 ? 1 : loud[0][1], pan = number("pan", 0, -1, 1);
   let string;
   if (strings) {  // which one, what it sounds if it is open, and where it is picked: if it does not say, on the highest that has it
@@ -197,7 +198,7 @@ function check(note, rate) {
     // equal power, as a StereoPannerNode; one curve for both sides, so that a note and its mirror image are exactly that
     left: gain * side(-pan), right: gain * side(pan),
     brightness: bright[0][1], motion: number("motion", 0.5, 0, 1), seed: Math.round(number("seed", 1, 1, 1e9)),
-    changes: changes(pitch, loud, bright, note.vibrato),
+    changes: [...changes(pitch, loud, bright, note.vibrato), meant === frames ? 0 : seconds],
   };
 }
 

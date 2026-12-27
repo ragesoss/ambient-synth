@@ -48,7 +48,7 @@ def given_up(c: dict, m) -> list[dict]:
     """The chords that a musician has played over, and does not have in mind any more: `gone`."""
     out, now = {}, {x["id"] for x in m.plan.c["chords"]}
     for line in m.lines.values():
-        for i, (*_, which, _) in enumerate(line.played) if len(m.plans) > 1 else ():
+        for i, (*_, which, _, _) in enumerate(line.played) if len(m.plans) > 1 else ():
             for name in {n["chord"] for n in line.of(i)["notes"] if n.get("chord")} - now:
                 chord = next(x for x in chords_of(m.plans[which].c) if x["id"] == name)
                 out[name] = chord | {"beat": found(c, m.plans[which], chord["beat"]), "gone": True}

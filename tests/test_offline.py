@@ -16,11 +16,12 @@ np = pytest.importorskip("numpy")
 if not shutil.which("csound"):
     pytest.skip("needs csound", allow_module_level=True)
 
-from ambient.compare import BY_CHANCE, FADES  # noqa: E402
+from ambient.compare import BY_CHANCE  # noqa: E402
 from ambient.curves import note_at  # noqa: E402
-from ambient.offline import play, render, voices  # noqa: E402
+from ambient.offline import line, play, render, voices  # noqa: E402
 from ambient.perform import compare, perform, vary  # noqa: E402
 from ambient.state import MOODS, Invalid  # noqa: E402
+from ambient.voices import EVEN, fades, swell  # noqa: E402
 
 
 @pytest.mark.parametrize("name", ["Solventless Hop", "Cherokee Shuffle", "Techno"])
@@ -236,9 +237,33 @@ def test_a_performance_on_strings():
             assert compare(one, other)["sound"] == [] and np.array_equal(render(other)["mix"], plain)
 
 
-def test_which_voices_are_the_same_until_shortly_before_their_end():
-    pairs = [(v, a, b) for v in FADES for a, b in ((0.4, 1.0), (1.0, 1.6))]
-    sound = play([{"voice": v, "frequency": 220, "start": 2 * i, "duration": d, "seed": 5} for i, (v, d) in enumerate((v, d) for v, a, b in pairs for d in (a, b))], 4 * len(pairs))
-    for i, (v, a, _) in enumerate(pairs):
-        x, y = (sound[96000 * k:][:round((a - FADES[v]) * 48000)] for k in (2 * i, 2 * i + 1))
-        assert np.array_equal(x, y) and np.abs(x).max() > 0.01, v
+@pytest.mark.parametrize("meant", [None, 0.9])
+def test_which_voices_are_the_same_until_shortly_before_their_end(meant):
+    """Those of which it is said; and each, if the two were meant to be as long. Then it is over."""
+    names = [*(sorted(EVEN) if meant is None else voices()), STRING]
+    held = {"attack": 0.1, "release": 0.3, **({"meant": meant} if meant else {})}
+    pairs = [[{"voice": v, "frequency": 220, "start": 4 * i + 2 * k, "duration": d, "seed": 5, **held} for k, d in enumerate((0.7, 1.5))] for i, v in enumerate(names)]
+    sound = play([n for pair in pairs for n in pair], 4 * len(pairs))
+    for short, long in pairs:
+        x, y = (sound[48000 * n["start"]:][:96000] for n in (short, long))
+        same = round((0.7 - fades(short)) * 48000)
+        assert np.array_equal(x[:same], y[:same]) and np.abs(x[:same]).max(initial=1 if same <= 4800 else 0) > 0.001, short["voice"]
+        assert np.abs(x[round(0.7 * 48000) + 128:]).max() == 0 == np.abs(y[round(1.5 * 48000) + 128:]).max(), short["voice"]
+
+
+def test_in_what_time_a_held_note_grows_and_dies_away():
+    """If it does not say so: as the renderer has it, and who asks when a note begins to fade out."""
+    held = [v for v, x in voices().items() if x["kind"] in ("held", "texture", "bass")]
+    for n in ({"voice": v, "frequency": 110, "duration": 0.008 * k, **more} for v in held for k in (2, 25, 500) for more in ({}, {"release": 0.2}, {"meant": 1.6}, {"attack": 0.1, "meant": 0.08})):
+        fields = line(n, 48000).split()
+        assert [float(x) for x in fields[9:11]] == pytest.approx(swell(n)), n
+    assert len(held) == 23
+
+
+def test_a_note_that_is_as_long_as_it_was_meant_to_be():
+    """What it was meant to be is nothing to hear then; and else it has the shape of a note so long."""
+    notes = [{"voice": v, "frequency": 220, "start": i, "duration": 0.8} for i, v in enumerate(voices())]
+    assert np.array_equal(play(notes, len(notes)), play([{**n, "meant": 0.8005} for n in notes], len(notes)))
+    bell = {"voice": "Vibes", "frequency": 440, "duration": 0.5}
+    short, meant, long = (np.abs(play([{**bell, **x}], 2)[:, 0]) for x in ({}, {"meant": 1.6}, {"duration": 1.6}))
+    assert np.array_equal(meant[:23000], long[:23000]) and meant[24200:].max() == 0 and short[12000:20000].max() < 0.7 * long[12000:20000].max()

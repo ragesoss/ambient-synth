@@ -20,6 +20,7 @@ from .form import EPS
 from .state import Invalid
 from .strings import LEGATO, OPEN, REACH, REACHES, SHORT, Hand
 from .timing import normal
+from .voices import BLOCKS_S, lets_go
 
 DAMP_S = 0.04  # a string dies away in this time under the hand
 PICK_S = 0.01  # a pick is on the string for so long before it lets go: what sounded on it is stopped
@@ -30,6 +31,7 @@ MOVE_S = 0.002  # nothing moves faster than this
 SLIDES = {"slide": {"arrives": 0.0, "speed": 12.5, "path": "smooth"}, "slide-in": {"leaves": 0.0, "speed": 12.5, "path": "smooth"}}
 HAMMER = {"takes": 0.01, "adds": 0.0}
 VIBRATO = {"rate": 5.5, "from": 0.15, "over": 0.15, "least": 0.4}
+STEPS = 12  # a way that is not even is so many straight ones
 PATHS = {"even": lambda x: x, "smooth": lambda x: x * x * (3 - 2 * x), "early": lambda x: 1 - (1 - x) ** 3, "late": lambda x: x ** 3}
 HAND = ("slide", "vibrato", "off", "level", "brightness", "again")  # what can be asked of one note
 STRUNG = ("string", "rings", "damp", "pick")  # ... and only on a string
@@ -224,33 +226,43 @@ class Course:
     def go(self, leaves: float, arrives: float, to: float, path) -> None:
         """From wherever it is by then."""
         self.moves = [m for m in self.moves if m["leaves"] < leaves - EPS]
-        self.moves.append({"leaves": leaves, "arrives": max(arrives, leaves + MOVE_S), "from": self.at(leaves), "to": to, "path": path})
+        self.moves.append({"leaves": leaves, "arrives": max(arrives, leaves + MOVE_S), "from": self.at(leaves, drawn), "to": to, "path": path})
 
-    def at(self, t: float) -> float:
+    def at(self, t: float, way=None) -> float:
         m = next((m for m in reversed(self.moves) if m["leaves"] <= t), None)
         if m is None:
             return self.first
         done = min(1.0, (t - m["leaves"]) / (m["arrives"] - m["leaves"]))
-        return m["to"] if done == 1 else m["from"] + (m["to"] - m["from"]) * way(m["path"], done)
+        return m["to"] if done == 1 else m["from"] + (m["to"] - m["from"]) * (way or gone)(m["path"], done)
 
     def points(self, t0: float, t1: float) -> list[tuple[float, float]]:
-        """What it does from one time to another, as points with straight lines between them."""
+        """What it does from one time to another, as points with straight lines between them. What cuts a way lies on such a line: so what was
+        before that stays as it was."""
         out = [(t0, self.at(t0))]
         for m, after in zip(self.moves, [*self.moves[1:], None]):
             over = min(m["arrives"], after["leaves"]) if after else m["arrives"]
-            steps = m["path"] if isinstance(m["path"], list) else [(x, way(m["path"], x)) for x in ((0, 1) if m["path"] == "even" else [k / 12 for k in range(13)])]
+            steps = m["path"] if isinstance(m["path"], list) else [(x, gone(m["path"], x)) for x in ((0, 1) if m["path"] == "even" else [k / STEPS for k in range(STEPS + 1)])]
             for x, done in steps:
                 t = m["leaves"] + x * (m["arrives"] - m["leaves"])
                 if t0 < t < min(over, t1) - 1e-9:
                     out.append((t, m["from"] + (m["to"] - m["from"]) * done))
             if t0 < over < t1:
-                out.append((over, self.at(over)))
-        return [*out, (t1, self.at(t1))]
+                out.append((over, self.at(over, drawn)))
+        return [*out, (t1, self.at(t1, drawn))]
 
 
-def way(path, x: float) -> float:
-    """How much of it is done after a share of the time."""
+def gone(path, x: float) -> float:
+    """How much of a way is done after a share of the time."""
     return PATHS[path](x) if isinstance(path, str) else value(path, x)
+
+
+def drawn(path, x: float) -> float:
+    """The same as it is drawn, straight on between so many STEPS."""
+    if path == "even" or not isinstance(path, str):
+        return gone(path, x)
+    step = min(STEPS - 1, int(x * STEPS))
+    a, b = (gone(path, k / STEPS) for k in (step, step + 1))
+    return a + (b - a) * (x * STEPS - step)
 
 
 class Stroke:
@@ -260,6 +272,8 @@ class Stroke:
         self.name, self.notes, self.at, self.by, self.course, self.share = name, [n], at, by, course, share
         self.left: list[float] = []  # when the hand leaves each of its notes but the last
         self.until, self.damp, self.ended = math.inf, 0.0, "rang out"  # when it is still, in what time it was stopped, and by what
+        self.rings, self.stops = at, math.inf  # since when it rings; and when something else than its own end stops it
+        self.over = math.inf  # when it has died away by itself, if nothing does
         self.pick = None  # where on its string, as a share of all of it from the bridge, if that is known
 
     def goes_on(self, n: dict, leaves: float) -> None:
@@ -268,6 +282,7 @@ class Stroke:
 
     def stop(self, still: float, damp: float, by: str) -> None:
         """It is stopped, so that it is still by then, if it would sound for longer."""
+        self.stops = min(self.stops, max(still, self.at + MOVE_S))
         if still < self.until:
             self.until = max(still, self.at + MOVE_S)
             self.damp, self.ended = min(damp, self.until - self.at), by
@@ -283,10 +298,14 @@ class Stroke:
     def shaken(self) -> list[dict]:
         """Its vibratos, each with its note: from when on, and until the hand leaves that."""
         out = []
-        for n, left in zip(self.notes, [*self.left, math.inf]):
+        for n, after, left in zip(self.notes, [*self.notes[1:], {}], [*self.left, math.inf]):
             v = n.get("articulation", {}).get("vibrato")
             if v and v["depth"] and n.get("fret") != 0:  # (an open string is not to be shaken)
                 begins, ends = max(n["start"] + v["from"], self.at), min(left, self.until)
+                # it is over the last time that it comes by the pitch itself (ambient/curves.py): but not before it is known that it is to be
+                swings, sure = 2 * v["rate"], known(after) + BLOCKS_S
+                if begins < sure and begins + math.floor((ends - begins) * swings + 1e-9) / swings < sure:
+                    ends = begins + (math.ceil((sure - begins) * swings) + 0.1) / swings
                 if begins < ends - EPS:
                     out.append({"note": n["id"], "depth": v["depth"], "rate": v["rate"], "from": begins, "over": v["over"], "until": ends})
         return out
@@ -328,12 +347,15 @@ class Stroke:
         """None: it is not asked for in any of its notes. `usual`: for those in which it is not."""
         if not any("brightness" in n.get("articulation", {}) for n in self.notes):
             return None
-        own = lambda n: n.get("articulation", {}).get("brightness", usual)
-        points = self.curve(self.through(lambda n: own(n) if isinstance(own(n), list) else [(0, own(n))]))
-        if isinstance(points, list):
+
+        def own(n: dict) -> list:
+            x = n.get("articulation", {}).get("brightness", usual)
+            points = x if isinstance(x, list) else [(0, x)]
+            if n is self.notes[0] and all(y == points[0][1] for _, y in points):
+                # a recording takes no notice of a number, only of what changes: so it does at once, by next to nothing
+                return [(0, points[0][1]), (MOVE_S, points[0][1] + (1e-6 if points[0][1] < 0.5 else -1e-6))]
             return points
-        # a recording takes no notice of a number, only of what changes: so it does, by next to nothing
-        return [[0, points], [round(self.until - self.at, 6), round(points + (1e-6 if points < 0.5 else -1e-6), 6)]]
+        return self.curve(self.through(own))
 
 
 def level(n: dict) -> list[tuple[float, float]]:
@@ -362,6 +384,11 @@ def motion(slide: dict, at: float, far: float, since: float, long: float) -> tup
     return max(at + leaves, since), at + arrives
 
 
+def known(n: dict) -> float:
+    """Since when it is known that a note comes: since its player decided on it, if they hear others (ambient/musician.py)."""
+    return n.get("decided", -math.inf)
+
+
 class Player:
     """Who plays the notes one after another, in strokes. Those that something can still become of are `still`."""
     strung = False
@@ -384,10 +411,11 @@ class Player:
         far = 12 * abs(math.log2(n["frequency"] / before["frequency"])) + abs(off(before, before["beats"]))
         return max(lift, far / slide["speed"] - slide["arrives"]), 0.5
 
-    def play(self, notes: list[dict], lasts, long) -> list[Stroke]:
-        """`lasts`: how long a note sounds, if nothing else ends it, s, and what is said to have ended it then. `long`: for how many
-        seconds it is written, as far as its player knows when it begins."""
-        self.lasts, self.long = lasts, long
+    def play(self, notes: list[dict], lasts, long, holds) -> list[Stroke]:
+        """`lasts`: how long a note sounds, if nothing else ends it, s, what is said to have ended it then, and how long it would if it was not damped;
+        `before`: the one that it goes on from; `by`: as its player knew it when they decided on that one. `long`: for how many seconds it is written, as far as its player knows
+        when it begins. `holds`: whether another can still go on from it, by when they decided on that."""
+        self.lasts, self.long, self.holds = lasts, long, holds
         attacks = [(n["start"] + t, i, n) for n in notes for i, t in enumerate([0, *n.get("articulation", {}).get("again", ())])]
         for at, nth, n in sorted(attacks, key=lambda x: x[:2]):
             if nth:
@@ -419,6 +447,8 @@ class Player:
     def slide(self, course: Course, n: dict, place: float, far: float, since: float) -> float:
         slide = n.get("articulation", {}).get("slide") or SLIDES["slide-in" if n["how"] == "slide-in" else "slide"]
         leaves, arrives = motion(slide, n["start"], far, since, self.long(n))
+        if leaves < known(n) + BLOCKS_S - EPS and arrives > leaves:  # they did not know then that they were to go so far
+            leaves = min(known(n) + BLOCKS_S, arrives)
         there = max(0.0, arrives - n["start"])
         course.go(leaves, arrives, place + off(n, there), slide["path"])
         self.stay(course, n, place, there)
@@ -458,19 +488,20 @@ class Voice(Player):
 
     def note(self, n: dict) -> None:
         place, s = 69 + 12 * math.log2(n["frequency"] / 440), self.last
-        if s and n.get("how") in LEGATO and s.notes[-1]["beat"] + s.notes[-1]["beats"] > n["beat"] - EPS and s.notes[-1]["start"] < n["start"]:
+        before = s.notes[-1] if s and n.get("how") in LEGATO else None
+        if before and before["beat"] + before["beats"] > n["beat"] - EPS and before["start"] < n["start"] and self.holds(before, n):
             self.go_on([s], n, place)
         else:
-            s = self.begin(n, place)
+            s, before = self.begin(n, place), None
         if n.get("how") == "double":
             self.sounding.append(s)
         else:
-            before = [x for x in self.sounding if x is not s and x.at < n["start"] - MOVE_S]
-            for x in before:  # one note at a time
-                if x.until > n["start"] and "alone" in x.notes[-1]["sounds"]:
-                    x.until, x.ended = n["start"], n["id"]
-            self.last, self.sounding = s, [s, *(x for x in self.sounding if x is not s and x not in before)]
-        lasts, s.ended = self.lasts(n)
+            over, still = [x for x in self.sounding if x is not s and x.at < n["start"] - MOVE_S], max(n["start"], known(n) + lets_go(self.voice))
+            for x in over:  # one note at a time
+                if x.until > still and "alone" in x.notes[-1]["sounds"]:
+                    x.until, x.ended = still, n["id"]
+            self.last, self.sounding = s, [s, *(x for x in self.sounding if x is not s and x not in over)]
+        lasts, s.ended, _ = self.lasts(n, before=before)
         s.until = n["start"] + lasts
 
     def again(self, n: dict, at: float, name: str) -> None:
@@ -518,10 +549,28 @@ class Strings(Player):
             del self.sounding[k]
             self.hand.held.pop(k, None)
 
+    def ends(self, n: dict, before: dict | None = None, by: dict | None = None) -> tuple[float, str, float, float]:
+        """How long, s, a string sounds that has a note, if nothing else stops it, what is said to have ended it, and in what time it is damped;
+        and how long it would sound if it was not."""
+        own = n.get("articulation", {})
+        lasts, ended, rings = self.lasts(n, before=before, by=by)
+        lasts, ended = (own["rings"], "damped") if "rings" in own else (lasts, ended)
+        damp = own.get("damp", self.damp) if ended == "damped" else 0.0
+        return lasts + damp, ended, damp, max(rings, lasts + damp)
+
+    def until(self, s: Stroke, n: dict) -> float:
+        """When a stroke is still, as its player knew it when they decided on a note."""
+        if known(n) == -math.inf:
+            return s.until
+        lasts, ended, *_ = self.ends(s.notes[-1], by=n)
+        return min(s.stops, (s.notes[-1]["start"] if ended == "damped" else s.rings) + lasts)
+
     def note(self, n: dict) -> None:
         """It gets its string and its fret, if it has none yet."""
         hand, at, how, k, own = self.hand, n["start"], n.get("how", "pick"), n.get("string", 0) - 1, n.get("articulation", {})
-        self.died(at)
+        self.died(n.get("decided", at))
+        held = hand.held
+        hand.held = {i: x for i, x in held.items() if any(self.until(s, n) > at for s in self.sounding[i])}
         if hand.on(k, n["midi"]):  # where it was played before
             on = hand.goes_on(k, at, n["midi"], how)
             hand.put(k, n["midi"], how)
@@ -531,27 +580,24 @@ class Strings(Player):
         n["fret"] = fret = n["midi"] - hand.strings[k]
         # the hand goes by its ear on a string that is in tune: if that is not, all that is played on it is off as much
         place, leaves = 12 * math.log2(n["frequency"] / self.in_tune[k]) if fret else 0.0, at - LIFT_S
-        if on and k in self.sounding:
-            there = self.sounding[k]
+        there, hand.held = self.sounding.get(k), held
+        before = there[0].notes[-1] if on and there else None
+        if before and self.holds(before, n):
             leaves = self.go_on(there, n, place)
             if how != "slide" and self.adds:  # it is struck where it is stopped now, or plucked where it was stopped
                 there.append(Stroke(n["id"], n, at, how, there[0].course, self.adds))
                 there[-1].pick = min(0.99, 2 ** (-max(place, there[0].course.at(leaves)) / 12))
                 self.strokes.append(there[-1])
         else:
-            for s in self.sounding.get(k, ()):
+            for s in there or ():
                 s.stop(at, PICK_S if s.notes[-1]["fret"] == fret else LIFT_S, n["id"])
-            self.sounding[k], on = [self.begin(n, place, 0.0)], False
+            self.sounding[k], on, before = [self.begin(n, place, 0.0)], False, None
             self.sounding[k][0].pick = own.get("pick")
         if fret and how != "double":
             self.leave(k, fret, at, leaves, n["id"])
-        lasts, ended = self.lasts(n)
-        lasts, ended = (own["rings"], "damped") if "rings" in own else (lasts, ended)
+        lasts, ended, damp, rings = self.ends(n, before)
         for s in self.sounding[k]:
-            s.until, s.ended, s.damp = at + lasts, ended, 0.0
-            if ended == "damped":
-                s.damp = own.get("damp", self.damp)
-                s.until += s.damp
+            s.until, s.ended, s.damp, s.rings, s.stops, s.over = at + lasts, ended, damp, at, math.inf, at + rings
         hand.held[k] = (n["midi"], hand.held[k][1] if on and k in hand.held else at)
 
     def leave(self, k: int, fret: int, at: float, leaves: float, by: str) -> None:
@@ -565,13 +611,13 @@ class Strings(Player):
 
     def again(self, n: dict, at: float, name: str) -> None:
         """The same note picked again, if its string still has it and it sounds. It rings from there on as it did before."""
-        self.died(at)
         k = n["string"] - 1
         there = self.sounding.get(k)
-        if there and there[0].notes[-1] is n and there[0].ended in ("rang out", "damped"):
+        if there and there[0].notes[-1] is n and there[0].ended in ("rang out", "damped") and any(s.until > at for s in there):
             s = Stroke(name, n, at, "pick", there[0].course)
             s.pick = n.get("articulation", {}).get("pick")
-            s.until, s.ended, s.damp = (there[0].until, "damped", there[0].damp) if there[0].ended == "damped" else (at + self.lasts(n)[0], "rang out", 0.0)
+            s.until, s.ended, s.damp = (there[0].until, "damped", there[0].damp) if there[0].ended == "damped" else (at + self.ends(n)[0], "rang out", 0.0)
+            s.over = at + max(self.ends(n)[3], s.until - at)
             for x in there:
                 x.stop(at, PICK_S, name)
             self.sounding[k] = [s]

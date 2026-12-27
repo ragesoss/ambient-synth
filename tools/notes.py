@@ -16,6 +16,10 @@ begins, its gain left and right, its brightness, its motion, its seed, and how m
 was sent. In p17 to p20 is how it changes as it sounds: how many points there are to the curves of its pitch, its gain and
 its brightness, and how many vibratos it has. The points come after that, a time and a value each, and then the vibratos:
 how deep, how fast, from when on, in what time it grows, and until when. Pitch is in half steps from p4.
+
+The last value is for a note that ends sooner or later than it was meant to when it began: how long it was to be, or 0. Most voices
+take their shape from their length, and it has the shape of a note so long; only how it ends goes by its real length. So until
+shortly before its end it sounds the same, whenever that is.
 """
 
 import json
@@ -212,13 +216,20 @@ endop
 
 FIRST = """  seed p15
   xtratim 1.5 / kr
+  iEnd = p3
+  iMeant = pindex(21 + 2 * (p17 + p18 + p19) + 5 * p20)
+  iOther = (iMeant > 0 ? 1 : 0)  ; whether it was meant to end at another time
+  if iOther == 1 then
+    p3 = iMeant
+  endif
   iHz = p4
   iBright = p13
   iMotion = p14
   kBend, kBright, kBends, kGain Changes iBright
 """
 
-LAST = """  aOut = aOut * linseg:a(1, max(p3 - 0.005, 0.001), 1, 0.005, 0)
+LAST = """  p3 = iEnd  ; (Csound goes by what it is in the end)
+  aOut = aOut * linseg:a(1, max(p3 - 0.005, 0.001), 1, 0.005, 0)
   if release() == 1 then
     clear aOut
   endif
@@ -265,6 +276,14 @@ OWN = [  # the synth's shared things, and what a note has instead
     (r"gaDrumL \+= (.*)$", r"aOut = (\1) * 0.5"),
     (r"gaDrumR \+= (.*)$", r"aOut += (\1) * 0.5"),
     (r"Send ([^,\n]+), ([^,\n]+), [^,\n]+, [^,\n]+, [^,\n]+$", r"aOut = (\1 + \2) * 0.5"),
+]
+ENDS = [  # how it ends goes by its real length: from a level that it keeps until then, or from one that has a shape of its own
+    (r"^  kE Env .*$|^.*\blinseg 1, max\(p3 - [\w.]+, 0\.01\), 1, [\w.]+, 0$", lambda m: re.sub(r"\bp3\b", "iEnd", m[0])),
+    (r"^  kE linseg 0, ([\d.]+), 1, max\(p3 - (.+), 0\.01\), ([\d.]+), ([\w.]+), 0$",
+     r"  kE linseg 0, \1, 1, max(p3 - \2, 0.01), \3, \4, (iOther == 1 ? \3 : 0)" "\n"
+     r"  kE = kE * linseg:k(1, \1, 1, max(iEnd - \2, 0.01), 1, \4, 1 - iOther)"),
+    (r"^  iRel = min\(0\.08, p3 \* 0\.3\)$", r"\g<0>" "\n  iOut = min(0.08, iEnd * 0.3)"),
+    (r"^.*\biEnd - .*$", lambda m: re.sub(r"\biRel\b", "iOut", m[0])),
 ]
 BENDS = [  # and its pitch, p4, where it can change; what is laid out as a note begins stays, and bends as a whole
     (r"^(\s*iKey = .*|\s*iSize, iRate Tuned .*)$", lambda m: re.sub(r"\bp4\b", "iHz", m[0])),
@@ -353,8 +372,8 @@ instr {number} ; a plucked string, and the body that it is on: the sum of their 
   aClick rand 1, random:i(0, 1), 1
   aClick tone atone(aClick, 2500), 5000
   kClick = {click0} * ampdb(-{click1} * kT) + {click2} * ampdb(-{click3} * kT)
-  iRel = min(0.08, p3 * 0.3)
-  aOut = p5 * (aS + aClick * interp(kClick, 0, 0, {click0} + {click2})) * linseg:a(1, max(p3 - iRel, 0.01), 1, iRel, 0)
+  iRel = min(0.08, iEnd * 0.3)
+  aOut = p5 * (aS + aClick * interp(kClick, 0, 0, {click0} + {click2})) * linseg:a(1, max(iEnd - iRel, 0.01), 1, iRel, 0)
 {last}endin
 """
 
@@ -418,7 +437,7 @@ def orchestra() -> str:
         numbers = [int(n) for n in numbers.split(",") if int(n) in wanted]
         if not numbers:
             continue
-        for old, new in OWN + ([] if set(numbers) & drums else BENDS):  # (a drum's p4 is its level)
+        for old, new in OWN + ENDS + ([] if set(numbers) & drums else BENDS):  # (a drum's p4 is its level)
             body = re.sub(old, new, body, flags=re.M)
         shared = re.findall(r"\bg[ak][A-Z]\w*|\bSend\b|\blinsegr\b", body)
         if shared or "aOut" not in body:

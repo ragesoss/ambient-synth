@@ -309,6 +309,15 @@ class Time:
     def planned(self, n: dict, after: dict) -> tuple:
         return n, after, self
 
+    def lasting(self, n: dict, after: dict | None, how, fade: float | None = None, before: dict | None = None, by: dict | None = None) -> dict:
+        return how(n, after, self)
+
+    def intended(self, n: dict, name: str, at: float, duration: float) -> dict:
+        return {}
+
+    def holds(self, n: dict, after: dict) -> bool:
+        return True
+
     def on(self, part: str, what: str, beat: float, end: bool = False) -> float:
         """How late or how loud a musician is at a place. `end`: for what ends there."""
         each = self.lies[part, what]

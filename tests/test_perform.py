@@ -377,6 +377,14 @@ def test_every_chain_of_interventions_holds_together(which):
     assert len(done) >= 6 and done["unexplained"] < 0.01 * done["notes"], done
 
 
+@pytest.mark.parametrize("name", ["Jazz club", "Funk"])
+def test_without_the_first_beat(name):
+    """And with it goes the throw for how the chords are struck in that bar: it is made with the first of them that is left."""
+    p = perform(MOODS[name], seed=1, phrases=2)
+    q = vary(p, interventions={"omit": "beat:0"}, propagate=True)
+    assert len(q["clock"]) == len(p["clock"]) - 1 and {n["part"] for n in q["notes"]} == {n["part"] for n in p["notes"]}
+
+
 def test_nothing_that_is_given_is_changed():
     p, state = copy.deepcopy(SOLVENTLESS), copy.deepcopy(MOODS["Solventless Hop"])
     perform(state, seed=1, fidelity=0.2)

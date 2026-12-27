@@ -48,7 +48,7 @@ one clock for both. What nobody plays comes as in the plan, and the others hear 
 | `waits` | for whom it waits, and for how long | nobody |
 | `yields` | for whom it leaves room | nobody |
 | `hears` | how well it hears the others | at once, and right |
-| `reaction` | how long before it begins with a note it decides on it, in seconds: what it hears after that comes too late for this note | 0.15 |
+| `reaction` | how long before it begins with a note it decides on it, in seconds: what it hears after that comes too late for this note. At least 0.008 | 0.15 |
 | `pace` | its own tempo, as a share of the plan's | 1 |
 | `steady` | how much of the way back to its own tempo it goes with each beat, 0 to 1 | 0: it stays at the tempo that others have brought it to |
 | `limits` | how slow and how fast others can make it, times its own tempo | `[0.1, 2]` |
@@ -60,7 +60,7 @@ one clock for both. What nobody plays comes as in the plan, and the others hear 
 | `seed` | dice of its own | the ensemble's |
 
 `follows`, `waits`, `yields` and `hears` have it for each of the others by name, for `all` of them, or without any name,
-`hears: { latency: 0.03 }`, which is for all as well.
+`hears: { latency: 0.03 }`, which is for all as well. If one of them is called `chords`, `follows: { chords: 0.5 }` is about that one.
 
 | Of `follows` | is | if left out |
 | --- | --- | --- |
@@ -121,8 +121,10 @@ until they have done.
 **It decides** on a note `reaction` seconds before that begins, and nothing changes it after that. If it is so late that the next note is
 due as well, it leaves one out.
 
-**It holds a note** until, by its own clock, it is where that ends. So if it waits, what sounds goes on. What sounds at a moment never
-hangs on anything that comes later.
+**It holds a note** until, by its own clock, it is where that ends. So if it waits, what sounds goes on until it does, or for as long as it
+would wait at most. It lets go of a note as much sooner as that takes to fade out: 0.005 to 0.6 seconds, by the voice, and longer for a slow
+chord. After that nothing changes its end. So what sounds at a moment never hangs on anything that comes later, and who hears it [step by
+step](#hearing-what-they-play), while they play, hears what `render` makes of the whole.
 
 ## What comes of it
 
@@ -254,6 +256,8 @@ With `follows: { you: 0.25 }` they would stay 140 ms ahead of you: with every be
 - The `notes` are those that it decided on. They begin `reaction` seconds after that, or later still.
 - The `events` are what is to sound, for [`notes-1.js`](README.md#single-notes-from-your-own-page). One can come again by the same `id`: it
   sounds otherwise from now on, because it is held for longer, or not for as long. With `gone: true` it is not to sound after all.
+- The `duration` of an event is how long it sounds as far as is known: a string rings until it is picked again, and when that will be is not
+  decided on yet. If that is not how long the note was to be when it was decided on, this is there too: `meant`.
 - To let several of them play with each other and with you, advance all by steps no longer than their shortest `reaction`, and pass on to
   each what the others gave. That is what an `ensemble` does.
 - With `vary` your program can decide what a musician plays while it plays: `await band.vary({ interventions: { change: "chord:32", to: "Dm" },
@@ -305,13 +309,13 @@ button.onpointerdown = async () => {
   band = await musician(plan, { seed: 1, name: "band", plays: ["melody", "pad", "bass"], knows: { you: 1 }, follows: { you: { phase: 0.25, tempo: 0.1 } } });
   for (const sent = new Set(); !band.ended; await new Promise((done) => setTimeout(done, 20))) {
     const { events } = await band.advance(Math.max(band.now, context.currentTime - start));
-    for (const e of events.filter((e) => !e.gone && !sent.has(e.id))) { sent.add(e.id); synth.note({ ...e, start: start + e.start }); }
+    for (const e of events.filter((e) => !e.gone && !sent.has(e.id))) { sent.add(e.id); synth.note({ ...e, start: start + e.start, duration: e.meant ?? e.duration }); }
   }
 };
 ```
 
-- `notes-1.js` takes a note once: that it is held for longer after all, or stopped sooner, cannot be sent after it. So take a plan without
-  an `articulation`: with one, a note that is slid to is part of the one before.
+- `notes-1.js` takes a note once: that it is held for longer after all, or stopped sooner, cannot be sent after it. So each is sent as long as
+  it was `meant` to be. And take a plan without an `articulation`: with one, a note that is slid to is part of the one before.
 - What you hear comes a little after `context.currentTime`, by `context.outputLatency` where the browser has that, and so do your taps.
   `allows` is for that.
 
@@ -478,6 +482,59 @@ band.record()["musicians"]["melody"]["clock"][32]  # 13.121
 
 Here `ended` is a method, the plan that it has in mind is `band.plan.p`, and `advance(until, heard)` can take what others played along with it.
 A step takes less than a thousandth of a second; in a browser, two. To `vary` its plan, or to go along with another chord, takes 30 to 60.
+
+### Hearing what they play
+
+A program that listens can have the sound itself, as it comes. A `Stream` takes the events, and gives what sounds until a time: samples from
+−1 to 1, left and right, 48,000 a second. For this it needs NumPy, and [Csound](https://csound.com/) with its library. A partner who is
+told nothing, and has a beat of 0.4 seconds in mind instead of 0.375:
+
+```python
+import numpy as np
+from ambient.compose import preset
+from ambient.ensemble import musician
+from ambient.offline.stream import Stream
+from ambient.perform import perform
+
+class Partner:
+    """It hears only sound, and plays on each beat, as it takes that to be."""
+    def __init__(self, beat):
+        self.beat, self.next, self.before = beat, 0.0, 1.0  # how long a beat is, when the next comes, how loud it was just now
+
+    def hears(self, sound, t):
+        loud = np.abs(sound).max()
+        if loud > 1.5 * self.before + 0.01:  # something begins: how much later than a beat of its own?
+            late = (t - self.next + self.beat / 2) % self.beat - self.beat / 2
+            if abs(late) < self.beat / 6:
+                self.next, self.beat = self.next + 0.25 * late, self.beat + 0.05 * late
+        self.before = max(loud, 0.9 * self.before)
+        if t < self.next:
+            return []
+        self.next += self.beat
+        return [{"who": "partner", "at": t}]
+
+plan = perform(preset("Solventless Hop"), seed=1)
+player = musician(plan, seed=1, plays="melody", knows={"partner": 1}, follows={"partner": {"phase": 0.25, "tempo": 0.1}})
+sound, partner, heard, t = Stream(), Partner(0.4), [], 0.0
+while not player.ended():
+    t += 0.01
+    sound.add(player.advance(t, heard)["events"])
+    heard = partner.hears(sound.read(t)["mix"], t)
+clock = player.record()["musicians"]["melody"]["clock"]
+[round(480 / (clock[beat + 8] - clock[beat])) for beat in range(0, 72, 8)]  # [152, 150, 150, 148, 146, 146, 145, 143, 142]
+```
+
+They meet between their tempos, and then get slower and slower: the partner notices each note up to 0.01 seconds late, as it listens in steps
+so long, and takes that for a slower tempo. If it allows for 0.02 seconds, `late = (t - 0.02 - self.next + ...`, they stay at 153 to 155.
+
+- What was read is what `render(player.record())` has there: each note is played by itself, and all are added up. An event that would change
+  what was read already is refused; a musician gives none. (By a millionth it can differ, where a curve is cut.)
+- Read no further than all who play into it have been advanced: what they decide on by then is still to be added.
+- `Stream(stems=True)` gives the parts by themselves too, `read(t)["stems"]["melody"]`; `{"band": ["pad", "bass"]}` puts some together.
+  `voices={"Dobro": "Dobro (string)"}` plays the same notes with another voice, if that does not fade out more slowly: who plays the note does
+  not know of it. `sample_rate` is another rate.
+- A `Stream` is one ear. What its microphone is like, or the room, is up to your program: it can do to the samples what it likes before it listens.
+- The example, 29 seconds of a banjo in 2,900 steps, takes half a second. A whole band takes one to four seconds for a minute.
 
 ## Before you use it
 

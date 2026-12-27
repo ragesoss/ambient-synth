@@ -10,13 +10,10 @@ from collections import Counter
 from . import articulation, curves, form, timing
 from .form import EPS
 from .samples import VOICES
+from .voices import EVEN, swell
 
 WHEN = ("beat", "start", "at", "until", "decided")  # told by where a thing is, not by the clock
 BLOCK_S = 128 / 48000  # what changes as a note sounds does so from one block of samples to the next
-# So long before its end a voice begins to fade out, s: before that it sounds the same however long it is. All that are not here
-# can depend on their length from their first moment on
-FADES = {**{v: 0.08 for (layer, v) in VOICES if layer == "melody"}, "Dobro (string)": 0.08, "Dobro (model)": 0.1, "Guitar": 0.1, "Acoustic guitar (model)": 0.08,
-         "Upright": 0.05, "Sub": 0.05, "Soft": 0.05, "Fifths": 0.05, "Reese": 0.05}
 HEARD = ("voice", "frequency", "start", "duration", "gain", "pan", "brightness", "motion", "attack", "release", "vibrato")
 RECORDED = {v for _, v in VOICES}
 OF_STRING = {"Dobro (string)": ("string", "open", "pick")}  # and these only with a voice that has strings
@@ -107,7 +104,7 @@ class Seen:
 
 def heard(e: dict) -> tuple[str, ...]:
     """What of a single note there is to hear."""
-    return HEARD + OF_STRING.get(e["voice"], ()) + (("seed",) if e["voice"] in BY_CHANCE else ())
+    return HEARD + OF_STRING.get(e["voice"], ()) + (("seed",) if e["voice"] in BY_CHANCE else ()) + (("meant",) if e["voice"] not in EVEN else ())
 
 
 class Causes:
@@ -297,9 +294,11 @@ def sounding_differently(one: dict, other: dict) -> tuple[list, dict | None]:
 
 def apart(e: dict, f: dict) -> float:
     """From when on two single notes of one voice that begin together do not sound the same, s."""
-    if any(e.get(k) != f.get(k) for k in heard(e) if k not in ("duration", "frequency", "gain", "brightness", "vibrato")):
+    if swell(e) != swell(f) or any(e.get(k) != f.get(k) for k in heard(e) if k not in ("duration", "meant", "attack", "release", "frequency", "gain", "brightness", "vibrato")):
         return 0
-    out = [min(e["duration"], f["duration"]) - FADES.get(e["voice"], 1e9)] if e["duration"] != f["duration"] else []
+    if e["voice"] not in EVEN and e.get("meant", e["duration"]) != f.get("meant", f["duration"]):  # they have another shape
+        return 0
+    out = [min(e["duration"], f["duration"]) - swell(e)[1]] if e["duration"] != f["duration"] else []
     for k in ("frequency", "gain", "brightness"):
         a, b = (curves.points(x, k) for x in (e, f))
         if a != b:

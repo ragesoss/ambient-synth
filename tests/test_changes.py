@@ -196,7 +196,8 @@ def test_what_sounds_already_can_only_become_another_from_now_on():
     m = musician(vary(HOP, interventions={"change": "bass:16", "beats": 2}), seed=1, plays="bass")
     first = m.advance(16 * BEAT + 0.5)["events"][-1]
     (longer,) = m.vary(interventions={"change": "bass:16", "beats": 4})["events"]
-    assert first["note"] == "bass:16" and longer["duration"] == pytest.approx(first["duration"] + 2 * 0.92 * BEAT, abs=0.1) and {**longer, "duration": first["duration"]} == first, "it is said once more"
+    assert first["note"] == "bass:16" and longer["duration"] == pytest.approx(first["duration"] + 2 * 0.92 * BEAT, abs=0.1), "it is said once more"
+    assert {**longer, "duration": first["duration"]} == {**first, "meant": first["duration"]}, "and what it was meant to be, for that gives it its shape"
     m = musician(HOP, seed=1, plays="bass")
     m.advance(16 * BEAT + 0.5)
     (shorter,) = m.vary(interventions={"change": "bass:16", "beats": 0.5})["events"]

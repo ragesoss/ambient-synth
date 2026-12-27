@@ -15,6 +15,7 @@ from ambient.listening import Listening
 from ambient.musician import Plan
 from ambient.perform import compare, perform, trace, vary
 from ambient.state import MOODS, Invalid
+from ambient.voices import EVEN, fades
 
 HOP = perform(MOODS["Solventless Hop"], seed=1, phrases=3)
 BEAT = 0.375
@@ -259,15 +260,22 @@ def by_hand(plan, name, own, others, step, snapshots=0.0, rng=random.Random(1), 
 
 
 def as_it_was(a, b, until):
-    """Whether a single note was the same until a moment, and is only from then on another."""
+    """Whether a single note sounds the same until a moment, and only from then on like another."""
     over = until - a["start"]
     if over <= 0:
         return b["start"] == a["start"] or b["start"] >= until
-    same = all(a.get(k) == b.get(k) for k in ("start", "voice", "attack", "seed", "string", "open"))
-    if not same or a["duration"] != b["duration"] and min(a["duration"], b["duration"]) < over - 1e-5:
+    if any(a.get(k) != b.get(k) for k in ("start", "voice", "attack", "pan", "seed", "string", "open", "pick")):
         return False
-    x, y = (curves.points(e, "frequency") if "frequency" in e else [(0, 1)] for e in (a, b))
-    return all(abs(curves.value(x, over * k / 50) / curves.value(y, over * k / 50) - 1) < 1e-4 for k in range(50))
+    if a["duration"] != b["duration"] and min(e["duration"] - fades(e) for e in (a, b)) < over - 1e-5:
+        return False  # it had begun to fade out
+    if a["voice"] not in EVEN and a.get("meant", a["duration"]) != b.get("meant", b["duration"]):
+        return False  # it would have another shape
+    for k in ("frequency", "gain", "brightness"):
+        x, y = (curves.points(e, k) if k in e else [(0, 1)] for e in (a, b))
+        if any(abs(curves.value(x, over * i / 50) - curves.value(y, over * i / 50)) > 1e-4 * abs(curves.value(x, over * i / 50)) for i in range(50)):
+            return False
+    x, y = ([[*v[:4], min(v[4], over)] for v in curves.vibratos(e) if v[2] < over] for e in (a, b))
+    return len(x) == len(y) and all(v[:4] == w[:4] and abs(v[4] - w[4]) < 1e-5 for v, w in zip(x, y))
 
 
 @pytest.mark.parametrize("name", ["melody", "pad", "bass"])
@@ -287,6 +295,51 @@ def test_one_by_one_and_in_any_steps_it_is_the_same(name, which):
     heard = lambda events: {e["id"]: {k: v for k, v in e.items() if k != "cut"} for e in events}
     assert heard(piecewise.values()) == heard(whole["events"]) == heard(said.values())
     assert [r for r in e["reactions"] if r["who"] == name] == whole["reactions"]
+
+
+def test_what_sounds_while_they_wait():
+    """They know until when they would wait: so a note that they hold is told once more as they stop, and once more as they go on. It keeps the shape
+    of the length that it was meant to have, and they let go of it before it fades out."""
+    own, at = {"seed": 1, "plays": "bass", "waits": {"you": {"most": 3, "after": 0.1, "at": "bar"}}, "knows": {"you": 1}}, [0.5 * beat for beat in range(8)]
+    m, told, t = musician(WALK, **own), [], 0.0
+    while t < 9:
+        m.observe([{"who": "you", "at": x} for x in [*at, 6.0] if t <= x < t + 0.01])
+        t = round(t + 0.01, 6)
+        told += [(t, e) for e in m.advance(t)["events"] if e["id"] == "bass:8"]
+    planned = next(e for e in WALK["events"] if e["id"] == "bass:8")
+    (_, first), (stops, waiting), (goes, last) = told
+    assert first == planned and [stops, goes] == pytest.approx([4.1, 6.0], abs=0.011)
+    assert waiting["duration"] == pytest.approx(planned["duration"] + 3) and waiting["meant"] == last["meant"] == planned["duration"]
+    assert last["duration"] == pytest.approx(planned["duration"] + 2) and last["start"] + last["duration"] - fades(last) > goes
+    m = musician(WALK, **own)
+    m.observe([{"who": "you", "at": x} for x in at])
+    m.advance(100)
+    assert next(e for e in m.record()["events"] if e["id"] == "bass:8") == waiting, "and if nobody comes that is how long it was"
+
+
+def test_a_string_rings_until_it_is_picked_again():
+    """Whoever plays it has not decided on that yet when they pick it: so it is said to ring for as long as it can, and what it was meant to do."""
+    m, planned = musician(WALK, seed=1, plays="melody"), {e["id"]: e["duration"] for e in WALK["events"]}
+    first = {}
+    while not m.ended():
+        for e in m.advance(m.now + 0.05)["events"]:
+            first.setdefault(e["id"], e)
+    assert first["melody:8"]["duration"] == 4 and all(e.get("meant", e["duration"]) == pytest.approx(planned[i]) for i, e in first.items())
+    assert {e["id"]: e["duration"] for e in m.record()["events"] if e["part"] == "melody"} == {i: planned[i] for i in first}
+
+
+def test_somebody_who_reacts_at_once_does_so_after_a_moment():
+    """What it does can change the sound from a little before on, as that is made in blocks: nobody is to have heard it by then."""
+    m = musician(HOP, seed=1, plays="melody", reaction=0)
+    assert {round(n["start"] - n["decided"], 6) for n in m.advance(5)["notes"]} == {0.008}
+
+
+def test_whoever_is_called_like_an_option():
+    """What is said of somebody by name is about them, though `chords` and `tempo` are options as well."""
+    m = musician(HOP, seed=1, plays="melody", knows={"chords": ["pad"], "tempo": 1}, follows={"chords": 0.3, "tempo": {"phase": 0.1}}, waits={"chords": 1.5})
+    assert [(who, m.follows[who]["phase"]) for who in ("chords", "tempo")] == [("chords", 0.3), ("tempo", 0.1)] and m.waits["chords"]["most"] == 1.5
+    m = musician(HOP, seed=1, plays="melody", knows={"chords": ["pad"]}, follows={"tempo": 0.2, "phase": 0.3})
+    assert (m.follows["chords"]["tempo"], m.follows["chords"]["phase"], m.follows["chords"]["chords"]) == (0.2, 0.3, None), "and else it is for all"
 
 
 def test_all_of_them_by_hand():

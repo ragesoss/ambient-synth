@@ -57,7 +57,7 @@ Plain JSON, and it is all there is: keep it, send it, compare it, render it, or 
 | `decisions` | the musicians' choices: `{ id, part, what, beat, outcome, chance, from, odds, notes, gone }` each |
 | `notes` | what they play: `{ id, part, voice, beat, beats, midi, frequency, chord, how, by, gain, start, timing }` each |
 | `gestures` | what the strings do, where a line is played by string (the Dobro), or [what the hands do](#hands-and-strings): `{ id, string, at, until, notes, ended }` each |
-| `events` | the single notes for [`notes-1.js`](README.md#single-notes-from-your-own-page) that make its sound, each with the `note` that it belongs to, or all its `notes` |
+| `events` | the single notes for [`notes-1.js`](README.md#single-notes-from-your-own-page) that make its sound, each with the `note` that it belongs to, or all its `notes`. When musicians [hear each other](ensemble.md), one can end sooner or later than it was `meant` to |
 | `clock` | when each beat comes, in seconds, and the end |
 | `timing` | if you asked for one: what [lies on each beat](#time) |
 | `musicians`, `voices`, `duration` | who plays what, the recordings it needs, and its length in seconds |
@@ -474,7 +474,8 @@ sound = render(one, stems=True)  # {'mix': samples x 2, 'stems': {'melody': ...,
 write("mix.wav", sound["mix"])
 ```
 
-Or from a command line, for a performance kept as a file: `python3 -m ambient.offline performance.json folder --stems`.
+Or from a command line, for a performance kept as a file: `python3 -m ambient.offline performance.json folder --stems`. What musicians who
+hear each other play can be [heard step by step](ensemble.md#hearing-what-they-play), while they play it.
 
 The recorded instruments are the same samples as in the browser (or, where a curve bends them, within 0.000000002). The synthesised
 ones are the same notes at the same moments, but some of their oscillators are a few thousandths of a hertz off: up to 0.007 of
