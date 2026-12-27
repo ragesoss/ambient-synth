@@ -233,15 +233,20 @@ def test_who_is_not_followed_is_heard_and_changes_nothing():
     assert of(alone) == of(e) and did(e, "hears", "melody")
 
 
-def by_hand(plan, name, own, others, step, snapshots=0.0, rng=random.Random(1)):
-    """One of them played with by another program, that tells it what the others play a moment before it advances it over that."""
-    m, said, i = musician(plan, seed=1, plays=name, **own), {}, 0
-    while not (m.next is None and i == len(others)):
-        until, before = m.now + step(), m.now
+def by_hand(plan, name, own, others, step, snapshots=0.0, rng=random.Random(1), varies=()):
+    """One of them played with by another program, that tells it what the others play a moment before it advances it over that. `varies`: when it
+    is to mean something else from then on, and what."""
+    m, said, i, varies = musician(plan, seed=1, plays=name, **own), {}, 0, list(varies)
+    while varies or not (m.next is None and i == len(others)):
+        until, before = min([m.now + step(), *(at for at, _ in varies[:1])]), m.now
         while i < len(others) and others[i]["start"] <= until:
             m.observe(others[i])
             i += 1
-        for e in m.advance(until)["events"]:
+        events = m.advance(until)["events"]
+        if varies and varies[0][0] == until:
+            events += [e | {"now": until} for e in m.vary(**varies.pop(0)[1])["events"]]
+        for e in events:
+            before = e.pop("now", before)
             if e.get("gone"):
                 assert said.pop(e["id"])["start"] >= before
             else:
@@ -347,6 +352,10 @@ def test_the_calls_of_a_page():
     assert ask("snapshot", [1, []], {})["answer"] == json_of(there.snapshot()) and ask("record", [1, []], {})["answer"] == there.record()
     assert "it does not go back" in ask("advance", [1, 1, []], {})["error"] and "who is a name" in ask("advance", [1, 2, [{"who": 3, "at": 1}]], {})["error"]
     assert ask("musician", [2, HOP], {"snapshot": json_of(there.snapshot())})["answer"]["now"] == 1.5
+    other = {"interventions": {"change": "melody:8", "midi": 60}}
+    assert ask("changes", [1, []], other)["answer"] == json_of(there.vary(**other))
+    assert ask("plan", [1], {})["answer"] == there.plan.p == vary(HOP, **other) != HOP == ask("plan", [2], {})["answer"]
+    assert "vary has no option 'midi'" in ask("changes", [1, []], {"midi": 60})["error"] and "vary needs interventions" in ask("changes", [1, []], {})["error"]
     ask("leaves", [1], {})
     assert "not there any more" in ask("record", [2, [1]], {})["error"] and ask("record", [2, []], {})["answer"]["notes"] == there.record()["notes"]
     assert ask("ensemble", [HOP], {"seed": 1, "musicians": LATE, "until": None})["answer"] == ensemble(HOP, seed=1, musicians=LATE)

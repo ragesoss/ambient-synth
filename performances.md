@@ -425,7 +425,7 @@ performance says.
 | `first` | the first moment that can sound different: `{ start, events }`. In 490 pairs made at random the first sample that was different came 0 to 0.06 seconds later |
 | `sound` | the stretches of time, `[from, to]` in seconds, in which something sounds that the other does not have. Outside of them the samples are the same. Of two single notes that begin alike, whatever they are called, it is what comes after they part |
 | `composition`, `decisions`, `notes`, `gestures`, `events` | layer by layer the names of what is `added` and what is `gone`, and what is `changed`: `{ id, midi: [60, 62] }`, the first and the other. For musicians who [heard each other](ensemble.md) also `reactions` |
-| `notes.because` | what each note that is not the same hangs on: `asked`, `timing`, `articulation`, `musicians` (what those go by who hear each other), or the name of a decision, a chord, a beat or a phrase, `branch:32`, or the note beside it |
+| `notes.because` | what each note that is not the same hangs on: `asked`, `timing`, `articulation`, `musicians` (what those go by who hear each other), or the name of a decision, a chord, a beat or a phrase, `branch:32`, of a [reaction](ensemble.md#what-comes-of-it), or the note beside it |
 | `moved` | what is the same but comes later or sooner: `[{ from: "20", beats: -4, seconds: -1.5 }]` |
 
 What can be heard depends on the voices. If you render both with others, say so here too: `compare(one, other, { voices })`.

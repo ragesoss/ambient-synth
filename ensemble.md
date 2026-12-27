@@ -1,8 +1,9 @@
 # Musicians who hear each other
 
 In a [performance](performances.md) all go by one clock, and nobody hears anybody. Here each musician has a clock of its own. It hears
-when the others play, perhaps late and not quite right, and does something about it: it follows them, waits for who is late, or finds
-its place again. What it does hangs only on what it has heard by then, and all of that is written down.
+when the others play, perhaps late and not quite right, and does something about it: it follows them, waits for who is late, finds its
+place again, goes along with another chord, or leaves room for what somebody else plays. What it does hangs only on what it has heard by
+then, and all of that is written down.
 
 The bass comes in late. The soloist waits for it. The chords take that for a slower tempo:
 
@@ -45,6 +46,7 @@ one clock for both. What nobody plays comes as in the plan, and the others hear 
 | --- | --- | --- |
 | `follows` | whom it follows, and how | nobody |
 | `waits` | for whom it waits, and for how long | nobody |
+| `yields` | for whom it leaves room | nobody |
 | `hears` | how well it hears the others | at once, and right |
 | `reaction` | how long before it begins with a note it decides on it, in seconds: what it hears after that comes too late for this note | 0.15 |
 | `pace` | its own tempo, as a share of the plan's | 1 |
@@ -57,8 +59,8 @@ one clock for both. What nobody plays comes as in the plan, and the others hear 
 | `begins` | when it begins, in seconds | 0 |
 | `seed` | dice of its own | the ensemble's |
 
-`follows`, `waits` and `hears` have it for each of the others by name, for `all` of them, or without any name, `hears: { latency: 0.03 }`,
-which is for all as well.
+`follows`, `waits`, `yields` and `hears` have it for each of the others by name, for `all` of them, or without any name,
+`hears: { latency: 0.03 }`, which is for all as well.
 
 | Of `follows` | is | if left out |
 | --- | --- | --- |
@@ -67,12 +69,21 @@ which is for all as well.
 | `allows` | how much later than itself it expects to hear them, in seconds, such as a latency that it knows of | 0 |
 | `sure` | how sure it has to be of [which note it hears](#how-it-knows-what-it-hears) to go by it, 0 to 1 | 0.5 |
 | `beyond` | if they are farther away than so many seconds, it goes to where they are at once. What it comes to again it plays again; what it jumps over it does not play. With `{ seconds: 0.5, phase: 0.5, tempo: 0.1 }` it goes half of the way, and takes a tenth into its tempo | it never does |
+| `chords` | that it goes along when they play [another chord](#which-chord-that-is) than it has in mind, and how sure of that it has to be: from `0.5`, as soon as another is the likelier, to 1 | it plays its own |
 
 | Of `waits` | is | if left out |
 | --- | --- | --- |
 | `most` | how many seconds it waits at most. `waits: { bass: 2 }` is that alone | 2 |
 | `after` | how late they have to be for it to stop, in seconds | 0.1 |
 | `at` | at which of their notes it waits: the first in each `"bar"` or `"phrase"`, or the first from each of these beats on, `[16, 32]` | at all of them |
+| `meanwhile` | `"bar"`: it does not stop, but goes round the bar until they come | it stands still |
+
+| Of `yields` | is | if left out |
+| --- | --- | --- |
+| `more` | how many notes more than it expected they have to have just played. `yields: { melody: 2 }` is that alone | 2 |
+| `beats` | in how many beats that is counted | 2 |
+| `keeps` | what it plays all the same: what is on the first beat of each `"bar"` or `"phrase"`, or on these beats, `[0, 16]` | nothing |
+| `softer` | by how many dB softer it plays instead | it leaves it out |
 
 | Of `hears` | is | if left out |
 | --- | --- | --- |
@@ -97,7 +108,15 @@ that comes later than by its own clock, less what it `allows`, is how `late` the
 notes in a beat each counts for its half, and a chord counts once.
 
 **It waits.** If somebody does not come, its clock stands still, `after` seconds later than it expected them. It goes on with the note that it
-waited for. After `most` seconds it goes on without it, and waits for them no more until it has heard them again.
+waited for. After `most` seconds it goes on without it, and waits for them no more until it has heard them again. Or it goes on in time
+`meanwhile`, but at the end of the bar goes back to the beginning of the one that they are to come in with, as often as that takes.
+
+**It goes along.** If what it hears fits another chord better than the one that it has in mind, it plays what it would have played over that:
+from the next beat on that it has not decided about, until that chord is over. When they go back, so does it. It expects the other chord only of
+those whom it has heard play it.
+
+**It leaves room.** Somebody plays more than it expected of them, as in a fill: then it leaves out what it would play, or plays it softer,
+until they have done.
 
 **It decides** on a note `reaction` seconds before that begins, and nothing changes it after that. If it is so late that the next note is
 due as well, it leaves one out.
@@ -112,8 +131,9 @@ A performance like any other, to compare, to trace and to render, with this in i
 | In it | is |
 | --- | --- |
 | `reactions` | all that they heard and did, one after another |
-| `notes` | what they played. `timing.reacts` is how much later than in the plan a note came, in seconds, and `decided` when it was decided on. A note that is played again is called `melody:12:replay` |
+| `notes` | what they played. `timing.reacts` is how much later than in the plan a note came, in seconds, and `decided` when it was decided on. A note that is played again is called `melody:12:replay`. One that is another than in the plan, or softer (`dynamics.room`, dB), because of what was heard has the names of those reactions: `because` |
 | `musicians.melody.clock` | when it had each beat of the plan |
+| `musicians.bass.chords` | the chords that it played over, if they are not the plan's. One that it went along with, and then had to give up again, is `gone` |
 | `provenance` | the `parent` is the plan, and `options.ensemble` what they went by |
 
 | A reaction with `what:` | says that |
@@ -122,13 +142,18 @@ A performance like any other, to compare, to trace and to render, with this in i
 | `"misses"` | it did not hear one |
 | `"waits"`, `"goes on"`, `"gives up"` | it stopped `for` somebody and a `note` of theirs; it went on with that, or without, having `waited` for so many seconds |
 | `"leaves out"` | it left out a `note` that was so much too `late` |
+| `"goes along"` | it went along `with` somebody who plays another chord (`to`) than the one that was to be there (`chord`): `since` when they do, how `sure` it was, and from which `beat` on it plays that too |
+| `"goes round"` | it went back to a `beat`, to wait `for` somebody there |
+| `"leaves room"` | it left out a `note` `for` somebody who had just played so many notes `more` than it expected, or played it so much `softer` |
+| `"varies"` | it was [told](#with-a-program-of-your-own) to play something else: which `interventions` |
 | `"mishap"` | something went wrong |
 
 Each has an `id`, `at` which second that was, and `who` it was. So four things can be told apart: what happened (`notes`), what could be
 heard of it (`at` and `midi`, with their errors), what was made of that (`as` and `sure`; and what else it could have been, in
 [a snapshot](#from-a-point-on-otherwise)), and what was decided from it (`moves`, `pace`, `decided`).
 
-`compare` says where two of them part, and which of that can be heard first:
+`compare` says where two of them part, why each note is another, and what can be heard of that first. `trace` has the reactions that a note
+hangs on; and for a chord what each had in `minds` there, if that was another:
 
 ```js
 import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
@@ -151,6 +176,41 @@ first;                 // { start: 8.192917, events: ["pad:21:0"] }: and from he
 ```
 
 `vary` does not take what an ensemble played: change the plan, or what they go by, and let them play again.
+
+## When somebody plays something else
+
+Another chord, a fill, a pause; and what the others do about it:
+
+```js
+import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
+import { perform, vary, compare } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+import { ensemble } from "https://ragesoss.github.io/ambient-synth/ensemble-1.js";
+
+const tune = await preset("Cherokee Shuffle"), plan = await perform(tune, { seed: 1 });
+const play = (musicians) => ensemble(plan, { seed: 1, musicians });
+const did = (p, who, what) => p.reactions.filter((r) => r.who === who && r.what === what);
+
+// The chords go to B minor instead of A, and have told nobody. The bass hears that, and goes along
+const minor = await vary(plan, { interventions: { change: "chord:28", to: "Bm" }, propagate: true });
+const along = await play({ pad: { plan: minor }, bass: { follows: { pad: { phase: 0.25, chords: 0.5 } } } });
+did(along, "bass", "goes along")[0];
+// { at: 10.438235, who: "bass", id: "bass:goes along:chord:28", what: "goes along", with: "pad", chord: "chord:28", to: "Bm", since: "28", beat: "30", sure: 0.998 }
+const bass = (p) => p.notes.filter((n) => n.part === "bass" && n.beat >= 28 && n.beat < 44).map((n) => n.midi);
+[bass(plan), bass(along)];  // [[45, 45, 40, 45], [45, 47, 42, 47]]: what it plays over that chord
+(await compare(plan, along)).notes.because["bass:32"];  // ["bass:goes along:chord:28"]
+
+// The soloist fills every gap in the tune. The chords leave room
+const fills = await perform(tune, { seed: 1, moves: { fill: 1 } });
+const room = await play({ melody: { plan: fills }, pad: { yields: { melody: { more: 2, beats: 2 } } } });
+did(room, "pad", "leaves room").length;  // 33: so many of their 72 chords they leave out
+
+// The soloist stops for 5 seconds. The others go round the bar until they are there again
+const vamp = { waits: { melody: { most: 10, after: 0.3, at: "phrase", meanwhile: "bar" } } };
+const round = await play({ melody: { mishaps: [{ before: 32, pause: 5 }] }, pad: vamp, bass: vamp });
+did(round, "bass", "goes round").map((r) => r.at);  // [12.555882, 13.967647, 15.379412]
+did(round, "bass", "goes on")[0];
+// { at: 16.294118, who: "bass", id: "bass:goes on:melody:32", what: "goes on", for: "melody", note: "melody:32", waited: 4.7 }
+```
 
 ## With a program of your own
 
@@ -183,6 +243,8 @@ With `follows: { you: 0.25 }` they would stay 140 ms ahead of you: with every be
 | --- | --- |
 | `observe(notes)` | tells it what others play, one note or an array: `{ who, at }`, in seconds, with `midi` if it has a pitch, and with `beat` if it is to know which beat that is. Notes that another musician gives can be passed on as they are |
 | `advance(until)` | goes on until then, in seconds, and gives `{ notes, events, reactions, now, next, ended }` |
+| `vary({ interventions, propagate })` | from now on it means to play something else: its plan with that in it, as [`vary`](performances.md) of `perform-1.js` would have it. Gives the same as `advance` |
+| `plan()` | gives what it has in mind now, as a performance: other chords as well, if it went along with them |
 | `snapshot()` | gives all that has become of it, as plain JSON |
 | `record(others)` | gives what it has played so far, as a performance; and with it what `others` have, an array of musicians |
 | `name`, `plays`, `now`, `next`, `ended` | say who it is, until when it was advanced, when it does the next thing if it hears nothing before (`null`: never), and whether it is done with the plan |
@@ -194,10 +256,13 @@ With `follows: { you: 0.25 }` they would stay 140 ms ahead of you: with every be
   sounds otherwise from now on, because it is held for longer, or not for as long. With `gone: true` it is not to sound after all.
 - To let several of them play with each other and with you, advance all by steps no longer than their shortest `reaction`, and pass on to
   each what the others gave. That is what an `ensemble` does.
+- With `vary` your program can decide what a musician plays while it plays: `await band.vary({ interventions: { change: "chord:32", to: "Dm" },
+  propagate: true })`. What it has decided on already stays, and so do the beats up to there and the instrument.
 
 ## From a point on, otherwise
 
-A musician goes on from a snapshot as it would have; or with other options, from there on. The same plan is all that it needs besides.
+A musician goes on from a snapshot as it would have; or with other options, from there on. The same plan is all that it needs besides, and
+the same `version`: another refuses it. What is to be kept for longer than that is better kept as a `record()`.
 
 ```js
 import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
@@ -212,8 +277,8 @@ const snapshot = await player.snapshot();
 
 const from = async (more) => { const one = await musician(plan, { snapshot, ...more }); await one.advance(40); return one.record(); };
 const one = await from({}), other = await from({ steady: 0.2 });  // the same one, and one who wants its own tempo back
-(await compare(one, other)).first;                      // { start: 10.485751, events: ["melody:25.5"] }
-[one, other].map((p) => p.musicians.melody.clock[72]);  // [29.520001, 29.471506]: when each has come to the end
+(await compare(one, other)).first;                      // { start: 10.485741, events: ["melody:25.5"] }
+[one, other].map((p) => p.musicians.melody.clock[72]);  // [29.520001, 29.471212]: when each has come to the end
 ```
 
 ## Live
@@ -253,8 +318,8 @@ button.onpointerdown = async () => {
 ## How it knows what it hears
 
 It is not told which note it hears. It knows which notes to expect of the others, and when, and goes by the pitch (in any octave) and by
-the time since the one before. It keeps in mind all that this can have been: a few notes later it can turn out that it was somewhere
-else. `sure` is how much speaks for what it takes it for, against the rest.
+the time since the one before. They can have left one out, put one in, played another chord, or gone on somewhere else. It keeps in mind all that
+this can have been: a few notes later it can turn out that it was that. `sure` is how much speaks for what it takes it for, against the rest.
 
 In the first example the chords know the soloist's first notes after the wait for what they are, but are sure of them by 0.27, then by 0.44,
 and with the third by 0.6: that is the first that they follow. With `hears: { place: true }` they follow two notes sooner.
@@ -267,11 +332,41 @@ How often it was right, with four phrases of each of the six fiddle tunes, playe
 | pauses for 1 to 8 beats | 100% | 98% |
 | goes on half as fast, twice as fast, or something between | 100% | 95% |
 | leaves out one note in ten | 99% | 94% |
-| goes on 2 to 8 beats before or after | 97%; right again after 3 notes, and nine times in ten after 6 | 87%; after 5, and after 11 |
+| goes on 2 to 8 beats before or after | 97%; right again after 3 notes, and nine times in ten after 6 | 86%; after 5 or 6, and after 11 |
 | plays another version of the tune | 83% | 100%: they are the same chords |
+| plays one other chord | 100% | 97% |
+| plays three other chords | 100% | 92% |
 
 By default it only goes by what it is at least half `sure` of. When the other had gone on somewhere else it was that sure, and wrong, 2% and
-6% of the time. Of somebody of whom it only knows how many notes to a beat there can be, it takes each for the nearest of these.
+9% of the time; over another chord, less than once in 1,000 notes. Of somebody of whom it only knows how many notes to a beat there can be,
+it takes each for the nearest of these.
+
+### Which chord that is
+
+It knows which chord is to be there, and that it can be any other that a chart can name. Against each of them speaks every note that is heard
+and is not in it, and every note of its own that is missing when a chord is struck; against all but the one that it expects, that they are
+not expected, and a little more if they are seldom heard in that key. How much each of that counts is set by hand. What the tune has to have there
+anyway says nothing, and a note of somebody who plays a line of their own says less than one of a chord or the bass.
+
+How often it was right, when the others played one chord of a bar or more otherwise in one of the six fiddle tunes (865 trials; nothing was
+adjusted by these):
+
+| With `chords: 0.5` it goes along | the melody hears the chords and the bass | the bass hears the chords | the chords hear the bass |
+| --- | --- | --- | --- |
+| with that chord | 85% | 84% | 30% |
+| with another on the same root, D7 instead of D | 10% | 10% | 32% |
+| with one on another root | 1% | 2% | 1% |
+| not at all | 4% | 5% | 36% |
+
+Half of the time it does so within half a bar, and nine times in ten within two thirds of a bar; or one and a third, if there is only the bass
+to hear. A chord that lasts for less than a bar is mostly over before it notices.
+
+- Where all played what was expected, it was as good as never wrong. If it mishears one note in twenty, the melody goes along with a chord that
+  nobody plays 3 times in 100 chords, and with those that are played 74% of the time.
+- With `chords: 0.9` that is less than once in 1,000, and 72%. Without any misheard notes it is 82% instead of 85%. For somebody who hears
+  only the bass this is too much to ask: 14%.
+- When somebody goes on somewhere else in the tune, it takes what they play there for other chords, once or twice each time, until it knows
+  where they are.
 
 ## How people do it
 
@@ -328,7 +423,7 @@ in the middle one of ten trials.
 | | `tempo: 0` | 0.03 | 0.1 | 0.3 |
 | --- | --- | --- | --- | --- |
 | they hear each other at once | 1.00 | 1.01 | 1.07 | 1.18 (0.83 to 1.50) |
-| 10 ms later | 0.99 | 0.97 | 0.98 | 0.93 (0.71 to 1.16) |
+| 10 ms later | 0.99 | 0.97 | 0.99 | 0.93 (0.71 to 1.16) |
 | 30 ms later | 0.98 | 0.90 | 0.85 | 0.48 |
 | 100 ms later | 0.93 | 0.72 | 0.50 | 0.27 |
 | 100 ms later, and nobody comes in late | 0.93 | 0.70 | 0.47 | 0.26 |
@@ -345,11 +440,13 @@ in the middle one of ten trials.
 - **What holds them** is a tempo of one's own (`steady`), or one of them who follows nobody. To allow for the way of the sound does as well, as
   long as they take little into the tempo; otherwise they then get faster and faster.
 - **Who waits for somebody who is always a little late** loses that every time. A soloist who follows nobody keeps the tempo at 30 ms; at
-  100, with `after: 0.1`, it stops for nearly every note of the bass, and they play at 0.84 of the tempo. With `after: 0.3` they keep it.
+  100, with `after: 0.1`, it stops for nearly every note of the bass, and with `tempo: 0.1` for the others they play at 0.87 of the tempo.
+  With `after: 0.3` they keep it.
 
 ## What is simple in it
 
-- They change when they play, and not what. Nobody goes along with another chord, or leaves room for what somebody else plays.
+- They go along, and leave room. They do not answer what somebody plays, take it up, or fill a gap that is left for them.
+- A chord that it went along with it expects no more than before the next time round.
 - They hear when a note begins, and its pitch. Not how loud it is, or how long, nor anything of its sound; and they see nothing.
 - They do not learn: whom they follow, and how much, stays the same all the way through, unless you change it at a snapshot.
 - Each decides for itself. Two who wait for each other can both stand still, until one gives up.
@@ -379,8 +476,8 @@ while not band.ended():
 band.record()["musicians"]["melody"]["clock"][32]  # 13.121
 ```
 
-Here `ended` is a method, and `advance(until, heard)` can take what others played along with it. A step takes less than a thousandth of a
-second; in a browser, two.
+Here `ended` is a method, the plan that it has in mind is `band.plan.p`, and `advance(until, heard)` can take what others played along with it.
+A step takes less than a thousandth of a second; in a browser, two. To `vary` its plan, or to go along with another chord, takes 30 to 60.
 
 ## Before you use it
 
@@ -395,6 +492,10 @@ second; in a browser, two.
 - A computer that follows a player: R. Dannenberg, [An on-line algorithm for real-time accompaniment](https://www.cs.cmu.edu/afs/cs/Web/People/rbd/bib-accomp.html),
   and B. Vercoe, The synthetic performer in the context of live performance, both in the Proceedings of the International Computer Music
   Conference, 1984.
+- To hear from the pitches of a solo where in a chord progression it is: R. Dannenberg and B. Mont-Reynaud, [Following an improvisation in real
+  time](https://www.cs.cmu.edu/~rbd/papers/Following-Improvisation-ICMC-1987.pdf), Proceedings of the International Computer Music Conference,
+  1987. To name a chord by what speaks for and against each: B. Pardo and W. Birmingham, Algorithms for chordal analysis, Computer Music
+  Journal 26, 2002.
 - Two corrections, one of the place and one of the tempo: J. Mates, [A model of synchronization of motor acts to a stimulus
   sequence](https://doi.org/10.1007/BF00203239), Biological Cybernetics 70, 1994. A share of the distance with each note: D. Vorberg and
   H.-H. Schulze, Linear phase-correction in synchronization, Journal of Mathematical Psychology 46, 2002. What has been found in people:

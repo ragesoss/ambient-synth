@@ -13,16 +13,20 @@ def recorded(plan, musicians: list, seed: str, given: dict, until: float | None 
     decisions, ends = [d for d in p["decisions"] if d["part"] in (*alone, "harmony")], [p["clock"][-1]] if alone else []
     for m in musicians:
         its, clock, same = m.sounded(), m.clock(), m.plan.p["provenance"]["id"] == v["id"]
+        chords = [chord | {"beat": found(plan.c, m.plan, chord["beat"])} for chord in chords_of(m.plan.c)] + given_up(plan.c, m)
         ends.append(m.now if clock[-1] is None else clock[-1])
         if not same:  # what it has in mind has places of its own
             its = [n | {"beat": found(plan.c, m.plan, n["beat"])} for n in its[0]], *its[1:]
             clock = [dict(zip([*m.plan.beats, "end"], clock)).get(beat) for beat in [*plan.beats, "end"]]
         for all_, some in zip((notes, gestures, events), its):
             all_ += some
-        decisions += [d | {"beat": found(plan.c, m.plan, d["beat"])} for d in m.plan.p["decisions"] if d["part"] in m.plays]
+        decisions += [d | {"beat": found(plan.c, m.plan, d["beat"])} for d in m.decisions()]
         for part in m.plays:
-            who[part] = {**m.plan.p["musicians"][part], "clock": clock, **({"by": m.name} if m.name != part else {}),
-                         **({} if same else {"plan": m.plan.p["provenance"]["id"]}), **({} if m.ended() else {"ended": False})}
+            own = next(x.p["musicians"][part] for x in reversed(m.plans) if part in x.p["musicians"])
+            who[part] = {**own, "clock": clock, **({"by": m.name} if m.name != part else {}),
+                         **({} if same else {"plan": m.plan.p["provenance"]["id"]}),
+                         **({"chords": chords} if chords != chords_of(plan.c) else {}),  # as they had them
+                         **({} if m.ended() else {"ended": False})}
     by_hand = "melody" if plan.take.hands is not None else None  # its strokes come first (ambient/sounding.py)
     notes.sort(key=lambda n: (n["start"], n["part"], n["id"])), gestures.sort(key=lambda g: g["at"])
     events.sort(key=lambda e: (e["start"], e["part"] != by_hand, e["part"], e["note"]))
@@ -34,6 +38,21 @@ def recorded(plan, musicians: list, seed: str, given: dict, until: float | None 
                   **{k: p[k] for k in ("composition", "clock", "timing") if k in p}, "musicians": {part: who[part] for part in score.PARTS if part in who},
                   "decisions": decisions, "notes": notes, "gestures": gestures, "events": events, "voices": [x for x in voices if any(e["voice"] == x for e in events)],
                   "reactions": sorted((r for m in musicians for r in m.reactions), key=lambda r: (r["at"], r["who"])), "duration": max(ends)})
+
+
+def chords_of(c: dict) -> list[dict]:
+    return [{k: x[k] for k in ("id", "beat", "beats", "name", "pitches")} for x in c["chords"]]
+
+
+def given_up(c: dict, m) -> list[dict]:
+    """The chords that a musician has played over, and does not have in mind any more: `gone`."""
+    out, now = {}, {x["id"] for x in m.plan.c["chords"]}
+    for line in m.lines.values():
+        for i, (*_, which, _) in enumerate(line.played) if len(m.plans) > 1 else ():
+            for name in {n["chord"] for n in line.of(i)["notes"] if n.get("chord")} - now:
+                chord = next(x for x in chords_of(m.plans[which].c) if x["id"] == name)
+                out[name] = chord | {"beat": found(c, m.plans[which], chord["beat"]), "gone": True}
+    return sorted(out.values(), key=lambda x: (x["beat"], x["id"]))
 
 
 def found(c: dict, mind, beat: float) -> float:

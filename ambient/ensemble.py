@@ -5,6 +5,7 @@
     player = musician(plan, seed=1, plays="melody", follows={"you": 0.3})
     player.observe([{"who": "you", "at": 0.36}])
     player.advance(0.5)   # what it decides to play until then
+    player.vary(interventions={"change": "chord:32", "to": "Dm"}, propagate=True)   # it means to play something else from now on
 
 `ensemble` lets several musicians (ambient/musician.py) play a plan together, that is a performance (ambient/perform.py), and gives
 what they make of it: a performance too, with all that they heard and did about it. `musician` gives one of them to whoever wants to
@@ -14,6 +15,7 @@ play with it: another program, that hears its notes and tells it what it plays i
 from . import asked, score
 from .asked import plain, said
 from .musician import ABOUT, GIVEN, GRID, Musician, Plan
+from .perform import version
 from .record import recorded
 from .state import Invalid
 
@@ -45,26 +47,30 @@ def known_of(knows, name: str, others: dict[str, list[str]]) -> dict:
 
 
 def musician(plan, *, seed=None, plays=None, name=None, snapshot=None, begins=None, pace=None, limits=None, steady=None, unsteady=None, reaction=None,
-             hears=None, follows=None, waits=None, knows=None, mishaps=None) -> Musician:
+             hears=None, follows=None, waits=None, yields=None, knows=None, mishaps=None) -> Musician:
     """One who plays a part of a plan, or several, for others to play with: they tell it what they play (`observe`), and it says what it
     decides to play until a time (`advance`). `snapshot`: as it was then; all else that is said is otherwise from there on."""
     given = {"begins": begins, "pace": pace, "limits": limits, "steady": steady, "unsteady": unsteady, "reaction": reaction, "hears": hears, "follows": follows,
-             "waits": waits, "knows": knows, "mishaps": mishaps}
-    given, mind = {k: v for k, v in given.items() if v is not None}, Plan(plan)
+             "waits": waits, "yields": yields, "knows": knows, "mishaps": mishaps}
+    given, mind = {k: v for k, v in given.items() if v is not None}, [Plan(plan)]
     if snapshot is not None:
-        if not isinstance(snapshot, dict) or not {"plan", "name", "seed", "options", "state"} <= snapshot.keys():
+        if not isinstance(snapshot, dict) or not {"composer", "plan", "name", "seed", "options", "state"} <= snapshot.keys():
             raise Invalid(f"a snapshot is what snapshot() gave, not {said(snapshot)}")
+        if snapshot["composer"] != version():
+            raise Invalid(f"that snapshot is by another version of the composer, {snapshot['composer']}, and only that one can go on from it: this is {version()}")
         if snapshot["plan"] != plan["provenance"]["id"]:
             raise Invalid(f"that snapshot is of one who plays from the plan {snapshot['plan']}, and this is {plan['provenance']['id']}")
         if no := next((k for k, v in {"plays": plays, "name": name, "begins": begins}.items() if v is not None), None):
             raise Invalid(f"{no} cannot be otherwise from a snapshot on")
         given, name, plays = {**snapshot["options"], **given}, snapshot["name"], snapshot["options"]["plays"]
         seed = snapshot["seed"] if seed is None else seed
+        for interventions, propagate, _ in snapshot["state"]["changes"]:
+            mind.append(mind[-1].varied(interventions, propagate))
     elif seed is None or plays is None:
         raise Invalid(f"musician needs {'a seed' if seed is None else 'plays: which part, or parts'}")
     plays = parts_of(plays, "what a musician plays")
     knows = given.get("knows")  # those that it plays with; if nothing is said, whoever plays the other parts
-    others = known_of(knows, "a musician", {} if knows else {part: [part] for part in score.PARTS if part not in plays and mind.attacks(part)})
+    others = known_of(knows, "a musician", {} if knows else {part: [part] for part in score.PARTS if part not in plays and mind[0].attacks(part)})
     m = Musician(mind, name if name is not None else "+".join(plays), plays, asked.seed(seed), {**given, "plays": plays}, others)
     return m.restore(snapshot["state"], snapshot["options"]) if snapshot else m
 
@@ -74,7 +80,8 @@ class Players:
 
     def __init__(self):
         self.all: dict[int, Musician] = {}
-        self.calls = {"musician": self.musician, "advance": self.advance, "snapshot": self.snapshot, "record": self.record, "leaves": self.leaves}
+        self.calls = {"musician": self.musician, "advance": self.advance, "changes": self.changes, "plan": self.plan, "snapshot": self.snapshot, "record": self.record,
+                      "leaves": self.leaves}
 
     def musician(self, number: int, plan, **options) -> dict:
         self.all[number] = m = musician(plan, **options)
@@ -88,6 +95,12 @@ class Players:
 
     def advance(self, number: int, until, heard) -> dict:
         return self.of(number).advance(until, heard)
+
+    def changes(self, number: int, heard, **options) -> dict:
+        return self.of(number, heard).vary(**options)
+
+    def plan(self, number: int) -> dict:
+        return self.of(number).plan.p
 
     def snapshot(self, number: int, heard) -> dict:
         return self.of(number, heard).snapshot()
@@ -125,7 +138,7 @@ def ensemble(plan, *, seed, musicians, until=None) -> dict:
                 if who not in (*others, "all", *known):
                     raise Invalid(f"{name} {option} {who}, and there is nobody of that name: there are {', '.join(others)}")
         in_mind, dice = (own.get(k) for k in ("plan", "seed"))
-        all_.append(Musician(mind if in_mind is None else Plan(in_mind), name, plays[name], seed if dice is None else asked.seed(dice), own,
+        all_.append(Musician([mind if in_mind is None else Plan(in_mind)], name, plays[name], seed if dice is None else asked.seed(dice), own,
                              known_of(own.get("knows"), name, others)))
     for n in plan["notes"]:
         if n["part"] in alone:
@@ -147,3 +160,4 @@ def heard(by: list[Musician], who: str, plan: Plan, n: dict) -> None:
 
 
 CALLS = {"ensemble": ensemble}
+OPTIONS = {"musician": musician, "changes": Musician.vary}  # which of the calls of one player have options, and whose these are

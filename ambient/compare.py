@@ -96,7 +96,7 @@ class Seen:
         if which == "decisions":
             return {i: {"outcome": d["outcome"]} for i, d in self.decisions.items()}
         if which == "notes":
-            return {i: {"beat": self.place(n["beat"]), **{k: v for k, v in n.items() if k not in ("id", "part", "chord", *WHEN)}}
+            return {i: {"beat": self.place(n["beat"]), **{k: v for k, v in n.items() if k not in ("id", "part", "chord", "because", *WHEN)}}
                     for i, n in self.notes.items()}
         if which == "gestures":
             return {g["id"]: gesture(g) for g in p["gestures"]}
@@ -112,8 +112,8 @@ def heard(e: dict) -> tuple[str, ...]:
 
 class Causes:
     """Why each note is different: what it hangs on that is itself different. That is `asked`, `timing`, `articulation`, `musicians` (what
-    they go by who hear each other), or the name of a decision, of a chord, a beat or a phrase, of the branch that it comes after, or of the
-    note beside it."""
+    they go by who hear each other), or the name of a decision, of a chord, a beat or a phrase, of a musician's reaction, of the branch
+    that it comes after, or of the note beside it."""
 
     def __init__(self, a: Seen, b: Seen, composition: dict, out: dict):
         self.both, self.composition, self.notes = (a, b), composition, names(out["notes"])
@@ -124,6 +124,7 @@ class Causes:
         self.retimed = timing.asked_in(a.p) != timing.asked_in(b.p)
         self.rehanded = articulation.asked_in(a.p) != articulation.asked_in(b.p)
         self.together = a.p["provenance"]["options"].get("ensemble") != b.p["provenance"]["options"].get("ensemble")
+        self.reacted = [reacted(p.p) for p in (a, b)]
         others = {x["id"] for x in composition["chords"]["changed"] if "pitches" in x}
         self.chords = {*composition["chords"]["added"], *composition["chords"]["gone"], *others}  # another chord than there
         self.held = {*self.chords, *(x["id"] for x in composition["chords"]["changed"])}  # ... or for longer
@@ -184,11 +185,26 @@ class Causes:
             out.append("timing")
         if self.rehanded and len(found) == 2 and any(not alike(found[0][1].get(k), found[1][1].get(k)) for k in ("articulation", "string", "fret")):
             out.append("articulation")
-        if self.together and (not alike(*(x.get("timing", {}).get("reacts", 0) for _, x in found)) if len(found) == 2 else not out):
-            out.append("musicians")
+        if self.together:
+            out += self.reactions(i, found)
+            if not alike(*(x.get("timing", {}).get("reacts", 0) for _, x in found)) if len(found) == 2 else not out:
+                out.append("musicians")
         elsewhere = len({n.get("chord") for _, n in found}) == 2  # over another chord than there, though both have it
         out += sorted({n["chord"] for _, n in found if n.get("chord") in (self.held if elsewhere or "swell" in n["sounds"] else self.chords)})
-        return out + [f"beat:{x}" for x in dict.fromkeys(form.beat_of(p.place(n["beat"])) for p, n in found) if x in self.beats]
+        out += [f"beat:{x}" for x in dict.fromkeys(form.beat_of(p.place(n["beat"])) for p, n in found) if x in self.beats]
+        minds = {p.p["musicians"].get(n["part"], {}).get("plan") for p in self.both}  # (another plan than the others have, from the beginning on)
+        return out or ["musicians"] * (self.together and len(minds) == 2)
+
+    def reactions(self, i: str, found: list) -> list[str]:
+        """What a musician did about what they heard that has made it another note, or why there is none."""
+        here, there = ({*p.notes.get(i, {}).get("because", ())} for p in self.both)
+        out = [x for x in [*here, *there] if x in here ^ there or not alike(*(did.get(x) for did in self.reacted))]
+        if len(found) == 1 and not out:
+            (p, n), did = found[0], self.reacted[found[0][0] is self.both[0]]  # it is the other that does not have it
+            what, own = f"{n['part']}:{p.place(n['beat'])}", [(x, r) for x, r in did.items() if r["who"] == player(p.p, n)]
+            out = ([x for x, r in own if r["what"] in LEFT and r["note"] == what] or [x for x, r in own if r["what"] == "goes along" and r["chord"] == n.get("chord")]
+                   or [x for x, r in own if r["what"] == "varies"])[-1:]
+        return sorted(out)
 
     def around(self, i: str) -> list[str]:
         found = [(p, p.notes[i]) for p in self.both if i in p.notes]
@@ -222,6 +238,15 @@ class Causes:
             if near:
                 return near[:1]
         return []
+
+
+LEFT = "leaves room", "leaves out"  # what a musician does with an attack that is not to be heard then
+ABOUT = "who", "what", "note", "chord", "to", "beat", "softer", "interventions", "propagate"
+
+
+def reacted(p: dict) -> dict[str, dict]:
+    """What musicians did that made what they play another thing, but for when, and how sure they were."""
+    return {r["id"]: {k: r[k] for k in ABOUT if k in r} for r in p.get("reactions", ()) if r["what"] in ("goes along", "varies", *LEFT)}
 
 
 def moved(a: Seen, b: Seen) -> list[dict]:
@@ -327,10 +352,13 @@ def trace(p: dict, of: str | None = None) -> dict:
         its = [n for n in p["notes"] if n.get("decided", -1) >= reaction["at"] and player(p, n) == reaction["who"]]
         soon = min((n["decided"] for n in its), default=None)
         return {"reaction": reaction, "note": seen.notes.get(reaction.get("note")), "next": [n for n in its if n["decided"] == soon]}
-    t0, t1 = form.span(c, of)
+    minds = {part: who["chords"] for part, who in p["musicians"].items() if "chords" in who} if of.startswith("chord:") else {}  # who had others in mind
+    own = next((x for its in minds.values() for x in its if x["id"] == of), None)
+    t0, t1 = (own["beat"], own["beat"] + own["beats"]) if own and not named(c["chords"]) else form.span(c, of)
     within = lambda x: t0 - EPS <= x["beat"] < t1 - EPS
     second = lambda beat: round(timing.Time.given(p).at(beat), 6)
     return {"composition": named(c.get(f"{of.partition(':')[0]}s") or ()) if not of.startswith("beat:") else {"id": of, "beat": t0, "beats": 1},
+            **({"minds": {part: [x for x in its if x["beat"] < t1 - EPS and x["beat"] + x["beats"] > t0 + EPS] for part, its in minds.items()}} if minds else {}),
             "seconds": [second(t0), second(t1)], "interpretation": [d for d in p["decisions"] if within(d)],
             "performance": [n for n in p["notes"] if within(n)], "provenance": asked}
 
@@ -341,11 +369,12 @@ def player(p: dict, n: dict) -> str:
 
 
 def around(p: dict, n: dict) -> dict:
-    """What its player heard and did since they decided on the note before (`since`), and what the others made of it (`to`)."""
+    """What its player heard and did since they decided on the note before (`since`), what they did earlier that made it what it is (`because`),
+    and what the others made of it (`to`)."""
     who, at = player(p, n), n.get("decided")
     if at is None:
         since = []
     else:
         before = max((x["decided"] for x in p["notes"] if x.get("decided", at) < at and player(p, x) == who), default=-1e9)
         since = [r for r in p["reactions"] if r["who"] == who and before < r["at"] <= at]
-    return {"since": since, "to": [r for r in p["reactions"] if r.get("note") == n["id"] and r["who"] != who]}
+    return {"since": since, **({"because": [r for r in p["reactions"] if r["id"] in n["because"]]} if "because" in n else {}), "to": [r for r in p["reactions"] if r.get("note") == n["id"] and r["who"] != who]}

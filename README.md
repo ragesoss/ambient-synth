@@ -380,8 +380,9 @@ What is a tune known by? Its rhythm, contour, intervals, strong beats, arrivals,
 musicians made of it.
 
 And they can hear each other: [ensemble.md](ensemble.md). Each then has a clock of its own, and follows the others as much as you say, waits
-for who is late, or loses its place and finds it again. It can hear them late, or wrong, and all that it heard and did about it is written
-down. One of them, or the whole band, can play with a program of yours, or along with what you tap.
+for who is late, or loses its place and finds it again. When another chord is played it goes along, and leaves room for a fill. It can hear
+the others late, or wrong, and all that it heard and did about it is written down. One of them, or the whole band, can play with a program
+of yours, or along with what you tap.
 
 ## How it works
 
@@ -392,7 +393,7 @@ same instruments, fitted by `tools/notes.py` to depend on nothing but the note. 
 asks the same Python, by way of `ambient/compose.py`; for a phrase, the synth plays into a list of notes instead of into Csound
 (`ambient/score.py`). So does a performance to compare (`web/perform.js`, `ambient/perform.py`), with dice for every decision
 (`ambient/dice.py`). Musicians who hear each other (`web/ensemble.js`, `ambient/ensemble.py`) play from such a performance, each by its own
-clock (`ambient/musician.py`), and work out what it is that they hear (`ambient/listening.py`).
+clock (`ambient/musician.py`), and work out what it is that they hear (`ambient/listening.py`), and which chord (`ambient/changes.py`).
 
 ```
 python3 tools/build.py                 # makes the site in _site/; needs only Python 3.10 or later

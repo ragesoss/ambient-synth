@@ -43,16 +43,26 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
         for (const [k, options] of [["Solventless Hop", {}], ["Cherokee Shuffle", { articulation: { vibrato: 0.2, slide: { leaves: -0.2 } }, timing: { tempo: [[0, 120], [16, 100]], musicians: { all: { jitter: 0.01, hesitate: 0.1 } } } }], ["Mode Collapse", { articulation: {} }]].entries()) {
           const plan = await P.perform(await C.preset(options[0]), { seed: k, phrases: 2, ...options[1] });
           plans.push(plan);
+          // Those who play another chord than the others know of, with notes put into the tune; who leave them room; and who go round until they come
+          const { chords, metre, phrases } = plan.composition, chord = chords.find((x) => x.beat > 8 && x.beats >= metre);
+          const theirs = await ask("vary", [plan], { interventions: [{ change: chord.id, to: 4 }, ...Array.from({ length: 6 }, (_, i) => ({ insert: { part: "melody", beat: 10.25 + i / 2, beats: 0.25, midi: 74 - i } }))], propagate: true });
+          const room = { more: 2, beats: 2 }, waits = { melody: { most: 5, after: 0.2, at: "phrase", meanwhile: "bar" } };
+          const others = { melody: { plan: theirs, mishaps: [{ before: phrases[1].beat, pause: 2.5 }] }, pad: { plan: theirs, waits, yields: { melody: { ...room, softer: 6 } } },
+            bass: { follows: { pad: { phase: 0.3, chords: 0.5 } }, waits, yields: { melody: { ...room, keeps: "phrase" } } } };
           let before = plan;
-          for (const [i, musicians] of MUSICIANS.entries()) {
+          for (const [i, musicians] of [...MUSICIANS, others].entries()) {
             const t = performance.now(), one = await ask("ensemble", [plan], { seed: i + 7, musicians, ...(i === 2 ? { until: 9 } : {}) });
             took.push(performance.now() - t);
             await ask("compare", [before, one]);
             await ask("trace", [one, i % 2 ? one.reactions.at(-1).id : one.notes[20 + k].id]);
             before = one;
           }
+          window.together ??= tape[1][1];
+          const did = before.reactions.map((r) => r.what), missing = ["goes along", "leaves room", "goes round", "goes on"].filter((x) => !did.includes(x) && !(k && x === "leaves room"));
+          if (missing.length) throw new Error(`${options[0]}: nobody ${missing}`);
+          await ask("trace", [before, chord.id]);
+          for (const n of before.notes.filter((n) => n.because).slice(0, 2)) await ask("trace", [before, n.id]);
         }
-        window.together = tape[0][1];
         return [tape, took.reduce((a, x) => a + x) / took.length]; }, MUSICIANS);
       compared(tape);
       return `${tape.length} of them, ${took.toFixed(0)} ms for one ensemble`;
@@ -88,6 +98,30 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
       compared(tape);
       return `${took.length} steps, ${sizes} players, ${took[took.length >> 1].toFixed(1)} ms for a step, ${took.at(-1).toFixed(1)} ms at most`;
     },
+    "and means to play something else on the way": async () => {
+      const [tape, took, [went, was, is, other]] = await page.evaluate(async () => {
+        const plan = plans[1], chord = plan.composition.chords.find((x) => x.beat > 8 && x.beats >= 4), change = (to) => ({ interventions: { change: chord.id, to }, propagate: true });
+        const heard = (await P.vary(plan, change(4))).notes.filter((n) => n.part === "pad"), options = { seed: 3, plays: "bass", follows: { pad: { chords: 0.5 } } }, tape = [], took = [];
+        const does = async (call, what) => { const t = performance.now(), answer = await what(); took.push(performance.now() - t); tape.push([call, answer]); return answer; };
+        const all = (player) => ({ name: player.name, plays: player.plays, now: player.now, next: player.next, ended: player.ended });
+        let player;
+        await does(["musician", [1, plan], options], async () => all(player = await E.musician(plan, options)));
+        const until = async (number, at) => { const its = heard.filter((n) => n.start > player.now && n.start <= at); player.observe(its); return does(["advance", [number, at, its], {}], () => player.advance(at)); };
+        await until(1, 4);
+        const along = await until(1, plan.clock[chord.beat + chord.beats - 1]), went = along.reactions.filter((r) => r.what === "goes along");
+        const mind = await does(["plan", [1], {}], () => player.plan());
+        player.observe({ who: "pad", at: player.now, midi: 60 });
+        const varied = await does(["changes", [1, [{ who: "pad", at: player.now, midi: 60 }]], change(6)], () => player.vary(change(6))), ms = took.at(-1);
+        const snapshot = await does(["snapshot", [1, []], {}], () => player.snapshot());
+        await does(["musician", [2, plan], { snapshot }], async () => all(player = await E.musician(plan, { snapshot })));
+        await until(2, 100);
+        await does(["record", [2, []], {}], () => player.record());
+        const name = (p) => p.composition.chords.find((x) => x.id === went[0]?.to || x.beat <= chord.beat + 2 && x.beat + x.beats > chord.beat + 2).name;
+        return [tape, ms, [went.map((r) => r.to), name(plan), name(mind), varied.reactions.map((r) => r.what)]]; });
+      compared(tape);
+      assert.deepEqual(went, ["D"]); assert.deepEqual([was, is], ["F♯m", "D"]); assert.deepEqual(other, ["varies"]);
+      return `${took.toFixed(0)} ms for a change of its plan`;
+    },
     "what they play is a performance like any other": async () => {
       const r = await page.evaluate(async () => {
         const plan = plans[0], [a, b] = [await P.render(plan), await P.render(together, { stems: true })], { sound, first, notes, reactions } = await P.compare(plan, together);
@@ -100,13 +134,14 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
     "what makes no sense is refused in words, and the others go on": async () => {
       const r = await page.evaluate(async () => {
         const [plan] = plans, player = await E.musician(plan, { seed: 1, plays: "melody", follows: { you: 0.5 } });
-        const said = await Promise.all([E.ensemble(plan, { seed: 1 }), E.ensemble(plan, { seed: 1, musicians: { melody: { follows: { drums: 1 } } } }), E.ensemble(together, { seed: 1, musicians: { melody: {} } }), E.musician(plan, { seed: 1 }), E.musician(plan, { seed: 1, plays: "harp" })].map(refusal));
+        const said = await Promise.all([E.ensemble(plan, { seed: 1 }), E.ensemble(plan, { seed: 1, musicians: { melody: { follows: { drums: 1 } } } }), E.ensemble(together, { seed: 1, musicians: { melody: {} } }), E.musician(plan, { seed: 1 }), E.musician(plan, { seed: 1, plays: "harp" }),
+          player.vary(), player.vary({ interventions: { change: "melody", voice: "Harmonica" } })].map(refusal));
         player.observe({ who: "you" });
         said.push(await refusal(player.advance(1)));
         const did = await player.advance(1);
         said.push(await refusal(player.advance(0.5)));
         return [said, did.notes.length, player.now]; });
-      const words = [/ensemble needs musicians/, /there is nobody of that name: there are pad, bass$/, /a plan is what perform\(\) or vary\(\) gives/, /musician needs plays/, /there is no part "harp"/, /what is heard is \{ who, at \}/, /it does not go back to 0\.5/];
+      const words = [/ensemble needs musicians/, /there is nobody of that name: there are pad, bass$/, /a plan is what perform\(\) or vary\(\) gives/, /musician needs plays/, /there is no part "harp"/, /vary needs interventions/, /goes on on the same instrument/, /what is heard is \{ who, at \}/, /it does not go back to 0\.5/];
       assert.equal(r[0].length, words.length); r[0].forEach((e, i) => { assert.match(e, /^Error: /); assert.match(e, words[i]); });
       assert(r[1] > 2); assert.equal(r[2], 1);
     },

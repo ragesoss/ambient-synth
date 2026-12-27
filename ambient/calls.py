@@ -22,7 +22,7 @@ class App:
             if name in CALLS:
                 out = {"answer": CALLS[name](*given, **asked.options(CALLS[name], options))}
             else:
-                out = {"answer": self.players.calls[name](*given, **(asked.options(ensemble.musician, options) if name == "musician" else {}))}
+                out = {"answer": self.players.calls[name](*given, **(asked.options(ensemble.OPTIONS[name], options) if name in ensemble.OPTIONS else {}))}
         except Invalid as e:
             out = {"error": str(e)}
         return json.dumps(out, ensure_ascii=False)

@@ -47,15 +47,24 @@ class Musician {
 
   // All that it does until a time, s: { notes: what it decides to play, events: the single notes of that, as notes-1.js takes them, and those
   // said before that sound otherwise from now on, or not at all (gone: true), reactions: what it heard, and did about it, now, next, ended }
-  async advance(until) {
-    const did = await ask("advance", [this.#number, until, this.#heard.splice(0)]);
-    for (const k of ["now", "next", "ended"]) this[k] = did[k];
-    return did;
-  }
+  advance(until) { return this.#does("advance", [until, this.#heard.splice(0)]); }
+
+  // From now on it means to play something else: its plan with `interventions` in it, as vary() of perform-1.js takes them, and `propagate`. What
+  // it has decided on already stays as it is. What comes of that at once, as advance() gives it
+  vary(options = {}) { return this.#does("changes", [this.#heard.splice(0)], options); }
+
+  // What it means to play now, as a performance: what others play can have brought it to another chord
+  plan() { return ask("plan", [this.#number]); }
 
   // As it is now, as plain JSON: musician(plan, { snapshot }) goes on from there
   snapshot() { return ask("snapshot", [this.#number, this.#heard.splice(0)]); }
 
   // All that it has played so far, as a performance (perform-1.js); with an array of others, what they have played as well
   record(others = []) { return ask("record", [this.#number, others.map((other) => other.#number)]); }
+
+  async #does(what, given, options) {
+    const did = await ask(what, [this.#number, ...given], options);
+    for (const k of ["now", "next", "ended"]) this[k] = did[k];
+    return did;
+  }
 }

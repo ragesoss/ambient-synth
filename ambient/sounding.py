@@ -29,6 +29,7 @@ from .timing import LATE, LOUD, PLACED, Places, Time
 EPS = 1e-6
 TAIL_S = 0.1  # a voice fades out in up to so long before its single note is over: one that the hand has stopped goes on for that, in silence
 NEXT_S = 0.02  # as soon after an attack its player can make the next, when timing leaves them no more
+PIECE = "swing", "strum", "spread"  # what of a note's timing belongs to the piece, whoever plays it
 
 
 def swung(c: dict, swing: float, beat: float) -> float:
@@ -115,7 +116,7 @@ def in_turn(notes: list[dict]) -> None:
     before = None, 0.0, False
     for part, beat in sorted(attacks):
         group = attacks[part, beat]
-        at, free = min(n["start"] for n in group), any(k not in ("swing", "strum", "spread") for n in group for k in n["timing"])
+        at, free = min(n["start"] for n in group), any(k not in PIECE for n in group for k in n["timing"])
         last = before[1] + NEXT_S if before[0] == part else 0.0
         if at < 0 or before[0] == part and at < before[1] and (free or before[2]):
             for n in group:
@@ -162,12 +163,17 @@ def meant(n: dict, after: dict, time) -> float:
     return time.lasts(n["beat"], after["beat"] - n["beat"]) + after["timing"].get("swing", 0) - n["timing"].get("swing", 0)
 
 
+def at_least(n: dict, lasts: float) -> float:
+    """How long a note lasts that became another as it sounded: at least until then (`still`)."""
+    return max(lasts, n["still"] - n["start"]) if "still" in n else lasts
+
+
 def length(n: dict, beats: float, time) -> dict:
     """How long a note lasts that is held for so many beats, and how it swells and dies away."""
-    how, held = n["sounds"], time.lasts(n["beat"], beats, n["part"], n["sounds"].get("share", 1.0))
-    if "swell" in how:  # a chord's: it swells for as long as it is expected to be held
-        release = clamp(0.5 * held, 0.3, 10)
-        return {"duration": held + release, "attack": clamp(0.35 * time.expected(n["beat"], beats, n["part"]) * how["swell"], 0.03, 7), "release": release}
+    how, held = n["sounds"], at_least(n, time.lasts(n["beat"], beats, n["part"], n["sounds"].get("share", 1.0)))
+    if "swell" in how:  # a chord's: it swells for as long as it is expected to be held (`swells`: when it began, if that is another time now)
+        release, expected = clamp(0.5 * held, 0.3, 10), time.expected(n["beat"], n.get("swells", beats), n["part"])
+        return {"duration": held + release, "attack": clamp(0.35 * expected * how["swell"], 0.03, 7), "release": release}
     out = {"duration": max(how.get("least", 0), held if "share" in how else 0) + how.get("tail", 0)}
     return out | {k: how[k] for k in ("attack", "release") if k in how}
 
@@ -214,7 +220,7 @@ def on_strings(notes: list[dict], hand: Hand, held: dict, time: Time, shape: dic
             k, on = hand.take(at, n["midi"], how)
             n["string"] = k + 1
         n["fret"] = fret = n["midi"] - hand.strings[k]
-        rings = min(n["sounds"]["ring"], time.lasts(n["beat"], n["beats"], n["part"])) if "damped" in n["sounds"] else n["sounds"]["ring"]
+        rings = min(n["sounds"]["ring"], at_least(n, time.lasts(n["beat"], n["beats"], n["part"]))) if "damped" in n["sounds"] else n["sounds"]["ring"]
         single[n["id"]] = event(n, shape, seed, rings + (DAMP_S if "damped" in n["sounds"] else 0))
         own = {"id": n["id"], "at": at, "fret": fret, **({"from": fret - n["bend"]} if how == "slide-in" else {})}
         if on and k in held:
@@ -242,7 +248,7 @@ def in_strokes(notes: list[dict], player: Player, after: dict, time: Time, shape
         return (written, "damped") if asked and written < rings else (rings, "rang out")
 
     def long(n: dict) -> float:
-        return time.lasts(n["beat"], n["beats"], n["part"])
+        return at_least(n, time.lasts(n["beat"], n["beats"], n["part"]))
 
     def expected(n: dict) -> float:
         return time.expected(n["beat"], n.get("written", n["beats"]), n["part"])
