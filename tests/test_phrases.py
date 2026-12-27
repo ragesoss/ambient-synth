@@ -6,7 +6,7 @@ import pytest
 
 from test_compose import ROOT, ask, every_preset  # it says where `ambient` is
 
-from ambient import compose, samples, score, tunes
+from ambient import asked, samples, score, tunes
 from ambient.presets import CREDITS
 from ambient.sounds import LAYERS, instr
 from ambient.state import MOODS
@@ -85,7 +85,7 @@ def test_a_line_of_its_own_goes_on_from_phrase_to_phrase(name):
     s = ask("preset", name)
     s["layers"]["melody"]["voice"] = "Vibes"  # the dobro's slides are thrown anew in each phrase
     events, starts = joined(s, 5, seed=4, parts=["melody", "bass"])
-    through = score.Band(compose._checked(s), "4")
+    through = score.Band(asked.whole_state(s), "4")
     through.playing = True
     n = through.steps_in_bar()
     for i in range(round(starts[-1] / (n * through.step_s()))):

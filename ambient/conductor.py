@@ -16,12 +16,14 @@ import random
 from collections import deque
 
 from . import breaks, music, samples, tunes
+from .dice import Throw
 from .harmony import (Harmonist, at_step, bar_steps, chord_bars, chord_scale, item_slot, loop_chord, numeral as
                       degree_numeral, played, restarts, timeline)
 from .melody import Melodist
 from .patterns import (BASS_LINES, BASS_SHORT, CHORD_HITS, CHORD_LEN, COMPS, DRUMS, PICKED, ROLLS, STABS, STRUM,
                        hits)
 from .sounds import HELD, LEVEL, OFF, gain, instr, kind, phrase_trim, trim
+from .strings import Hand
 
 LOOKAHEAD = 1.0
 # how many swing delays late each sixteenth of a beat comes: in four the off sixteenths, in three the off eighths (and
@@ -46,10 +48,10 @@ MELODY_RING = {"Bell": 2.5, "Pluck": 1.5, "Kalimba": 1.5, "Felt": 1.8, "E. piano
 # longer is now and then picked 1-2 semitones below and slid up. The slides take SLIDE_S a semitone
 # (as a real player's do) and a slide between notes arrives on the beat.
 SLIDE, SLIDE_IN, SLIDE_S = 0.3, 0.1, 0.08
-# A note the Tune line (ambient/breaks.py) says how to play: slid from the string's note (SLIDE_S a semitone, up to
-# SLIDE_MAX semitones), hammered on or pulled off (sounded from it with no pick, HAMMER_S), slid into from below, or
-# picked; no habits of the hand's. A struck voice takes a slide into a note as a grace note GRACE_S before it.
-SLIDE_MAX, HAMMER_S, GRACE_S = 5, 0.012, 0.06
+# A note the Tune line (ambient/breaks.py) says how to play: slid from the string's note (SLIDE_S a semitone), hammered on
+# or pulled off (sounded from it with no pick, HAMMER_S), slid into from below, or picked; no habits of the hand's. A struck
+# voice takes a slide into a note as a grace note GRACE_S before it.
+HAMMER_S, GRACE_S = 0.012, 0.06
 # A string's note is held until the string is picked again, or until samples.RING_S, when its Csound note ends itself.
 # A pick on the string stops that note first whenever it may still sound (up to RING_S and STOP_MARGIN_S over, the
 # margin for a note that started late): Csound ties a note with the same p1 into one still held, so a pick 3.8-4.0 s
@@ -157,10 +159,7 @@ class Conductor:
         self.from_the_top()
         self.chord_end = self.next_step  # when the sounding chord gives way
         self.next_melody = self.next_step
-        # a melody voice played by string (the dobro): what each string holds, (note, when picked),
-        # where the bar is (a fret), the string last played
-        self.held: dict[int, tuple[int, float]] = {}
-        self.bar_pos, self.last_string = 0, None
+        self.fingers: Hand | None = None  # on a melody voice played by string (the dobro)
         self.hand = random.Random(0)  # how a note is played (slides): its own dice, so the notes stay the same
         self.change_now = False
         self.root: int | None = None  # the chord root's slot
@@ -177,8 +176,20 @@ class Conductor:
         self.stabs, self.comp = STABS[4][0], COMPS[4][0]
         self.bass_last: int | None = None
         self.now: dict | None = None  # the chord most recently started
+        self.written = 0  # how long what is being played is written, in sixteenths
         self.gen = 0
         self.engine.set("gen", 0)
+
+    # The dice: here one set, thrown for one thing after another. In a performance that others are compared with every
+    # decision has its own, and says what became of it (ambient/players.py).
+
+    def throw(self, what: str, k: int | None = None, rng: random.Random | None = None) -> Throw:
+        """The dice for a decision, about this step or another of the bar's."""
+        return Throw(rng or self.rng)
+
+    def luck(self, what: str, which: int | str = "") -> random.Random:
+        """The dice for what no one decides: how much a hand wavers."""
+        return self.rng
 
     # Settings
 
@@ -347,27 +358,32 @@ class Conductor:
             return step == 0 or at_step(h, step)[0] != at_step(h, step - 1)[0]
         return k == 0 and self.bar % chord_bars(h["rhythm"]) == 0
 
+    def begins(self, k: int) -> bool:
+        """Whether a bar begins here."""
+        return k == 0
+
     def do_step(self, t: float, k: int) -> None:
         step = self.step_s()
         s = self.state
         shaped = s["melody"]["style"] != "Scattered"
         ms = self.melody_state()
-        if k == 0:
+        top = self.begins(k)
+        if top:
             self.bar += 1
             # a phrase may start (with a chart, at its top): the chord can lean to its cadence
             self.melodist.begin_bar(self.bar, ms, self.chart_bar())
         new_chord = self.change_now or self.pcs is None or self.chord_due(k)
         if new_chord:
             self.chord(t, k)
-        if k == 0 or new_chord:
+        if top or new_chord:
             self.plan_bass(k)
-        if k == 0 and shaped:  # this bar's melody, against the chords sounding in it
+        if top and shaped:  # this bar's melody, against the chords sounding in it
             notes = self.scale_notes(*melody_range(s["shape"]["height"], s["melody"]["range"]))
             self.melodist.plan_bar(self.bar, self.steps, ms, notes, self.chord_in_bar, self.lead_in_bar,
                                    self.respell_in_bar)
             if self.breaker is not None:  # the Tune line: the break's bar, or the free line's
                 self.plan_break()
-        tp = t + SWUNG[self.metre()][k % 4] * swing_delay(s["shape"]["swing"], step)
+        tp = t + self.swung(k)
         self.emit(t, "step", k=k)
         self.drums(tp, k)
         self.bass_line(tp, k)
@@ -380,36 +396,44 @@ class Conductor:
             self.shaped_melody(tp)
         self.steps += 1
 
+    def swung(self, k: int) -> float:
+        """How late the swing makes a sixteenth of the bar, s."""
+        return SWUNG[self.metre()][k % 4] * swing_delay(self.state["shape"]["swing"], self.step_s())
+
     # Harmony
 
+    def chord_span(self, t: float, k: int) -> tuple[int, float]:
+        """Which chord starts now, and when it gives way."""
+        h = self.state["harmony"]
+        if h["style"] == "Loop":  # where the loop is: its chords have their own lengths
+            slot, _, left = at_step(h, self.loop_step(k))
+            return slot, t + left * self.step_s()
+        # chords fall on bar lines counted from the start, cb bars apart
+        cb, bar = chord_bars(h["rhythm"]), bar_seconds(self.state["shape"]["tempo"], self.metre())
+        return max(0, self.bar) // cb, t - k * self.step_s() + (cb - max(0, self.bar) % cb) * bar
+
     def chord(self, t: float, k: int) -> None:
-        s, rng = self.state, self.rng
+        s = self.state
         changed_now, self.change_now = self.change_now, False
-        bar = bar_seconds(s["shape"]["tempo"], self.metre())
-        bar_start = t - k * self.step_s()
-        cb = chord_bars(s["harmony"]["rhythm"])
         early = self.pcs is not None and t < self.chord_end - 0.05
         if early and not changed_now:  # the harmonic rhythm quickened: let the old chord go
             self.gen += 1
             self.engine.set("gen", self.gen)
-        if s["harmony"]["style"] == "Loop":  # where the loop is: its chords have their own lengths
-            self.slot, _, left = at_step(s["harmony"], self.loop_step(k))
-            self.chord_end = t + left * self.step_s()
-        else:  # chords fall on bar lines counted from the start, cb bars apart
-            self.slot = max(0, self.bar) // cb
-            self.chord_end = bar_start + (cb - max(0, self.bar) % cb) * bar
+        self.slot, self.chord_end = self.chord_span(t, k)
         hold = self.chord_end - t
         key = music.KEYS.index(s["key"])
         if self.retune and self.pcs:
             pcs = self.pcs  # the same chord, retuned
         else:
             # under a phrase's last bar, wandering leans to a cadence: home (I) for an answer, V or IV for a question
-            wish = self.melodist.cadence_wish(self.bar, cb)
-            self.root, pcs, n = self.harmonist.next(s, self.slot, self.root, wish, rng.random())
+            wish = self.melodist.cadence_wish(self.bar, chord_bars(s["harmony"]["rhythm"]))
+            self.root, pcs, n = self.harmonist.next(s, self.slot, self.root, wish, self.luck("size").random())
             self.voicing = music.voice(played(pcs, n), self.center(), self.voicing or None) if n else []
             self.full = music.voice(pcs, self.center(), self.full or None)
             self.acid = self.acid_line(pcs)
-            self.stabs = rng.choice(STABS[self.metre()])
+            throw = self.throw("stabs")
+            self.stabs = throw.pick(STABS[self.metre()])
+            throw.settle(self.stabs)
         if self.pcs is None or pcs[0] != self.pcs[0]:
             self.root_bar = max(0, self.bar)
         self.pcs = pcs
@@ -424,9 +448,9 @@ class Conductor:
         if pad != OFF and self.pattern("chords") == "Held" and kind("pad", pad) == HELD and self.voicing:
             amp = 0.11 * trim("pad", pad) * (4 / len(self.voicing)) ** 0.5
             spread = min(1.5, hold * 0.1)
-            for n in self.voicing:
-                self.engine.note(t + rng.uniform(0, spread), instr("pad", pad), hold + rel,
-                                 self.hz(n), amp * rng.uniform(0.85, 1.1), att, rel, self.gen)
+            for i, n in enumerate(self.voicing):
+                self.engine.note(t + self.luck("spread", i).uniform(0, spread), instr("pad", pad), hold + rel,
+                                 self.hz(n), amp * self.luck("level", i).uniform(0.85, 1.1), att, rel, self.gen)
         bass = self.voice("bass")
         held_bass = bass != OFF and self.pattern("bass") == "Held"
         if held_bass:
@@ -451,8 +475,8 @@ class Conductor:
     def acid_line(self, pcs: list[int]) -> list:
         """A bar of acid bass for this chord: (semitones above the bass note,
         accent) per step, or None for a rest."""
-        rng, dens = self.rng, self.state["shape"]["notes"]
-        line = []
+        throw, dens = self.throw("acid"), self.state["shape"]["notes"]
+        rng, line = throw.rng, []
         for k in range(self.steps_in_bar()):
             if k and rng.random() > 0.5 + 0.35 * dens:
                 line.append(None)
@@ -461,6 +485,7 @@ class Conductor:
             third = (pcs[1] - pcs[0]) % 12 if len(pcs) > 1 else 12
             off = 0 if r < 0.5 or not k else 12 if r < 0.7 else 7 if r < 0.85 else third
             line.append((off, 1.0 if rng.random() < 0.3 else 0.3))
+        throw.settle(" ".join("." if hit is None else str(hit[0]) for hit in line))
         return line
 
     # Bass
@@ -525,8 +550,7 @@ class Conductor:
             del self.bass_plan[k]
         if self.pcs is None or line == "Held" or self.voice("bass") == OFF:
             return
-        root = music.bass_note(self.pcs[0])
-        rng, dens = self.rng, self.state["shape"]["notes"]
+        root, dens = music.bass_note(self.pcs[0]), self.state["shape"]["notes"]
         if line == "Acid line":
             for k in range(k0, self.steps_in_bar()):
                 hit = self.acid[k] if k < len(self.acid) else None
@@ -542,28 +566,31 @@ class Conductor:
         for k, tone, length, v in BASS_LINES[self.metre()][line]:
             if k < k0:
                 continue
-            if line == "Funk" and v < 0.6 and rng.random() < 0.5 * (1 - dens):
+            if line == "Funk" and v < 0.6 and (throw := self.throw("rest", k)).chance(0.5 * (1 - dens)):
+                throw.settle(True, k)
                 continue  # fewer ghost notes when the music is sparse
             if k == k0 and k0 > 0:
                 tone = "R"  # a chord that starts mid-bar starts with its root
             self.bass_plan[k] = (self._tone(tone, root), length, v)
 
-    def next_bar_root(self) -> int | None:
-        """The pitch class of the chord on the next bar's first beat, if it is
-        a new chord; None if the chord goes on (or no one knows yet)."""
+    def bar_ahead(self) -> tuple[bool, int | None]:
+        """Whether a new chord comes on the next bar's first beat, and the pitch class of the root there (None: no one knows
+        yet)."""
         s = self.state
         h = s["harmony"]
         key = music.KEYS.index(s["key"])
         if h["style"] == "Loop":
             here, _, left = at_step(h, self.loop_step(0))
             nxt, i, _ = at_step(h, self.loop_step(self.steps_in_bar()))
-            if nxt == here:
-                return None
-            return (key + item_slot(self.slots(), h["loop"][i])) % 12
+            return nxt != here, (key + item_slot(self.slots(), h["loop"][i])) % 12
         if (max(0, self.bar) + 1) % chord_bars(h["rhythm"]):
-            return None
+            return False, None
         nxt = self.harmonist.peek(s, self.slot + 1, self.root)
-        return None if nxt is None else (key + nxt) % 12
+        return True, None if nxt is None else (key + nxt) % 12
+
+    def root_due(self, k0: int) -> bool:
+        """Whether a walking bass has the chord's root here: where the chord starts."""
+        return max(0, self.bar) % chord_bars(self.state["harmony"]["rhythm"]) == 0 or k0 > 0
 
     def walk_ups(self, k0: int, root: int) -> None:
         """Root on 1, the fifth below on 3 (in three, the root or the fifth on 1); in a bar before a new
@@ -575,8 +602,11 @@ class Conductor:
         walk_at = (4, 8) if three else (8, 12)
         if k0 > 0 or self.chord_in_bar(8) != self.pcs or (three and self.chord_in_bar(4) != self.pcs):
             return
-        nxt = self.next_bar_root()
-        if nxt is None or nxt == self.pcs[0] % 12 or self.rng.random() > 0.8:
+        new, nxt = self.bar_ahead()
+        if not new or nxt is None or nxt == self.pcs[0] % 12:
+            return
+        throw = self.throw("walk-up")
+        if not throw.chance(0.8):
             return
         scale = self.scale_notes(28, 55)
         target = min((n for n in range(28, 56) if n % 12 == nxt), key=lambda n: abs(n - root))
@@ -588,31 +618,23 @@ class Conductor:
                 self.bass_plan[0] = (root, 4, 1.0)
             self.bass_plan[walk_at[0]] = (walk[0], 4, 0.8)
             self.bass_plan[walk_at[1]] = (walk[1], 4, 0.85)
+            throw.settle(True, *([0] if three else []), *walk_at)
 
     def walking(self, k0: int, root: int) -> None:
         """Jazz bass: a note each beat. Beat 1 on the chord (its root when the
         chord starts), then by step or chord tone toward a note a half or
         whole step from where the next bar begins."""
-        s, rng = self.state, self.rng
-        lo, hi = 28, 55
+        throw = self.throw("walking", k0)
+        rng, lo, hi = throw.rng, 28, 55
         scale = self.scale_notes(lo, hi)
         pcs = set(self.pcs)
-        cb = chord_bars(s["harmony"]["rhythm"])
         prev = self.bass_last if self.bass_last is not None else root
         near = lambda pc, ref: min((n for n in range(lo, hi + 1) if n % 12 == pc), key=lambda n: abs(n - ref))
-        if max(0, self.bar) % cb == 0 or k0 > 0:
-            first = near(self.pcs[0], prev)
-        else:
-            first = near(rng.choice(sorted(pcs)), prev)
-        h = s["harmony"]
-        if h["style"] == "Loop":  # aim at the chord on the next bar's first beat
-            nxt = item_slot(self.slots(), h["loop"][at_step(h, self.loop_step(self.steps_in_bar()))[1]])
-            target_pc = (music.KEYS.index(s["key"]) + nxt) % 12
-            nxt = None
-        elif (max(0, self.bar) + 1) % cb == 0:  # the chord changes at the next bar: aim at its root
-            nxt = self.harmonist.peek(s, self.slot + 1, self.root)
-            target_pc = (music.KEYS.index(s["key"]) + nxt) % 12 if nxt is not None else self.pcs[0]
-        else:
+        first = near(self.pcs[0] if self.root_due(k0) else rng.choice(sorted(pcs)), prev)
+        new, target_pc = self.bar_ahead()
+        if new and target_pc is None:
+            target_pc = self.pcs[0]
+        elif target_pc is None:  # the chord goes on
             target_pc = rng.choice(sorted(pcs))
         target = near(target_pc, first + rng.choice([-5, 5]))
         # the last beat leads into the target: a half step (chromatic), or the scale note a step away
@@ -631,6 +653,7 @@ class Conductor:
             if k >= k0:
                 self.bass_plan[k] = (n, 4, 1.0 if beat == 0 else 0.8)
         self.bass_last = approach
+        throw.settle(" ".join(map(str, notes)), *(4 * beat for beat in range(len(notes)) if 4 * beat >= k0))
 
     def bass_line(self, t: float, k: int) -> None:
         hit = self.bass_plan.pop(k, None)
@@ -638,6 +661,7 @@ class Conductor:
         if not hit or v == OFF:
             return
         note, length, strength = hit
+        self.written = length
         line = self.pattern("bass")
         dur = length * self.step_s() * BASS_SHORT.get(line, 0.92)
         amp = 0.27 * trim("bass", v) * gain("bass", line) * (0.55 + 0.45 * strength)
@@ -669,13 +693,15 @@ class Conductor:
             length = nxt - k
         else:
             if k == 0 and pat == "Comp":
-                self.comp = self.rng.choice(COMPS[self.metre()])
+                throw = self.throw("comp")
+                self.comp = throw.pick(COMPS[self.metre()])
+                throw.settle(self.comp)
             row = {"Stabs": self.stabs, "Comp": self.comp}.get(pat) or CHORD_HITS[self.metre()][pat]
             h = hits(row, k)
             if not h:
                 return
             length = CHORD_LEN[pat]
-        step = self.step_s()
+        step, self.written = self.step_s(), length
         dur = length * step * 0.9
         notes = list(self.voicing)
         delay = 0.0
@@ -723,6 +749,7 @@ class Conductor:
                 low += 1
             fifth = low + f - 12 if low + f - 12 >= 36 else low + f  # the fifth below the root, unless that is too low
         which, h, length = PICKED[self.metre()][pat][k]
+        self.written = length or 1
         if which == "chord" and shape:  # the chick: the strings above the bass, strummed down and damped
             notes, h, length = [n for n in chord if n > max(low, fifth)] or chord, h - 0.05, CHICK_S / self.step_s()
         elif which == "chord":
@@ -751,16 +778,17 @@ class Conductor:
         if style == OFF:
             return
         kit = KITS[self.voice("drums")]
-        dens, rng = self.state["shape"]["notes"], self.rng
+        dens = self.state["shape"]["notes"]
         g = gain("drums", style) * trim("drums", self.voice("drums"))
         for part, pattern in DRUMS[self.metre()][style].items():
             v = hits(pattern, k)
-            if not v and part == "hat" and rng.random() < 0.25 * dens:
+            if not v and part == "hat" and (throw := self.throw("ghost")).chance(0.25 * dens):
                 v = 0.25  # ghost hats, more as Notes goes up
+                throw.settle(True)
             if not v:
                 continue
             i, level, length, decay, pitch = kit[part]
-            v *= rng.uniform(0.9, 1.0)
+            v *= self.luck("level", part).uniform(0.9, 1.0)
             self.engine.note(t, i, length, level * v * g, decay, pitch)
             self.emit(t, "drum", part=part, v=round(v, 2), k=k)
 
@@ -768,7 +796,7 @@ class Conductor:
         pat = self.pattern("pulse")
         if pat == OFF:
             return
-        s, rng, v = self.state, self.rng, self.voice("pulse")
+        s, v = self.state, self.voice("pulse")
         amp = 0.1 * trim("pulse", v) * gain("pulse", pat)
         dens, beat, i = s["shape"]["notes"], self.beat(), instr("pulse", v)
         lvl = LEVEL["pulse"]
@@ -782,7 +810,9 @@ class Conductor:
         elif pat in ("Arp", "Arp 16ths"):
             every = 2 if pat == "Arp" else 1
             chord = self.full or self.voicing
-            if k % every == 0 and chord and rng.random() < 0.5 + 0.5 * dens:
+            if k % every == 0 and chord and (throw := self.throw("play")).chance(0.5 + 0.5 * dens):
+                self.written = every
+                throw.settle(True)
                 up = [n + 12 for n in chord]
                 seq = up + up[-2:0:-1]
                 n = seq[self.arp_i % len(seq)]
@@ -809,11 +839,16 @@ class Conductor:
                 n = drone if roll[:at + 1].count("T") % 2 else low
             else:
                 n = mid if finger == "I" else top
+            self.written = 1
             self.engine.note(tp, i, max(0.2, self.step_s() * 3), self.hz(n), amp * (1.0 if k % 4 == 0 else 0.75), lvl)
             self.emit(tp, "arp", dur=round(self.step_s(), 3), **self.pitch_of(n))
-        elif rng.random() < 0.08 + 0.3 * dens:  # Glints
+        elif (throw := self.throw("glint")).chance(0.08 + 0.3 * dens):
             c = self.center()
-            n = rng.choice(self.scale_notes(int(c + 24), int(c + 36)) or [int(c + 24)])
+            n = throw.pick(self.scale_notes(int(c + 24), int(c + 36)) or [int(c + 24)])
+            if n is None:
+                return
+            self.written = 1
+            throw.settle(n)
             self.engine.note(tp, i, 0.4, self.hz(n), amp * 0.5, lvl)
             self.emit(tp, "glint", **self.pitch_of(n))
 
@@ -825,12 +860,12 @@ class Conductor:
         source = self.breaker if self.breaker is not None else self.melodist
         for item in source.at(self.steps):
             note, length, vel, frac = item[:4]
-            how = item[4] if len(item) > 4 else None
+            self.written, how = length, item[4] if len(item) > 4 else None
             if v == OFF:
                 continue
             at = t + frac * self.step_s()  # a thirty-second falls between the sixteenths
             amp = 0.09 * trim("melody", v) * phrase_trim(v) * (0.55 + 0.45 * vel)
-            if samples.strung("melody", v):
+            if self.strung(v):
                 self.play_strung(at, note, length * self.step_s(), amp, how)
                 continue
             dur = max(length * self.step_s() * 0.95, MELODY_RING.get(v, 0.06))
@@ -841,109 +876,63 @@ class Conductor:
             self.engine.note(at, instr("melody", v), dur, self.hz(note), amp, LEVEL["melody"])
             self.emit(at, "melody", dur=round(dur, 3), **self.pitch_of(note))
 
-    def pick_string(self, note: int, strings: tuple[int, ...]) -> tuple[int, int]:
-        """The string (0: the highest) and fret for a note: an open string, or near where the bar
-        is; a little dearer the lower the string, cheaper staying on the string just played."""
-        best = None
-        for k, open_note in enumerate(strings):
-            fret = note - open_note
-            if not 0 <= fret <= 15:
-                continue
-            cost = (0.3 if fret == 0 else abs(fret - self.bar_pos)) + 0.1 * k
-            if k == self.last_string and fret and abs(fret - self.bar_pos) <= 4:
-                cost -= 0.5
-            if best is None or cost < best[0]:
-                best = (cost, k, fret)
-        if best is None:  # beyond the instrument: the nearest string
-            k = min(range(len(strings)), key=lambda i: abs(note - strings[i]))
-            return k, note - strings[k]
-        _, k, fret = best
-        if fret:
-            self.bar_pos = fret
-        self.last_string = k
-        return k, fret
+    def strung(self, voice: str) -> tuple[int, tuple[int, ...]] | None:
+        """The melody's instrument that plays a voice by string, and its strings; None: it is not played so."""
+        return samples.strung("melody", voice)
+
+    def hand_on(self) -> tuple[int, Hand]:
+        """The melody's instrument that is played by string, and the hand on it."""
+        inst, strings = self.strung(self.voice("melody"))
+        if self.fingers is None or self.fingers.strings != strings:
+            self.fingers = Hand(strings)
+        return inst, self.fingers
 
     def play_strung(self, at: float, note: int, length_s: float, amp: float, how: str | None = None) -> None:
-        """A melody note on a string of the voice's (the dobro's): it rings until that string is
-        picked again (or samples.RING_S); now and then it slides from the string's last note
-        instead of a new pick, or is picked below its pitch and slid up (SLIDE, SLIDE_IN).
-        `how` (the Tune line's): as it says, and no habits of the hand's."""
-        if how is not None:
-            self.play_strung_as(at, note, length_s, amp, how)
-            return
-        inst, strings = samples.strung("melody", self.voice("melody"))
-        k, _ = self.pick_string(note, strings)
-        p1 = inst + (k + 1) / 10  # held per string: a new note on it replaces, or ties to, the last
-        held, rng = self.held.get(k), self.hand
-        live = held is not None and at - held[1] < samples.RING_S - 0.2
-        if live and 0 < abs(note - held[0]) <= 4 and rng.random() < SLIDE:
-            glide = SLIDE_S * abs(note - held[0])
+        """A melody note on a string of the voice's (the dobro's): it rings until that string is picked again (or
+        samples.RING_S). `how` (the Tune line's): slid from the note the string holds, hammered on or pulled off from it (no
+        pick: HAMMER_S to the new pitch), picked below and slid up (slide-in:N), a double stop's added note (on another
+        string), or picked; what the string cannot do is picked (ambient/strings.py). None: the hand's own habits. Now and
+        then it slides from the string's last note instead of a new pick, or is picked below its pitch and slid up (SLIDE,
+        SLIDE_IN)."""
+        inst, hand = self.hand_on()
+        if how is None:
+            k = hand.pick(note)
+            legato = (hand.live(k, at) and 0 < abs(note - hand.held[k][0]) <= 4
+                      and self.throw("slide", rng=self.hand).chance(SLIDE))
+            bend = 0
+            if not legato and length_s >= 0.2 and (throw := self.throw("slide-in", rng=self.hand)).chance(SLIDE_IN):
+                bend = throw.pick([1, 2])
+        else:
+            k, legato = hand.take(at, note, how)
+            bend = int(how.split(":")[1]) if how.startswith("slide-in") and ":" in how else 0
+        p1, held = inst + (k + 1) / 10, hand.held.get(k)  # held per string: a new note on it replaces, or ties to, the last
+        if legato:
+            glide = HAMMER_S if how in ("hammer", "pull") else SLIDE_S * abs(note - held[0])
             start = max(held[1] + 0.03, at - glide)  # hold, then slide, arriving on the beat
             self.engine.note(start, p1, -1, self.hz(note), amp, LEVEL["melody"], 0, at - start)
-            self.held[k] = (note, held[1])
         else:
-            self.stop_string(at, p1, held)
-            slide_in = rng.choice([1, 2]) if length_s >= 0.2 and rng.random() < SLIDE_IN else 0
-            self.engine.note(at, p1, -1, self.hz(note), amp, LEVEL["melody"], slide_in, SLIDE_S * slide_in)
-            self.held[k] = (note, at)
-        self.emit(at, "melody", dur=round(length_s, 3), **self.pitch_of(note))
-
-    def stop_string(self, at: float, p1: float, held: tuple | None) -> None:
-        """Before a pick on a string: stop the note it holds if that may still sound (else Csound ties the pick into
-        it). A stop for a note that has already ended does nothing (Csound says it found none)."""
-        if held is not None and at - held[1] < samples.RING_S + STOP_MARGIN_S:
-            self.engine.note(at, -p1, 0)
-
-    def play_strung_as(self, at: float, note: int, length_s: float, amp: float, how: str) -> None:
-        """A note of the Tune line's on a string: slid from the note the string holds (slide, up to SLIDE_MAX
-        semitones), hammered on or pulled off from it (no pick: HAMMER_S to the new pitch), picked below and slid up
-        (slide-in:N), a double stop's added note (on another string, the bar and the string played left where they
-        are), or picked. A slide, hammer or pull with no note held on a string it can reach is picked."""
-        inst, strings = samples.strung("melody", self.voice("melody"))
-        legato = how in ("slide", "hammer", "pull")
-        k = None
-        if legato and self.last_string is not None:  # on the string just played, if it reaches
-            fret = note - strings[self.last_string]
-            held = self.held.get(self.last_string)
-            if 0 <= fret <= 15 and held is not None and at - held[1] < samples.RING_S - 0.2 \
-                    and 0 < abs(note - held[0]) <= (SLIDE_MAX if how == "slide" else 4):
-                k = self.last_string
-                if fret:
-                    self.bar_pos = fret
-        if how == "double":
-            keep = (self.bar_pos, self.last_string)
-            near = [i for i in range(len(strings)) if i != self.last_string and 0 <= note - strings[i] <= 15]
-            k = min(near, key=lambda i: abs(note - strings[i] - self.bar_pos)) if near else \
-                self.pick_string(note, strings)[0]
-            self.bar_pos, self.last_string = keep
-        elif k is None:
-            k, _ = self.pick_string(note, strings)
-        p1 = inst + (k + 1) / 10
-        held = self.held.get(k)
-        live = held is not None and at - held[1] < samples.RING_S - 0.2
-        if legato and live and held[0] != note and k == self.last_string:
-            glide = SLIDE_S * abs(note - held[0]) if how == "slide" else HAMMER_S
-            start = max(held[1] + 0.03, at - glide)
-            self.engine.note(start, p1, -1, self.hz(note), amp, LEVEL["melody"], 0, at - start)
-            self.held[k] = (note, held[1])
-        else:
-            self.stop_string(at, p1, held)
-            bend = int(how.split(":")[1]) if how.startswith("slide-in") and ":" in how else 0
+            # before a pick on a string: stop the note it holds if that may still sound (else Csound ties the pick into
+            # it). A stop for a note that has already ended does nothing (Csound says it found none)
+            if held is not None and at - held[1] < samples.RING_S + STOP_MARGIN_S:
+                self.engine.note(at, -p1, 0)
             self.engine.note(at, p1, -1, self.hz(note), amp, LEVEL["melody"], bend, SLIDE_S * bend)
-            self.held[k] = (note, at)
+        hand.held[k] = (note, held[1] if legato else at)
         self.emit(at, "melody", dur=round(length_s, 3), **self.pitch_of(note))
 
     def melody(self, t: float) -> None:
-        s, rng = self.state, self.rng
-        self.next_melody = t + max(0.15, rng.expovariate(1 / melody_gap(s["shape"]["notes"])))
+        s = self.state
+        self.next_melody = t + max(0.15, self.luck("gap").expovariate(1 / melody_gap(s["shape"]["notes"])))
         v = self.voice("melody")
         if v == OFF:
             return
         notes = self.scale_notes(*melody_range(s["shape"]["height"]))
         if not notes:
             return
-        chord = self.full or self.voicing
-        if chord and rng.random() < 0.3:
+        chord, throw = self.full or self.voicing, self.throw("pitch")
+        rng = throw.rng
+        if throw.told in notes:
+            note = throw.told
+        elif chord and rng.random() < 0.3:
             tones = [n for n in notes if n % 12 in {m % 12 for m in chord}]
             ref = self.mel_note if self.mel_note is not None else notes[len(notes) // 2]
             note = min(tones or notes, key=lambda n: abs(n - ref))
@@ -953,12 +942,14 @@ class Conductor:
         else:
             note = rng.choice(notes)
         self.mel_note = note
+        throw.settle(note)
         if v in MELODY_STEPS:
-            dur = self.step_s() * rng.randint(*MELODY_STEPS[v])
+            dur = self.step_s() * self.luck("length").randint(*MELODY_STEPS[v])
         else:
-            dur = rng.uniform(*MELODY_DUR[v])
-        amp = 0.09 * trim("melody", v) * rng.uniform(0.6, 1)
-        if samples.strung("melody", v):
+            dur = self.luck("length").uniform(*MELODY_DUR[v])
+        self.written = dur / self.step_s()
+        amp = 0.09 * trim("melody", v) * self.luck("level").uniform(0.6, 1)
+        if self.strung(v):
             self.play_strung(t, note, dur, amp)
             return
         self.engine.note(t, instr("melody", v), dur, self.hz(note), amp, LEVEL["melody"])

@@ -31,6 +31,8 @@ import math
 import random
 from dataclasses import dataclass, replace
 
+from .dice import Throw
+
 EPS = 1e-6
 DECORATED = ("tune", "passing", "substitute", "octave", "anticipate")  # notes a decoration may go on
 
@@ -45,6 +47,7 @@ class Note:
     # sounded from the note before, with no pick); double (a double stop's added note)
     bend: int = 0
     by: str = "tune"  # the tune's own note, or the move that made it
+    id: str = ""  # which it is, where performances are compared (ambient/players.py): a note that a move makes is named after the one it is made from
 
     @property
     def end(self) -> float:
@@ -94,9 +97,9 @@ def strong(t: float, bar: int) -> bool:
     return abs(b - bar) < EPS or any(abs(b - x) < EPS for x in strong_beats(bar))
 
 
-def accent(n: Note, bar: int) -> float:
-    """The metre's weight on a note; one sounded without a pick, or a double stop's added note, softer."""
-    b = n.t % bar
+def accent(n: Note, b: float, bar: int) -> float:
+    """The metre's weight on a note, by the beat of the bar that it is on; one sounded without a pick, or a double stop's
+    added note, softer."""
     if abs(b) < EPS:
         v = 1.0
     elif any(abs(b - x) < EPS for x in strong_beats(bar)):
@@ -162,6 +165,19 @@ class Tune:
             b0 += size
         return out
 
+    def span(self, j: int) -> tuple[float, float]:
+        """Phrase j's beats [start, end)."""
+        b0, b1 = self.phrases()[j]
+        return b0 * self.bar, b1 * self.bar
+
+    def place(self, t: float) -> float:
+        """The beat of its bar that a time is on."""
+        return t % self.bar
+
+    def between(self, t0: float, t1: float, notes: list[Note] | None = None) -> list[Note]:
+        """The melody's notes starting in these beats, or those of `notes`."""
+        return [n for n in (self.melody if notes is None else notes) if t0 - EPS <= n.t < t1 - EPS]
+
     def phrase_of(self, t: float) -> int:
         for j, (b0, b1) in enumerate(self.phrases()):
             if b0 * self.bar - EPS <= t < b1 * self.bar - EPS:
@@ -170,7 +186,7 @@ class Tune:
 
     def within(self, b0: int, b1: int, notes: list[Note] | None = None) -> list[Note]:
         """The melody's notes starting in these bars, or those of `notes`."""
-        return [n for n in (self.melody if notes is None else notes) if b0 * self.bar - EPS <= n.t < b1 * self.bar - EPS]
+        return self.between(b0 * self.bar, b1 * self.bar, notes)
 
     def arrival(self, j: int) -> Note:
         """The phrase's arrival: the longest note starting in its last bar (the later of two as long)."""
@@ -181,6 +197,14 @@ class Tune:
     def part_bars(self) -> list[tuple[int, int]]:
         """Bars [start, end) of each part."""
         return [(sum(self.parts[:i]), sum(self.parts[:i + 1])) for i in range(len(self.parts))]
+
+    def letters(self) -> list[str]:
+        """Each part's name: a letter, the same one for a part that is played again."""
+        out, parts = [], self.part_bars()
+        for i in range(len(parts)):
+            same = self.again(parts, i)
+            out.append("ABCDEFGH"[len(set(out))] if same is None else out[same])
+        return out
 
     def _shape(self, b0: int, b1: int) -> set:
         return {(round(n.t - b0 * self.bar, 3), n.midi) for n in self.within(b0, b1)}
@@ -271,6 +295,34 @@ class Break:
         """The density moved from 1."""
         return abs(self.density - 1.0) > 1e-9
 
+    # Its dice: here one set, thrown for one thing after another. In a performance that others are compared with every
+    # decision has its own, and says what became of it (ambient/players.py, Line).
+
+    own = False  # whether each has: then even what has no chance is thrown for, as it can be told to happen
+
+    def throw(self, what: str, at: Note | float, rng: random.Random | None = None) -> Throw:
+        """The dice for a decision about a note, or about what begins on a beat."""
+        return Throw(rng or self.rng)
+
+    def luck(self, what: str, n: Note, rng: random.Random) -> float:
+        """A number from 0 to 1 to weigh a note with."""
+        return rng.random()
+
+    def in_any_order(self, some: list[int], line: list[Note], rng: random.Random) -> None:
+        rng.shuffle(some)
+
+    def told(self, n: Note, what: str) -> bool:
+        """Whether a note was given its pitch ("midi"), its place ("beat"), its length ("beats") or how it is played ("how"),
+        for no move to change."""
+        return False
+
+    def asked_for(self, n: Note) -> bool:
+        return any(self.told(n, what) for what in ("midi", "beat", "beats", "how"))
+
+    def free_name(self, t0: float, i: int) -> str:
+        """The name of a bar's i-th note from the free line, the bar beginning at t0. "": it has none."""
+        return ""
+
     # Harmony
 
     def chord_at(self, t: float) -> tuple[int, ...]:
@@ -320,11 +372,10 @@ class Break:
         """Phrase j on pass `pass_i` as its pull varies it."""
         key = (pass_i, j)
         if key not in self.done:
-            b0, b1 = self.tune.phrases()[j]
-            t0, t1 = b0 * self.tune.bar, b1 * self.tune.bar
+            t0, t1 = self.tune.span(j)
             notes = self.written(j)
             d = self.departure(pass_i, j)
-            if d <= EPS:
+            if d <= EPS and not self.own:
                 plan = notes
             elif d >= 1 - EPS:
                 plan = [FreeSpan(t0, t1)]
@@ -340,7 +391,7 @@ class Break:
 
     def written(self, j: int) -> list[Note]:
         """Phrase j as the tune has it, in the instrument's range."""
-        return [self._fit(n) for n in self.tune.within(*self.tune.phrases()[j], self.tune.notes)]
+        return [self._fit(n) for n in self.tune.between(*self.tune.span(j), self.tune.notes)]
 
     def alone(self, pass_i: int, j: int, seed) -> None:
         """Phrase j on pass `pass_i` comes next, by itself: its own dice, and those it answers or follows as written."""
@@ -363,9 +414,13 @@ class Break:
         """The synth's bar a time falls in."""
         return int(math.floor((t + EPS) / (self.tune.bar * self.k)))
 
+    def bar_span(self, a: int) -> tuple[float, float]:
+        """The beats [start, end) of the synth's bar `a`."""
+        return a * self.tune.bar * self.k, (a + 1) * self.tune.bar * self.k
+
     def _vary(self, notes: list[Note], j: int, d: float, t0: float, t1: float, earlier: list | None,
               prev_last: int | None) -> list:
-        p, rng, tune, bar = PARAMS, self.rng, self.tune, self.tune.bar
+        p, tune, bar, place = PARAMS, self.tune, self.tune.bar, self.tune.place
         b = bell(d)
         mel = [n for n in notes if n.how != "double"]
         arr = self._fit(tune.arrival(j))
@@ -375,16 +430,20 @@ class Break:
         head = [n for n in mel if abs(n.t - t0) < EPS]  # the phrase's first note, on its downbeat
 
         # whole bars of the synth's from the free line (never the one the phrase lands in)
-        free, span = set(), bar * self.k
-        if d > p.free_from:
-            pf = ((d - p.free_from) / (1 - p.free_from)) ** 1.5
+        free: dict[int, Throw] = {}
+        if d > p.free_from or self.own:
+            pf = (max(0.0, d - p.free_from) / (1 - p.free_from)) ** 1.5
             land = {self._bar_of(n.t) for n in [arr, *approach]}
             for a in range(self._bar_of(t0), self._bar_of(t1 - EPS) + 1):
-                if a not in land and rng.random() < pf:
-                    free.add(a)
+                if a not in land and (throw := self.throw("free", self.bar_span(a)[0])).chance(pf):
+                    if not any(self._bar_of(n.t) == a and self.asked_for(n) for n in mel):
+                        free[a] = throw
         if free:  # the tune's notes there left out, and none ringing into them
+            starts = [self.bar_span(a)[0] for a in sorted(free)]
+            for a, throw in free.items():
+                throw.settle(True, *(n for n in mel if n.t < self.bar_span(a)[0] - EPS < n.end - 2 * EPS),
+                             gone=[n for n in mel if self._bar_of(n.t) == a])
             mel = [n for n in mel if self._bar_of(n.t) not in free]
-            starts = sorted(a * span for a in free)
             mel = [replace(n, dur=min(n.dur, min([s for s in starts if s > n.t + EPS], default=n.end) - n.t))
                    for n in mel]
 
@@ -393,28 +452,34 @@ class Break:
             1 - (1 - p.keep_floor) * ((d - p.keep_from) / (1 - p.keep_from)) ** 1.5
         out = []
         for n in mel:
-            if strong(n.t, bar) and n not in guard and (n not in head or d > 0.7) and rng.random() > keep:
+            if (strong(place(n.t), bar) and n not in guard and (n not in head or d > 0.7) and not self.told(n, "midi")
+                    and (throw := self.throw("substitute", n)).beyond(keep)):
                 c = [x for x in self._tones_near(n.midi, n.t, 5) if x % 12 != n.midi % 12]
-                if c:
-                    w = [1 / (1 + abs(x - n.midi)) for x in c]
-                    n = replace(n, midi=rng.choices(c, w)[0], how=picked(n), by="substitute")
+                m = throw.pick(c, [1 / (1 + abs(x - n.midi)) for x in c]) if c else None
+                if m is not None:
+                    n = replace(n, midi=m, how=picked(n), by="substitute")
+                    throw.settle(m, n)
             out.append(n)
         mel = out
 
         # a strong note pushed an eighth early, tied over the beat
         out = []
         for n in mel:
-            if (strong(n.t, bar) and out and n.t - 0.5 >= t0 - EPS and (n != arr or d >= 0.4)
-                    and rng.random() < p.anticipate * d):
-                prev, at = out[-1], n.t - 0.5
+            if (strong(place(n.t), bar) and out and n.t - 0.5 >= t0 - EPS and (n != arr or d >= 0.4) and not self.told(n, "beat")
+                    and (throw := self.throw("anticipate", n)).chance(p.anticipate * d)):
+                prev, at, gone = out[-1], n.t - 0.5, []
+                if self.told(prev, "beats"):
+                    out.append(n)
+                    continue
                 if prev.t >= at - EPS:
                     if prev in guard:
                         out.append(n)
                         continue
-                    out.pop()
+                    gone.append(out.pop())
                 else:
                     out[-1] = replace(prev, dur=min(prev.dur, at - prev.t))
                 pushed = replace(n, t=at, dur=n.dur + 0.5, how=picked(n), by="anticipate")
+                throw.settle(True, prev, pushed, gone=gone)
                 if n == arr:
                     arr = pushed
                 guard = {arr, *approach}
@@ -427,9 +492,11 @@ class Break:
         out = []
         for i, n in enumerate(mel):
             nxt = mel[i + 1].midi if i + 1 < len(mel) else self._next_tune_note(t1)
-            chance = p.fill * d ** 0.7 * (0.5 if n == arr else 1.0)
-            if n.dur >= 1 - EPS and n.by != "anticipate" and rng.random() < chance:
-                filled = self._fill(n, nxt, rng)
+            chance, filled = p.fill * d ** 0.7 * (0.5 if n == arr else 1.0), None
+            if (n.dur >= 1 - EPS and n.by != "anticipate" and not self.told(n, "beats")
+                    and (throw := self.throw("fill", n)).chance(chance)):
+                filled = self._fill(n, nxt, throw)
+            if filled:
                 if n in guard:  # its attack, the fill's first note, stays as kept as it was
                     guard = (guard - {n}) | {filled[0]}
                     if n == arr:
@@ -443,55 +510,68 @@ class Break:
         out = []
         for i, n in enumerate(mel):
             chance = p.passing * d * (0.3 if n in after else 1.0)
-            if not strong(n.t, bar) and n.by == "tune" and n not in guard and rng.random() < chance:
+            if (not strong(place(n.t), bar) and n.by == "tune" and n not in guard and not self.told(n, "midi")
+                    and (throw := self.throw("passing", n)).chance(chance)):
                 nxt = mel[i + 1].midi if i + 1 < len(mel) else self._next_tune_note(t1)
-                nxt_strong = strong(mel[i + 1].t, bar) if i + 1 < len(mel) else True
-                m = self._passing(out[-1].midi if out else None, n, nxt, nxt_strong)
+                nxt_strong = strong(place(mel[i + 1].t), bar) if i + 1 < len(mel) else True
+                m = self._passing(out[-1].midi if out else None, n, nxt, nxt_strong, throw)
                 if m is not None:
                     n = replace(n, midi=m, how=picked(n), by="passing")
+                    throw.settle(m, n)
             out.append(n)
         mel = out
 
         # half the phrase an octave away, back for the arrival
-        if rng.random() < (p.octave + (p.octave_answer if earlier is not None else 0.0)) * b * min(1.0, 2 * d):
+        throw = self.throw("octave", t0)
+        if throw.chance((p.octave + (p.octave_answer if earlier is not None else 0.0)) * b * min(1.0, 2 * d)):
             half = t0 + (t1 - t0) / 2
-            part = [n for n in mel if n.t < half - EPS and n not in guard]
+            part = [n for n in mel if n.t < half - EPS and n not in guard and not self.told(n, "midi")]
             if part:
                 lo, hi = tune.range()
                 ups = all(n.midi + 12 <= min(self.idiom.hi, hi + 7) for n in part)
                 downs = all(n.midi - 12 >= max(self.idiom.lo, lo - 2) for n in part)
                 ways = [x for x, ok in ((12, ups), (-12, downs)) if ok]
-                if prev_last is not None and part[0].t < t0 + 1 - EPS:  # into it from the phrase before: no wider
-                    gap = abs(part[0].midi - prev_last)  # than a sixth, or than the tune's own leap there
-                    ways = [x for x in ways if abs(part[0].midi + x - prev_last) <= max(9, gap)]
-                if earlier is not None and ways:  # an answer: as far from the earlier phrase's register as it can
-                    e0 = min(x.t if isinstance(x, Note) else x.t0 for x in earlier)
-                    then = [x.midi for x in earlier if isinstance(x, Note) and x.how != "double"
-                            and x.t < e0 + (half - t0) - EPS]
-                    if then:
-                        mine, before = sum(n.midi for n in part) / len(part), sum(then) / len(then)
-                        ways = sorted(ways + [0], key=lambda x: -abs(mine + x - before))[:1]
+                if throw.told in ways:
+                    ways = [throw.told]
+                else:
+                    if prev_last is not None and part[0].t < t0 + 1 - EPS:  # into it from the phrase before: no wider
+                        gap = abs(part[0].midi - prev_last)  # than a sixth, or than the tune's own leap there
+                        ways = [x for x in ways if abs(part[0].midi + x - prev_last) <= max(9, gap)]
+                    if earlier is not None and ways:  # an answer: as far from the earlier phrase's register as it can
+                        e0 = min(x.t if isinstance(x, Note) else x.t0 for x in earlier)
+                        then = [x.midi for x in earlier if isinstance(x, Note) and x.how != "double"
+                                and x.t < e0 + (half - t0) - EPS]
+                        if then:
+                            mine, before = sum(n.midi for n in part) / len(part), sum(then) / len(then)
+                            ways = sorted(ways + [0], key=lambda x: -abs(mine + x - before))[:1]
                 if ways and ways != [0]:
-                    x, moved = rng.choice(ways), set(part)
-                    mel = [replace(n, midi=n.midi + x, by="octave") if n in moved else n for n in mel]
+                    x, moved = throw.pick(ways), set(part)
+                    if x is not None:
+                        mel = [replace(n, midi=n.midi + x, by="octave") if n in moved else n for n in mel]
+                        throw.settle(x, *part)
 
         # a lick at the cadence: a run on a held home note, or a run into the arrival
         room = min([n.t for n in mel if n.t > arr.t + EPS], default=t1) - arr.t
         chord = self.chord_at(arr.t)
         home = arr.midi % 12 == tune.key and chord[0] == tune.key
         major = (tune.key + 3) % 12 not in chord  # the run hammers the minor third to the major
-        if home and room >= 2 - EPS and bar == 4 and rng.random() < p.lick * b:
-            run = self._run(arr, room) if major else []
+        if home and room >= 2 - EPS and bar == 4 and (throw := self.throw("lick", arr)).chance(p.lick * b):
+            run = self._run(arr, room) if major and not self.told(arr, "beats") else []
             if run:
+                gone = [n for n in mel if arr.t - EPS <= n.t < arr.t + room - EPS]  # the arrival itself
                 mel = [n for n in mel if not (arr.t - EPS <= n.t < arr.t + room - EPS)] + run
+                throw.settle(True, *run, gone=gone)
                 arr = run[-1]
-        elif arr.t - t0 >= 2 - EPS and rng.random() < p.approach * b:
+        elif arr.t - t0 >= 2 - EPS and (throw := self.throw("approach", arr)).chance(p.approach * b):
             before = [n for n in mel if n.t < arr.t - 1.5 - EPS]
-            run = self._approach(arr, before[-1].midi if before else None)
+            run, kind = self._approach(arr, before[-1].midi if before else None, throw)
             if run:
                 start = run[0].t
-                mel = [replace(n, dur=min(n.dur, start - n.t)) if n.t < start - EPS else n
-                       for n in mel if not (start - EPS <= n.t < arr.t - EPS)] + run
+                gone = [n for n in mel if start - EPS <= n.t < arr.t - EPS or n.t < start - EPS < n.end - 2 * EPS]
+                if not any(self.asked_for(n) for n in gone):
+                    mel = [replace(n, dur=min(n.dur, start - n.t)) if n.t < start - EPS else n
+                           for n in mel if not (start - EPS <= n.t < arr.t - EPS)] + run
+                    throw.settle(kind, *gone, *run, gone=gone)
         mel.sort(key=lambda n: n.t)
 
         # decoration, as the instrument plays it
@@ -500,8 +580,9 @@ class Break:
         while i < len(mel):
             n = mel[i]
             led = out and out[-1].by in ("approach", "lick")
-            if n.how == "pick" and n.dur >= 0.5 - EPS and n.by in DECORATED and not led and rng.random() < pd:
-                orn = self._ornament(n, mel[i + 1] if i + 1 < len(mel) else None, out[-1] if out else None)
+            if (n.how == "pick" and n.dur >= 0.5 - EPS and n.by in DECORATED and not led and not self.told(n, "how")
+                    and (throw := self.throw("ornament", n)).chance(pd)):
+                orn = self._ornament(n, mel[i + 1] if i + 1 < len(mel) else None, out[-1] if out else None, throw)
                 if orn is not None:
                     out += orn[0]
                     i += 2 if orn[1] else 1
@@ -512,7 +593,7 @@ class Break:
         kept = {(round(n.t, 4), n.midi) for n in out if n.by == "tune"}
         tops = {round(n.t, 4): n.midi for n in notes if n.how != "double"}
         out += [n for n in notes if n.how == "double" and (round(n.t, 4), tops.get(round(n.t, 4))) in kept]
-        plan = self._clean(out) + [FreeSpan(a * span, (a + 1) * span) for a in sorted(free)]
+        plan = self._clean(out) + [FreeSpan(*self.bar_span(a)) for a in sorted(free)]
         return sorted(plan, key=lambda x: x.t if isinstance(x, Note) else x.t0)
 
     def _next_tune_note(self, t: float) -> int:
@@ -520,7 +601,7 @@ class Break:
         melody = self.tune.melody
         return next((n.midi for n in melody if n.t >= t - EPS), melody[0].midi)
 
-    def _passing(self, prev: int | None, n: Note, nxt: int, nxt_strong: bool) -> int | None:
+    def _passing(self, prev: int | None, n: Note, nxt: int, nxt_strong: bool, throw: Throw) -> int | None:
         """Another weak note between its neighbours: a note of the scale within a fourth of it (or the half step under
         a strong next note), the likelier the more it is a chord tone, a step into the next note, a step from the one
         before; never the note before again, nor a leap of more than a fourth either side."""
@@ -540,19 +621,21 @@ class Break:
         if not weights:
             return None
         ms = sorted(weights)
-        return self.rng.choices(ms, [weights[m] for m in ms])[0]
+        return throw.pick(ms, [weights[m] for m in ms])
 
-    def _fill(self, n: Note, nxt: int, rng: random.Random) -> list[Note]:
+    def _fill(self, n: Note, nxt: int, throw: Throw) -> list[Note] | None:
         """A held note as eighths (or a roll's triplets): its own pitch first, the rest moving on to the next."""
         kinds = [("arpeggio", 3), ("run", 3), ("neighbour", 2)]
         if self.idiom.roll and self.tune.bar == 4:
             kinds.append(("roll", 2))
-        kind = rng.choices([k for k, _ in kinds], [w for _, w in kinds])[0]
+        kind = throw.pick([k for k, _ in kinds], [w for _, w in kinds])
+        if kind is None:
+            return None
         step, count = (1 / 3, int(round(n.dur * 3))) if kind == "roll" else (0.5, int(round(n.dur / 0.5)))
         if count < 2:
             return [n]
         ps = [n.midi]
-        direction = 1 if nxt > n.midi else -1 if nxt < n.midi else rng.choice([1, -1])
+        direction = 1 if nxt > n.midi else -1 if nxt < n.midi else throw.rng.choice([1, -1])
         cell = None
         if kind == "roll":  # the held note and the chord's next two over it (or under), round again
             c = sorted(set(self._tones_near(n.midi, n.t, 9)))
@@ -584,8 +667,10 @@ class Break:
                 m = self._step(nxt, t, -side)
             if self.lo <= m <= self.hi and m != ps[-2]:
                 ps[-1] = m
-        return [replace(n, dur=step)] + [Note(n.t + i * step, step if i < count - 1 else n.end - (n.t + i * step), m,
-                                              by="fill") for i, m in enumerate(ps) if i]
+        filled = [replace(n, dur=step)] + [Note(n.t + i * step, step if i < count - 1 else n.end - (n.t + i * step), m,
+                                                by="fill", id=f"{n.id}:fill:{i}") for i, m in enumerate(ps) if i]
+        throw.settle(kind, *filled)
+        return filled
 
     def _run(self, arr: Note, room: float) -> list[Note]:
         """A lick on a held arrival at the home note: the G run's shape, or its short form."""
@@ -597,19 +682,23 @@ class Break:
                      (1.5, 0, room - 1.5, "pick")]
         else:
             return []
-        out = [Note(arr.t + o, d, arr.midi + x, how, 0, "lick") for o, x, d, how in shape if d > EPS]
-        return [replace(out[0], how=arr.how, bend=arr.bend), *out[1:]]  # begun as the tune's own note there is
+        out = [Note(arr.t + o, d, arr.midi + x, how, 0, "lick", f"{arr.id}:lick:{i}")
+               for i, (o, x, d, how) in enumerate(shape) if d > EPS]
+        return [replace(out[0], how=arr.how, bend=arr.bend, id=arr.id), *out[1:]]  # begun as the tune's own note there is
 
-    def _approach(self, arr: Note, prev: int | None) -> list[Note]:
+    def _approach(self, arr: Note, prev: int | None, throw: Throw) -> tuple[list[Note], str | None]:
         """Three eighths into an arrival, from the side the note before it is on: by the scale, or from below by half
-        steps."""
-        rng, a = self.rng, arr.midi
+        steps; and which it is."""
+        a = arr.midi
         if prev is not None and prev > a + 2:
-            kind = "above"
+            kinds = ["above"]
         elif prev is not None and prev < a - 2:
-            kind = rng.choice(["below", "chromatic"])
+            kinds = ["below", "chromatic"]
         else:
-            kind = rng.choice(["above", "below", "chromatic"])
+            kinds = ["above", "below", "chromatic"]
+        kind = throw.pick(kinds, also=("above", "below", "chromatic")) if len(kinds) > 1 or throw.told else kinds[0]
+        if kind is None:
+            return [], None
         if kind == "chromatic":
             ps = [a - 3, a - 2, a - 1]
         else:
@@ -618,12 +707,12 @@ class Break:
                 m = self._step(m, arr.t - 0.5, 1 if kind == "above" else -1)
                 ps.insert(0, m)
         if not all(self.lo <= m <= self.hi for m in ps):
-            return []
-        return [Note(arr.t - 1.5 + 0.5 * i, 0.5, m, by="approach") for i, m in enumerate(ps)]
+            return [], None
+        return [Note(arr.t - 1.5 + 0.5 * i, 0.5, m, by="approach", id=f"{arr.id}:approach:{i}") for i, m in enumerate(ps)], kind
 
-    def _ornament(self, n: Note, nxt: Note | None, prev: Note | None):
+    def _ornament(self, n: Note, nxt: Note | None, prev: Note | None, throw: Throw):
         """A decoration of n as the instrument plays it: (its notes, whether it took the next note in too), or None."""
-        rng, idm, t = self.rng, self.idiom, n.t
+        rng, idm, t = throw.rng, self.idiom, n.t
 
         def from_below() -> list[int]:
             return [m for m in range(n.midi - 3, n.midi) if m >= idm.lo and (
@@ -646,28 +735,32 @@ class Break:
             elif (name == "triplet" and nxt is not None and abs(n.dur - 0.5) < EPS and abs(t % 1) < EPS
                   and abs(nxt.t - t - 0.5) < EPS and nxt.how == "pick"):
                 kinds.append((name, w))
-        kind = rng.choices([k for k, _ in kinds], [w for _, w in kinds])[0]
+        kind = throw.pick([k for k, _ in kinds], [w for _, w in kinds])
+        took = kind == "triplet"
+        if kind is None:
+            return None
         if kind == "slide-in":
-            return [replace(n, how="slide-in", bend=rng.choice(idm.slide_in), by="slide-in")], False
-        if kind in ("hammer", "pull"):
+            notes = [replace(n, how="slide-in", bend=rng.choice(idm.slide_in), by="slide-in")]
+        elif kind in ("hammer", "pull"):
             m = max(from_below()) if kind == "hammer" else self._step(n.midi, t, 1)
-            return [Note(t, 0.25, m, by=kind), replace(n, t=t + 0.25, dur=n.dur - 0.25, how=kind, by=kind)], False
-        if kind == "double":
+            notes = [Note(t, 0.25, m, by=kind, id=f"{n.id}:{kind}"), replace(n, t=t + 0.25, dur=n.dur - 0.25, how=kind, by=kind)]
+        elif kind == "double":
             c = set(self.chord_at(t))
             under = [n.midi - x for x in DOUBLE if (n.midi - x) % 12 in c and n.midi - x >= idm.lo]
             if not under:
                 return None
-            return [replace(n, by="double stop"), Note(t, n.dur, rng.choice(under), "double", 0, "double stop")], False
-        # a triplet over the beat: the note, one between, the next note
-        a, b = n.midi, nxt.midi
-        if abs(b - a) >= 3:
-            mid = [m for m in range(min(a, b) + 1, max(a, b)) if self._in_scale(m, t)]
-            m = rng.choice(mid) if mid else self._step(a, t, 1)
-        else:  # a turn: a neighbour of the first away from the second (above it, the two the same)
-            m = self._step(a, t, 1 if b <= a else -1)
-        third = 1 / 3
-        return [replace(n, dur=third, by="triplet"), Note(t + third, third, m, by="triplet"),
-                replace(nxt, t=t + 2 * third, dur=nxt.end - (t + 2 * third), by="triplet")], True
+            notes = [replace(n, by="double stop"), Note(t, n.dur, rng.choice(under), "double", 0, "double stop", f"{n.id}:double")]
+        else:  # a triplet over the beat: the note, one between, the next note
+            a, b, third = n.midi, nxt.midi, 1 / 3
+            if abs(b - a) >= 3:
+                mid = [m for m in range(min(a, b) + 1, max(a, b)) if self._in_scale(m, t)]
+                m = rng.choice(mid) if mid else self._step(a, t, 1)
+            else:  # a turn: a neighbour of the first away from the second (above it, the two the same)
+                m = self._step(a, t, 1 if b <= a else -1)
+            notes = [replace(n, dur=third, by="triplet"), Note(t + third, third, m, by="triplet", id=f"{n.id}:triplet"),
+                     replace(nxt, t=t + 2 * third, dur=nxt.end - (t + 2 * third), by="triplet")]
+        throw.settle(kind, *notes)
+        return notes, took
 
     def _clean(self, mel: list[Note]) -> list[Note]:
         """In the instrument's range, sorted, no note over the next, a slide, a hammer-on or a pull-off only where it
@@ -701,38 +794,47 @@ class Break:
         return have + min(1.0, (r - 1) / ease) * max(0.0, r * own - have)
 
     @staticmethod
-    def _count(x: float, rng: random.Random) -> int:
+    def _count(x: float, throw: Throw) -> int:
         """A whole number of notes for a target, rounded up or down by its fraction."""
         n = int(math.floor(x + EPS))
-        return n + (1 if rng.random() < x - n - EPS else 0)
+        return n + (1 if throw.chance(x - n - EPS) else 0) if type(throw.told) is not int else throw.told
 
     def _dense(self, plan: list, pass_i: int, j: int) -> list:
         """A phrase as varied, at the density: simplified to the target, or its held notes filled up to it."""
         rng = random.Random(f"density {self.dense_seed} {pass_i} {j}")
-        b0, b1 = self.tune.phrases()[j]
-        t0, t1 = b0 * self.tune.bar, b1 * self.tune.bar
+        t0, t1 = self.tune.span(j)
         spans = [x for x in plan if isinstance(x, FreeSpan)]
         notes = [x for x in plan if isinstance(x, Note)]
         mel = [n for n in notes if n.how != "double"]
         doubles = [n for n in notes if n.how == "double"]
-        own = [n for n in self.tune.within(b0, b1) if not any(s.t0 - EPS <= n.t < s.t1 - EPS for s in spans)]
-        want = self._count(self.target(len(own), len(mel)), rng)
-        if want < len(mel):
-            mel = self._simplify(mel, want, j, t0, rng, [x.t0 for x in spans])
-        elif want > len(mel):
-            mel = self._fill_to(mel, want, j, t1, {round(x.t, 4) for x in doubles}, rng)
-        else:
+        own = [n for n in self.tune.between(t0, t1) if not any(s.t0 - EPS <= n.t < s.t1 - EPS for s in spans)]
+        throw = self.throw("density", t0, rng)
+        want = self._count(self.target(len(own), len(mel)), throw)
+        throw.settle(want)
+        held_to = self._held_to(mel, want, j, [x.t0 for x in spans], {round(x.t, 4) for x in doubles}, rng, throw)
+        if held_to is mel:
             return plan
-        tops = {round(n.t, 4) for n in mel}
-        out = self._clean(mel + [x for x in doubles if round(x.t, 4) in tops])
+        tops = {round(n.t, 4) for n in held_to}
+        out = self._clean(held_to + [x for x in doubles if round(x.t, 4) in tops])
+        if self.own:
+            was, now = {n.id: n for n in notes}, {n.id: n for n in out}
+            throw.settle(want, *(i for i in now if was.get(i) != now[i]), gone=[i for i in was if i not in now])
         return sorted(out + spans, key=lambda x: x.t if isinstance(x, Note) else x.t0)
+
+    def _held_to(self, mel: list[Note], want: int, j: int, walls: list[float], doubled: set, rng: random.Random, throw: Throw) -> list[Note]:
+        """A phrase's notes at `want` of them, or itself. `walls`: where bars of the free line begin; `doubled`: when its double
+        stops are."""
+        t0, t1 = self.tune.span(j)
+        if want < len(mel):
+            return self._simplify(mel, want, j, t0, rng, walls)
+        return self._fill_to(mel, want, j, t1, doubled, rng) if want > len(mel) else mel
 
     def _weight(self, n: Note, prev: Note | None, nxt: Note | None, rng: random.Random) -> float:
         """How surely a player simplifying keeps a note: the metre's weight; more where the chord changes and where
         the tune strikes a note; less for a fill's, a run's or the free line's notes, a grace note, a repeated note, a
         passing note, a weak note out of its chord; and a little chance. A push weighs as the beat it was pushed from."""
-        bar = self.tune.bar
-        b = (n.t + (0.5 if n.by == "anticipate" else 0.0)) % bar
+        bar, b0 = self.tune.bar, self.tune.place(n.t)
+        b = (b0 + (0.5 if n.by == "anticipate" else 0.0)) % bar
 
         def on(x):
             return abs(x - round(x)) < EPS
@@ -749,13 +851,13 @@ class Break:
             w -= 1.5
         if prev is not None and prev.midi == n.midi:  # held instead, before any other
             w -= 2.0
-        elif (not strong(n.t, bar) and prev is not None and nxt is not None and abs(n.midi - prev.midi) <= 2
+        elif (not strong(b0, bar) and prev is not None and nxt is not None and abs(n.midi - prev.midi) <= 2
               and abs(nxt.midi - n.midi) <= 2):
             w -= 0.5
-        if not strong(n.t, bar) and n.midi % 12 not in chord:
+        if not strong(b0, bar) and n.midi % 12 not in chord:
             w -= 0.5
         w += 0.4 * self.pull * (n.by == "tune") + 0.4 * (1 - self.pull) * (n.midi % 12 in chord)
-        return w + 0.3 * rng.random()
+        return w + 0.3 * self.luck("weight", n, rng)
 
     def _landing(self, mel: list[Note], j: int) -> int | None:
         """Where a varied phrase lands: its note nearest the tune's arrival, within an eighth, of its pitch class."""
@@ -768,21 +870,23 @@ class Break:
         """The phrase with `want` notes: its first and its arrival kept, the approach likelier, the rest by weight,
         none struck again just before the next phrase's first; each note left held to the next, none into a bar of the
         free line's (`walls`)."""
-        land_i = self._landing(mel, j)
-        must = {i for i, n in enumerate(mel) if abs(n.t - t0) < EPS}
-        if land_i is not None:
-            must.add(land_i)
+        land_i, must = self._landing(mel, j), self._must(mel, j, t0)
         at = mel[land_i].t if land_i is not None else self.tune.arrival(j).t
         score = {}
         for i, n in enumerate(mel):
             w = self._weight(n, mel[i - 1] if i else None, mel[i + 1] if i + 1 < len(mel) else None, rng)
             score[i] = w + (1.0 if at - 2 - EPS <= n.t < at - EPS else 0.0)
-        t1 = self.tune.phrases()[j][1] * self.tune.bar
+        t1 = self.tune.span(j)[1]
         line = mel + [self._fit(Note(t1, 0.0, self._next_tune_note(t1)))]  # not struck just before the next phrase's
         end = max(n.end for n in mel)
         keep = self._choose(line, want + 1, must | {len(mel)}, score)
         keep = [i for i in self._restrike(line, keep, end, walls) if i < len(mel)]
         return self._hold(mel, keep, end, must, rng, walls)
+
+    def _must(self, mel: list[Note], j: int, t0: float) -> set[int]:
+        """The notes that a phrase does not go without: its first, its arrival, and what was asked for."""
+        land = self._landing(mel, j)
+        return {i for i, n in enumerate(mel) if abs(n.t - t0) < EPS or i == land or self.asked_for(n)}
 
     @staticmethod
     def _stop(t: float, stop: float, walls) -> float:
@@ -806,7 +910,7 @@ class Break:
             stop = self._stop(n.t, line[nxt].t if nxt is not None else end, walls)
             over = line[i + 1:nxt if nxt is not None else len(line)]
             if (any(x.midi != n.midi for x in over) and stop - n.t > n.dur + 0.5 - EPS and i not in must
-                    and n.midi % 12 not in self.chord_at(n.t) and (n.by != "tune" or rng.random() < 1 - self.pull)):
+                    and n.midi % 12 not in self.chord_at(n.t) and (n.by != "tune" or self.luck("held", n, rng) < 1 - self.pull)):
                 near = {out[-1].midi if out else None, line[nxt].midi if nxt is not None else None}
                 chord = set(self.chord_at(n.t))
                 c = [x for x in range(n.midi - 4, n.midi + 5) if x % 12 in chord and x not in near]
@@ -859,45 +963,61 @@ class Break:
     def _fill_to(self, mel: list[Note], want: int, j: int, t1: float, doubled: set, rng: random.Random) -> list[Note]:
         """The phrase filled to `want` notes or more where it has room: its held notes filled as the pull fills them,
         in a random order, the arrival last."""
-        land_i = self._landing(mel, j)
-        cands = [i for i, n in enumerate(mel) if n.dur >= 1 - EPS and n.by in DECORATED and round(n.t, 4) not in doubled]
-        rng.shuffle(cands)
+        land_i, cands = self._landing(mel, j), self._fillable(mel, doubled)
+        self.in_any_order(cands, mel, rng)
         cands.sort(key=lambda i: i == land_i)
         filled, have = {}, len(mel)
         for i in cands:
             if have >= want:
                 break
-            f = self._fill(mel[i], mel[i + 1].midi if i + 1 < len(mel) else self._next_tune_note(t1), rng)
-            filled[i] = f
-            have += len(f) - 1
+            f = self._more(mel, i, t1, rng)
+            if f:
+                filled[i] = f
+                have += len(f) - 1
         return [x for i, n in enumerate(mel) for x in filled.get(i, [n])]
+
+    @staticmethod
+    def _fillable(mel: list[Note], doubled: set) -> list[int]:
+        return [i for i, n in enumerate(mel) if n.dur >= 1 - EPS and n.by in DECORATED and round(n.t, 4) not in doubled]
+
+    def _more(self, mel: list[Note], i: int, t1: float, rng: random.Random) -> list[Note] | None:
+        """A held note filled for the density."""
+        throw = self.throw("more", mel[i], rng)
+        return None if throw.told is False else self._fill(mel[i], mel[i + 1].midi if i + 1 < len(mel) else self._next_tune_note(t1), throw)
 
     # Played a bar of the synth at a time
 
     def _thin_free(self, notes: list[list], pass_i: int, a: int, t0: float, step0: int) -> list[list]:
-        """A bar of the free line ([sixteenth, MIDI, length, velocity] each, in order) at a density under 1: held to
+        """A bar of the free line ([sixteenth, MIDI, length, velocity, name] each, in order) at a density under 1: held to
         the target against the tune's notes in the bar, its first note kept, the rest as a phrase's."""
         if not notes or self.density >= 1:
             return notes
         rng = random.Random(f"density {self.dense_seed} free {pass_i} {a}")
-        line = [Note(t0 + (x[0] - step0) * self.k / 4, x[2] * self.k / 4, x[1], by="free") for x in notes]
-        want = max(1, self._count(self.target(len(self.tune.within(a * self.k, (a + 1) * self.k)), len(line)), rng))
-        if want >= len(line):
+        line = [Note(t0 + (x[0] - step0) * self.k / 4, x[2] * self.k / 4, x[1], by="free", id=x[4]) for x in notes]
+        throw = self.throw("thin", t0, rng)
+        want = max(1, self._count(self.target(len(self.tune.between(*self.bar_span(a))), len(line)), throw))
+        throw.settle(want)
+        keep = self._thinned(line, want, rng, throw)
+        if len(keep) == len(line):
             return notes
+        held = self._hold(line, keep, max(n.end for n in line), {0}, rng)
+        throw.settle(want, *held, gone=[n for i, n in enumerate(line) if i not in keep])
+        return [[notes[i][0], h.midi, h.dur * 4 / self.k, *notes[i][3:]] for i, h in zip(keep, held)]
+
+    def _thinned(self, line: list[Note], want: int, rng: random.Random, throw: Throw) -> list[int]:
+        """Which of a bar's free notes are kept."""
+        if want >= len(line):
+            return list(range(len(line)))
         score = {i: self._weight(n, line[i - 1] if i else None, line[i + 1] if i + 1 < len(line) else None, rng)
                  for i, n in enumerate(line)}
-        end = max(n.end for n in line)
-        keep = self._restrike(line, self._choose(line, want, {0}, score), end)
-        held = self._hold(line, keep, end, {0}, rng)
-        return [[notes[i][0], h.midi, h.dur * 4 / self.k, notes[i][3]] for i, h in zip(keep, held)]
+        return self._restrike(line, self._choose(line, want, {0}, score), max(n.end for n in line))
 
     def plan_bar(self, pass_i: int, a: int, step0: int, free: dict[int, list]) -> None:
         """The synth's bar `a` of the chart (its sixteenths from `step0`), on pass `pass_i`: the break's notes into
         `plan`. `free`: the free line's notes for this bar ({sixteenth: [(MIDI, length, velocity, offset)]}), played
         where the break takes the free line (all of them at pull 0)."""
-        span = self.tune.bar * self.k
-        t0, t1 = a * span, (a + 1) * span
-        if self.pull <= EPS and not self.dense():
+        t0, t1 = self.bar_span(a)
+        if self.pull <= EPS and not self.dense() and not self.own:
             for st, items in free.items():
                 self.plan.setdefault(st, []).extend(items)
             return
@@ -905,20 +1025,22 @@ class Break:
         whole = self.pull <= EPS
         if whole or any(isinstance(x, FreeSpan) and x.t0 - EPS <= t0 < x.t1 - EPS for x in plan):
             notes = [[st + frac, m, length, vel] for st in sorted(free) for m, length, vel, frac in free[st]]
+            notes = [[*x, self.free_name(t0, i)] for i, x in enumerate(notes)]
             if self.dense():
                 notes = self._thin_free(notes, pass_i, a, t0, step0)
             if notes and not whole:
                 self._bring_in(notes, plan, t1)
-            for at, m, length, vel in notes:
+            for at, m, length, vel, name in notes:
                 st = int(math.floor(at + EPS))
-                self.plan.setdefault(st, []).append((m, length, vel, at - st))
+                own = (None, Note(at, length, m, by="free", id=name)) if name else ()
+                self.plan.setdefault(st, []).append((m, length, vel, at - st, *own))
             return
         for n in plan:
             if isinstance(n, Note) and t0 - EPS <= n.t < t1 - EPS:
                 at = step0 + (n.t - t0) * 4 / self.k
                 st = int(math.floor(at + EPS))
                 how = f"slide-in:{n.bend}" if n.how == "slide-in" else n.how
-                self.plan.setdefault(st, []).append((n.midi, n.dur * 4 / self.k, accent(n, self.tune.bar), at - st, how, n))
+                self.plan.setdefault(st, []).append((n.midi, n.dur * 4 / self.k, accent(n, self.tune.place(n.t), self.tune.bar), at - st, how, n))
 
     def _bring_in(self, notes: list[list], plan: list, t1: float) -> None:
         """A bar of the free line inside a break: moved by octaves to the tune's register, and its last note turned to

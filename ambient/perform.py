@@ -1,0 +1,112 @@
+"""Performances to compare, for other pages and programs (web/perform.js; README.md, "Performances to compare").
+
+    one = perform(state, seed=42)
+    other = vary(one, interventions=[{"change": "melody:24", "midi": 62}])
+    compare(one, other)
+    trace(other, "melody:24")
+
+A performance is several phrases of what a state plays, whole: its composition, every decision of the players and what came of
+it, every note, what the strings did, the single notes (web/notes.js) that make its sound, and where it comes from. It is
+plain JSON. Everything in it has a name, and keeps it in what is made of it.
+
+It is played by the rules of the synth (ambient/players.py) but with other dice, a set for each decision, so it is not what
+`phrase` gives for the same seed.
+"""
+
+import hashlib
+import json
+from functools import lru_cache
+from pathlib import Path
+
+from . import asked, compose, score, tunes
+from .asked import OWN, said
+from .interventions import read
+from .state import Invalid
+from .take import Take
+
+MOST, LONGEST = 100, 4096  # phrases to ask for; beats in a performance, whatever is put into it
+LAYERS = ("provenance", "composition", "clock", "musicians", "decisions", "notes", "gestures", "events", "voices", "duration")
+
+
+def perform(state, *, seed, phrases=OWN, fidelity=OWN, density=OWN, parts=score.PARTS, recordings=True) -> dict:
+    """The first phrases of what a state plays: once through its tune, or four, if it is not said how many."""
+    state = asked.whole_state(state)
+    compose.set_line(state, fidelity, density)
+    t = tunes.playing(state) if state["melody"]["style"] == "Tune" else None
+    phrases = (len(t.melody.phrases()) if t else 4) if phrases is OWN else asked.whole(phrases, "phrases", 1, MOST)
+    parts = asked.names(list(parts) if isinstance(parts, tuple) else parts, "parts", score.PARTS)
+    options = {"phrases": phrases, "parts": [p for p in score.PARTS if p in parts], "recordings": asked.yes_or_no(recordings, "recordings")}
+    return finished(Take(state, asked.seed(seed), options).begin(), state, None, [])
+
+
+def vary(performance, *, interventions, propagate=False) -> dict:
+    """The performance with these interventions in it, one after another (ambient/interventions.py): as edits that change
+    nothing else or, with `propagate`, with all that the players make of them."""
+    p = whole(performance)
+    history, t = list(p["provenance"]["interventions"]), Take.of(p, version())
+    asked.yes_or_no(propagate, "propagate")
+    for x in interventions if isinstance(interventions, list) else [interventions]:
+        history.append(read(x, t, propagate))
+        t.do(history[-1])
+        if len(t.composition["beats"]) > LONGEST:
+            raise Invalid(f"a performance has at most {LONGEST} beats, and with {said(x)} it would have {len(t.composition['beats'])}")
+    return finished(t, p["provenance"]["state"], p["provenance"]["id"], history)
+
+
+def finished(t: Take, state: dict, parent: str | None, history: list) -> dict:
+    """A performance, as it is given."""
+    p = {"provenance": {"parent": parent, "composer": t.foreign or version(), "seed": t.seed, "state": state, "options": t.options,
+                        "interventions": history}, **t.sounded()}
+    p["composition"] = {"credit": compose.credit(state), **p["composition"]}
+    p = plain(p | {"duration": p["clock"][-1]})
+    p["provenance"] = {"id": name_of(p), **p["provenance"]}
+    return p
+
+
+def compare(one, other) -> dict:
+    """What is different between two performances, layer by layer, and where it can be heard (ambient/compare.py)."""
+    from .compare import compare
+    return plain(compare(whole(one), whole(other)))
+
+
+def trace(performance, of=None) -> dict:
+    """The whole account of a performance by its layers, from what is composed to what is rendered; or what there is in them about
+    one thing in it, by its name (ambient/compare.py)."""
+    from .compare import trace
+    return plain(trace(whole(performance), of))
+
+
+CALLS = {f.__name__: f for f in (perform, vary, compare, trace)}
+
+
+# What they share
+
+@lru_cache
+def version() -> str:
+    """Which composer this is: a hash of all that it plays by, the same wherever it runs."""
+    root, h = Path(__file__).parent, hashlib.sha256()
+    for path in sorted([*root.glob("*.py"), root / "balance.json", *tunes.FOLDER.glob("*.json"), root.parent / "recordings" / "recordings.json"],
+                       key=lambda p: (p.parent.name, p.name)):
+        h.update(f"{path.name}\n".encode() + path.read_bytes())
+    return h.hexdigest()[:12]
+
+
+def whole(p) -> dict:
+    """A performance, if that is one."""
+    if not isinstance(p, dict) or any(k not in p for k in LAYERS):
+        raise Invalid(f"a performance is an object, as perform() gives, not {said(p)}")
+    return p
+
+
+def plain(x):
+    """The same in any browser: a whole number is one."""
+    if isinstance(x, float):
+        return int(x) if x.is_integer() else round(x, 6)
+    if isinstance(x, dict):
+        return {k: plain(v) for k, v in x.items()}
+    return [plain(v) for v in x] if isinstance(x, (list, tuple)) else x
+
+
+def name_of(p: dict) -> str:
+    """A performance's name: a hash of all that is in it."""
+    return hashlib.sha256(json.dumps(p, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:12]

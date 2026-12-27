@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 
 import pytest  # noqa: E402
 
-from ambient import compose, evolve, music, score, tunes  # noqa: E402
+from ambient import calls, compose, evolve, music, score, tunes  # noqa: E402
 from ambient.engine import Engine  # noqa: E402
 from ambient.room import Room  # noqa: E402
 from ambient.state import MOODS, get_path, set_path  # noqa: E402
@@ -28,7 +28,7 @@ every_preset = pytest.mark.parametrize("name", MOODS)
 
 def ask(name, *given, **options):
     """A call as a page makes it: JSON there and back."""
-    out = json.loads(compose.App().answer(json.dumps([name, given, options])))
+    out = json.loads(calls.App().answer(json.dumps([name, given, options])))
     if "error" in out:
         raise compose.Invalid(out["error"])
     return out["answer"]

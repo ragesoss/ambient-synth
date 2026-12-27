@@ -6,7 +6,7 @@ const ROOT = path.join(__dirname, "..");
 
 // The same calls, [name, [what is given], {options}] each, answered here
 const here = (calls) => JSON.parse(execFileSync("python3", ["-B", "-c", `import json, sys
-from ambient.compose import App
+from ambient.calls import App
 print(json.dumps([json.loads(App().answer(json.dumps(c))) for c in json.load(sys.stdin)]))`],
 { cwd: ROOT, input: JSON.stringify(calls), maxBuffer: 1e9 }));
 
@@ -35,7 +35,7 @@ print(json.dumps([json.loads(App().answer(json.dumps(c))) for c in json.load(sys
       const { presets, settings, version } = await page.evaluate(() => ({ ...compose }));
       assert(presets.length === 40 && settings.length === 42 && /^[0-9a-f]{12}$/.test(version), version);
       assert.deepEqual(presets.find((p) => p.name === "Cherokee Shuffle").credit.text, "Traditional, in the form credited to Tommy Jackson; public domain");
-      assert.deepEqual(asked.filter((u) => u.startsWith(ours.origin)).map((u) => path.basename(u)), ["compose-1.js", "compose.js", "presets.js"]);
+      assert.deepEqual(asked.filter((u) => u.startsWith(ours.origin)).map((u) => path.basename(u)), ["compose-1.js", "compose.js", "composer.js", "presets.js"]);
     },
     "the first call fetches what answers": async () => {
       const [state, took] = await page.evaluate(async () => { const t = performance.now(); return [await ask("preset", "Dawn"), performance.now() - t]; });
@@ -113,7 +113,7 @@ print(json.dumps([json.loads(App().answer(json.dumps(c))) for c in json.load(sys
       said.splice(before);  // the browser says what it could not fetch
       await fresh.close();
     },
-    ...Object.fromEntries([...fs.readFileSync(path.join(ROOT, "README.md"), "utf8").matchAll(/```js\n([^]*?)```/g)].map(([, code]) => code).filter((code) => code.includes("compose"))
+    ...Object.fromEntries([...fs.readFileSync(path.join(ROOT, "README.md"), "utf8").matchAll(/```js\n([^]*?)```/g)].map(([, code]) => code).filter((code) => code.includes("compose") && !code.includes("perform-1.js"))
       .map((code, i) => [`the README's example ${i + 1} runs`, async () => {
         const its = await open(await b.newContext()), from = `import * as compose from "https://ragesoss.github.io/ambient-synth/compose-1.js";\n`;
         const whole = (code.includes("import ") ? code : from + code).replaceAll("https://ragesoss.github.io/ambient-synth/", ours.url);

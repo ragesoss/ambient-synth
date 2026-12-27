@@ -1,5 +1,5 @@
 // The Python in ambient/, run by Pyodide on a thread of its own, so that it and the page never wait for each other. It
-// serves the synth's page (ambient/app.py) or another site's (ambient/compose.py): each message is a call to that
+// serves the synth's page (ambient/app.py) or another site's (ambient/calls.py): each message is a call to that
 // module's App, and is answered with the JSON it returns.
 
 let app = null;

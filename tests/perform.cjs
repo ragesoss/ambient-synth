@@ -1,0 +1,128 @@
+// Performances to compare (web/perform.js), as another site's page would use them:  node tests/perform.cjs [chromium|webkit]
+// What is answered in the browser is compared with what Python answers here, and what is said to differ with the samples.
+const fs = require("fs"), path = require("path"), { execFileSync } = require("child_process");
+const { serve, site, browser, run, assert } = require("./site.cjs");
+const ROOT = path.join(__dirname, "..");
+
+// The same calls, [name, [what is given], {options}] each, answered here
+const here = (calls) => JSON.parse(execFileSync("python3", ["-B", "-c", `import json, sys
+from ambient.calls import App
+print(json.dumps([json.loads(App().answer(json.dumps(c))) for c in json.load(sys.stdin)]))`],
+{ cwd: ROOT, input: JSON.stringify(calls), maxBuffer: 1e9 }));
+
+(async () => {
+  const which = process.argv[2] || "chromium", ours = await site(), b = await browser(which);
+  const other = await serve((q, r) => { r.writeHead(200, { "Content-Type": "text/html" }); r.end("<!DOCTYPE html><title>Another site</title>"); });
+  const said = [], asked = [];
+  const open = async () => {
+    const page = await (await b.newContext()).newPage();
+    page.on("console", (m) => said.push(`${m.type()} ${m.text()}`));
+    page.on("pageerror", (e) => said.push(`error ${e.message}`));
+    page.on("request", (r) => asked.push(r.url()));
+    await page.goto(other.origin);
+    await page.evaluate(async (url) => {
+      const [P, C] = await Promise.all(["perform-1.js", "compose-1.js"].map((name) => import(url + name)));
+      Object.assign(window, { P, C, one: null, refusal: (call) => call.then(() => "answered", (e) => `${e.constructor.name}: ${e.message}`) });
+    }, ours.url);
+    return page;
+  };
+  const page = await open();
+
+  const failed = await run({
+    "nothing more than the code is fetched before the first call": async () => {
+      const got = asked.filter((u) => u.startsWith(ours.origin)).map((u) => path.basename(u));
+      assert.deepEqual([...new Set(got)].sort(), ["boot.js", "compose-1.js", "compose.js", "composer.js", "notes.js", "perform-1.js", "perform.js", "presets.js", "voices.js"]);
+      const [composer, renderer, same] = await page.evaluate(() => [P.version, P.renderer, P.version === C.version]);
+      assert(same && /^[0-9a-f]{12}$/.test(composer) && /^[0-9a-f]{12}$/.test(renderer) && composer !== renderer);
+    },
+    "every answer is the one Python gives here": async () => {
+      const [tape, took, n] = await page.evaluate(async () => {
+        const tape = [], took = {};
+        const ask = async (name, given, options) => {
+          const t = performance.now(), answer = await (name === "perform" || name === "vary" ? P[name](given[0], options) : P[name](...given));
+          (took[name] ||= []).push(performance.now() - t); tape.push([[name, given, options || {}], JSON.stringify(answer)]); return answer;
+        };
+        for (const [k, { name }] of C.presets.entries()) {
+          const state = await C.preset(name), p = await ask("perform", [state], { seed: k, phrases: 2, recordings: k % 2 === 0 });
+          const c = p.composition, note = p.notes[7 * k % p.notes.length], bar = c.bars[1].id, d = p.decisions.filter((d) => !d.id.endsWith(":choice"))[3 * k % 11];
+          const kinds = [{ omit: note.id }, { change: note.id, gain: 0.1 }, { repeat: bar }, { omit: bar }, { change: c.chords.at(-1).id, to: "Dm" }, { insert: { beats: 1 }, at: 3 },
+            { branch: 5, seed: 9 }, ...(d ? [{ decide: d.id, seed: 3 }] : []), { change: note.part, voice: p.musicians[note.part].voice }];
+          const q = await ask("vary", [p], { interventions: [kinds[k % kinds.length], [{ insert: { beats: 2 }, at: 2 }, { change: "chord:0", to: "G7" }][k % 2]], propagate: k % 3 === 0 });
+          await ask("compare", [p, q]); await ask("trace", [q, k % 2 ? null : q.notes[0].id]);
+        }
+        return [JSON.stringify(tape), Object.entries(took).map(([k, x]) => `${k} ${(x.reduce((a, y) => a + y) / x.length).toFixed(0)} ms`).join(", "), tape.length]; });
+      const calls = JSON.parse(tape), native = here(calls.map(([call]) => call));
+      calls.forEach(([call, answer], i) => { if (answer !== JSON.stringify(native[i].answer)) assert.deepStrictEqual({ answer: JSON.parse(answer) }, native[i], JSON.stringify(call).slice(0, 80)); });
+      return `${n} of them: ${took}`;
+    },
+    "the same performance is the same samples, and its parts are the mix": async () => {
+      const r = await page.evaluate(async () => {
+        window.one = await P.perform(await C.preset("Solventless Hop"), { seed: 42, phrases: 2, recordings: false });
+        const t = performance.now(), a = await P.render(one, { stems: true }), took = (performance.now() - t) / 1000;
+        const b = await P.render(JSON.parse(JSON.stringify(one)), { stems: { band: ["bass", "pad"], lead: "melody" } });
+        window.its = a.mix;
+        let off = 0, apart = 0;
+        for (const side of [0, 1]) {
+          const [mix, melody, pad, bass] = [a.mix, a.stems.melody, a.stems.pad, a.stems.bass].map((x) => x.getChannelData(side)), band = b.stems.band.getChannelData(side);
+          for (let i = 0; i < mix.length; i++) { off += Math.fround(Math.fround(melody[i] + pad[i]) + bass[i]) !== mix[i]; apart += Math.fround(pad[i] + bass[i]) !== band[i]; }
+        }
+        const peak = a.mix.getChannelData(0).reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+        return { off, apart, peak, same: P.differing(a, b), lead: P.differing(a.stems.melody, b.stems.lead).samples, names: Object.keys(a.stems), of: [a.renderer === P.renderer, a.sampleRate, a.duration >= one.duration], took }; });
+      assert.deepEqual([r.off, r.apart, r.lead, r.same], [0, 0, 0, { samples: 0, first: null, last: null, sound: [] }]);
+      assert.deepEqual([r.names, r.of], [["melody", "pad", "bass"], [true, 48000, true]]);
+      assert(r.peak > 0.1 && r.peak < 1, String(r.peak));
+      return `${r.took.toFixed(1)} s`;
+    },
+    "only the samples that it says are different": async () => {
+      const r = await page.evaluate(async () => {
+        const d = one.decisions.find((d) => d.outcome === "slide-in"), out = [];
+        const kinds = { note: { change: "melody:8", midi: 62 }, omitted: { omit: "bass:8" }, "put in": { insert: { part: "melody", midi: 64, beat: 4.25, beats: 0.25 } }, decision: { decide: d.id, as: false },
+          chord: { change: "chord:8", to: "Dm" }, later: { change: "melody:12", beat: 12.25 }, louder: { change: one.notes.find((n) => n.part === "pad").id, gain: 0.3 }, branch: { branch: 16, seed: 2 }, "a beat more": { insert: { beats: 1 }, at: 24 } };
+        for (const [what, interventions] of Object.entries(kinds)) {
+          const two = await P.vary(one, { interventions }), { sound, first, notes } = await P.compare(one, two), heard = P.differing(its, await P.render(two, { duration: its.duration }));
+          const stray = heard.sound.filter(([x, y]) => !sound.some(([u, v]) => x >= u - 2e-5 && y <= v + 0.003));  // (a note lasts a whole number of blocks)
+          out.push([what, stray, heard.first / 48000 - first.start, heard.samples, notes.changed.length + notes.added.length + notes.gone.length]);
+        }
+        return out; });
+      for (const [what, stray, late, samples] of r) assert(!stray.length && late > -2e-5 && late < 0.004 && samples > 500, `${what}: ${JSON.stringify([stray, late, samples])}`);
+      return r.map(([what, , , samples, notes]) => `${what} ${notes} notes ${samples} samples`).join(", ");
+    },
+    "where two sounds differ is counted by the sample": async () => {
+      const r = await page.evaluate(() => {
+        const sound = (n, ...at) => { const x = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: 48000 }); for (const [i, side] of at) x.getChannelData(side)[i] = 1e-9; return x; };
+        const faults = [() => P.differing(sound(9), new AudioBuffer({ length: 9, numberOfChannels: 2, sampleRate: 44100 }))].map((f) => { try { return f(); } catch (e) { return e.message; } });
+        return [P.differing(sound(4800), sound(4800, [10, 0], [12, 1], [2000, 1])), P.differing(sound(4800), sound(4800, [10, 0], [12, 1]), { gap: 0 }), P.differing(sound(100), sound(4800)), P.differing(sound(100), sound(4800, [4799, 0])), faults]; });
+      assert.deepEqual(r[0], { samples: 3, first: 10, last: 2000, sound: [[10 / 48000, 13 / 48000], [2000 / 48000, 2001 / 48000]] });
+      assert.deepEqual(r[1].sound.length, 2);
+      assert.deepEqual([r[2].samples, r[3].first, r[4]], [0, 4799, ["the sounds have different sample rates: 48000 and 44100"]]);
+    },
+    "the recorded instruments play, and others can play their notes": async () => {
+      const r = await page.evaluate(async () => {
+        const p = await P.perform(await C.preset("Cherokee Shuffle"), { seed: 1, phrases: 1, parts: ["melody", "bass"] });
+        const [a, b] = [await P.render(p), await P.render(p, { voices: { Dobro: "Dobro (model)" } })], c = await P.render(p, { stems: true, voices: { Dobro: "Dobro (model)" } });
+        return [p.voices, P.differing(a, b).samples / a.mix.length, P.differing(b, c).samples, await refusal(P.render(p, { voices: { Dobro: "Kazoo" } })), await refusal(P.render(p, { stems: { all: ["kazoo"] } }))]; });
+      assert.deepEqual([r[0], r[2]], [["Dobro", "Upright"], 0]); assert(r[1] > 0.5); assert.match(r[3], /no voice "Kazoo"/); assert.match(r[4], /the stem all has no part "kazoo"/);
+    },
+    "what makes no sense is refused in words": async () => {
+      const r = await page.evaluate(async () => Promise.all([P.perform(await C.preset("Dawn")), P.perform({ key: "H" }, { seed: 1 }), P.vary(one, { interventions: { change: "melody:8.1", midi: 60 } }), P.vary(one), P.vary({}, { interventions: [] }),
+        P.compare(one), P.trace(one, "melody:999")].map(refusal)));
+      const words = [/needs a seed/, /unknown key 'H'/, /there is no note melody:8\.1 in this performance: near it are/, /needs interventions/, /a performance is an object/, /a performance is an object/, /there is no melody:999/];
+      r.forEach((e, i) => { assert.match(e, /^Error: /); assert.match(e, words[i]); });
+    },
+    ...Object.fromEntries(["README.md", "performances.md"].flatMap((doc) => [...fs.readFileSync(path.join(ROOT, doc), "utf8").matchAll(/```js\n([^]*?)```/g)].map(([, code]) => code)
+      .filter((code) => code.includes("perform-1.js")).map((code, i) => [doc, i, code]))
+      .map(([doc, i, code]) => [`${doc}: example ${i + 1} runs`, async () => {
+        const its = await open(), whole = code.replaceAll("https://ragesoss.github.io/ambient-synth/", ours.url);
+        const r = await its.evaluate(async (code) => { try { await import(URL.createObjectURL(new Blob([code], { type: "text/javascript" }))); return "ran"; } catch (e) { return `FAULT ${e.stack || e}`; } }, whole);
+        await its.close();
+        assert.equal(r, "ran");
+      }])),
+    "nothing was said, missing, or asked of another site": async () => {
+      assert.deepEqual(said, []); assert.deepEqual(ours.missing, []);
+      assert.deepEqual(asked.filter((u) => ![ours.origin, other.origin, "blob:"].some((o) => u.startsWith(o))), []);
+    },
+  });
+  await b.close(); ours.close(); other.close();
+  console.log(`${which}: ${failed ? `${failed} failed` : "all passed"}`);
+  process.exit(failed ? 1 : 0);
+})().catch((e) => { console.log("FAIL", e.message.slice(0, 1500)); process.exit(1); });

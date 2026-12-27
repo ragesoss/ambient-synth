@@ -110,8 +110,10 @@ class Band(Conductor):
         super().chord(t, k)
 
     def acid_line(self, pcs):
-        self.rng = self.dice["acid"]  # drawn with every chord, whatever the bass plays
-        return super().acid_line(pcs)
+        chords, self.rng = self.rng, self.dice["acid"]  # drawn with every chord, whatever the bass plays
+        line = super().acid_line(pcs)
+        self.rng = chords
+        return line
 
     def plan_bass(self, k0):
         self.turn_of("bass")

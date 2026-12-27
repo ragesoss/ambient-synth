@@ -1,0 +1,218 @@
+# Performances to compare
+
+For experiments with music: several phrases played by the synth's musicians, with every decision that they made. Change one
+thing in it, let the musicians answer or not, render both, and see which notes and which samples are not the same. Everything
+is reproducible, and it all runs in the page, or in Python.
+
+```js
+import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
+import { perform, vary, compare, render, differing } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+
+const one = await perform(await preset("Solventless Hop"), { seed: 42 });  // 339 notes in 27 seconds
+const other = await vary(one, { interventions: { decide: "melody:6.5:ornament", as: false } });
+
+const { notes, sound } = await compare(one, other);
+notes.changed;  // [{ id: "melody:6.5", how: ["slide-in", "pick"], bend: [1, null], by: ["slide-in", "tune"] }]
+notes.because;  // { "melody:6.5": ["melody:6.5:ornament"] }
+sound;          // [[2.415, 2.487]]: where it can be heard, in seconds
+
+differing(await render(one), await render(other));
+// { samples: 3456, first: 115920, last: 119375, sound: [[2.415, 2.487]] }: every other sample is the same
+```
+
+| `perform-1.js` has | which is |
+| --- | --- |
+| `perform(state, options)` | a performance of what a state plays (a preset's, or any that [`compose-1.js`](README.md#composition-from-your-own-page) gives) |
+| `vary(performance, options)` | the performance with interventions in it |
+| `compare(one, other)` | what is different between two, layer by layer, and why |
+| `trace(performance, name)` | all there is about one thing in it, by its name; without a name, the whole of it by its layers |
+| `render(performance, options)` | its sound, and the sound of its parts |
+| `differing(one, other)` | which samples of two sounds are not the same |
+| `version`, `renderer` | the versions of what plays, and of what makes the samples |
+| `load()` | settles when the composer is there. It is the same one that `compose-1.js` uses |
+
+`differing`, `version` and `renderer` are there at once; the others are functions that return promises. What makes no sense is
+an `Error` that says why. Nothing that you give is changed.
+
+| An option of `perform` | is | if left out |
+| --- | --- | --- |
+| `seed` | a number or a string: the dice | needed |
+| `phrases` | how many phrases, 1 to 100: time after time through the tune | once through the tune; 4 where none is played |
+| `parts` | who plays: any of `melody`, `pad` (the chords), `bass`, `pulse` (the rhythm), `drums`, `texture` (the atmosphere) | all that the state has |
+| `fidelity`, `density` | how much of the tune the line keeps, and how many notes it has, 0 to 1: as for [`phrase`](README.md#composition-from-your-own-page) | the state's |
+| `recordings` | `false`: the synthesised instruments, which need no download | `true` |
+
+## What a performance is
+
+Plain JSON, and it is all there is: keep it, send it, compare it, render it, or go on from it another day.
+
+| `performance.` | is |
+| --- | --- |
+| `composition` | what is played: `tune`, `credit`, `key`, `metre`, `tempo`; `beats`, the names of its beats; `bars`, `phrases` and `chords`; and `melody`, the tune as written |
+| `decisions` | the musicians' choices: `{ id, part, what, beat, outcome, chance, from, odds, notes, gone }` each |
+| `notes` | what they play: `{ id, part, voice, beat, beats, midi, frequency, chord, how, by, gain, start, timing }` each |
+| `gestures` | what the strings do, where a line is played by string (the Dobro): `{ id, string, at, until, notes, ended }` each |
+| `events` | the single notes for [`notes-1.js`](README.md#single-notes-from-your-own-page) that make its sound, each with the `note` that it belongs to |
+| `clock` | when each beat comes, in seconds, and the end |
+| `musicians`, `voices`, `duration` | who plays what, the recordings it needs, and its length in seconds |
+| `provenance` | where it comes from: its `id`, the `parent`'s, the `composer`'s version, `seed`, `state`, `options`, and all `interventions` |
+
+A note is meant to be at `beat` and sounds at `start`, in seconds; `timing` is what lies between the two, such as
+`{ swing: 0.0375 }`. `how` it is played and what put it there, `by`, are as for [`phrase`](README.md#composition-from-your-own-page).
+
+A decision has an `outcome`: `false`, `true`, or what was chosen. `chance` is how likely it was not to come out `false`; `from` is
+what there was to choose from, and `odds` how likely each was. `notes` came of it, and it took away those that are `gone`. The
+melody's are: `substitute`, `anticipate`, `passing`, `octave`, `fill`, `free` (a bar that leaves the tune), `approach` and `lick`
+(a run into the note that a phrase lands on, or on it), `ornament`, `density` with `more` and `thin` (how many notes a phrase
+is to have), `slide` and `slide-in`. The others have theirs, such as the bass's `walk-up` and the drums' `ghost`; and where a preset
+has no chart the musicians choose the chords, `chord:16:choice`.
+
+A gesture is one pick and all that comes of it until the string is still: a pick can sound several `notes`, those that are slid
+to, hammered on or pulled off. `ended` is `rang out`, `damped`, or the note that took the string.
+
+**Everything has a name, and keeps it.** `melody:6.5` is the note that the melody has at beat 6.5 of the tune, `chord:32` the chord
+that comes at beat 32, `bar:16` and `phrase:16` the bar and the phrase that begin at 16. The second time through the tune, and
+in a copy, it is `melody:6.5@2`. A decision is named after what it is about, `melody:6.5:ornament`. A name stays with its thing
+wherever that goes: with a bar put in before it, `melody:24` is still the same note, four beats later.
+
+**Every decision has dice of its own**, thrown from the seed and its name. So what is decided in one place never changes the
+dice of another.
+
+## Interventions
+
+`vary(performance, { interventions, propagate })` does them one after another. `interventions` is one or an array:
+
+| Intervention | does |
+| --- | --- |
+| `{ change: "melody:24", midi: 62 }` | another pitch for a note; or another `beat`, `beats` (its length), `gain`, or `how`: `pick`, `slide-in` (with a `bend` of so many half steps), `slide`, `hammer`, `pull` |
+| `{ omit: "melody:24" }` | leaves a note out |
+| `{ insert: { part: "melody", midi: 62, beat: 24.5, beats: 0.5 } }` | puts a note in. What you do not say, it has from the note before it |
+| `{ change: "chord:32", to: "Dm" }` | another chord. With `beat: 31` it comes sooner, with or without another chord |
+| `{ omit: "chord:32" }` | the chord before goes on instead |
+| `{ insert: { chord: "G7", beat: 34, beats: 2 } }` | puts a chord in |
+| `{ repeat: "bar:16", times: 1 }` | plays a beat, a bar or a phrase again |
+| `{ omit: "bar:16" }` | leaves a beat, a bar or a phrase out |
+| `{ insert: "phrase:0", at: 32 }` | puts in a copy of a beat, a bar or a phrase |
+| `{ insert: { beats: 2 }, at: 32 }` | holds: beats on which nothing new begins |
+| `{ change: "phrase:48", to: "phrase:0" }` | another ending: a copy of one phrase, bar or beat in the place of another |
+| `{ change: "melody", voice: "Fiddle" }` | a part on another instrument |
+| `{ decide: "melody:6.5:ornament", as: "hammer" }` | a decision comes out as you say: `false`, `true`, or one of its `from`. With a `seed` instead of `as`, it is thrown for again |
+| `{ branch: 32, seed: 7 }` | from beat 32 on everything is thrown for again; before it nothing changes |
+
+A place is a number of beats from the start, or a beat's name, `"17.5@2"`.
+
+A phrase of a tune names the note that it lands on, its `arrival`, and those that lead there, its `approach`. So
+`{ change: one.composition.phrases[0].arrival, midi: 67 }` lands somewhere else after the same approach.
+
+**An intervention is an edit**: it does what it says and nothing else. A changed chord changes what the chords and the bass play over
+it, and not the melody. A decision changes the notes that it is about, and no other decision, but for those that come up only with
+it or only without it.
+
+**With `propagate: true` the musicians answer it.** They play it all again with the same dice, knowing what was done: a changed note
+of the tune can be varied otherwise, a line that follows no tune goes along with another chord, and where a preset has no chart the
+chords after a changed one are chosen anew. What does not hang on it comes out as before. What was edited by hand stays, unless
+they play something else there now. It can be said for one intervention alone: `{ change: "chord:32", to: "Dm", propagate: true }`.
+
+A chord changed under the same melody, alone and answered:
+
+```js
+import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
+import { perform, vary, compare, trace } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+
+const one = await perform(await preset("Red Wing"), { seed: 1 });
+const chord = { change: "chord:8", to: "E7" };
+const alone = await vary(one, { interventions: chord });
+const answered = await vary(one, { interventions: chord, propagate: true });
+
+const parts = (found) => new Set(found.notes.changed.map((n) => n.id.split(":")[0]));
+parts(await compare(one, alone));     // bass, pad, pulse
+parts(await compare(one, answered));  // and melody
+
+const note = answered.notes.find((n) => n.part === "melody" && n.beat >= 8);
+await trace(answered, note.id);  // where it is composed, what was decided about it, how it is played, the pick, the sound
+```
+
+Two musicians who play the same opening and then part ways:
+
+```js
+import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
+import { perform, vary, compare } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+
+const one = await perform(await preset("Solventless Hop"), { seed: 42 });
+for (const seed of [7, 8, 9]) {
+  const other = await vary(one, { interventions: { branch: 32, seed } });
+  const { first } = await compare(one, other);
+  // Each decides for itself from beat 32 on, one.clock[32]: 12 seconds. But the one with seed 7 can only be
+  // told from the first at first.start, 13.35 seconds: { start: 13.35, events: ["melody:35.5"] }
+}
+```
+
+## What is different, and why
+
+| `compare(one, other).` | is |
+| --- | --- |
+| `same` | whether nothing is different |
+| `first` | the first moment that can sound different: `{ start, events }` |
+| `sound` | the stretches of time, `[from, to]` in seconds, in which single notes sound that the other does not have. Outside of them the samples are the same |
+| `composition`, `decisions`, `notes`, `gestures`, `events` | layer by layer the names of what is `added` and what is `gone`, and what is `changed`: `{ id, midi: [60, 62] }`, the first and the other |
+| `notes.because` | what each note that is not the same hangs on: `asked`, or the name of a decision, a chord, a beat or a phrase, `branch:32`, or the note beside it |
+| `moved` | what is the same but comes later or sooner: `[{ from: "20", beats: -4, seconds: -1.5 }]` |
+
+A place is compared by its name. So with `bar:16` left out, its notes are gone and all others are the same, though they come 1.5
+seconds sooner.
+
+## Its sound
+
+| An option of `render` | is | if left out |
+| --- | --- | --- |
+| `stems` | `true`: every part by itself. Or which parts go together: `{ lead: "melody", band: ["pad", "bass"] }` | none |
+| `voices` | other voices to play the same notes with: `{ Banjo: "Banjo (model)" }` | the performance's |
+| `sampleRate`, `duration` | as for `render` of [`notes-1.js`](README.md#single-notes-from-your-own-page) | 48000; until the last note has ended |
+
+It gives `{ mix, stems, sampleRate, duration, renderer }`: the sounds are `AudioBuffer`s, of one length. The mix is always its
+parts' sounds added up, whether you ask for them or not.
+
+`differing(one, other)` takes two of these, or two `AudioBuffer`s, and gives `{ samples, first, last, sound }`: how many samples are
+not the same, which is the first and which the last, and the stretches in seconds.
+
+To play a performance on your page's own clock, give its events to `notes-1.js`:
+`synth.note(one.events.map((e) => ({ ...e, start: start + e.start })))`.
+
+## From Python
+
+The same calls have the same answers in Python, 3.10 or later, from a copy of this repository and with nothing to install:
+
+```python
+from ambient.perform import perform, vary, compare, trace
+from ambient.state import MOODS
+
+one = perform(MOODS["Solventless Hop"], seed=42)
+other = vary(one, interventions={"change": "melody:24", "midi": 62})
+compare(one, other)["notes"]["changed"]
+# [{'id': 'melody:24', 'midi': [60, 62], 'frequency': [261.625565, 294.328761]}]
+```
+
+## What is simple in it
+
+- The musicians keep perfect time: swing is all that `timing` has.
+- A string rings for 4 seconds, or until it is picked again. A slide, a hammer-on or a pull-off is a new single note that takes the
+  place of the one before, without a pick of its own in `gestures`, but with the sound of one. What lies between the two pitches
+  is not heard.
+- A note that is slid into has a short note before it.
+- Which string a note is on is chosen by a simple rule: the nearest to where the bar is. Only the Dobro is played by string.
+
+## Before you use it
+
+- `perform` has dice of their own for all decisions, so with the same seed it plays something else than `phrase` does, by the same
+  rules.
+- To undo an intervention, go back to the performance that it was made from.
+- When the composer changes, so does `version`, and the same seed can play something else. A performance is kept as it was: it can be
+  compared, rendered and edited by hand with any version. But only the version that played it can ask its musicians again (`decide`,
+  `branch`, a chord, `propagate`).
+- In one browser the same events are the same samples. In another the last bit of some can differ.
+- The first call downloads about 6.5 MB (compressed), as for `compose-1.js`. After that the 27 seconds above are played in about
+  0.08 seconds. An intervention takes 0.05 to 0.15, comparing 0.03, and the sound about 0.6; the first sound, one or two seconds.
+- That performance is 200 kB of JSON. One can have up to 4,096 beats.
+- `composition.credit` says whose tune or chords it plays, under what terms. It goes for whatever is made from it: say it where that
+  is heard.
+- The address stays as it is. If a later version ever has to work differently, it will be `perform-2.js`.

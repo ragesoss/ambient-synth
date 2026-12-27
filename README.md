@@ -322,6 +322,23 @@ Before you use it:
 - It makes no sound and needs no tap.
 - The address stays as it is. If a later version ever has to work differently, it will be `compose-2.js`.
 
+## Performances to compare
+
+For experiments: several phrases played by the synth's musicians, with every decision that they made. Change one thing in it, let
+them answer or not, and see which notes and which samples are not the same.
+
+```js
+import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
+import { perform, vary, compare, render, differing } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+
+const one = await perform(await preset("Solventless Hop"), { seed: 42 });
+const other = await vary(one, { interventions: { change: "chord:32", to: "Dm" } });
+const { notes, sound } = await compare(one, other);  // what is different, and why; and where it can be heard
+differing(await render(one), await render(other));   // sample by sample
+```
+
+It works from Python too, without a browser. How to use it, and what it does not do: [performances.md](performances.md).
+
 ## How it works
 
 `ambient/` is the music, in Python: what to play and when. [Pyodide](https://pyodide.org/) runs it in the browser, in a
@@ -329,7 +346,8 @@ worker (`web/worker.js`). It sends the notes, a little ahead of time, to [Csound
 browser's audio thread (`web/engine.js`) with the instruments of `ambient/orc/ambient.orc`. Single notes (`web/notes.js`) use the
 same instruments, fitted by `tools/notes.py` to depend on nothing but the note. Composition for other pages (`web/compose.js`)
 asks the same Python, by way of `ambient/compose.py`; for a phrase, the synth plays into a list of notes instead of into Csound
-(`ambient/score.py`).
+(`ambient/score.py`). So does a performance to compare (`web/perform.js`, `ambient/perform.py`), with dice for every decision
+(`ambient/dice.py`).
 
 ```
 python3 tools/build.py                 # makes the site in _site/; needs only Python 3.10 or later
@@ -338,9 +356,10 @@ python3 -m http.server -d _site 8000   # and serves it at http://localhost:8000
 
 [Other projects that do the same, or a part of it](ecosystem.md), and the ideas they are based on, have a page of their own.
 
-Tests: `python3 -m pytest` for the music (needs pytest), and `node tests/page.cjs`, `node tests/notes.cjs` and
-`node tests/compose.cjs` for the built site in a browser (need [Playwright](https://playwright.dev/)). A push to `main` runs
-them, builds the site and publishes it (`.github/workflows/pages.yml`).
+Tests: `python3 -m pytest` for the music (needs pytest), and `node tests/page.cjs`, `node tests/notes.cjs`,
+`node tests/compose.cjs` and `node tests/perform.cjs` for the built site in a browser (need
+[Playwright](https://playwright.dev/)). A push to `main` runs them, builds the site and publishes it
+(`.github/workflows/pages.yml`).
 
 `tools/cut_recordings.py`, `tools/level_notes.py` and `tools/level_parts.py` made files that are kept here (`recordings/`,
 `tools/levels.json`, `ambient/balance.json`); each says how, and is only needed to make them again.
