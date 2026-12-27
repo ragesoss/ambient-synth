@@ -106,6 +106,8 @@ python3 tools/build.py                 # makes the site in _site/; needs only Py
 python3 -m http.server -d _site 8000   # and serves it at http://localhost:8000
 ```
 
+[Other projects that do the same, or a part of it](ecosystem.md), and the ideas they are based on, have a page of their own.
+
 Tests: `python3 -m pytest` for the music (needs pytest), and `node tests/notes.cjs` and `node tests/page.cjs` for the built site
 in a browser (need [Playwright](https://playwright.dev/)). A push to `main` runs them, builds the site and publishes it
 (`.github/workflows/pages.yml`).
