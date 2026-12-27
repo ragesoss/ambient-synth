@@ -33,6 +33,7 @@ def strings_of(voice: str) -> tuple[int, ...] | None:
 
 
 class Players(Conductor):
+    bands = False
     def __init__(self, composition: dict, state: dict, dice: Decisions):
         c = self.composition = composition
         self.dice, self.notes = dice, []

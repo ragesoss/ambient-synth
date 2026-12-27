@@ -40,7 +40,7 @@ class Chords:
         scale, own = {(music.KEYS.index(state["key"]) + s) % 12 for s in slots}, {frozenset(x["pitches"]) for x in c["chords"]}
         self.each: dict[tuple, dict] = {}
         there = [(degree, 0) for degree in range(1, 8)] + [(root + kind, seldom) for kind, seldom in KINDS.values() for root in music.KEYS]
-        for name, seldom in [*there, *((x, 0) for x in harmony.BORROWED), *((harmony.any_chord(s, kind), KINDS[kind][1]) for kind in harmony.KINDS for s in range(12))]:
+        for name, seldom in [*there, *((x, 0) for x in harmony.BORROWED), *((harmony.any_chord(s, kind), KINDS[kind][1]) for kind in harmony.KINDS if kind in KINDS for s in range(12))]:
             x = form.chord(state, name, voices)
             pitches = frozenset(x["pitches"])
             price = NEW + (0 if pitches in own or pitches <= scale else STRANGE) + seldom

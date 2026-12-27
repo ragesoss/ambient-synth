@@ -33,6 +33,7 @@ class Tune:
     terms: str | None  # the licence it is under, and where that is; none: it has none
     terms_url: str | None
     source: str | None  # where it was published
+    genre: str | None = None  # the one that it was put in (ambient/genres.py); none: it is as it was written
 
     def in_key(self, key: str, idiom: breaks.Idiom) -> breaks.Tune:
         """The melody in a key (the nearest way to it) and in an instrument's range."""
@@ -57,6 +58,7 @@ def _read(path: Path) -> Tune:
 
 
 TUNES = {t.name: t for t in map(_read, sorted(FOLDER.glob("*.json")))}
+ARRANGED: dict[str, Tune] = {}  # some of them in other genres (ambient/genres.py puts them here)
 
 
 def playing(state: dict) -> Tune | None:
@@ -64,7 +66,7 @@ def playing(state: dict) -> Tune | None:
     h = state["harmony"]
     if h["style"] != "Loop":
         return None
-    return next((t for t in TUNES.values() if t.metre == h["metre"] and t.loop == h["loop"]), None)
+    return next((t for t in (*TUNES.values(), *ARRANGED.values()) if t.metre == h["metre"] and t.loop == h["loop"]), None)
 
 
 def by_beat(state: dict, tune: Tune) -> tuple[list[tuple[int, ...]], list[frozenset]]:

@@ -148,6 +148,7 @@ PATTERNS: dict[str, dict[str, tuple[float, str]]] = {
         "Arpeggio": (-1.9, "The chord's notes, one per eighth note, up then down."),
         "Acid line": (0.0, "A busy sixteenth-note line with octave jumps and accents, new each chord: acid house."),
         "Walk-ups": (0.0, "Root on 1, fifth on 3; into each new chord, a walk up or down the scale: bluegrass and country."),
+        "Swing two": (0.0, "Root and fifth in two, a quarter into each new chord; under a genre's solos, a walk in four."),
     },
     "chords": {
         "Held": (0.0, "The chord held for as long as it lasts (struck voices: once a bar)."),
@@ -159,6 +160,7 @@ PATTERNS: dict[str, dict[str, tuple[float, str]]] = {
         "Chop": (4.0, "Short, damped chords on beats 2 and 4: the mandolin chop of bluegrass."),
         "Boom-chick": (1.8, "A low root (and on beat 3 the fifth), then a strum on 2 and 4: country and bluegrass guitar."),
         "Travis": (1.7, "Fingerpicking: the thumb alternates root and fifth on the beats, fingers pick the chord between."),
+        "La pompe": (0.0, "Gypsy jazz's pump: a stroke down on 1 and 3 with a quick one up just before it, a hard one on 2 and 4, damped at once."),
     },
     "pulse": {
         "Arp": (0.0, "An arpeggio: the chord's notes an octave up, one per eighth note, up then down."),
@@ -167,6 +169,7 @@ PATTERNS: dict[str, dict[str, tuple[float, str]]] = {
         "Heartbeat": (0.0, "Two soft notes a beat, low, like a heartbeat."),
         "Roll": (-3.0, "A banjo forward roll: sixteenths through the chord in threes (3 + 3 + 2), the thumb on a high drone."),
         "Alternating roll": (-3.1, "A banjo roll with the thumb on every other note, a drone on top."),
+        "Second line": (8.0, "For a tune in another genre: the band's second player, who answers the melody and takes a solo in turn."),
     },
 }
 
@@ -180,7 +183,7 @@ MELODY_GROUPS = {
     "Acoustic": ["Fiddle", "Mandolin", "Banjo", "Acoustic guitar", "Nylon guitar", "Dobro", "Harmonica"],
 }
 BASS_GROUPS = {
-    "Held": ["Held", "Root–fifth", "Walk-ups", "Half-time"],
+    "Held": ["Held", "Root–fifth", "Walk-ups", "Swing two", "Half-time"],
     "Driving": ["Eighths", "Octaves", "Offbeat", "Rolling"],
     "Syncopated": ["Tresillo", "Funk", "Dub"],
     "Melodic": ["Walking", "Arpeggio", "Acid line"],
@@ -188,6 +191,7 @@ BASS_GROUPS = {
 # Which parts' patterns can be Off (no drums, no rhythm part); the others
 # go quiet by their voice
 PATTERN_OFF = {"drums", "pulse"}
+OF_BANDS = ("La pompe", "Swing two", "Second line")  # a genre's band's own (ambient/genres.py): evolution leaves them to it
 # The level channel a struck instrument reads (p6), when it plays another part
 LEVEL = {"melody": 0, "pulse": 1, "pad": 2}
 

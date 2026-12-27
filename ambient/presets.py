@@ -16,10 +16,11 @@ A song is a harmony and a melody; a style is a beat and a sound; a mood is
 all four, in a key.
 """
 
+from . import genres, gypsy  # noqa: F401  (which adds its tunes)
 from .harmony import parse_chart
 from .music import preset_slots
 from .sounds import OFF
-from .tunes import TUNES
+from .tunes import ARRANGED, TUNES
 
 PARTS = {
     "harmony": ("Harmony", ["tones", "harmony.metre", "harmony.style", "harmony.loop", "harmony.length", "harmony.resolve",
@@ -126,6 +127,9 @@ HARMONY = {
     # the tunes whose melodies are here too (ambient/tunes.py)
     **{t.name: (f"{t.name}'s chart, one time through as it is played", _h(t.scale, "Loop", 1.0, 0.0, t.loop, plain=True, metre=t.metre))
        for t in TUNES.values()},
+    # ... and some of them in another genre (ambient/genres.py)
+    **{t.name: (f"{t.name}: its chart in that music's chords", _h(t.scale, "Loop", 1.0, 0.0, t.loop, plain=True, metre=t.metre))
+       for t in ARRANGED.values()},
 }
 
 MELODY = {
@@ -199,6 +203,8 @@ BEAT = {
     "Trance": ("Four on the floor, rolling bass, pumping", _b(0.88, "House", "Rolling", pulse="Arp 16ths", pump=0.75)),
     "Trap": ("Half-time kick and snare, hat rolls, an 808 line", _b(0.9, "Trap", "Half-time", pump=0.2)),
     "Tresillo": ("Half-time drums, a 3+3+2 bass", _b(0.45, "Half-time", "Tresillo", "Stabs", pump=0.3)),
+    "Gypsy jazz": ("No drums: a rhythm guitar that pumps, a bass in two, a second guitar that answers and takes a solo",
+                   _b(0.5, bass="Swing two", chords="La pompe", pulse="Second line", swing=0.55, pump=0.0)),
 }
 
 SOUND = {
@@ -263,6 +269,9 @@ SOUND = {
     "Chip": ("8-bit: square waves, a synth bass",
              _s(("Synth stab", 0.3), ("Synth", 0.5), ("Chip", 0.7), pulse=("Chip", 0.3), drums=("Electronic", 0.6),
                 space=0.25, echo=0.15, bright=0.7, motion=0.2, drive=0.2)),
+    "Hot club": ("Two acoustic guitars, an upright bass and a fiddle, close together",
+                 _s(("Acoustic guitar", 0.28), ("Upright", 0.42), ("Fiddle", 1.0), pulse=("Acoustic guitar", 0.8),
+                    drums=("Acoustic", 0.5), space=0.22, echo=0.0, bright=0.6, motion=0.1, drive=0.0)),
     "Trap": ("An 808, dark keys, a bell lead",
              _s(("Keys", 0.45), ("808", 0.7), ("Bell", 0.5), drums=("Electronic", 0.7),
                 space=0.4, echo=0.25, bright=0.4, drive=0.35)),
@@ -340,13 +349,16 @@ WHOLE = {
     "Perplexity Waltz": ("A slow waltz on a harmonica, over a fingerpicked guitar", *_tune("Perplexity Waltz"),
                          "The tune in three", "Slow waltz", "Folk", {}),
 }
+for _name, _t in ARRANGED.items():
+    _genre = genres.GENRES[_t.genre]
+    WHOLE[_name] = (f"{_name.split(',')[0]} by {_genre.about}", _t.key, _name, *_genre.preset[:-1], dict(_genre.preset[-1]))
 # ... and a tune's at its own tempo and swing
-for _name, _t in TUNES.items():
-    WHOLE[_name][-1]["shape"] = {"tempo": _t.tempo, "swing": _t.swing}
+for _name, _t in (TUNES | ARRANGED).items():
+    WHOLE[_name][-1]["shape"] = {**WHOLE[_name][-1].get("shape", {}), "tempo": _t.tempo, "swing": _t.swing}
 
 # Who made what a preset plays, for the page: words, and the terms it is under (with a link) or where it was published
 CREDITS = {
-    **{t.name: {"text": t.credit, "terms": t.terms, "url": t.terms_url or t.source} for t in TUNES.values()},
+    **{t.name: {"text": t.credit, "terms": t.terms, "url": t.terms_url or t.source} for t in (TUNES | ARRANGED).values()},
     "Bluegrass": {"text": "Solventless Hop's chords by Sage Ross", "terms": HOP.terms, "url": HOP.terms_url},
     "Red Wing": {"text": "Red Wing by Kerry Mills, 1907", "terms": None, "url": None},
     "Down Yonder": {"text": "Down Yonder by L. Wolfe Gilbert, 1921", "terms": None, "url": None},

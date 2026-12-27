@@ -15,7 +15,7 @@ import math
 import random
 from collections import deque
 
-from . import breaks, music, samples, tunes
+from . import breaks, genres, gypsy, music, samples, tunes
 from .dice import Throw
 from .harmony import (Harmonist, at_step, bar_steps, chord_bars, chord_scale, item_slot, loop_chord, numeral as
                       degree_numeral, played, restarts, timeline)
@@ -76,6 +76,10 @@ KITS = {
 
 ATTACK = {"Supersaw": 0.15}  # how fast a pad voice swells, against the usual
 
+# The patterns of the genres' bands (ambient/genres.py): each plays a sixteenth, or plans the bass's bar
+BAND_CHORDS = {"La pompe": gypsy.pompe}
+BAND_BASS = {"Swing two": gypsy.swing_bass}
+
 
 def lerp(a: float, b: float, x: float) -> float:
     return a + (b - a) * x
@@ -121,6 +125,8 @@ def melody_range(height: float, wide: float = 0.5) -> tuple[int, int]:
 
 
 class Conductor:
+    bands = True  # whether a tune in another genre is played by its band; else its line is a break like any other's
+
     def __init__(self, engine, rng: random.Random | None = None, melody_rng: random.Random | None = None):
         """`melody_rng`: the melody's own dice, to compare lines over the same band; None, the conductor's."""
         self.engine = engine
@@ -133,6 +139,10 @@ class Conductor:
         self.breaker: breaks.Break | None = None
         self.break_seed = None
         self.break_for: tuple | None = None
+        # a tune in another genre: its band (ambient/genres.py), and what it was made for
+        self.band: genres.Band | None = None
+        self.band_for: tuple | None = None
+        self.bass_seed = 0
         # what the page draws as it is heard: drum hits, notes, steps, each
         # with its score time
         self.events: deque = deque(maxlen=800)
@@ -144,12 +154,15 @@ class Conductor:
         """The first bar comes next: at the start, for a tune that has just been chosen, and in a new metre."""
         self.step = 0  # within the bar
         self.steps = 0  # since the start
-        self.bar = -1  # bars since the start: phrases and chord changes count from here
+        self.bar = -1 - (self.band.intro if self.band else 0)  # bars since the start: phrases and chord changes count from here
         self.slot = 0  # chords since the start: each chord_bars long, on bar lines
         self.root_bar = 0  # the bar the sounding chord's root came in
         self.bass_plan: dict = {}  # step in the bar -> (MIDI note, length in steps, strength)
         self.melodist.reset()
         self.harmonist.reset()
+        self.shape = self.shaped_for = None  # where the rhythm guitar's hand is, and for which chord
+        if self.band is not None:
+            self.band.reset()
         if self.breaker is not None:
             self.breaker.reset()
             self.breaker.first_pass = 0
@@ -197,8 +210,6 @@ class Conductor:
         old, self.state = self.state, state
         e, sh, L, B = self.engine, state["shape"], state["layers"], state["beat"]
         top = old is not None and restarts(old["harmony"], state["harmony"])
-        if top:
-            self.from_the_top()
         e.set("volume", state["volume"])
         for k in ("bright", "motion", "space", "echo", "pump", "drive"):
             e.set(k, sh[k])
@@ -207,6 +218,9 @@ class Conductor:
         for layer, lc in L.items():
             silent = lc["voice"] == OFF or (layer in ("drums", "pulse") and B[layer] == OFF)
             e.set(layer, 0.0 if silent else lc["level"])
+        self.sync_band()
+        if top:
+            self.from_the_top()
         self.sync_break()
         if old is None:
             return
@@ -237,6 +251,24 @@ class Conductor:
         if old["shape"]["notes"] < sh["notes"]:
             self.next_melody = min(self.next_melody, self.engine.time() + 0.5)
 
+    def sync_band(self) -> None:
+        """The band of the genre that the tune was put in, if it was: made again when the tune, the key or the lead's voice
+        changes."""
+        s = self.state
+        tune = tunes.playing(s)
+        genre = genres.of(tune) if self.bands else None
+        if genre is None:
+            self.band, self.band_for = None, None
+            return
+        made_for = (tune.name, s["key"], tuple(music.slots_of(s["tones"])), s["layers"]["melody"]["voice"])
+        if made_for != self.band_for:
+            if self.band is None:
+                self.bass_seed = self.rng.getrandbits(32)
+            idiom = breaks.IDIOMS.get(made_for[-1], breaks.ANY)
+            self.band = genre.band(tune.in_key(s["key"], idiom), *tunes.by_beat(s, tune), s["melody"]["pull"], self.bass_seed, tune.k)
+            self.band_for = made_for
+        self.band.pull = s["melody"]["pull"]
+
     def sync_break(self) -> None:
         """The Tune line's break, over a tune whose melody is here (ambient/tunes.py): made again when the tune, the
         key, the chords or the voice change; a new pull or note density taken up from its next phrase. Over any other
@@ -246,6 +278,11 @@ class Conductor:
         if tune is None:
             self.breaker, self.break_for = None, None
             return
+        if self.band is not None:  # which plays its own way
+            self.breaker, self.break_for = self.band, None
+            return
+        if self.break_for is None:
+            self.breaker = None
         h, voice, pull = s["harmony"], s["layers"]["melody"]["voice"], s["melody"]["pull"]
         made_for = (tune.name, s["key"], tuple(music.slots_of(s["tones"])), h["size"], h["plain"], voice)
         density = breaks.density_of(s["melody"]["density"])
@@ -267,6 +304,40 @@ class Conductor:
         if s["melody"]["style"] != "Tune":
             return s
         return {**s, "melody": {**s["melody"], "style": "Phrases"}}
+
+    # A genre's band
+
+    def laid_in(self) -> int:
+        """The tune's bars to one here: 2 for a tune laid in two."""
+        tune = tunes.playing(self.state)
+        return tune.k if tune is not None else 1
+
+    def place_in_tune(self, k: int) -> tuple[int, float]:
+        """Step k of this bar: which time through the tune, and the beat of it (before the first, in an introduction, less than 0)."""
+        n, pos = self.steps_in_bar(), self.chart_bar()
+        if self.bar < 0 or pos is None:
+            return 0, (self.bar * n + k) * self.laid_in() / 4
+        return self.bar // pos[1], (pos[0] * n + k) * self.laid_in() / 4
+
+    def next_bar_chord(self) -> list[int] | None:
+        """The chord that the next bar begins with, in a loop."""
+        h = self.state["harmony"]
+        if h["style"] != "Loop":
+            return None
+        step = (self.bar + 1) * self.steps_in_bar()
+        return loop_chord(self.state["key"], self.slots(), h, at_step(h, max(0, step))[1])[0]
+
+    def trim_of(self, layer: str) -> float:
+        return trim(layer, self.voice(layer))
+
+    def pattern_gain(self, part: str) -> float:
+        return gain(part, self.pattern(part))
+
+    def plan_band(self) -> None:
+        """This bar of the band's two lines."""
+        pos = self.chart_bar()
+        if pos is not None:
+            self.band.plan_bar(self.bar // pos[1] if self.bar >= 0 else 0, pos[0] if self.bar >= 0 else self.bar, self.steps)
 
     def plan_break(self) -> None:
         """This bar of the Tune line: the break's notes, or the free line's (the melodist's, as just planned) where
@@ -371,19 +442,22 @@ class Conductor:
         s = self.state
         shaped = s["melody"]["style"] != "Scattered"
         ms = self.melody_state()
-        top = self.begins(k)
+        top, leads = self.begins(k), self.band is not None and self.breaker is self.band
         if top:
             self.bar += 1
+            if self.band is not None:
+                self.plan_band()
             # a phrase may start (with a chart, at its top): the chord can lean to its cadence
-            self.melodist.begin_bar(self.bar, ms, self.chart_bar())
+            if not leads:
+                self.melodist.begin_bar(max(0, self.bar), ms, self.chart_bar())
         new_chord = self.change_now or self.pcs is None or self.chord_due(k)
         if new_chord:
             self.chord(t, k)
         if top or new_chord:
             self.plan_bass(k)
-        if top and shaped:  # this bar's melody, against the chords sounding in it
+        if top and shaped and not leads:  # this bar's melody, against the chords sounding in it
             notes = self.scale_notes(*self.compass(s["melody"]["range"]))
-            self.melodist.plan_bar(self.bar, self.steps, ms, notes, self.chord_in_bar, self.lead_in_bar,
+            self.melodist.plan_bar(max(0, self.bar), self.steps, ms, notes, self.chord_in_bar, self.lead_in_bar,
                                    self.respell_in_bar)
             if self.breaker is not None:  # the Tune line: the break's bar, or the free line's
                 self.plan_break()
@@ -396,6 +470,8 @@ class Conductor:
         if not shaped:
             if t >= self.next_melody:
                 self.melody(tp)
+        elif leads:
+            genres.play_line(self, "melody", self.band.at(self.steps), tp, 0.09 * phrase_trim(self.voice("melody")), 0.45, self.swung(k))
         else:
             self.shaped_melody(tp)
         self.steps += 1
@@ -442,7 +518,10 @@ class Conductor:
             self.root_bar = max(0, self.bar)
         self.pcs = pcs
         self.scale = chord_scale(self.slots(), [(p - key) % 12 for p in pcs])
-        self.pitches = music.resolve_pitches(s["key"], s["tones"], pcs, s["adaptive"])
+        if self.band is not None:  # whose instruments are made with twelve equal steps, and whose lines go by half steps
+            self.pitches = music.resolve_pitches(s["key"], music.default_tones(range(12), "equal"), pcs)
+        else:
+            self.pitches = music.resolve_pitches(s["key"], s["tones"], pcs, s["adaptive"])
         pad = self.voice("pad")
         att = clamp(hold * 0.35 * ATTACK.get(pad, 1.0), 0.03, 7)
         if self.retune:
@@ -553,6 +632,9 @@ class Conductor:
         for k in [k for k in self.bass_plan if k >= k0]:
             del self.bass_plan[k]
         if self.pcs is None or line == "Held" or self.voice("bass") == OFF:
+            return
+        if line in BAND_BASS:
+            BAND_BASS[line](self, k0, music.bass_note(self.pcs[0]))
             return
         root, dens = music.bass_note(self.pcs[0]), self.state["shape"]["notes"]
         if line == "Acid line":
@@ -680,6 +762,9 @@ class Conductor:
         v, pat = self.voice("pad"), self.pattern("chords")
         if v == OFF or not self.voicing:
             return
+        if pat in BAND_CHORDS:
+            BAND_CHORDS[pat](self, t - self.swung(k), k)
+            return
         held = kind("pad", v) == HELD
         if pat == "Held":
             if held or not (new_chord or k == 0):
@@ -802,6 +887,11 @@ class Conductor:
             return
         s, v = self.state, self.voice("pulse")
         amp = 0.1 * trim("pulse", v) * gain("pulse", pat)
+        if pat == "Second line":
+            if self.band is not None:
+                genres.play_line(self, "pulse", self.band.second.pop(self.steps, []), tp, 0.1 * gain("pulse", pat), 0.58, self.swung(k))
+                return
+            pat = "Arp"  # (no one has written one)
         dens, beat, i = s["shape"]["notes"], self.beat(), instr("pulse", v)
         lvl = LEVEL["pulse"]
         if pat == "Heartbeat":

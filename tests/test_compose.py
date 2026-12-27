@@ -65,7 +65,7 @@ def test_a_preset_is_a_state_as_json(name):
     assert ask("position", s) == at(energy, brightness)
     listed = next(p for p in compose.presets() if p["name"] == name)
     assert (listed["energy"], listed["brightness"]) == (energy, brightness)
-    assert not listed["tune"] or listed["credit"]["text"] == tunes.TUNES[name].credit
+    assert not listed["tune"] or listed["credit"]["text"] == {**tunes.TUNES, **tunes.ARRANGED}[name].credit
 
 
 def test_a_state_can_leave_out_what_is_as_in_the_first_one():
@@ -193,7 +193,7 @@ def test_a_tune_is_told_in_the_state_s_key_and_at_its_tempo():
 
 
 def test_a_state_that_plays_no_tune_has_none():
-    assert {name for name in MOODS if ask("tune", ask("preset", name))} == set(tunes.TUNES)
+    assert {name for name in MOODS if ask("tune", ask("preset", name))} == {*tunes.TUNES, *tunes.ARRANGED}
     s = ask("preset", "Mode Collapse")
     s["harmony"]["loop"] = s["harmony"]["loop"][:4]
     assert ask("tune", s) is None

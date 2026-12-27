@@ -1592,7 +1592,7 @@ function renderCorners(s) {
   progSig = null; renderProgStrips();
   // top right: the scale
   $("cTR").innerHTML = `<div class="cap"><span id="cornerTonesLock"></span> Scale</div><div class="scalename">${esc(sc.notes.split(" ")[0])} ${esc(sc.name)}</div>` +
-    `<div class="what" style="margin:0 0 3px">${esc(sc.tuning)}${st.adaptive ? ", chords retuned pure" : ""}</div>` +
+    `<div class="what" style="margin:0 0 3px">${esc(sc.tuning)}</div>` +
     `<div style="font-size:15px; letter-spacing:.04em">${colouredNotes(st, sc)}</div>` +
     `<div class="what mono" style="margin:2px 0 0">${esc(sc.formula)}</div>`;
   $("cornerTonesLock").append(lockBtn("tones"));

@@ -6,7 +6,8 @@ chosen; until it is in, and if it cannot be fetched, the voice plays its synthes
 A note plays the sample nearest in pitch at its exact frequency, so just intonation works as for every voice. Each
 recording gets up to three instrument numbers, one per way of calling it: struck notes (melody, rhythm part, struck
 chords) at 200 + n, bass notes at 300 + n, and, for one that slides (the dobro), the melody's notes at 400 + n: held by
-string (a fraction of the number), tied to slide. n is its place in SAMPLES.
+string (a fraction of the number), tied to slide. n is its place in SAMPLES. At 600 + n is a struck note that says how it
+is played, for a genre's band (ambient/genres.py).
 """
 
 import json
@@ -35,6 +36,8 @@ SAMPLES = {
     "upright": Sample("Recorded: an upright bass, plucked."),
 }
 INDEX = {name: n for n, name in enumerate(SAMPLES)}
+# How long each sample of a recording that begins slowly takes to speak, ms: to 70% of its level a quarter of a second on
+SPEAKS = {"fiddle": (110, 123, 101, 136, 89, 160, 55, 150, 104, 51, 160, 160, 109, 160)}
 
 # where each sample is in its file (samples from its start, at 48000 a second), the keys it is for, the frequency it
 # sounds at when read as it is, its gain, and its loop, if it has one
@@ -61,7 +64,7 @@ PHRASE: dict[str, float] = {"Fiddle": 9.1, "Banjo": 1.6, "Acoustic guitar": -1.1
 # The recordings that are in: the page says so as each arrives (ambient/app.py)
 LOADED: set[str] = set()
 
-STRUCK, BASS, STRUNG = 200, 300, 400
+STRUCK, BASS, STRUNG, SAID = 200, 300, 400, 600
 RING_S = 4.0  # a note held by string sounds at most this long
 
 _BODIES = f"""
@@ -99,6 +102,44 @@ instr {{struck}} ; a struck note: p4 Hz, p5 level, p6 whose level (Lvl)
   kE = kE * Fade(iP)
   aS = p5 * Recording(p4, iKey, iP)
   aL, aR Place aS * kE * Lvl(p6), random:i(0.3, 0.7)
+  Send aL, aR, 0.85, 0.6, 0.35
+endin
+
+; the same, from further on: iOn of the recording's slow beginning (0 to 1) left out
+opcode RecordingOn, a, kiii
+  kF, iKey, iP, iOn xin
+  iN = table(iKey, {KEYMAP} + iP)
+  iFrom = table(iN, {FACTS} + 2)
+  iLoop = table(iN, {FACTS} + 3)
+  aStep upsamp kF / table(iN, {FACTS}) * (48000 / sr)
+  aAt integ aStep
+  aAt = aAt + iOn * table(iN, {FACTS} + 4)
+  if iLoop > 0 then
+    aOver limit aAt - iFrom, 0, 1e12
+    aAt = aAt - aOver + aOver % iLoop
+  endif
+  aS table3 aAt, {SOUND} + iN
+  xout aS * table(iN, {FACTS} + 1)
+endop
+
+instr {{said}} ; a struck note that says how it is played: p4 Hz, p5 level, p6 whose level (Lvl), and after the point its
+  ; place (0: anywhere), p7 how much of its recording's slow beginning is left out, 0 to 1, p8 the semitones that it
+  ; comes from (0: none), p9 its vibrato, cents
+  iP = int(p1) - {SAID}
+  iKey = limit(round(69 + 12 * log2(p4 / 440)), 0, 127)
+  iRel = min(0.08, p3 * 0.3)
+  kE linseg (p7 > 0 ? 0 : 1), 0.012, 1, max(p3 - iRel - 0.012, 0.01), 1, iRel, 0
+  kE = kE * Fade(iP)
+  if p3 > 0.8 && giDecay[iP] == 0 && table:i(table:i(iKey, {KEYMAP} + iP), {FACTS} + 3) > 0 then  ; a bow, or breath: a long note swells and lets go
+    kSwell linseg 0.72, 0.4 * p3, 1, 0.6 * p3, 0.62
+    kE = kE * kSwell
+  endif
+  kFrom linseg 1, 0.03 + 0.025 * abs(p8), 0, 1, 0
+  kVib linseg 0, 0.15, 0, 0.25, 1, 1, 1
+  kSemis = p8 * kFrom * kFrom * (3 - 2 * kFrom) + p9 / 100 * kVib * sin(2 * $M_PI * 5.6 * timeinsts:k())
+  aS = p5 * RecordingOn(p4 * 2 ^ (kSemis / 12), iKey, iP, p7)
+  iPlace = frac(p6)
+  aL, aR Place aS * kE * Lvl(int(p6)), (iPlace > 0 ? iPlace : random:i(0.3, 0.7))
   Send aL, aR, 0.85, 0.6, 0.35
 endin
 
@@ -158,10 +199,11 @@ def orchestra() -> str:
         lines.append(table(KEYMAP + n, [min(own, key=lambda o: max(o[1][0] - key, key - o[1][1]))[0] for key in range(128)]))
     loops = [part.get("loop", [0, 0]) for _, part in rows]
     lines += [table(FACTS, [part["root"] for _, part in rows]), table(FACTS + 1, [part["gain"] for _, part in rows]),
-              table(FACTS + 2, [a for a, _ in loops]), table(FACTS + 3, [b - a for a, b in loops])]
+              table(FACTS + 2, [a for a, _ in loops]), table(FACTS + 3, [b - a for a, b in loops]),
+              table(FACTS + 4, [48 * ms for name in SAMPLES for ms in SPEAKS.get(name, [0] * len(PARTS[name]))])]
     lines.append("giDecay[] fillarray " + ", ".join(f"{s.decay or 0:g}" for s in SAMPLES.values()))
     bass = [s for (layer, _), (s, _) in VOICES.items() if layer == "bass"]
-    bodies = _BODIES.replace("{struck}", nums(STRUCK, SAMPLES)).replace("{bass}", nums(BASS, bass))
+    bodies = _BODIES.replace("{struck}", nums(STRUCK, SAMPLES)).replace("{bass}", nums(BASS, bass)).replace("{said}", nums(SAID, SAMPLES))
     return "\n".join(lines) + "\n" + bodies.replace("{strung}", nums(STRUNG, [n for n, s in SAMPLES.items() if s.strings]))
 
 

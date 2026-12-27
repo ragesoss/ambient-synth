@@ -25,7 +25,7 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
   const failed = await run({
     "the presets and the settings are there at once, and nothing more is fetched for them": async () => {
       const { presets, settings, version } = await page.evaluate(() => ({ ...compose }));
-      assert(presets.length === 40 && settings.length === 42 && /^[0-9a-f]{12}$/.test(version), version);
+      assert(presets.length === 41 && settings.length === 42 && /^[0-9a-f]{12}$/.test(version), version);
       assert.deepEqual(presets.find((p) => p.name === "Cherokee Shuffle").credit.text, "Traditional, in the form credited to Tommy Jackson; public domain");
       assert.deepEqual(asked.filter((u) => u.startsWith(ours.origin)).map((u) => path.basename(u)), ["compose-1.js", "compose.js", "composer.js", "presets.js"]);
     },

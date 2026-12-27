@@ -104,7 +104,7 @@ CALLS = {f.__name__: f for f in (preset, position, evolve, tune, phrase)}
 
 def presets() -> list[dict]:
     """The presets, calm to energetic: where each is on the map, whether it plays a tune, and whose."""
-    return sorted(({"name": name, "about": WHOLE[name][0], **position(state), "tune": name in tunes.TUNES,
+    return sorted(({"name": name, "about": WHOLE[name][0], **position(state), "tune": tunes.playing(state) is not None,
                     "credit": CREDITS.get(name)} for name, state in MOODS.items()), key=lambda p: p["energy"])
 
 

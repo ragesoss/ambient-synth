@@ -80,6 +80,7 @@ def recorded(names):
 
 
 class Band(Conductor):
+    bands = False
     def __init__(self, state: dict, seed: str, bar: int = 0):
         """`bar`: where it begins, for a loop: at the top of one time through."""
         self.dice = {part: random.Random(f"{part} {seed}") for part in (*PARTS, "acid")}

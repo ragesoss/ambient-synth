@@ -31,7 +31,7 @@ def options() -> dict:
     """Everything the page builds itself from: the controls, and the presets, calm to energetic, each with where it
     sits on the compass, and who made the tune it plays."""
     o = explain.options()
-    o["presets"] = sorted(({"id": k, "about": WHOLE[k][0], "pos": evolve.position(m), "tune": k in tunes.TUNES,
+    o["presets"] = sorted(({"id": k, "about": WHOLE[k][0], "pos": evolve.position(m), "tune": tunes.playing(m) is not None,
                             "credit": CREDITS.get(k),
                             "summary": f"{music.pretty(m['key'])} {music.describe_scale(m['key'], m['tones'])['name']}"
                                        + ("" if m["harmony"]["style"] == "Wander" else " · " + explain.progression_name(m))}

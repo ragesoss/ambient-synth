@@ -106,21 +106,25 @@ def chord_bars(rhythm: float) -> int:
     return RHYTHM_BARS[min(4, max(0, round(rhythm * 4)))]
 
 
-ROMAN_RE = re.compile(r"^([b♭#♯]?)(VII|VI|IV|V|III|II|I|vii|vi|iv|v|iii|ii|i)(°|ø|\+)?(maj7|7)?$")
+ROMAN_RE = re.compile(r"^([b♭#♯]?)(VII|VI|IV|V|III|II|I|vii|vi|iv|v|iii|ii|i)(°|ø|\+)?(maj9|maj7|7♭9|9|7|6)?$")
 
 
 def roman(item: str):
     """A chord written as a Roman numeral, counted on the major scale: III7
     is a dominant seventh on the 3rd (E7 in C), ♭VI a major chord on the
     flat 6th, ii° diminished. (root in semitones above the key note, its
-    notes as intervals root first, whether its seventh is written); None if
-    it is not one."""
+    notes as intervals root first, how many of them are written: a triad is
+    not, 0); None if it is not one."""
     m = ROMAN_RE.match(item)
     if not m:
         return None
     acc, num, mark, sev = m.groups()
     root = (music.MAJOR[music.ROMAN.index(num.upper())] + {"b": -1, "♭": -1, "#": 1, "♯": 1}.get(acc, 0)) % 12
     upper = num.isupper()
+    if sev in ("6", "9", "maj9", "7♭9") and not mark:  # as a genre's chart has them (ambient/genres.py)
+        third = 4 if upper else 3
+        return root, {"6": [0, third, 7, 9, 2], "9": [0, third, 7, 10, 2], "maj9": [0, third, 7, 11, 2],
+                      "7♭9": [0, third, 7, 10, 1]}[sev], 4 if sev == "6" else 5
     if mark == "°":
         ivs = [0, 3, 6, 9]
     elif mark == "ø":
@@ -131,14 +135,16 @@ def roman(item: str):
         ivs = [0, 4, 7, 10 if sev == "7" else 11]
     else:
         ivs = [0, 3, 7, 11 if sev == "maj7" else 10]
-    return root, ivs + [2], bool(sev) or mark == "ø"
+    return root, ivs + [2], 4 if sev or mark == "ø" else 0
 
 
 # Any chord on any root: the root counted on the major scale, and a kind.
 ROOT_NAMES = {0: "I", 1: "♭II", 2: "II", 3: "♭III", 4: "III", 5: "IV", 6: "♯IV", 7: "V", 8: "♭VI", 9: "VI",
               10: "♭VII", 11: "VII"}
 KINDS = {"maj": ("major", False, ""), "min": ("minor", True, ""), "7": ("7", False, "7"), "m7": ("m7", True, "7"),
-         "maj7": ("maj7", False, "maj7"), "dim": ("dim", True, "°")}
+         "maj7": ("maj7", False, "maj7"), "dim": ("dim", True, "°"), "6": ("6", False, "6"), "m6": ("m6", True, "6"),
+         "7♭9": ("7♭9", False, "7♭9"), "m7♭5": ("m7♭5", True, "ø")}
+COLOURS = ("6", "m6", "7♭9", "m7♭5")  # kinds that evolution takes only for a chart that has one
 
 
 def any_chord(root: int, kind: str) -> str:
@@ -353,7 +359,7 @@ def build(key: str, slots, item, size: int, plain: bool, rng: random.Random) -> 
             return [(k + root + i) % 12 for i in QUALITY[q][:3 if plain else max(3, size)]]
         root, ivs, seventh = roman(item)  # a written seventh is always there
         n = 3 if plain else max(3, size)
-        return [(k + root + i) % 12 for i in ivs[:max(n, 4) if seventh else n]]
+        return [(k + root + i) % 12 for i in ivs[:max(n, seventh)]]
     root = degree_slot(slots, item)
     if plain:
         q = _triad_quality(slots, root)
@@ -369,13 +375,13 @@ def loop_chord(key: str, slots, h: dict, i: int) -> tuple[list[int], int]:
     item = chord_of(h["loop"][i])
     n = played_size(h["size"], (0.5 + 0.618034 * i) % 1, h["plain"])
     if n >= 3 and written_seventh(item):
-        n = max(n, 4)
+        n = max(n, roman(item)[2])
     seed = random.Random(f"{i}:{item}:{n}")
     return build(key, slots, item, n, h["plain"], seed), n
 
 
 def written_seventh(item) -> bool:
-    return isinstance(item, str) and item not in BORROWED and roman(item) is not None and roman(item)[2]
+    return isinstance(item, str) and item not in BORROWED and roman(item) is not None and roman(item)[2] > 0
 
 
 def numeral(key: str, slots, item) -> str:
@@ -426,7 +432,8 @@ def chord_scale(slots, rel_pcs: list[int]) -> list[int]:
     for i, x in enumerate(rel_pcs):
         if x in out:
             continue
-        letter = (root_number - 1 + LETTERS_UP[min(i, 4)]) % 7 + 1
+        sixth = i == 3 and (x - root) % 12 == 9 and (root + 7) % 12 in rel_pcs  # (a diminished seventh has no fifth with it)
+        letter = (root_number - 1 + (5 if sixth else LETTERS_UP[min(i, 4)])) % 7 + 1
         out -= {s for s in out if number.get(s) == letter and s not in rel_pcs and s != 0}
         out.add(x)
     return sorted(out)

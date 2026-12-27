@@ -79,7 +79,7 @@ def test_at_fidelity_1_a_phrase_is_the_tune_as_written(name):
             assert [pytest.approx(n, abs=1e-4) for n in written] == sorted((n["beat"], n["midi"], n["beats"]) for n in line)
 
 
-@pytest.mark.parametrize("name", [n for n in MOODS if n not in tunes.TUNES and MOODS[n]["melody"]["style"] != "Scattered"])
+@pytest.mark.parametrize("name", [n for n in MOODS if n not in tunes.TUNES and n not in tunes.ARRANGED and MOODS[n]["melody"]["style"] != "Scattered"])
 def test_a_line_of_its_own_goes_on_from_phrase_to_phrase(name):
     """As one that plays through: the same harmony under it, the same motifs."""
     s = ask("preset", name)
@@ -191,7 +191,7 @@ def test_the_page_says_what_every_reason_is(name):
 
 def test_a_state_that_plays_no_tune_has_phrases_too():
     for name in MOODS:
-        if name in tunes.TUNES:
+        if name in tunes.TUNES or name in tunes.ARRANGED:
             continue
         p = ask("phrase", ask("preset", name), seed=1, index=3)
         assert {p[k] for k in ("pass", "phrase", "fidelity", "density", "departure", "tune")} == {None}
