@@ -192,6 +192,22 @@ compare(one, other)["notes"]["changed"]
 # [{'id': 'melody:24', 'midi': [60, 62], 'frequency': [261.625565, 294.328761]}]
 ```
 
+Its sound needs NumPy and the program `csound`, version 6.18 (in Debian and Ubuntu the package `csound`), and is made about 100 times
+as fast as it plays:
+
+```python
+from ambient.offline import render, write
+
+sound = render(one, stems=True)  # {'mix': samples x 2, 'stems': {'melody': ..., 'pad': ..., 'bass': ...}, 'sample_rate': 48000, ...}
+write("mix.wav", sound["mix"])
+```
+
+Or from a command line, for a performance kept as a file: `python3 -m ambient.offline performance.json folder --stems`.
+
+The recorded instruments are the same samples as in the browser. The synthesised ones are the same notes at the same moments, but some
+of their oscillators are a few thousandths of a hertz off: up to 0.007 of difference in a sample, so compare a sound from Python with
+another from Python.
+
 ## What is simple in it
 
 - The musicians keep perfect time: swing is all that `timing` has.
@@ -209,7 +225,7 @@ compare(one, other)["notes"]["changed"]
 - When the composer changes, so does `version`, and the same seed can play something else. A performance is kept as it was: it can be
   compared, rendered and edited by hand with any version. But only the version that played it can ask its musicians again (`decide`,
   `branch`, a chord, `propagate`).
-- In one browser the same events are the same samples. In another the last bit of some can differ.
+- The same events are the same samples, in any browser (tried in Chromium and WebKit).
 - The first call downloads about 6.5 MB (compressed), as for `compose-1.js`. After that the 27 seconds above are played in about
   0.08 seconds. An intervention takes 0.05 to 0.15, comparing 0.03, and the sound about 0.6; the first sound, one or two seconds.
 - That performance is 200 kB of JSON. One can have up to 4,096 beats.

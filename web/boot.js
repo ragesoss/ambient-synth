@@ -59,8 +59,10 @@ export async function fetchOk(url) {
   return r;
 }
 
-// A recording's samples, as they were recorded, whatever rate the context runs at
+// A recording's samples, as they were recorded, whatever rate the context runs at. They are whole numbers of 16 bits: Chrome
+// divides those above zero by 32767, the other browsers all of them by 32768, and here they are the same in each
 export async function decode(url) {
   const file = await (await fetchOk(url)).arrayBuffer();
-  return (await new OfflineAudioContext(1, 1, RATE).decodeAudioData(file)).getChannelData(0);
+  const sound = (await new OfflineAudioContext(1, 1, RATE).decodeAudioData(file)).getChannelData(0);
+  return sound.map((x) => (Number.isInteger(x * 32768) && x < 1 ? x : Math.round(x * 32767) / 32768));
 }

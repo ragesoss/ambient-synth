@@ -1,5 +1,5 @@
 // Single notes (web/notes.js), as another site's page would use them:  node tests/notes.cjs [chromium|webkit]
-const { serve, site, browser, run, assert } = require("./site.cjs");
+const fs = require("fs"), path = require("path"), { serve, site, browser, run, assert } = require("./site.cjs");
 
 (async () => {
   const which = process.argv[2] || "chromium", ours = await site(), b = await browser(which);
@@ -87,6 +87,16 @@ const { serve, site, browser, run, assert } = require("./site.cjs");
       const bad = found.filter((f) => f.worst > 5e-7 || f.top < 0.01 || f.late > 0);
       assert.deepEqual(bad, []);
       return `${found.length} voices, ${Math.max(...found.map((f) => f.worst)).toExponential(1)} at most`;
+    },
+    "every voice is the same samples as ever, in every browser": async () => {  // tests/notes.json: made anew with SAMPLES=new, when an instrument is meant to change
+      const got = await page.evaluate(async () => {
+        const T = Array.from({ length: 256 }, (_, i) => { for (let k = 0; k < 8; k++) i = i & 1 ? 0xedb88320 ^ (i >>> 1) : i >>> 1; return i; });
+        const notes = voices.map((v, i) => ({ voice: v.name, frequency: 220, start: i, duration: 0.8, gain: 0.5, pan: 0.25, seed: 7 }));
+        const sound = (await render(notes, { duration: notes.length })).getChannelData(0);
+        return Object.fromEntries(voices.map(({ name }, i) => [name, ~new Uint8Array(sound.buffer, 192000 * i, 192000).reduce((c, b) => T[(c ^ b) & 255] ^ (c >>> 8), -1) >>> 0])); });
+      const file = path.join(__dirname, "notes.json");
+      if (process.env.SAMPLES === "new") fs.writeFileSync(file, `${JSON.stringify(got, null, 1)}\n`);
+      assert.deepEqual(got, JSON.parse(fs.readFileSync(file, "utf8")));
     },
     "two renders are equal, sample for sample": async () => {
       assert.equal(await page.evaluate(async () => { const [a, b] = await Promise.all([render(company), render(company)]);
