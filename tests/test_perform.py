@@ -59,7 +59,8 @@ def whole(p):
         assert 0 <= x["beat"] < n and x["beats"] > 0 and x["gain"] > 0, x
     for e in p["events"]:  # as web/notes.js takes them
         assert e["voice"] in KNOWN and e["note"] in notes and e["part"] == notes[e["note"]]["part"]
-        assert 0 <= e["start"] and 0.01 <= e["duration"] <= 3600 and 16 <= e.get("frequency", 440) <= 12000 and 1 <= e["seed"] <= 1e9 and 0 < e["gain"] <= 100
+        hz, gain = ([x for _, x in y] if isinstance(y, list) else [y] for y in (e.get("frequency", 440), e["gain"]))
+        assert 0 <= e["start"] and 0.01 <= e["duration"] <= 3600 and 16 <= min(hz) <= max(hz) <= 12000 and 1 <= e["seed"] <= 1e9 and 0 <= min(gain) and 0 < max(gain) <= 100
     for d in p["decisions"]:
         assert not [i for i in d["notes"] if i in d["gone"]]
     json.dumps(p, allow_nan=False)

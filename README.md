@@ -351,7 +351,8 @@ Before you use it:
 
 For experiments: several phrases played by the synth's musicians, with every decision that they made. Change one thing in it, let
 them answer or not, and see which notes and which samples are not the same. They can slow down together, play ahead of the beat or
-behind it, hesitate and miss notes, each in their own way.
+behind it, hesitate and miss notes, each in their own way. The melody can be played by a hand on strings: with slides whose way you
+choose, vibrato, strings that ring on or are stopped, and one note on another string.
 
 ```js
 import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";

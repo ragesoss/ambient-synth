@@ -38,11 +38,11 @@ async function browser(which) {
         ignoreDefaultArgs: ["--autoplay-policy=no-user-gesture-required"] } : {});
 }
 
-// Runs each test: a name and an async function, which has 15 s. Says what failed and counts it
-async function run(tests) {
+// Runs each test: a name and an async function, which has so many seconds. Says what failed and counts it
+async function run(tests, seconds = 15) {
   let failed = 0;
   for (const [name, test] of Object.entries(tests)) {
-    const began = Date.now(), late = new Promise((_, no) => setTimeout(no, 15000, new Error("not done in 15 s")).unref());
+    const began = Date.now(), late = new Promise((_, no) => setTimeout(no, 1000 * seconds, new Error(`not done in ${seconds} s`)).unref());
     try { const said = await Promise.race([test(), late]); console.log(`ok    ${name}${said ? `: ${said}` : ""} (${((Date.now() - began) / 1000).toFixed(1)} s)`); }
     catch (e) { failed += 1; console.log(`FAIL  ${name}: ${e.message.split("\n").slice(0, 6).join("\n      ")}`); }
   }

@@ -41,6 +41,7 @@ an `Error` that says why. Nothing that you give is changed.
 | `parts` | who plays: any of `melody`, `pad` (the chords), `bass`, `pulse` (the rhythm), `drums`, `texture` (the atmosphere) | all that the state has |
 | `fidelity`, `density` | how much of the tune the line keeps, and how many notes it has, 0 to 1: as for [`phrase`](README.md#composition-from-your-own-page) | the state's |
 | `timing` | the clock, and how early, late, loud or soft each musician is: see [Time](#time) | all keep perfect time |
+| `articulation` | the melody in strokes, with slides that can be heard, vibrato and strings that are stopped: see [Hands and strings](#hands-and-strings) | each note by itself |
 | `recordings` | `false`: the synthesised instruments, which need no download | `true` |
 
 ## What a performance is
@@ -52,8 +53,8 @@ Plain JSON, and it is all there is: keep it, send it, compare it, render it, or 
 | `composition` | what is played: `tune`, `credit`, `key`, `metre`, `tempo`; `beats`, the names of its beats; `bars`, `phrases` and `chords`; and `melody`, the tune as written |
 | `decisions` | the musicians' choices: `{ id, part, what, beat, outcome, chance, from, odds, notes, gone }` each |
 | `notes` | what they play: `{ id, part, voice, beat, beats, midi, frequency, chord, how, by, gain, start, timing }` each |
-| `gestures` | what the strings do, where a line is played by string (the Dobro): `{ id, string, at, until, notes, ended }` each |
-| `events` | the single notes for [`notes-1.js`](README.md#single-notes-from-your-own-page) that make its sound, each with the `note` that it belongs to |
+| `gestures` | what the strings do, where a line is played by string (the Dobro), or [what the hands do](#hands-and-strings): `{ id, string, at, until, notes, ended }` each |
+| `events` | the single notes for [`notes-1.js`](README.md#single-notes-from-your-own-page) that make its sound, each with the `note` that it belongs to, or all its `notes` |
 | `clock` | when each beat comes, in seconds, and the end |
 | `timing` | if you asked for one: what [lies on each beat](#time) |
 | `musicians`, `voices`, `duration` | who plays what, the recordings it needs, and its length in seconds |
@@ -102,6 +103,8 @@ dice of another.
 | `{ decide: "melody:6.5:ornament", as: "hammer" }` | a decision comes out as you say: `false`, `true`, or one of its `from`. With a `seed` instead of `as`, it is thrown for again |
 | `{ branch: 32, seed: 7 }` | from beat 32 on everything is thrown for again; before it nothing changes |
 | `{ timing: { tempo: 120 } }` | another [timing](#time) for the same notes. What it does not name stays as it was; `null` takes something away |
+| `{ articulation: { vibrato: 0.2 } }` | the same notes [played otherwise](#hands-and-strings); `null` in the same way |
+| `{ change: "melody:24", string: 2 }` | the same note on another string; and more that [a hand can do](#hands-and-strings) with one note |
 
 A place is a number of beats from the start, or a beat's name, `"17.5@2"`.
 
@@ -211,10 +214,10 @@ An attack is all that a musician plays at one moment: a note, or a chord. "Mostl
 normally distributed, up to three times as much. What wanders does so like a random walk that is drawn back to where it should be: what
 it is at one beat says a third as much about the beat that is `beats` later.
 
-What comes of it is said for each note. `beat` is where it is meant to be, `start` when it sounds, and `timing` is all that lies between
-the clock and that, in seconds: `{ swing: 0.0375, behind: 0.04, jitter: -0.0031 }`, by the names above; `asked` for what you changed by
-hand, and `wait` where it has to wait for the note before it, or for the beginning. Its `dynamics`, in dB, make it louder or softer than
-its `gain`. A note that was missed has `missed: true` and no sound.
+What comes of it is said for each note. `beat` is where it is meant to be, `start` when it sounds, and `timing` is all that lies
+between the clock and that, in seconds: `{ swing: 0.0375, behind: 0.04, jitter: -0.0031 }`, by the names above; `asked` for what you
+changed by hand, and `wait` where it has to wait for the note before it, or for the beginning. Its `dynamics`, in dB, make it louder
+or softer than its `gain`. A note that was missed has `missed: true` and no sound.
 
 `clock` is when each beat comes, and `musicians.melody.clock` when that musician has it: with `pace`, `behind` and `drift`, but without
 what belongs to single notes. The performance's `timing` has what these come from, beat by beat, each as `[at its beginning, at its
@@ -224,15 +227,121 @@ whose outcome is a number of seconds, and `melody:16:miss`.
 - Nothing sounds before 0. To give those who are ahead room at the beginning, start with a pause: `{ before: 0, seconds: 0.5 }`.
 - As an edit, a bar that is played again has the same small errors again. With `propagate: true` it has its own.
 
+## Hands and strings
+
+Unless you ask for more, each note of the melody is a single note of the synth. An `articulation` has it played in strokes: one
+pick, bow or breath, and all that comes of it until it is still, is one single note, whose pitch, loudness and brightness change as it
+sounds. Which notes are played, and when, stays the same.
+
+Pairs of performances for a listener to tell apart:
+
+```js
+import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
+import { perform, vary, compare } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+
+const one = await perform(await preset("Cherokee Shuffle"), { seed: 1, phrases: 4, articulation: {} });
+const played = (...interventions) => vary(one, { interventions });
+
+// One pick, two notes
+one.gestures.find((g) => g.id === "melody:18");
+// { id: "melody:18", by: "pick", string: 1, at: 6.353, until: 7.059, ended: "melody:20", place: 7.02,
+//   moves: [{ leaves: 6.621, arrives: 6.888, from: 7.02, to: 2.04, path: "smooth" }],
+//   notes: [{ id: "melody:18", at: 6.353, fret: 7 }, { id: "melody:19.5", at: 6.888, fret: 2, how: "slide" }], ... }
+
+// Slides from one pitch to another, at the same moments, by different ways
+const early = await played({ change: "melody:19.5", slide: { leaves: -0.2, path: "early" } });
+const late = await played({ change: "melody:19.5", slide: { leaves: -0.2, path: "late" } });
+(await compare(early, late)).first;  // { start: 6.686, events: ["melody:18"] }: until then every sample is the same
+
+// An old string that gets louder, or the same string picked again
+const louder = await played({ change: "melody:26", level: [[0.7, 0], [0.72, 6]] });
+const again = await played({ change: "melody:26", again: 0.7 });
+
+// The same, while another string sounds 10 cents higher
+const beside = { insert: { part: "melody", midi: 59, beat: 26, beats: 4, string: 3, off: 10, rings: 2 } };
+const masked = await played(beside, { change: "melody:26", again: 0.7 });
+
+// One note on two strings: open on the second it rings on, stopped on the third it ends when the bar leaves
+const third = await played({ change: "melody:26", string: 3 });
+```
+
+All of it is optional:
+
+| `articulation.` | is | if left out |
+| --- | --- | --- |
+| `slide` | how the hand goes to a note that is slid to: `{ leaves, arrives, speed, path }` | it arrives as that note is to come, at 12.5 half steps a second |
+| `slideIn` | the same for a note that is slid into from its `bend` below | it leaves with the pick, as fast |
+| `hammer` | `{ takes: 0.01, adds: 0 }`: in how many seconds a hammer-on or a pull-off is at its pitch, and how much of a pick it adds, 0.2 being a fifth. A number alone is what it adds | as it says here |
+| `vibrato` | `{ depth: 0.2, rate: 5.5, from: 0.15, over: 0.15, least: 0.4 }`: how many half steps to each side, how often a second, how many seconds after the note's beginning and growing for how long; for notes that are written for `least` seconds or more. A number alone is its depth | none |
+| `off` | how far off the hand lands, in cents: mostly by less than this | 0 |
+| `strings` | the open strings, the highest first, as midi numbers: `[61.9, 59, 55, 50, 47, 43]` is a Dobro whose first string is 10 cents flat | as the instrument is tuned |
+| `reach` | how many frets apart the hand can hold. What it stopped farther away is still when it leaves | 0 for the Dobro's bar, 4 for fingers |
+| `ring` | for how many seconds a string rings | 4 on the Dobro; on others as long as their sound |
+| `damp` | in how many seconds a string is still under the hand | 0.04 |
+| `seed` | dice for all that is thrown for in it | the performance's |
+
+`leaves` and `arrives` are in seconds from when the note is to come; before it they are below 0. If only one of them is given, the
+other comes of the `speed`, but half of the note before is always heard. The `path` is `even`, `smooth` (it sets off and settles
+gently), `early` or `late` (most of the way at once, or at the end), or a list of points, `[share of the time, share of the way]`:
+`[[0, 0], [0.6, 1.1], [1, 1]]` goes too far and comes back. `leaves`, `arrives`, `speed` and the vibrato's `depth`, `rate`, `from`
+and `over` can be `[least, most]`: each note has its own, from dice of its own.
+
+What can be asked of one note, as in `{ change: "melody:26", vibrato: 0.3 }`, or as it is put in:
+
+| Of one note | is |
+| --- | --- |
+| `slide`, `vibrato` | as above, for this note |
+| `off` | how far off its place the hand is, in cents: a number, or a curve |
+| `level` | how much louder it is, in dB: a number, or a curve |
+| `brightness` | 0 to 1; 0.5 is as recorded. A number, or a curve |
+| `again` | it is picked again so many seconds after its beginning: a number, or a list |
+| `string` | its string; 1 is the highest |
+| `rings` | for how many seconds it rings, wherever the hand goes, unless its string is picked again |
+| `damp` | in how many seconds it is still after that |
+
+A curve is a list of points, `[seconds from the note's beginning, number]`. `null` is as if you had not asked. What you asked of one
+note stays when the `articulation` is changed.
+
+`string`, `rings` and `damp` are for what is played by string: `Dobro`, `Acoustic guitar`, `Nylon guitar`, `Guitar`, `Banjo` and
+`Mandolin`. A voice that is held, such as `Fiddle`, `Harmonica` or `Flute`, plays one note at a time, each as loud as it is meant to
+be; on a string only the pick is loud or soft, and what is slid to is as loud as what is left of it. What is struck and rings, such
+as `Vibes` or `Harp`, is played as without an articulation.
+
+Three things are kept apart. `notes` are what is meant. `gestures` are what the hands do: what set a string going (`by`: a `pick`,
+or a `hammer` or `pull` that adds something), when, on which `string` and what that sounds when it is `open`, in hertz; the hand's
+`place`, in half steps above the open string, its `moves`, its `vibrato`; until when it sounds, what `ended` it, and in how many
+seconds it was stopped (`damp`). `events` are what sounds: one for each gesture, by the same name, with curves for `notes-1.js` and
+with the `notes` that it sounds.
+
+**What of an instrument is in the sound, and what is not:**
+
+| | Recorded voices | Synthesised voices |
+| --- | --- | --- |
+| Pitch | goes where the hand goes, sample by sample, on top of what is in the recording. The Dobro's notes begin some 3 cents sharp and are then mostly within 2.5; the fiddle's have a vibrato of about 20; low notes of the harmonica come up from as much as 50 below in their first 0.1 seconds | goes there in steps of 128 samples. But `Dobro (model)` slides into each pick from a half step below, in 0.09 seconds, and has 7 cents of vibrato from 0.3 seconds on. The models of the fiddle and the harmonica, `Flute`, `Voice` and most leads have such habits too, and the performance does not know of them |
+| Partials | those of one real pick, at the nearest of the recorded pitches (22 for the Dobro). In a slide all of it goes along, like a tape that is sped up: how fast they fade, and the noise of the pick | a model's. Those of the plucked strings fade each at its own rate |
+| How long it lasts | as long as the recording, which can be over before its gesture is: 6 seconds for the Dobro's lowest notes, 4.6 at the D of its first string, 1.6 to 3 from A above that | the plucked ones fade to nothing by themselves, high notes sooner |
+| Body | goes along as well: right for a half step or two, and less so for more | stays where it is |
+| Stiffness of the string | as recorded | none: the partials are exact multiples |
+| Which string, where and how hard it is picked | not heard: a harder pick is louder, not brighter. The string counts for what ends what | the same |
+| Damping | the whole sound goes to nothing on a straight line | the same |
+| Two strings at once | each is there by itself, and they add up: they beat, but do not drive each other | the same |
+| Not there at all | the noise of bar, fingers and pick on the string, buzzing, what the bar does to other strings that it slides over, strings that sound along | the same |
+
+And in how it is played: a vibrato shakes only the string of its note, a slide stills what was stopped on other strings and does not
+take it along, frets are where the scale needs them, and only the melody is played like this.
+
+To measure pitch without anyone's habits, give the same performance a plain string:
+`render(one, { voices: { Dobro: "Acoustic guitar (model)" } })` is within 1 cent of what it says.
+
 ## What is different, and why
 
 | `compare(one, other).` | is |
 | --- | --- |
 | `same` | whether nothing is different |
 | `first` | the first moment that can sound different: `{ start, events }` |
-| `sound` | the stretches of time, `[from, to]` in seconds, in which single notes sound that the other does not have. Outside of them the samples are the same |
+| `sound` | the stretches of time, `[from, to]` in seconds, in which something sounds that the other does not have. Outside of them the samples are the same. Of a single note that both have, but which goes on otherwise in the other, it is what comes after they part |
 | `composition`, `decisions`, `notes`, `gestures`, `events` | layer by layer the names of what is `added` and what is `gone`, and what is `changed`: `{ id, midi: [60, 62] }`, the first and the other |
-| `notes.because` | what each note that is not the same hangs on: `asked`, `timing`, or the name of a decision, a chord, a beat or a phrase, `branch:32`, or the note beside it |
+| `notes.because` | what each note that is not the same hangs on: `asked`, `timing`, `articulation`, or the name of a decision, a chord, a beat or a phrase, `branch:32`, or the note beside it |
 | `moved` | what is the same but comes later or sooner: `[{ from: "20", beats: -4, seconds: -1.5 }]` |
 
 A place is compared by its name. So with `bar:16` left out, its notes are gone and all others are the same, though they come 1.5
@@ -281,19 +390,19 @@ write("mix.wav", sound["mix"])
 
 Or from a command line, for a performance kept as a file: `python3 -m ambient.offline performance.json folder --stems`.
 
-The recorded instruments are the same samples as in the browser. The synthesised ones are the same notes at the same moments, but some
-of their oscillators are a few thousandths of a hertz off: up to 0.007 of difference in a sample, so compare a sound from Python with
-another from Python.
+The recorded instruments are the same samples as in the browser (or, where a curve bends them, within 0.000000002). The synthesised
+ones are the same notes at the same moments, but some of their oscillators are a few thousandths of a hertz off: up to 0.007 of
+difference in a sample, so compare a sound from Python with another from Python.
 
 ## What is simple in it
 
 - The musicians do not hear each other. No one waits for who is late, or slows down with who slows down.
 - When a hesitation leaves no time for the notes that come next, they follow 20 ms apart until it is caught up with.
-- A string rings for 4 seconds, or until it is picked again. A slide, a hammer-on or a pull-off is a new single note that takes the
-  place of the one before, without a pick of its own in `gestures`, but with the sound of one. What lies between the two pitches
-  is not heard.
-- A note that is slid into has a short note before it.
-- Which string a note is on is chosen by a simple rule: the nearest to where the bar is. Only the Dobro is played by string.
+- Without an `articulation` a slide, a hammer-on or a pull-off is a new single note that takes the place of the one before, with the
+  sound of a pick, and what lies between the two pitches is not heard; a note that is slid into has a short note before it; and only
+  the Dobro is played by string.
+- Which string a note is on is chosen by a simple rule: the nearest to where the hand is.
+- What is simple in how the hands play is said [there](#hands-and-strings).
 
 ## Before you use it
 

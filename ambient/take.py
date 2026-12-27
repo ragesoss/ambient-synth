@@ -12,18 +12,20 @@ over. What was edited by hand before stays, but where they play something else n
 
 import copy
 
-from . import breaks, form, music, samples, timing, tunes
+from . import articulation, breaks, form, music, samples, timing, tunes
+from .articulation import HAND, STRUNG
 from .asked import said
 from .conductor import MELODY_RING
 from .dice import Decisions
 from .form import EPS, place, position
-from .interventions import ABOUT, formal, harmonic
+from .interventions import ABOUT, NOTE, formal, harmonic
 from .players import Players, strings_of
 from .samples import RING_S
 from .score import BALANCE, PARTS, VOICES, recorded
 from .sounding import sound
 from .sounds import instr, phrase_trim, trim
 from .state import Invalid
+from .strings import OPEN
 from .timing import PLACED, Time
 
 BACKING = ("pad", "bass", "pulse")
@@ -40,6 +42,7 @@ class Take:
         self.composition: dict = {}
         self.spec: dict = {}  # the timing that is asked for (ambient/timing.py)
         self.time: Time | None = None  # and as it lies on the beats
+        self.hands: dict | None = None  # the articulation that is asked for (ambient/articulation.py); None: every note is by itself
         self.notes: dict[str, dict] = {}
         self.decisions: dict[str, dict] = {}
 
@@ -56,7 +59,7 @@ class Take:
             if not n.get("dynamics", True):
                 del n["dynamics"]
             t.notes[n["id"]] = n
-        t.spec, t.time = timing.asked_in(p), Time.given(p)
+        t.spec, t.time, t.hands = timing.asked_in(p), Time.given(p), articulation.asked_in(p)
         t.decisions = {d["id"]: copy.deepcopy(d) for d in p["decisions"]}
         t.untouched = not v["interventions"]
         for e in v["interventions"]:
@@ -66,9 +69,9 @@ class Take:
                 t.tell(e)
         return t
 
-    def begin(self, given: dict | None = None) -> "Take":
-        """The players play what the state says, for the first time. `given`: the timing that is asked for. It is the same notes on the
-        same strings, whatever that is."""
+    def begin(self, given: dict | None = None, hands: dict | None = None) -> "Take":
+        """The players play what the state says, for the first time. `given`, `hands`: the timing and the articulation that are asked
+        for. It is the same notes on the same strings, whatever they are."""
         dice = Decisions(self.seed)
         with self.recorded():
             self.composition = form.compose(self.state, dice, self.options["phrases"])
@@ -78,6 +81,10 @@ class Take:
         if given is not None:
             self.options["timing"] = spec = timing.merged({}, timing.read(given, self.composition, self.options["parts"]))
             self.retime(spec)
+        if hands is not None:
+            self.options["articulation"] = spec = articulation.merged(None, articulation.read(hands, self.voice()))
+            self.rehand(spec)
+            self.settle()
         return self
 
     # Playing
@@ -101,7 +108,7 @@ class Take:
         parts = self.options["parts"]
         with self.recorded():
             notes = [n for n in Players(self.composition, self.state, dice).play() if n["part"] in parts]
-        notes = {n["id"]: n for n in timing.struck(notes, self.composition, self.spec, dice)}
+        notes = {n["id"]: self.by_hand(n, dice) for n in timing.struck(notes, self.composition, self.spec, dice)}
         return notes, {name: d.recorded(notes) for name, d in dice.made.items()
                        if d.record["part"] in (*parts, "harmony") and d.record["beat"] < len(self.composition["beats"]) - EPS}
 
@@ -144,15 +151,27 @@ class Take:
                     off_its_string(self.notes[name])
 
     def settle(self) -> None:
-        """Every note that is played on a string has one, from now on: whatever is done later, the rest stay on theirs."""
-        if any("ring" in n["sounds"] and "string" not in n and "missed" not in n for n in self.notes.values()):
-            for n in self.sound()[0]:
+        """Every note that is played on a string has one, from now on: whatever is done later, the rest stay on theirs. It is the one
+        that it would have in perfect time."""
+        if self.strung() and any(n["part"] == "melody" and "string" not in n for n in self.notes.values()):
+            plain = [{**{k: x for k, x in n.items() if k != "missed"}, "timing": {}} for n in self.notes.values()]
+            for n in self.sound(plain, Time(self.composition), {})[0]:
                 if "string" in n:
                     self.notes[n["id"]] |= {"string": n["string"], "fret": n["fret"]}
 
-    def sound(self) -> tuple[list, list, list]:
-        return sound(self.composition, self.state["shape"], self.seed, list(self.notes.values()),
-                     strings_of(self.state["layers"]["melody"]["voice"]), self.time, self.spec)
+    def sound(self, notes=None, time: Time | None = None, spec: dict | None = None) -> tuple[list, list, list]:
+        s, voice = self.state, self.voice()
+        home = music.resolve_pitches(s["key"], s["tones"], [])
+        player = None if self.hands is None else articulation.player(self.hands, voice, lambda midi: music.freq(midi, s["key"], home))
+        return sound(self.composition, s["shape"], self.seed, list(self.notes.values()) if notes is None else notes, strings_of(voice),
+                     time or self.time, self.spec if spec is None else spec, player)
+
+    def voice(self) -> str:
+        return self.state["layers"]["melody"]["voice"]
+
+    def strung(self) -> bool:
+        """Whether the melody is played by string."""
+        return self.voice() in OPEN if self.hands is not None else bool(strings_of(self.voice()))
 
     # Interventions
 
@@ -161,6 +180,8 @@ class Take:
             self.branch(e)
         elif "timing" in e:
             self.retime(timing.merged(self.spec, e["timing"]))
+        elif "articulation" in e:
+            self.rehand(articulation.merged(self.hands, e["articulation"]))
         elif e["propagate"]:
             self.answer(e)
         else:
@@ -204,6 +225,9 @@ class Take:
         elif harmonic(e):
             self.rechosen(lambda: setattr(self, "composition", form.rechorded(c, self.state, e)))
         elif "voice" in e:
+            if e["change"] == "melody" and e["voice"] != self.voice():
+                for n in self.notes.values():
+                    off_its_string(n)
             self.on(e["change"], e["voice"])
         elif "decide" in e and name.endswith(":choice"):
             self.rechosen(lambda: self.tell(e))
@@ -226,7 +250,7 @@ class Take:
         elif written and "id" in e and e["id"] not in self.notes:
             self.insert(e)
         elif written and name in self.notes:
-            self.change({"change": name, **{k: x for k, x in (e.get("insert") or e).items() if k in ("midi", "beat", "beats", "how", "bend", "gain", "late", "missed")}})
+            self.change({"change": name, **{k: x for k, x in (e.get("insert") or e).items() if k in (*NOTE, "missed", *HAND, *STRUNG)}})
 
     def of_the_players(self, name: str, made: dict):
         return made[name]["outcome"] if name in made else self.decisions[name]["outcome"]
@@ -275,6 +299,26 @@ class Take:
         before = [d for d in self.decisions.values() if (d["part"], d["what"]) == (n["part"], "hesitate") and d["outcome"] and d["beat"] <= n["beat"]]
         late = sum(timing.still_late(d["outcome"], n["beat"] - d["beat"], how["hesitate"]["recover"]) for d in before if "hesitate" in how)
         return n | {"timing": {**n["timing"], "hesitate": round(late, 6)}} if late > EPS else n
+
+    # How it is played by hand
+
+    def by_hand(self, n: dict, dice: Decisions | None = None) -> dict:
+        """A note with the articulation that is asked for."""
+        return articulation.given(n, self.composition, self.hands, dice or self.dice(), self.voice())
+
+    def rehand(self, spec: dict | None) -> None:
+        """Another articulation for the same notes: what is different in it, and nothing else."""
+        if self.hands:
+            self.ours()
+        dice, plain = self.dice(), {i: {k: x for k, x in n.items() if k != "articulation"} for i, n in self.notes.items()}
+        was = {i: self.by_hand(n, dice) for i, n in plain.items()}
+        self.hands = spec
+        self.take_over((was, {}), ({i: self.by_hand(n, dice) for i, n in plain.items()}, {}))
+        if spec is None:
+            for n in self.notes.values():
+                n.pop("articulation", None)
+                if "string" in n and not self.strung():
+                    off_its_string(n)
 
     # What the players go by
 
@@ -421,6 +465,7 @@ class Take:
                 n |= {"midi": midi, "frequency": self.tuned(midi, n)}
             n |= {"voice": name, "gain": round(n["gain"] * louder, 6), "sounds": manner(voice, n["sounds"])}
             off_its_string(n)
+            self.notes[n["id"]] = self.by_hand(n)
 
     def like_the_others(self, part: str, was: dict, now: dict) -> None:
         """The notes of a part that were put in by hand, once it has another voice."""
@@ -430,11 +475,16 @@ class Take:
                 before, after = (min(x, key=lambda x: abs(x["beat"] - n["beat"])) for x in (a, b))
                 n |= {"voice": after["voice"], "gain": round(n["gain"] * after["gain"] / before["gain"], 6), "sounds": after["sounds"]}
                 off_its_string(n)
+        for i, n in self.notes.items():
+            if n["part"] == part and (n["id"] not in now or "asked" in n.get("articulation", {})):
+                self.notes[i] = self.by_hand(n)
 
     def change(self, e: dict) -> None:
         n = self.note(e["change"])
-        if e.get("midi", n.get("midi")) != n.get("midi") or e.get("how", n.get("how")) != n.get("how"):
+        if e.get("midi", n.get("midi")) != n.get("midi") or e.get("how", n.get("how")) != n.get("how") or "string" in e:
             off_its_string(n)
+        if e.get("string"):
+            n["string"] = e["string"]
         if "midi" in e:
             n |= {"midi": e["midi"], "frequency": self.tuned(e["midi"], n)}
         if "beat" in e:
@@ -454,6 +504,10 @@ class Take:
         if "missed" in e:
             n.pop("missed", None)
             n |= {"missed": True} if e["missed"] else {}
+        own = {k: e[k] for k in (*HAND, "rings", "damp") if k in e}
+        if "how" in e:  # another slide, or none
+            own.setdefault("slide", None)
+        self.notes[n["id"]] = self.by_hand(articulation.asked_of(n, own))
 
     def insert(self, e: dict) -> None:
         """A note: in all that it does not say, like the one before it in its part."""
@@ -476,7 +530,8 @@ class Take:
                 n["bend"] = new.get("bend", 2)
         sounds = as_long_as_asked(like["sounds"]) if "beats" in new else like["sounds"]
         late = {"asked": round(new["late"], 6)} if new.get("late") else {}
-        self.notes[n["id"]] = self.in_time({**n, "by": "asked", "gain": new.get("gain", like["gain"]), "timing": late, "sounds": sounds})
+        n |= {"by": "asked", "gain": new.get("gain", like["gain"]), "timing": late, "sounds": sounds, **({"string": new["string"]} if new.get("string") else {})}
+        self.notes[n["id"]] = self.by_hand(articulation.asked_of(self.in_time(n), {k: new[k] for k in (*HAND, "rings", "damp") if k in new}))
 
     def new_name(self, kind: str, at: str) -> str:
         """The name of a note or a chord to put in."""
@@ -524,9 +579,10 @@ def taken_over(mine: dict, was: dict, now: dict) -> dict:
         return {k: x for k, x in mine.items() if k in now or k not in was} | {k: x for k, x in now.items() if was.get(k) != x}
 
     out = put(mine, was, now)
-    for which in PLACED:  # one by one, what it is late by and what it is loud by
-        out[which] = put(*(n.get(which, {}) for n in (mine, was, now)))
-    return out if out["dynamics"] else {k: x for k, x in out.items() if k != "dynamics"}
+    for which in (*PLACED, "articulation"):  # one by one, what it is late by and what it is loud by, and what the hand does but for what it is asked to
+        asked = mine.get(which, {}).get("asked", ()) if which == "articulation" else ()
+        out[which] = put(mine.get(which, {}), *({k: x for k, x in n.get(which, {}).items() if k not in asked} for n in (was, now)))
+    return {k: x for k, x in out.items() if x or k not in ("dynamics", "articulation")}
 
 
 def off_its_string(n: dict) -> None:

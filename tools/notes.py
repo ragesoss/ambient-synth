@@ -214,10 +214,7 @@ FIRST = """  seed p15
   kBend, kBright, kBends, kGain Changes iBright
 """
 
-LAST = """  if p18 > 0 then
-    aOut = aOut * interp(kGain, 0, 0, pindex:i(22 + 2 * p17))
-  endif
-  aOut = aOut * linseg:a(1, max(p3 - 0.005, 0.001), 1, 0.005, 0)
+LAST = """  aOut = aOut * linseg:a(1, max(p3 - 0.005, 0.001), 1, 0.005, 0)
   if release() == 1 then
     clear aOut
   endif
@@ -232,8 +229,17 @@ LAST = """  if p18 > 0 then
   if p10 > 0 then
     aOut delay aOut, p10 / sr
   endif
-  gaL += aOut * p11
-  gaR += aOut * p12
+  if p18 > 0 then  ; (multiplied in this order, a gain that stays for a while is meanwhile the same to the last bit as one that never changes)
+    aGain = interp(kGain, 0, 0, pindex:i(22 + 2 * p17))
+    if p10 > 0 then
+      aGain delay aGain, p10 / sr
+    endif
+    gaL += aOut * (aGain * p11)
+    gaR += aOut * (aGain * p12)
+  else
+    gaL += aOut * p11
+    gaR += aOut * p12
+  endif
 """
 
 OWN = [  # the synth's shared things, and what a note has instead

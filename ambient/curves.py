@@ -23,9 +23,9 @@ def points(note: dict, key: str, usual: float | None = None) -> list[list[float]
     return out[:1] if all(y == out[0][1] for _, y in out) else out
 
 
-def value(curve: list, seconds: float) -> float:
-    """What a curve is at a time."""
-    after = next((i for i, (at, _) in enumerate(curve) if at > seconds), len(curve))
+def value(curve: list, seconds: float, just_before: bool = False) -> float:
+    """What a curve is at a time; or just before it, if it jumps then."""
+    after = next((i for i, (at, _) in enumerate(curve) if (at >= seconds if just_before else at > seconds)), len(curve))
     if after in (0, len(curve)):
         return curve[max(after - 1, 0)][1]
     (a, x), (b, y) = curve[after - 1:after + 1]

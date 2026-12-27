@@ -45,10 +45,11 @@ print(json.dumps([json.loads(App().answer(json.dumps(c))) for c in json.load(sys
         for (const [k, { name }] of C.presets.entries()) {
           const timing = [undefined, { tempo: [[0, 90], [4, 90.123456789]], phrases: { slowing: 0.2 }, musicians: { all: { drift: 0.02, jitter: 0.01, touch: 2, hesitate: 0.05, miss: 0.05 } } }, undefined,
             { rubato: 0.05, seed: k, pauses: [{ before: 3, seconds: 1 / 3 }], musicians: { all: { behind: [[0, 0.01], [7, 0.1 / 3]], pace: [[0, 1], [8, 0.95]], swell: 3 } } }][k % 4];
-          const state = await C.preset(name), p = await ask("perform", [state], { seed: k, phrases: 2, recordings: k % 2 === 0, timing });
+          const articulation = [undefined, { vibrato: { depth: [0.1, 1 / 3], least: 0.2 }, slide: { leaves: [-0.2, -0.1], path: "early" }, hammer: 0.2, off: 7 }][+(k % 5 < 2)];
+          const state = await C.preset(name), p = await ask("perform", [state], { seed: k, phrases: 2, recordings: k % 2 === 0, timing, articulation });
           const c = p.composition, note = p.notes[7 * k % p.notes.length], bar = c.bars[1].id, d = p.decisions.filter((d) => !d.id.endsWith(":choice"))[3 * k % 11];
           const kinds = [{ omit: note.id }, { change: note.id, gain: 0.1 }, { repeat: bar }, { omit: bar }, { change: c.chords.at(-1).id, to: "Dm" }, { insert: { beats: 1 }, at: 3 },
-            { branch: 5, seed: 9 }, { change: note.id, late: 0.02 }, { timing: { pace: 0.9, seed: 3 } }, ...(d ? [{ decide: d.id, seed: 3 }] : []), { change: note.part, voice: p.musicians[note.part].voice }];
+            { branch: 5, seed: 9 }, { change: note.id, late: 0.02 }, { timing: { pace: 0.9, seed: 3 } }, { articulation: { slideIn: { speed: 1 / 0.07 }, vibrato: 0.1 } }, ...(d ? [{ decide: d.id, seed: 3 }] : []), { change: note.part, voice: p.musicians[note.part].voice }];
           const q = await ask("vary", [p], { interventions: [kinds[k % kinds.length], [{ insert: { beats: 2 }, at: 2 }, { change: "chord:0", to: "G7" }][k % 2]], propagate: k % 3 === 0 });
           await ask("compare", [p, q]); await ask("trace", [q, k % 2 ? null : q.notes[0].id]);
         }
@@ -89,6 +90,25 @@ print(json.dumps([json.loads(App().answer(json.dumps(c))) for c in json.load(sys
       for (const [what, stray, late, samples] of r) assert(!stray.length && late > -2e-5 && late < 0.004 && samples > 500, `${what}: ${JSON.stringify([stray, late, samples])}`);
       return r.map(([what, , , samples, notes]) => `${what} ${notes} notes ${samples} samples`).join(", ");
     },
+    "what the hands do is heard from where it says": async () => {
+      const r = await page.evaluate(async () => {
+        const out = [], all = { vibrato: 0.2, slide: { leaves: -0.15 } };
+        for (const recordings of [true, false]) {
+          const p = await P.perform(await C.preset("Cherokee Shuffle"), { seed: 1, phrases: 2, parts: ["melody"], articulation: all, recordings }), its = (await P.render(p)).mix;
+          const slid = p.gestures.find((g) => g.notes.length > 1), long = p.gestures.find((g) => g.until - g.at > 1 && g.notes[0].fret), at = long.at;
+          const kinds = { path: [{ change: slid.notes[1].id, slide: { leaves: -0.15, path: "late" } }, slid.notes[1].at - 0.15], louder: [{ change: long.id, level: [[0.5, 0], [0.7, -9]] }, at + 0.5], again: [{ change: long.id, again: 0.5 }, at + 0.49],
+            bent: [{ change: long.id, off: [[0.3, 0], [0.4, 30]] }, at + 0.3], damped: [{ change: long.id, rings: 0.6 }, at + 0.6], shaken: [{ change: long.id, vibrato: 0.4 }, at + 0.15], "all otherwise": [{ articulation: { vibrato: null, damp: 0.1 } }, null] };
+          for (const [what, [interventions, from]] of Object.entries(kinds)) {
+            const two = await P.vary(p, { interventions }), { sound, first } = await P.compare(p, two), heard = P.differing(its, await P.render(two, { duration: its.duration }));
+            const stray = heard.sound.filter(([x, y]) => !sound.some(([u, v]) => x >= u - 3e-5 && y <= v + 0.003));
+            out.push([`${what} ${recordings ? "recorded" : "model"}`, stray, heard.first / 48000 - first.start, heard.samples, from === null ? 0 : first.start - from]);
+          }
+        }
+        return out; });
+      // (a vibrato grows from nothing, and the model's string takes its pitch in small steps: that is when it can be heard a little later)
+      for (const [what, stray, late, samples, off] of r) assert(!stray.length && late > -3e-5 && late < 0.05 && samples > 500 && Math.abs(off) < 0.004, `${what}: ${JSON.stringify([stray, late, samples, off])}`);
+      return `${r.length} of them, at most ${Math.max(...r.map((x) => 1000 * x[2])).toFixed(0)} ms after it says`;
+    },
     "where two sounds differ is counted by the sample": async () => {
       const r = await page.evaluate(() => {
         const sound = (n, ...at) => { const x = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: 48000 }); for (const [i, side] of at) x.getChannelData(side)[i] = 1e-9; return x; };
@@ -123,7 +143,7 @@ print(json.dumps([json.loads(App().answer(json.dumps(c))) for c in json.load(sys
       assert.deepEqual(said, []); assert.deepEqual(ours.missing, []);
       assert.deepEqual(asked.filter((u) => ![ours.origin, other.origin, "blob:"].some((o) => u.startsWith(o))), []);
     },
-  });
+  }, 40);  // (all presets, played and answered here as well)
   await b.close(); ours.close(); other.close();
   console.log(`${which}: ${failed ? `${failed} failed` : "all passed"}`);
   process.exit(failed ? 1 : 0);

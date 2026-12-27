@@ -13,17 +13,22 @@
 { decide: a decision, as: how it is to come out }   or { decide, seed }: it is thrown for again
 { branch: a beat, seed }   from there on everything is thrown for again
 { timing: what of it is to be otherwise }   (ambient/timing.py)
+{ articulation: what of it is to be otherwise }   (ambient/articulation.py). With one, a note of the melody can have more to it,
+    where it is changed or put in: slide, vibrato, off, level, brightness, again and, on a string, string, rings, damp
 
 All but a part are given by their names. A place is a number of beats from the start, or a name.
 """
 
-from . import asked, form, timing
+from . import articulation, asked, form, timing
+from .articulation import HAND, STRUNG
 from .asked import said
 from .breaks import IDIOMS
 from .sounds import LAYERS, OFF
 from .state import Invalid
+from .strings import FRETS
 
-ABOUT = ("change", "omit", "insert", "repeat", "decide", "branch", "timing")
+ABOUT = ("change", "omit", "insert", "repeat", "decide", "branch", "timing", "articulation")
+BY_ITSELF = ("timing", "articulation")
 FORM = ("beat", "bar", "phrase")
 HOWS = ("pick", "slide-in", "slide", "hammer", "pull", "double")
 NOTE = ("midi", "beat", "beats", "how", "bend", "gain", "late")
@@ -63,6 +68,8 @@ def read(x, take, propagate: bool) -> dict:
         what, may = form.named(c, what, "branch", whole=True), ("seed",)
     elif about == "timing":
         what = timing.read(what, c, take.options["parts"])
+    elif about == "articulation":
+        what = articulation.read(what, take.voice())
     elif not isinstance(what, str):
         raise Invalid(f"what to {about} is given by its name, such as \"melody:12\" or \"bar:16\", not {said(what)}")
     elif about == "decide":
@@ -86,21 +93,50 @@ def read(x, take, propagate: bool) -> dict:
     else:
         note = next((n for n in c["melody"] or () if n["id"] == what), None) if x.get("propagate", propagate) else None  # as written
         note = note or take.note(what)
-        may = () if about == "omit" else tuple(
-            k for k in (*NOTE, "missed") if k in note or k in ("beat", "beats", "gain", "late", "missed") or k == "bend" and "how" in note)
+        may = () if about == "omit" else (*(
+            k for k in (*NOTE, "missed") if k in note or k in ("beat", "beats", "gain", "late", "missed") or k == "bend" and "how" in note), *in_hand(note, take))
     for k in given:
         if k not in may:
-            raise Invalid(f"to {about} {said(what)} takes {', '.join(may) or 'nothing else'}, not {k}" if about != "timing" else
-                          f"timing is an intervention by itself: {k} is not for it")
+            raise Invalid(f"{about} is an intervention by itself: {k} is not for it" if about in BY_ITSELF else
+                          f"to {about} {said(what)} takes {', '.join(may) or 'nothing else'}, not {k}" + no_hand(k, take))
     if about == "change" and not given or about == "branch" and "seed" not in given or about == "insert" and may and "at" not in given:
         raise Invalid(f"to {about} {said(what)} takes {' or '.join(may)}")
     e = {about: what, **{k: field(k, v, x, take) for k, v in given.items()}}
     if "bend" in e and e.get("how", take.notes.get(what, {}).get("how")) != "slide-in":
         raise Invalid("a bend is for a note that is slid into: how: \"slide-in\"")
+    on_its_string(e if about == "change" else what if isinstance(what, dict) else {}, take)
     e["propagate"] = about == "branch" or asked.yes_or_no(x.get("propagate", propagate), "propagate")
     if about == "insert" and not formal(e):
         e["id"] = take.new_name("chord" if "chord" in what else what["part"], what["beat"])
     return e
+
+
+def in_hand(note: dict, take) -> tuple[str, ...]:
+    """What else can be asked of a note, by who plays it."""
+    if note.get("part", "melody") != "melody":
+        return ()
+    strung = take.strung()
+    if take.hands is None:
+        return ("string",) if strung else ()
+    return (*HAND, *(STRUNG if strung else ())) if articulation.by_hand({"part": "melody"}, take.voice()) else ()
+
+
+def no_hand(k: str, take) -> str:
+    """Why something cannot be asked of a note, if it could be with an articulation."""
+    if k not in (*HAND, *STRUNG) or take.hands is not None:
+        return ""
+    return f": {k} is for a performance with an articulation, such as perform(state, {{ articulation: {{}} }})"
+
+
+def on_its_string(e: dict, take) -> None:
+    """Whether a note that is asked for on a string can be there."""
+    if e.get("string"):
+        midi, open_notes = e.get("midi", take.notes.get(e.get("change"), {}).get("midi")), articulation.open_strings(take.hands or {}, take.voice())
+        if e["string"] > len(open_notes):
+            raise Invalid(f"the {take.voice()} has {len(open_notes)} strings, and no string {e['string']}")
+        lowest = open_notes[e["string"] - 1]
+        if not lowest <= midi <= lowest + FRETS:
+            raise Invalid(f"string {e['string']} has the notes from {lowest} to {lowest + FRETS}, and not {midi}")
 
 
 def put_in(what, take) -> dict:
@@ -108,10 +144,10 @@ def put_in(what, take) -> dict:
     if not isinstance(what, dict) or "beat" not in what or ("chord" in what) == ("part" in what):
         raise Invalid('to insert takes a note, { part: "melody", midi: 62, beat: 12.5, beats: 0.5 }, a chord, { chord: "D7", beat: 12 }, '
                       f'held beats, {{ beats: 1 }}, or the name of a beat, a bar or a phrase, not {said(what)}')
-    may = ("chord", "beat", "beats") if "chord" in what else ("part", "voice", *NOTE)
+    may = ("chord", "beat", "beats") if "chord" in what else ("part", "voice", *NOTE, *in_hand(what, take))
     for k in what:
         if k not in may:
-            raise Invalid(f"a {'chord' if 'chord' in what else 'note'} to put in has {', '.join(may)}, not {k}")
+            raise Invalid(f"a {'chord' if 'chord' in what else 'note'} to put in has {', '.join(may)}, not {k}" + no_hand(k, take))
     if "chord" in what:
         form.chord(take.state, what["chord"], 3)
     elif what["part"] not in take.options["parts"] or what["part"] == "texture":
@@ -138,6 +174,8 @@ def field(k: str, v, x: dict, take):
         return asked.number(v, "late", -10, 10)
     if k == "missed":
         return asked.yes_or_no(v, "missed")
+    if k in (*HAND, *STRUNG):
+        return articulation.for_one(k, v, x.get("how", take.notes.get(x.get("change"), {}).get("how", "pick")))
     if k == "times":
         return asked.whole(v, "times", 1, 64)
     if k == "seed":

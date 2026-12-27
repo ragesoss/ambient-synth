@@ -16,6 +16,7 @@ np = pytest.importorskip("numpy")
 if not shutil.which("csound"):
     pytest.skip("needs csound", allow_module_level=True)
 
+from ambient.compare import FADES  # noqa: E402
 from ambient.curves import note_at  # noqa: E402
 from ambient.offline import play, render, voices  # noqa: E402
 from ambient.perform import compare, perform, vary  # noqa: E402
@@ -93,3 +94,52 @@ def test_the_files(tmp_path):
 def test_what_makes_no_sense_is_refused():
     with pytest.raises(Invalid, match="the stem all has no part kazoo"):
         render(perform(MOODS["Dawn"], seed=1, phrases=1), stems={"all": ["kazoo"]})
+
+
+# Played by hand (ambient/articulation.py)
+
+def tuned(x, hz):
+    """How many cents off a pitch a short piece of sound is, by its first four partials."""
+    window, t = np.hanning(len(x)), np.arange(len(x)) / 48000
+    loud = {c: sum(abs(np.sum(x * window * np.exp(-2j * np.pi * k * hz * 2 ** (c / 1200) * t))) for k in range(1, 5)) for c in range(-80, 81, 2)}
+    return max(loud, key=loud.get)
+
+
+def test_a_slide_is_heard_where_the_hand_goes_and_a_string_is_silent_once_it_is_stopped():
+    p = perform(MOODS["Red Wing"], seed=1, phrases=4, parts=["melody"], articulation={"slide": {"leaves": -0.12, "path": "even"}, "damp": 0.05})
+    notes = {n["id"]: n for n in p["notes"]}
+    strokes = [g for g in p["gestures"] if len(g["notes"]) == 2 and 0.12 < notes[g["notes"][1]["id"]]["start"] - g["at"] < 1 and g["damp"]][:8]
+    events = {e["id"]: e for e in p["events"]}
+    sound = play([{**events[g["id"]], "start": 5 * i} for i, g in enumerate(strokes)], 5 * len(strokes))[:, 0]
+    assert len(strokes) == 8
+    for i, g in enumerate(strokes):
+        its, a, b = sound[240000 * i:240000 * (i + 1)], *(notes[n["id"]] for n in g["notes"])
+        at = b["start"] - g["at"]
+        still = round((g["until"] - g["at"]) * 48000)
+        assert np.abs(its[still + 128:]).max() < 1e-12 and np.abs(its[still - 2880:still]).max() > 1e-3
+        if g["until"] - b["start"] > 0.2:
+            assert abs(tuned(its[round((at + 0.02) * 48000):][:7200], b["frequency"])) <= 8, (a["id"], b["id"])
+        middle = events[g["id"]] | {"start": 0}
+        assert abs(tuned(its[round((at - 0.075) * 48000):][:1440], note_at(middle, at - 0.06)["frequency"])) <= 40  # (0.03 s of it, on its way)
+
+
+def test_from_when_on_a_stroke_is_another():
+    p = perform(MOODS["Cherokee Shuffle"], seed=1, phrases=1, parts=["melody"], articulation={"vibrato": 0.2})
+    n = next(n for g in p["gestures"] for n in p["notes"] if n["id"] == g["id"] and g["until"] - g["at"] > 1 and n["fret"] and "vibrato" in n.get("articulation", {}))
+    slid = next(n for n in p["notes"] if n["how"] == "hammer")
+    sound = render(p, duration=8)["mix"]
+    for x, after in (({"change": n["id"], "level": [[0.5, 0], [0.7, -9]]}, n["start"] + 0.5), ({"change": n["id"], "off": [[0.3, 0], [0.31, 40]]}, n["start"] + 0.3), ({"change": n["id"], "rings": 0.6}, n["start"] + 0.6),
+                     ({"change": n["id"], "again": 0.45}, n["start"] + 0.44), ({"change": n["id"], "vibrato": 0.4}, n["start"] + 0.15), ({"change": slid["id"], "slide": {"leaves": -0.05, "arrives": 0.05}}, slid["start"] - 0.05), ({"change": n["id"], "rings": 0.7, "damp": 0.2}, n["start"] + 0.7)):
+        q = vary(p, interventions=x)
+        differ = np.flatnonzero((render(q, duration=8)["mix"] != sound).any(axis=1)) / 48000
+        said = compare(p, q)
+        assert said["first"]["start"] - 1e-6 <= differ[0] <= said["first"]["start"] + 0.02 and (after is None or abs(said["first"]["start"] - after) < 0.004), (x, differ[0], said["first"])
+        assert np.all(np.any([(t0 - 3e-5 <= differ) & (differ <= t1 + 0.003) for t0, t1 in said["sound"]], axis=0)), x
+
+
+def test_which_voices_are_the_same_until_shortly_before_their_end():
+    pairs = [(v, a, b) for v in FADES for a, b in ((0.4, 1.0), (1.0, 1.6))]
+    sound = play([{"voice": v, "frequency": 220, "start": 2 * i, "duration": d, "seed": 5} for i, (v, d) in enumerate((v, d) for v, a, b in pairs for d in (a, b))], 4 * len(pairs))
+    for i, (v, a, _) in enumerate(pairs):
+        x, y = (sound[96000 * k:][:round((a - FADES[v]) * 48000)] for k in (2 * i, 2 * i + 1))
+        assert np.array_equal(x, y) and np.abs(x).max() > 0.01, v
