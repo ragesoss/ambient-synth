@@ -12,7 +12,7 @@ over. What was edited by hand before stays, but where they play something else n
 
 import copy
 
-from . import breaks, form, music, samples, tunes
+from . import breaks, form, music, samples, timing, tunes
 from .asked import said
 from .conductor import MELODY_RING
 from .dice import Decisions
@@ -24,6 +24,7 @@ from .score import BALANCE, PARTS, VOICES, recorded
 from .sounding import sound
 from .sounds import instr, phrase_trim, trim
 from .state import Invalid
+from .timing import PLACED, Time
 
 BACKING = ("pad", "bass", "pulse")
 CHOSEN = ("name", "pitches", "voices", "item")  # what a chord is, wherever it is
@@ -37,6 +38,8 @@ class Take:
         self.again: dict[str, str] = {}  # ... or the seed to throw for it with
         self.untouched = True  # it is what they play of themselves
         self.composition: dict = {}
+        self.spec: dict = {}  # the timing that is asked for (ambient/timing.py)
+        self.time: Time | None = None  # and as it lies on the beats
         self.notes: dict[str, dict] = {}
         self.decisions: dict[str, dict] = {}
 
@@ -47,8 +50,13 @@ class Take:
         t = cls(v["state"], v["seed"], v["options"], v["composer"] if v["composer"] != version else None)
         t.composition = copy.deepcopy(p["composition"])
         for n in p["notes"]:
-            t.notes[n["id"]] = n = copy.deepcopy(n)
-            n.pop("start"), n["timing"].pop("swing", None)
+            n = copy.deepcopy({k: x for k, x in n.items() if k != "start"})
+            for which in PLACED.keys() & n.keys():  # what it has from where it is, it is given again
+                n[which] = {k: x for k, x in n[which].items() if k not in PLACED[which]}
+            if not n.get("dynamics", True):
+                del n["dynamics"]
+            t.notes[n["id"]] = n
+        t.spec, t.time = timing.asked_in(p), Time.given(p)
         t.decisions = {d["id"]: copy.deepcopy(d) for d in p["decisions"]}
         t.untouched = not v["interventions"]
         for e in v["interventions"]:
@@ -58,13 +66,18 @@ class Take:
                 t.tell(e)
         return t
 
-    def begin(self) -> "Take":
-        """The players play what the state says, for the first time."""
+    def begin(self, given: dict | None = None) -> "Take":
+        """The players play what the state says, for the first time. `given`: the timing that is asked for. It is the same notes on the
+        same strings, whatever that is."""
         dice = Decisions(self.seed)
         with self.recorded():
             self.composition = form.compose(self.state, dice, self.options["phrases"])
+        self.time = Time(self.composition)
         self.notes, self.decisions = self.play(dice)
         self.settle()
+        if given is not None:
+            self.options["timing"] = spec = timing.merged({}, timing.read(given, self.composition, self.options["parts"]))
+            self.retime(spec)
         return self
 
     # Playing
@@ -76,14 +89,19 @@ class Take:
         """The players' own dice, and what they are told."""
         return Decisions(self.seed, dict(self.told), dict(self.again), form.thrown_with(self.composition))
 
-    def play(self, dice: Decisions) -> tuple[dict, dict]:
-        """The notes and the decisions of the parts there are, by name."""
+    def ours(self) -> None:
+        """Whether this composer can play it again."""
         if self.foreign:
             raise Invalid(f"this performance is by another version of the composer, {self.foreign}, and only that one can play it again: "
                           "its notes and its form can be edited, but no decision or chord, and nothing with its consequences")
+
+    def play(self, dice: Decisions) -> tuple[dict, dict]:
+        """The notes and the decisions of the parts there are, by name."""
+        self.ours()
         parts = self.options["parts"]
         with self.recorded():
-            notes = {n["id"]: n for n in Players(self.composition, self.state, dice).play() if n["part"] in parts}
+            notes = [n for n in Players(self.composition, self.state, dice).play() if n["part"] in parts]
+        notes = {n["id"]: n for n in timing.struck(notes, self.composition, self.spec, dice)}
         return notes, {name: d.recorded(notes) for name, d in dice.made.items()
                        if d.record["part"] in (*parts, "harmony") and d.record["beat"] < len(self.composition["beats"]) - EPS}
 
@@ -121,25 +139,28 @@ class Take:
             elif a is None:
                 self.notes[name] = dict(b)
             elif mine is not None:
-                self.notes[name] = {k: x for k, x in mine.items() if k in b or k not in a} | {k: x for k, x in b.items() if a.get(k) != x}
+                self.notes[name] = taken_over(mine, a, b)
                 if any(a.get(k) != b.get(k) for k in ("midi", "how")):
                     off_its_string(self.notes[name])
 
     def settle(self) -> None:
         """Every note that is played on a string has one, from now on: whatever is done later, the rest stay on theirs."""
-        if any("ring" in n["sounds"] and "string" not in n for n in self.notes.values()):
+        if any("ring" in n["sounds"] and "string" not in n and "missed" not in n for n in self.notes.values()):
             for n in self.sound()[0]:
                 if "string" in n:
                     self.notes[n["id"]] |= {"string": n["string"], "fret": n["fret"]}
 
     def sound(self) -> tuple[list, list, list]:
-        return sound(self.composition, self.state["shape"], self.seed, list(self.notes.values()), strings_of(self.state["layers"]["melody"]["voice"]))
+        return sound(self.composition, self.state["shape"], self.seed, list(self.notes.values()),
+                     strings_of(self.state["layers"]["melody"]["voice"]), self.time, self.spec)
 
     # Interventions
 
     def do(self, e: dict) -> None:
         if "branch" in e:
             self.branch(e)
+        elif "timing" in e:
+            self.retime(timing.merged(self.spec, e["timing"]))
         elif e["propagate"]:
             self.answer(e)
         else:
@@ -168,16 +189,18 @@ class Take:
     def answer(self, e: dict) -> None:
         """An intervention, and what the players make of it."""
         c, name = self.composition, e.get("decide") or e.get("change") or e.get("omit") or e.get("id")
-        written = c["melody"] is not None and (e.get("insert", {}).get("part") == "melody" if "id" in e else any(n["id"] == name for n in c["melody"]))
+        written = c["melody"] is not None and (e.get("insert", {}).get("part") == "melody" if "id" in e else any(n["id"] == name for n in c["melody"])
+                                               and ("omit" in e or any(k in e for k in ("midi", "beat", "beats", "how", "bend"))))
         if not (formal(e) or harmonic(e) or "decide" in e or "voice" in e or written):
             return self.edit(e)  # a note that nobody goes by
         was = self.of_themselves()
         if formal(e):
             own = copy.copy(self)
-            own.notes, own.decisions = was
+            (own.notes, own.decisions), own.time = was, self.laid(self.spec)
             own.reform(e)
             was = own.notes, own.decisions
             self.reform(e)
+            self.time = self.time.changed(own.time, self.laid(self.spec), self.composition)
         elif harmonic(e):
             self.rechosen(lambda: setattr(self, "composition", form.rechorded(c, self.state, e)))
         elif "voice" in e:
@@ -203,7 +226,7 @@ class Take:
         elif written and "id" in e and e["id"] not in self.notes:
             self.insert(e)
         elif written and name in self.notes:
-            self.change({"change": name, **{k: x for k, x in (e.get("insert") or e).items() if k in ("midi", "beat", "beats", "how", "bend", "gain")}})
+            self.change({"change": name, **{k: x for k, x in (e.get("insert") or e).items() if k in ("midi", "beat", "beats", "how", "bend", "gain", "late", "missed")}})
 
     def of_the_players(self, name: str, made: dict):
         return made[name]["outcome"] if name in made else self.decisions[name]["outcome"]
@@ -219,6 +242,7 @@ class Take:
         chosen = {x["id"]: x for x in form.chords_of(new) if x["beat"] >= at - EPS}
         self.choose(chosen, dice)
         notes, made = self.play(self.dice())
+        self.time = self.time.until(at, self.laid(self.spec), self.composition)
         self.notes = {i: n for i, n in before.items() if n["beat"] < at - EPS}  # nothing decided after it can change that any more
         for i, n in notes.items():
             if n["beat"] >= at - EPS:
@@ -228,6 +252,29 @@ class Take:
         self.decisions = {**{i: d for i, d in decided.items() if d["beat"] < at - EPS},
                           **{i: d for i, d in self.decisions.items() if d["beat"] >= at - EPS and d["part"] == "harmony"},
                           **{i: d for i, d in made.items() if d["beat"] >= at - EPS}}
+
+    # Its time
+
+    def laid(self, spec: dict) -> Time:
+        """What a timing puts on the beats that there are."""
+        return Time.laid(self.composition, spec, self.dice())
+
+    def retime(self, spec: dict) -> None:
+        """Another timing for the same notes: what is different in it, and nothing else."""
+        if self.spec:
+            self.ours()
+        was, now = ((timing.struck(self.notes.values(), self.composition, s, dice := self.dice()), dice, self.laid(s)) for s in (self.spec, spec))
+        self.spec, self.time = spec, self.time.changed(was[2], now[2], self.composition)
+        self.take_over(*(({n["id"]: n for n in notes}, {i: d.recorded({n["id"] for n in notes}) for i, d in dice.made.items()})
+                         for notes, dice, _ in (was, now)))
+
+    def in_time(self, n: dict) -> dict:
+        """A note that is put in, as its musician comes to it there. It is neither missed nor hesitated at."""
+        nothing_else = Decisions(self.seed, seeds=form.thrown_with(self.composition), gone={})
+        n, how = timing.struck([n], self.composition, self.spec, nothing_else)[0], timing.of(self.spec, n["part"])
+        before = [d for d in self.decisions.values() if (d["part"], d["what"]) == (n["part"], "hesitate") and d["outcome"] and d["beat"] <= n["beat"]]
+        late = sum(timing.still_late(d["outcome"], n["beat"] - d["beat"], how["hesitate"]["recover"]) for d in before if "hesitate" in how)
+        return n | {"timing": {**n["timing"], "hesitate": round(late, 6)}} if late > EPS else n
 
     # What the players go by
 
@@ -298,15 +345,16 @@ class Take:
 
     def reform(self, e: dict) -> None:
         """Its form, and all that is played there with it."""
-        c = self.composition
-        self.composition, notes, decisions = form.spliced(form.pieces(c, e), c, list(self.notes.values()), self.decisions.values())
+        c, pieces = self.composition, form.pieces(self.composition, e)
+        self.composition, notes, decisions = form.spliced(pieces, c, list(self.notes.values()), self.decisions.values())
+        self.time = self.time.spliced(pieces, self.composition)
         self.notes, self.decisions = {n["id"]: n for n in notes}, {d["id"]: d for d in decisions}
         self.under_its_chords()
 
     def under_its_chords(self) -> None:
-        """Every note says which chord it is played over. One that is held with a chord is that chord's."""
+        """Every note says which chord it is played over."""
         for n in self.notes.values():
-            if "chord" in n and "swell" not in n["sounds"]:
+            if "chord" in n:
                 n["chord"] = form.chord_at(self.composition, n["beat"])["id"]
 
     def rechord(self, c: dict) -> None:
@@ -401,6 +449,11 @@ class Take:
             n["bend"] = e.get("bend", n.get("bend", 2))
         if "gain" in e:
             n["gain"] = e["gain"]
+        if "late" in e:
+            n["timing"] = {**{k: x for k, x in n["timing"].items() if k != "asked"}, **({"asked": round(e["late"], 6)} if e["late"] else {})}
+        if "missed" in e:
+            n.pop("missed", None)
+            n |= {"missed": True} if e["missed"] else {}
 
     def insert(self, e: dict) -> None:
         """A note: in all that it does not say, like the one before it in its part."""
@@ -422,7 +475,8 @@ class Take:
             if n["how"] == "slide-in":
                 n["bend"] = new.get("bend", 2)
         sounds = as_long_as_asked(like["sounds"]) if "beats" in new else like["sounds"]
-        self.notes[n["id"]] = {**n, "by": "asked", "gain": new.get("gain", like["gain"]), "timing": {}, "sounds": sounds}
+        late = {"asked": round(new["late"], 6)} if new.get("late") else {}
+        self.notes[n["id"]] = self.in_time({**n, "by": "asked", "gain": new.get("gain", like["gain"]), "timing": late, "sounds": sounds})
 
     def new_name(self, kind: str, at: str) -> str:
         """The name of a note or a chord to put in."""
@@ -441,10 +495,12 @@ class Take:
     def sounded(self) -> dict:
         """The notes, the gestures and the single notes, and what else a performance has besides where it comes from."""
         c, (notes, gestures, events) = self.composition, self.sound()
-        heard = {e["voice"] for e in events}
+        heard, laid = {e["voice"] for e in events}, self.time.as_given()
+        clocks = {part: {"clock": own} for part in self.options["parts"] if (own := self.time.clock(part))}
         order = lambda d: (d["beat"], ("harmony", *PARTS).index(d["part"]), d["id"])
-        return {"composition": c, "clock": [round(i * 60 / c["tempo"], 6) for i in range(len(c["beats"]) + 1)],
-                "musicians": {part: {"voice": self.state["layers"][part]["voice"]} for part in self.options["parts"] if any(n["part"] == part for n in notes)},
+        return {"composition": c, "clock": self.time.clock(), **({"timing": laid} if laid else {}),
+                "musicians": {part: {"voice": self.state["layers"][part]["voice"], **clocks.get(part, {})}
+                              for part in self.options["parts"] if any(n["part"] == part for n in notes)},
                 "decisions": sorted(self.decisions.values(), key=order), "notes": notes, "gestures": gestures, "events": events,
                 "voices": [v["name"] for v in VOICES.values() if "recording" in v and v["name"] in heard]}
 
@@ -460,6 +516,17 @@ def came_out(e: dict, made: dict, known: dict) -> None:
     if "as" in e and not (got not in (False, None) if want is True else type(got) is type(want) and got == want):
         can = made[name].get("from")
         raise Invalid(f"{name} cannot come out as {said(want)} here" + (f": it can be {', '.join(map(said, can))}" if can else ""))
+
+
+def taken_over(mine: dict, was: dict, now: dict) -> dict:
+    """A note, with what is different between two others."""
+    def put(mine, was, now):
+        return {k: x for k, x in mine.items() if k in now or k not in was} | {k: x for k, x in now.items() if was.get(k) != x}
+
+    out = put(mine, was, now)
+    for which in PLACED:  # one by one, what it is late by and what it is loud by
+        out[which] = put(*(n.get(which, {}) for n in (mine, was, now)))
+    return out if out["dynamics"] else {k: x for k, x in out.items() if k != "dynamics"}
 
 
 def off_its_string(n: dict) -> None:

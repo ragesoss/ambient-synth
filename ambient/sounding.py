@@ -17,9 +17,11 @@ import zlib
 
 from .conductor import GRACE_S, SWUNG, clamp
 from .strings import Hand
+from .timing import LATE, LOUD, PLACED, Places, Time
 
 EPS = 1e-6
 DAMP_S = 0.04  # a string's note dies away in this time under the hand, or under the next pick
+NEXT_S = 0.02  # as soon after an attack its player can make the next, when timing leaves them no more
 
 
 def swung(c: dict, swing: float, beat: float) -> float:
@@ -28,27 +30,32 @@ def swung(c: dict, swing: float, beat: float) -> float:
     return SWUNG[c["metre"]][int((beat + EPS) % 1 * per)] * swing / 3 / per
 
 
-def sound(c: dict, shape: dict, seed: str, notes: list[dict], strings: tuple[int, ...] | None) -> tuple[list, list, list]:
+def sound(c: dict, shape: dict, seed: str, notes: list[dict], strings: tuple[int, ...] | None, time: Time, spec: dict) -> tuple[list, list, list]:
     """The notes, each with when it starts; what the strings do; and the single notes. `shape`: the state's. `strings`: the
-    open notes of the instrument that plays the melody, the highest first, if it is played by string."""
-    beat_s, out = 60 / c["tempo"], []
+    open notes of the instrument that plays the melody, the highest first, if it is played by string. `time`, `spec`: what lies on
+    the beats, and what was asked for (ambient/timing.py)."""
+    places, out = Places(c, spec, shape["swing"]), []
     for n in notes:
-        timing = {k: x for k, x in n["timing"].items() if k != "swing"}
-        late = 0 if "swell" in n["sounds"] or "straight" in n["sounds"] else swung(c, shape["swing"], n["beat"]) * beat_s
+        part, beat = n["part"], n["beat"]
+        timing, dynamics = ({k: x for k, x in n.get(which, {}).items() if k not in PLACED[which]} for which in PLACED)
+        late = 0 if "swell" in n["sounds"] or "straight" in n["sounds"] else time.lasts(beat, swung(c, places.swings.get(part, 0), beat))
         if late > EPS:
             timing = {"swing": round(late, 6), **timing}
-        out.append({**n, "start": round(n["beat"] * beat_s + sum(timing.values()), 6), "timing": timing})
+        timing |= places.late(n) | time.has(part, LATE, beat)
+        dynamics |= places.loud(n) | time.has(part, LOUD, beat)
+        out.append({**{k: x for k, x in n.items() if k != "dynamics"}, "start": round(time.at(beat) + sum(timing.values()), 6), "timing": timing,
+                    **({"dynamics": dynamics} if dynamics else {})})
+    in_turn(out)
     out.sort(key=lambda n: (n["start"], n["part"], n["id"]))
-    until = one_at_a_time(out)
-    single, picks = {}, []
-    for n in out:
+    played = [n for n in out if not n.get("missed")]
+    after, single, picks = one_at_a_time(played), {}, []
+    for n in played:
         if "ring" not in n["sounds"]:
-            end = until.get(n["id"])
-            single[n["id"]] = event(n, shape, seed, **length(n, beat_s, end[0] if end else None), **({"cut": end[1]} if end else {}))
+            single[n["id"]] = event(n, shape, seed, **held(n, after.get(n["id"]), time))
     if strings:
-        picks = on_strings([n for n in out if "ring" in n["sounds"]], Hand(strings), beat_s, shape, seed, single)
+        picks = on_strings([n for n in played if "ring" in n["sounds"]], Hand(strings), time, shape, seed, single)
     events = []
-    for n in out:
+    for n in played:
         if n.get("how") == "slide-in" and n["start"] >= GRACE_S:  # just before it, from as far below as it says
             events.append(event({**n, "id": n["id"] + ":grace", "frequency": n["frequency"] * 2 ** (-n["bend"] / 12)}, shape, seed,
                                 start=n["start"] - GRACE_S, duration=GRACE_S * 1.2, gain=0.6 * n["gain"], note=n["id"]))
@@ -57,22 +64,56 @@ def sound(c: dict, shape: dict, seed: str, notes: list[dict], strings: tuple[int
     return out, picks, events
 
 
+def in_turn(notes: list[dict]) -> None:
+    """Nobody plays before the beginning, or an attack before the one that comes before it: it has to wait."""
+    attacks: dict[tuple, list[dict]] = {}
+    for n in notes:
+        if not n.get("missed"):
+            attacks.setdefault((n["part"], n["beat"]), []).append(n)
+    before = None, 0.0, False
+    for part, beat in sorted(attacks):
+        group = attacks[part, beat]
+        at, free = min(n["start"] for n in group), any(k not in ("swing", "strum", "spread") for n in group for k in n["timing"])
+        last = before[1] + NEXT_S if before[0] == part else 0.0
+        if at < 0 or before[0] == part and at < before[1] and (free or before[2]):
+            for n in group:
+                n["timing"]["wait"] = round(last - at, 6)
+                n["start"] = round(n["start"] + last - at, 6)
+            at, free = last, True
+        before = part, at, free
+
+
 def one_at_a_time(notes: list[dict]) -> dict:
-    """The notes of a line that are written longer than until its next: note -> (as many beats as it has, what cuts it)."""
+    """The notes of a line that is played one note at a time: note -> its next."""
     out = {}
     for part in ("melody", "bass"):
         line = [n for n in notes if n["part"] == part and "alone" in n["sounds"]]
         line.sort(key=lambda n: n["beat"])
         for i, n in enumerate(line):
             after = next((x for x in line[i + 1:] if x["beat"] > n["beat"] + EPS), None)
-            if after and n["beat"] + n["beats"] > after["beat"] + 1e-4:
-                out[n["id"]] = after["beat"] - n["beat"], after["id"]
+            if after:
+                out[n["id"]] = after
     return out
 
 
-def length(n: dict, beat_s: float, beats: float | None) -> dict:
-    """How long a note lasts, s, and how it swells and dies away. `beats`: as many as it has, if not as many as written."""
-    how, held = n["sounds"], (n["beats"] if beats is None else beats) * beat_s
+def held(n: dict, after: dict | None, time: Time) -> dict:
+    """How long a note is held, how it swells and dies away, and what cuts it: the next of its line, if that comes before it is over,
+    or sooner than it was meant to."""
+    beats, cut = n["beats"], {}
+    if after and n["beat"] + beats > after["beat"] + 1e-4:
+        beats, cut = after["beat"] - n["beat"], {"cut": after["id"]}
+    out = length(n, time.lasts(n["beat"], beats, n["part"]))
+    if after:
+        swing = after["timing"].get("swing", 0) - n["timing"].get("swing", 0)
+        meant, comes = time.lasts(n["beat"], after["beat"] - n["beat"]) + swing, after["start"] - n["start"]
+        if comes < meant - 1e-4 and (lasts := comes + max(0.0, out["duration"] - meant)) < out["duration"]:
+            return out | {"duration": lasts, "cut": after["id"]}
+    return out | cut
+
+
+def length(n: dict, held: float) -> dict:
+    """How long a note lasts that is held for so many seconds, and how it swells and dies away."""
+    how = n["sounds"]
     if "swell" in how:  # a chord's
         release = clamp(0.5 * held, 0.3, 10)
         return {"duration": held + release, "attack": clamp(0.35 * held * how["swell"], 0.03, 7), "release": release}
@@ -82,15 +123,18 @@ def length(n: dict, beat_s: float, beats: float | None) -> dict:
 
 def event(n: dict, shape: dict, seed: str, duration: float, start: float | None = None, gain: float | None = None, note=None, **more) -> dict:
     """A single note, as web/notes.js takes it, and whose it is."""
+    gain = n["gain"] if gain is None else gain
+    if "dynamics" in n:
+        gain = min(100, gain * 10 ** (sum(n["dynamics"].values()) / 20))
     return {
         "id": n["id"], "note": note or n["id"], "part": n["part"], "voice": n["voice"],
         **({"frequency": round(n["frequency"], 6)} if n.get("frequency") else {}), "start": round(n["start"] if start is None else start, 6),
-        "duration": round(max(0.01, duration), 6), "gain": round(n["gain"] if gain is None else gain, 6), "pan": 0,
+        "duration": round(max(0.01, duration), 6), "gain": round(gain, 6), "pan": 0,
         **{k: round(x, 6) if isinstance(x, float) else x for k, x in more.items()},
         "brightness": shape["bright"], "motion": shape["motion"], "seed": 1 + zlib.crc32(f"{seed} {n['id']}".encode()) % 10 ** 9}
 
 
-def on_strings(notes: list[dict], hand: Hand, beat_s: float, shape: dict, seed: str, single: dict) -> list[dict]:
+def on_strings(notes: list[dict], hand: Hand, time: Time, shape: dict, seed: str, single: dict) -> list[dict]:
     """The notes played by string, in order: each gets its string and its fret (if it has none yet) and its single note.
     Returns what each pick sounds: its string, the notes that come of it, until when, and what ended it."""
     picks, held = [], {}  # string -> the pick that it holds
@@ -117,7 +161,7 @@ def on_strings(notes: list[dict], hand: Hand, beat_s: float, shape: dict, seed: 
             k, on = hand.take(at, n["midi"], how)
             n["string"] = k + 1
         n["fret"] = fret = n["midi"] - hand.strings[k]
-        rings = min(n["sounds"]["ring"], n["beats"] * beat_s) if "damped" in n["sounds"] else n["sounds"]["ring"]
+        rings = min(n["sounds"]["ring"], time.lasts(n["beat"], n["beats"], n["part"])) if "damped" in n["sounds"] else n["sounds"]["ring"]
         single[n["id"]] = event(n, shape, seed, rings + (DAMP_S if "damped" in n["sounds"] else 0))
         own = {"id": n["id"], "at": at, "fret": fret, **({"from": fret - n["bend"]} if how == "slide-in" else {})}
         if on and k in held:

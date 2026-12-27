@@ -102,8 +102,10 @@ class Decisions:
         self.firm, self.gone, self.asked = gone is not None, gone or {}, asked or ""
         self.made: dict[str, Decided] = {}
 
-    def seed_of(self, name: str, place: str) -> str:
-        return self.again.get(name) or self.seeds.get(beat_of(place), self.seed)
+    def seed_of(self, name: str, place: str, own: str | None = None) -> str:
+        """`own`: a seed that dice of this kind have instead of the performance's (ambient/timing.py)."""
+        there = self.seeds.get(beat_of(place), self.seed)
+        return self.again.get(name) or (own if own and there == self.seed else there)
 
     def open(self, name: str) -> bool:
         """Whether a decision that is told nothing can come out in any way: where all else is firm, only the one asked about and
@@ -117,14 +119,14 @@ class Decisions:
         whose, what = name.rpartition(":")[::2]
         return what == "more" and asked.endswith(":density") or what == "thin" and asked == f"{whose}:free"
 
-    def dice(self, name: str, place: str) -> Own:
+    def dice(self, name: str, place: str, own: str | None = None) -> Own:
         """Dice for what has this name, at that place."""
-        return Own(f"{self.seed_of(name, place)} {name}")
+        return Own(f"{self.seed_of(name, place, own)} {name}")
 
-    def throw(self, name: str, part: str, what: str, beat: float, place: str) -> Decided:
-        told, seed = self.told.get(name, None if self.open(name) else False), self.seed_of(name, place)
+    def throw(self, name: str, part: str, what: str, beat: float, place: str, own: str | None = None) -> Decided:
+        told, seed = self.told.get(name, None if self.open(name) else False), self.seed_of(name, place, own)
         record = {"id": name, "part": part, "what": what, "beat": beat, **({"seed": seed} if seed != self.seed else {})}
-        self.made[name] = made = Decided(record, self.dice(name, place), told)
+        self.made[name] = made = Decided(record, self.dice(name, place, own), told)
         return made
 
 

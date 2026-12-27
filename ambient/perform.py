@@ -28,15 +28,16 @@ MOST, LONGEST = 100, 4096  # phrases to ask for; beats in a performance, whateve
 LAYERS = ("provenance", "composition", "clock", "musicians", "decisions", "notes", "gestures", "events", "voices", "duration")
 
 
-def perform(state, *, seed, phrases=OWN, fidelity=OWN, density=OWN, parts=score.PARTS, recordings=True) -> dict:
-    """The first phrases of what a state plays: once through its tune, or four, if it is not said how many."""
-    state = asked.whole_state(state)
+def perform(state, *, seed, phrases=OWN, fidelity=OWN, density=OWN, parts=score.PARTS, recordings=True, timing=None) -> dict:
+    """The first phrases of what a state plays: once through its tune, or four, if it is not said how many. `timing`: the clock,
+    and how each musician goes by it, if they are not to keep perfect time (ambient/timing.py)."""
+    state = plain(asked.whole_state(state))  # as it will be in the performance
     compose.set_line(state, fidelity, density)
     t = tunes.playing(state) if state["melody"]["style"] == "Tune" else None
     phrases = (len(t.melody.phrases()) if t else 4) if phrases is OWN else asked.whole(phrases, "phrases", 1, MOST)
     parts = asked.names(list(parts) if isinstance(parts, tuple) else parts, "parts", score.PARTS)
     options = {"phrases": phrases, "parts": [p for p in score.PARTS if p in parts], "recordings": asked.yes_or_no(recordings, "recordings")}
-    return finished(Take(state, asked.seed(seed), options).begin(), state, None, [])
+    return finished(Take(state, asked.seed(seed), options).begin(plain(timing)), state, None, [])
 
 
 def vary(performance, *, interventions, propagate=False) -> dict:
@@ -46,7 +47,7 @@ def vary(performance, *, interventions, propagate=False) -> dict:
     history, t = list(p["provenance"]["interventions"]), Take.of(p, version())
     asked.yes_or_no(propagate, "propagate")
     for x in interventions if isinstance(interventions, list) else [interventions]:
-        history.append(read(x, t, propagate))
+        history.append(read(plain(x), t, propagate))
         t.do(history[-1])
         if len(t.composition["beats"]) > LONGEST:
             raise Invalid(f"a performance has at most {LONGEST} beats, and with {said(x)} it would have {len(t.composition['beats'])}")
@@ -99,7 +100,7 @@ def whole(p) -> dict:
 
 
 def plain(x):
-    """The same in any browser: a whole number is one."""
+    """The same in any browser, and when it was kept as JSON: with 6 decimals, and a whole number is one."""
     if isinstance(x, float):
         return int(x) if x.is_integer() else round(x, 6)
     if isinstance(x, dict):

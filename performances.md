@@ -40,6 +40,7 @@ an `Error` that says why. Nothing that you give is changed.
 | `phrases` | how many phrases, 1 to 100: time after time through the tune | once through the tune; 4 where none is played |
 | `parts` | who plays: any of `melody`, `pad` (the chords), `bass`, `pulse` (the rhythm), `drums`, `texture` (the atmosphere) | all that the state has |
 | `fidelity`, `density` | how much of the tune the line keeps, and how many notes it has, 0 to 1: as for [`phrase`](README.md#composition-from-your-own-page) | the state's |
+| `timing` | the clock, and how early, late, loud or soft each musician is: see [Time](#time) | all keep perfect time |
 | `recordings` | `false`: the synthesised instruments, which need no download | `true` |
 
 ## What a performance is
@@ -54,6 +55,7 @@ Plain JSON, and it is all there is: keep it, send it, compare it, render it, or 
 | `gestures` | what the strings do, where a line is played by string (the Dobro): `{ id, string, at, until, notes, ended }` each |
 | `events` | the single notes for [`notes-1.js`](README.md#single-notes-from-your-own-page) that make its sound, each with the `note` that it belongs to |
 | `clock` | when each beat comes, in seconds, and the end |
+| `timing` | if you asked for one: what [lies on each beat](#time) |
 | `musicians`, `voices`, `duration` | who plays what, the recordings it needs, and its length in seconds |
 | `provenance` | where it comes from: its `id`, the `parent`'s, the `composer`'s version, `seed`, `state`, `options`, and all `interventions` |
 
@@ -85,6 +87,7 @@ dice of another.
 | Intervention | does |
 | --- | --- |
 | `{ change: "melody:24", midi: 62 }` | another pitch for a note; or another `beat`, `beats` (its length), `gain`, or `how`: `pick`, `slide-in` (with a `bend` of so many half steps), `slide`, `hammer`, `pull` |
+| `{ change: "melody:24", late: 0.03 }` | a note comes that much later than meant, in seconds; below 0, sooner. With `missed: true` it does not sound |
 | `{ omit: "melody:24" }` | leaves a note out |
 | `{ insert: { part: "melody", midi: 62, beat: 24.5, beats: 0.5 } }` | puts a note in. What you do not say, it has from the note before it |
 | `{ change: "chord:32", to: "Dm" }` | another chord. With `beat: 31` it comes sooner, with or without another chord |
@@ -98,6 +101,7 @@ dice of another.
 | `{ change: "melody", voice: "Fiddle" }` | a part on another instrument |
 | `{ decide: "melody:6.5:ornament", as: "hammer" }` | a decision comes out as you say: `false`, `true`, or one of its `from`. With a `seed` instead of `as`, it is thrown for again |
 | `{ branch: 32, seed: 7 }` | from beat 32 on everything is thrown for again; before it nothing changes |
+| `{ timing: { tempo: 120 } }` | another [timing](#time) for the same notes. What it does not name stays as it was; `null` takes something away |
 
 A place is a number of beats from the start, or a beat's name, `"17.5@2"`.
 
@@ -147,6 +151,79 @@ for (const seed of [7, 8, 9]) {
 }
 ```
 
+## Time
+
+Unless you ask for more, everyone keeps perfect time but for the swing. A `timing` gives them a clock that changes, and each a
+way of their own with it. It never changes which notes are played, or on which string.
+
+Someone who is always late, and someone who is slowing down:
+
+```js
+import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
+import { perform } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+
+const state = await preset("Solventless Hop");
+const play = (melody) => perform(state, { seed: 42, timing: { musicians: { melody } } });
+const late = await play({ behind: 0.04 });                   // always 40 ms behind the beat
+const slowing = await play({ pace: [[0, 1], [32, 0.97]] });  // a tempo of its own: by beat 32, 97% of the others'
+
+const start = new Map(slowing.notes.map((n) => [n.id, n.start]));
+const alike = late.notes.filter((n) => n.part === "melody" && Math.abs(n.start - start.get(n.id)) < 0.02);
+[alike[0].beat, alike.at(-1).beat];  // [11, 18]: from beat 11 to 18 each note of one is within 20 ms of the other's
+start.get("melody:32") - 12;         // and at beat 32 one is still 0.04 seconds late, the other 0.1837
+```
+
+The clock that all go by:
+
+| `timing.` | is |
+| --- | --- |
+| `tempo` | beats a minute, as `composition.tempo`: a number, or a curve |
+| `pace` | a share of the tempo: 0.9 is a tenth slower. A number, or a curve |
+| `phrases` | `{ slowing: 0.1, over: 4 }`: each phrase slows down by a tenth over its last 4 beats (below 0, it speeds up). `{ arch: 0.1 }`: each begins and ends a tenth slower than its middle. Or both |
+| `rubato` | the tempo wanders by itself. `0.05`: mostly by less than 5%. Or `{ amount: 0.05, beats: 4 }`: with fewer `beats` it changes sooner |
+| `pauses` | `[{ before: 32, seconds: 0.5 }]`: it stands still before a beat. With `held: true` what ends there is held until it goes on |
+| `clock` | in place of all these but `pauses`: when each beat comes, in seconds, such as the beats of a recording. After the last one the tempo stays |
+| `swing` | 0 to 1, in place of the state's |
+| `musicians` | how each goes by the clock, by the name of the part, or `all` of them |
+| `seed` | dice for all that is thrown for in the timing. Left out: the performance's |
+
+A curve is a list of points, `[beat, number]`. Between two of them it changes evenly, and with two at one beat it jumps:
+`tempo: [[0, 100], [16, 100], [32, 80], [32, 120]]` keeps time for 16 beats, slows down for 16, and is then at once fast.
+
+A musician:
+
+| `timing.musicians.melody.` | is |
+| --- | --- |
+| `behind` | how late it is, in seconds; below 0 it is ahead. A number, or a curve |
+| `pace` | a clock of its own: its tempo as a share of the common one. A number, or a curve. As late as it gets, it stays |
+| `drift` | it wanders ahead and behind. `0.01`: mostly by less than 10 ms. Or `{ seconds: 0.01, beats: 4 }`: with fewer `beats` it changes sooner |
+| `jitter` | every attack is a little early or late by itself. `0.005`: mostly by less than 5 ms |
+| `swing` | its own |
+| `beat`, `bar` | how late each equal part of a beat, or of a bar, is. `beat: [0, 0.02]`: all in the second half of a beat comes 20 ms later |
+| `hesitate` | it hesitates before an attack, and catches up. `0.02`: before one in fifty. Or `{ chance: 0.02, seconds: 0.2, recover: 2 }`: for how long (or from how long to how long, `[0.1, 0.3]`), and in how many beats it has caught up; with `recover: false` it stays late |
+| `miss` | it misses an attack. `0.02`: one in fifty. Or `{ chance: 0.02, beats: 2 }`: with all that come less than 2 beats after it |
+| `level` | how much louder it plays, in dB. A number, or a curve |
+| `swell` | each phrase is softer at its beginning and end than in its middle, by so many dB |
+| `accents` | how much louder each equal part of a bar is, in dB |
+| `touch` | every attack is a little louder or softer by itself, in dB |
+
+An attack is all that a musician plays at one moment: a note, or a chord. "Mostly" is two times out of three: what is thrown for is
+normally distributed, up to three times as much. What wanders does so like a random walk that is drawn back to where it should be: what
+it is at one beat says a third as much about the beat that is `beats` later.
+
+What comes of it is said for each note. `beat` is where it is meant to be, `start` when it sounds, and `timing` is all that lies between
+the clock and that, in seconds: `{ swing: 0.0375, behind: 0.04, jitter: -0.0031 }`, by the names above; `asked` for what you changed by
+hand, and `wait` where it has to wait for the note before it, or for the beginning. Its `dynamics`, in dB, make it louder or softer than
+its `gain`. A note that was missed has `missed: true` and no sound.
+
+`clock` is when each beat comes, and `musicians.melody.clock` when that musician has it: with `pace`, `behind` and `drift`, but without
+what belongs to single notes. The performance's `timing` has what these come from, beat by beat, each as `[at its beginning, at its
+end]`; that is what an edit of the form takes along. Hesitations and missed attacks are decisions like any other, `melody:16:hesitate`,
+whose outcome is a number of seconds, and `melody:16:miss`.
+
+- Nothing sounds before 0. To give those who are ahead room at the beginning, start with a pause: `{ before: 0, seconds: 0.5 }`.
+- As an edit, a bar that is played again has the same small errors again. With `propagate: true` it has its own.
+
 ## What is different, and why
 
 | `compare(one, other).` | is |
@@ -155,7 +232,7 @@ for (const seed of [7, 8, 9]) {
 | `first` | the first moment that can sound different: `{ start, events }` |
 | `sound` | the stretches of time, `[from, to]` in seconds, in which single notes sound that the other does not have. Outside of them the samples are the same |
 | `composition`, `decisions`, `notes`, `gestures`, `events` | layer by layer the names of what is `added` and what is `gone`, and what is `changed`: `{ id, midi: [60, 62] }`, the first and the other |
-| `notes.because` | what each note that is not the same hangs on: `asked`, or the name of a decision, a chord, a beat or a phrase, `branch:32`, or the note beside it |
+| `notes.because` | what each note that is not the same hangs on: `asked`, `timing`, or the name of a decision, a chord, a beat or a phrase, `branch:32`, or the note beside it |
 | `moved` | what is the same but comes later or sooner: `[{ from: "20", beats: -4, seconds: -1.5 }]` |
 
 A place is compared by its name. So with `bar:16` left out, its notes are gone and all others are the same, though they come 1.5
@@ -210,7 +287,8 @@ another from Python.
 
 ## What is simple in it
 
-- The musicians keep perfect time: swing is all that `timing` has.
+- The musicians do not hear each other. No one waits for who is late, or slows down with who slows down.
+- When a hesitation leaves no time for the notes that come next, they follow 20 ms apart until it is caught up with.
 - A string rings for 4 seconds, or until it is picked again. A slide, a hammer-on or a pull-off is a new single note that takes the
   place of the one before, without a pick of its own in `gestures`, but with the sound of one. What lies between the two pitches
   is not heard.

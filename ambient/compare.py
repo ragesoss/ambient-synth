@@ -4,7 +4,7 @@ Things are the same if they have the same name. A place is compared by its name 
 after it, and changes nothing in it. How much it moves is said apart (`moved`).
 """
 
-from . import form
+from . import form, timing
 from .form import EPS
 
 WHEN = ("beat", "start", "at", "until")  # told by where a thing is, not by the clock
@@ -32,6 +32,8 @@ def differences(mine: dict, theirs: dict) -> dict:
 def alike(x, y) -> bool:
     if isinstance(x, (int, float)) and isinstance(y, (int, float)) and not isinstance(x, bool) and not isinstance(y, bool):
         return abs(x - y) < 2e-6
+    if isinstance(x, dict) and isinstance(y, dict):
+        return all(alike(x.get(k, 0), y.get(k, 0)) for k in {**x, **y})  # (what makes a note 0 seconds late is not there)
     return x == y
 
 
@@ -75,14 +77,15 @@ class Seen:
 
 
 class Causes:
-    """Why each note is different: what it hangs on that is itself different. That is `asked`, or the name of a decision, of a
-    chord, a beat or a phrase, of the branch that it comes after, or of the note beside it."""
+    """Why each note is different: what it hangs on that is itself different. That is `asked`, `timing`, or the name of a decision,
+    of a chord, a beat or a phrase, of the branch that it comes after, or of the note beside it."""
 
     def __init__(self, a: Seen, b: Seen, composition: dict, out: dict):
         self.both, self.composition, self.notes = (a, b), composition, names(out["notes"])
         mine, theirs = (p.p["provenance"]["interventions"] for p in (a, b))
         self.asked = {e[k] for e in [*(e for e in mine if e not in theirs), *(e for e in theirs if e not in mine)] for k in ("change", "omit", "id")
                       if isinstance(e.get(k), str)}
+        self.retimed = timing.asked_in(a.p) != timing.asked_in(b.p)
         others = {x["id"] for x in composition["chords"]["changed"] if "pitches" in x}
         self.chords = {*composition["chords"]["added"], *composition["chords"]["gone"], *others}  # another chord than there
         self.held = {*self.chords, *(x["id"] for x in composition["chords"]["changed"])}  # ... or for longer
@@ -108,13 +111,13 @@ class Causes:
             out |= more
 
     def beside(self, i: str) -> list[str]:
-        """The last different note before it in its part, no more than a bar away, and the first after it."""
+        """The last different note before it in its part, no more than a bar away or as far as it lasts, and the first after it."""
         out = []
         for by in (-1, 1):
             for p in self.both:
                 if i in p.notes:
                     line, k, n = p.lines[p.notes[i]["part"]], p.nth[i] + by, p.notes[i]
-                    while 0 <= k < len(line) and abs(p.notes[line[k]]["beat"] - n["beat"]) <= p.p["composition"]["metre"]:
+                    while 0 <= k < len(line) and abs(p.notes[line[k]]["beat"] - n["beat"]) <= max(p.p["composition"]["metre"], n["beats"]):
                         if line[k] in self.changed:
                             out.append(line[k])
                             break
@@ -126,9 +129,13 @@ class Causes:
 
     def near(self, i: str) -> list[str]:
         found = [(p, p.notes[i]) for p in self.both if i in p.notes]
-        out = ["asked"] if i in self.asked or found[0][1]["part"] in self.asked else []
+        n = found[0][1]
+        out = ["asked"] if i in self.asked or n["part"] in self.asked or "swell" in n["sounds"] and "pad" in self.asked else []
         out += self.deciding.get(i, [])
-        out += sorted({n["chord"] for _, n in found if n.get("chord") in (self.held if "swell" in n["sounds"] else self.chords)})
+        if self.retimed and len(found) == 2 and any(not alike(found[0][1].get(k), found[1][1].get(k)) for k in ("timing", "dynamics", "missed")):
+            out.append("timing")
+        elsewhere = len({n.get("chord") for _, n in found}) == 2  # over another chord than there, though both have it
+        out += sorted({n["chord"] for _, n in found if n.get("chord") in (self.held if elsewhere or "swell" in n["sounds"] else self.chords)})
         return out + [f"beat:{x}" for x in dict.fromkeys(form.beat_of(p.place(n["beat"])) for p, n in found) if x in self.beats]
 
     def around(self, i: str) -> list[str]:
@@ -153,7 +160,9 @@ class Causes:
                 near = [x for x in order[max(0, at - 1):at + 2] if x in self.held]
                 if near:
                     return near[:1]
-        return []
+        # what goes on from beat to beat, on after another: the last that was put in before it, or taken out
+        before = [(p.at[x], x) for p, n in found for x in self.beats if x in p.at and p.at[x] <= n["beat"] + EPS]
+        return [f"beat:{max(before)[1]}"] if before else []
 
 
 def moved(a: Seen, b: Seen) -> list[dict]:
@@ -191,7 +200,8 @@ def sounding_differently(one: dict, other: dict) -> tuple[list, dict | None]:
 def trace(p: dict, of: str | None = None) -> dict:
     c = p["composition"]
     if of is None:
-        return {"composition": c, "interpretation": p["decisions"], "performance": {k: p[k] for k in ("musicians", "clock", "duration", "notes")},
+        performed = {k: p[k] for k in ("musicians", "clock", "timing", "duration", "notes") if k in p}
+        return {"composition": c, "interpretation": p["decisions"], "performance": performed,
                 "gestures": p["gestures"], "rendering": {"voices": p["voices"], "events": p["events"]}, "provenance": p["provenance"]}
     seen, named = Seen(p), lambda items: next((x for x in items if x["id"] == of), None)
     asked = [e for e in p["provenance"]["interventions"] if of in (e.get("id"), *(e.get(k) for k in ("change", "omit", "repeat", "decide")))]
@@ -209,7 +219,7 @@ def trace(p: dict, of: str | None = None) -> dict:
             "rendering": [e for e in p["events"] if e["note"] == of], "provenance": asked}
     t0, t1 = form.span(c, of)
     within = lambda x: t0 - EPS <= x["beat"] < t1 - EPS
-    second = lambda beat: round(beat * 60 / c["tempo"], 6)
+    second = lambda beat: round(timing.Time.given(p).at(beat), 6)
     return {"composition": named(c.get(f"{of.partition(':')[0]}s") or ()) if not of.startswith("beat:") else {"id": of, "beat": t0, "beats": 1},
             "seconds": [second(t0), second(t1)], "interpretation": [d for d in p["decisions"] if within(d)],
             "performance": [n for n in p["notes"] if within(n)], "provenance": asked}

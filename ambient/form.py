@@ -14,7 +14,7 @@ import math
 import random
 import re
 
-from . import harmony, music, tunes
+from . import asked, harmony, music, tunes
 from .breaks import EPS, IDIOMS, ANY
 from .conductor import bpm
 from .dice import Decisions, beat_of
@@ -256,6 +256,20 @@ def position(c: dict, name: str) -> float:
     if beat not in c["beats"]:
         raise Invalid(f"there is no beat {beat} in this performance: its beats go from {c['beats'][0]} to {c['beats'][-1]}")
     return c["beats"].index(beat) + inside
+
+
+def named(c: dict, x, what: str, end: bool = False, whole: bool = False) -> str:
+    """A place that is asked for, by its name: from a number of beats from the start, or from a name. `end`: it can be after the
+    last beat. `whole`: it is where a beat begins."""
+    last = len(c["beats"])
+    at = position(c, x) if isinstance(x, str) else asked.number(x, what, 0, last)
+    if at >= last - EPS:
+        if end:
+            return "end"
+        raise Invalid(f"{what} is before the performance's end, beat {last}")
+    if whole and abs(at - round(at)) > EPS:
+        raise Invalid(f"{what} is a whole beat, not {asked.said(x)}")
+    return place(c["beats"], at)
 
 
 def span(c: dict, name: str) -> tuple[float, float]:

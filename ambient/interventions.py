@@ -1,31 +1,32 @@
 """An intervention in a performance (ambient/perform.py), as it is asked for: checked, with its places by their names.
 
-{ change: a note, midi, beat, beats, how, bend, gain }   any of these
+{ change: a note, midi, beat, beats, how, bend, gain, late, missed }   any of these
 { change: a chord, to: another chord, beat: where it is to begin }   either or both
 { change: a beat, a bar or a phrase, to: another, whose copy takes its place }
 { change: a part, voice: another instrument }
 { omit: a note, a chord, a beat, a bar or a phrase }
-{ insert: { part, midi, beat, beats, how, bend, gain } }   a note
+{ insert: { part, midi, beat, beats, how, bend, gain, late } }   a note
 { insert: { chord, beat, beats } }
 { insert: a beat, a bar or a phrase, at: where a copy of it goes }
 { insert: { beats }, at }   beats on which nothing new begins
 { repeat: a beat, a bar or a phrase, times }
 { decide: a decision, as: how it is to come out }   or { decide, seed }: it is thrown for again
 { branch: a beat, seed }   from there on everything is thrown for again
+{ timing: what of it is to be otherwise }   (ambient/timing.py)
 
 All but a part are given by their names. A place is a number of beats from the start, or a name.
 """
 
-from . import asked, form
+from . import asked, form, timing
 from .asked import said
 from .breaks import IDIOMS
 from .sounds import LAYERS, OFF
 from .state import Invalid
 
-ABOUT = ("change", "omit", "insert", "repeat", "decide", "branch")
+ABOUT = ("change", "omit", "insert", "repeat", "decide", "branch", "timing")
 FORM = ("beat", "bar", "phrase")
 HOWS = ("pick", "slide-in", "slide", "hammer", "pull", "double")
-NOTE = ("midi", "beat", "beats", "how", "bend", "gain")
+NOTE = ("midi", "beat", "beats", "how", "bend", "gain", "late")
 
 
 def formal(e: dict) -> bool:
@@ -59,7 +60,9 @@ def read(x, take, propagate: bool) -> dict:
         elif formal({"insert": what}):
             what = {"beats": asked.whole(what["beats"], "beats", 1, 64)}
     elif about == "branch":
-        what, may = beat_name(what, c, "branch"), ("seed",)
+        what, may = form.named(c, what, "branch", whole=True), ("seed",)
+    elif about == "timing":
+        what = timing.read(what, c, take.options["parts"])
     elif not isinstance(what, str):
         raise Invalid(f"what to {about} is given by its name, such as \"melody:12\" or \"bar:16\", not {said(what)}")
     elif about == "decide":
@@ -83,10 +86,12 @@ def read(x, take, propagate: bool) -> dict:
     else:
         note = next((n for n in c["melody"] or () if n["id"] == what), None) if x.get("propagate", propagate) else None  # as written
         note = note or take.note(what)
-        may = () if about == "omit" else tuple(k for k in NOTE if k in note or k in ("beat", "beats", "gain") or k == "bend" and "how" in note)
+        may = () if about == "omit" else tuple(
+            k for k in (*NOTE, "missed") if k in note or k in ("beat", "beats", "gain", "late", "missed") or k == "bend" and "how" in note)
     for k in given:
         if k not in may:
-            raise Invalid(f"to {about} {said(what)} takes {', '.join(may) or 'nothing else'}, not {k}")
+            raise Invalid(f"to {about} {said(what)} takes {', '.join(may) or 'nothing else'}, not {k}" if about != "timing" else
+                          f"timing is an intervention by itself: {k} is not for it")
     if about == "change" and not given or about == "branch" and "seed" not in given or about == "insert" and may and "at" not in given:
         raise Invalid(f"to {about} {said(what)} takes {' or '.join(may)}")
     e = {about: what, **{k: field(k, v, x, take) for k, v in given.items()}}
@@ -129,12 +134,16 @@ def field(k: str, v, x: dict, take):
         return asked.whole(v, "bend", 1, 12)
     if k == "gain":
         return asked.number(v, "gain", 0, 100)
+    if k == "late":
+        return asked.number(v, "late", -10, 10)
+    if k == "missed":
+        return asked.yes_or_no(v, "missed")
     if k == "times":
         return asked.whole(v, "times", 1, 64)
     if k == "seed":
         return asked.seed(v)
     if k in ("beat", "at"):
-        return beat_name(v, c, k, end=k == "at")
+        return form.named(c, v, k, end=k == "at", whole=k == "at")
     if k == "how":
         if v not in HOWS:
             raise Invalid(f"how is one of {', '.join(HOWS)}, not {said(v)}")
@@ -151,17 +160,4 @@ def field(k: str, v, x: dict, take):
     elif k == "as" and not (v is None or isinstance(v, (bool, int, float, str))):
         raise Invalid(f"a decision comes out as true, false, a number or a word, not {said(v)}")
     return v
-
-
-def beat_name(x, c: dict, what: str, end: bool = False) -> str:
-    """A place by its name: from a number of beats from the start, or from a name."""
-    last = len(c["beats"])
-    at = form.position(c, x) if isinstance(x, str) else asked.number(x, what, 0, last)
-    if at >= last - form.EPS:
-        if end:
-            return "end"
-        raise Invalid(f"{what} is before the performance's end, beat {last}")
-    if what in ("branch", "at") and abs(at - round(at)) > form.EPS:
-        raise Invalid(f"{what} is a whole beat, not {said(x)}")
-    return form.place(c["beats"], at)
 

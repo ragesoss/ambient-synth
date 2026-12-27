@@ -43,10 +43,12 @@ print(json.dumps([json.loads(App().answer(json.dumps(c))) for c in json.load(sys
           (took[name] ||= []).push(performance.now() - t); tape.push([[name, given, options || {}], JSON.stringify(answer)]); return answer;
         };
         for (const [k, { name }] of C.presets.entries()) {
-          const state = await C.preset(name), p = await ask("perform", [state], { seed: k, phrases: 2, recordings: k % 2 === 0 });
+          const timing = [undefined, { tempo: [[0, 90], [4, 90.123456789]], phrases: { slowing: 0.2 }, musicians: { all: { drift: 0.02, jitter: 0.01, touch: 2, hesitate: 0.05, miss: 0.05 } } }, undefined,
+            { rubato: 0.05, seed: k, pauses: [{ before: 3, seconds: 1 / 3 }], musicians: { all: { behind: [[0, 0.01], [7, 0.1 / 3]], pace: [[0, 1], [8, 0.95]], swell: 3 } } }][k % 4];
+          const state = await C.preset(name), p = await ask("perform", [state], { seed: k, phrases: 2, recordings: k % 2 === 0, timing });
           const c = p.composition, note = p.notes[7 * k % p.notes.length], bar = c.bars[1].id, d = p.decisions.filter((d) => !d.id.endsWith(":choice"))[3 * k % 11];
           const kinds = [{ omit: note.id }, { change: note.id, gain: 0.1 }, { repeat: bar }, { omit: bar }, { change: c.chords.at(-1).id, to: "Dm" }, { insert: { beats: 1 }, at: 3 },
-            { branch: 5, seed: 9 }, ...(d ? [{ decide: d.id, seed: 3 }] : []), { change: note.part, voice: p.musicians[note.part].voice }];
+            { branch: 5, seed: 9 }, { change: note.id, late: 0.02 }, { timing: { pace: 0.9, seed: 3 } }, ...(d ? [{ decide: d.id, seed: 3 }] : []), { change: note.part, voice: p.musicians[note.part].voice }];
           const q = await ask("vary", [p], { interventions: [kinds[k % kinds.length], [{ insert: { beats: 2 }, at: 2 }, { change: "chord:0", to: "G7" }][k % 2]], propagate: k % 3 === 0 });
           await ask("compare", [p, q]); await ask("trace", [q, k % 2 ? null : q.notes[0].id]);
         }
@@ -77,7 +79,7 @@ print(json.dumps([json.loads(App().answer(json.dumps(c))) for c in json.load(sys
       const r = await page.evaluate(async () => {
         const d = one.decisions.find((d) => d.outcome === "slide-in"), out = [];
         const kinds = { note: { change: "melody:8", midi: 62 }, omitted: { omit: "bass:8" }, "put in": { insert: { part: "melody", midi: 64, beat: 4.25, beats: 0.25 } }, decision: { decide: d.id, as: false },
-          chord: { change: "chord:8", to: "Dm" }, later: { change: "melody:12", beat: 12.25 }, louder: { change: one.notes.find((n) => n.part === "pad").id, gain: 0.3 }, branch: { branch: 16, seed: 2 }, "a beat more": { insert: { beats: 1 }, at: 24 } };
+          chord: { change: "chord:8", to: "Dm" }, later: { change: "melody:12", beat: 12.25 }, louder: { change: one.notes.find((n) => n.part === "pad").id, gain: 0.3 }, branch: { branch: 16, seed: 2 }, late: { change: "melody:8", late: 0.05 }, behind: { timing: { musicians: { bass: { behind: 0.03 } } } }, "a beat more": { insert: { beats: 1 }, at: 24 } };
         for (const [what, interventions] of Object.entries(kinds)) {
           const two = await P.vary(one, { interventions }), { sound, first, notes } = await P.compare(one, two), heard = P.differing(its, await P.render(two, { duration: its.duration }));
           const stray = heard.sound.filter(([x, y]) => !sound.some(([u, v]) => x >= u - 2e-5 && y <= v + 0.003));  // (a note lasts a whole number of blocks)
