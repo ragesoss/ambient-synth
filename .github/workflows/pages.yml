@@ -32,6 +32,7 @@ jobs:
         run: |
           npm install --silent --no-audit --no-fund --prefix "$RUNNER_TEMP/playwright" playwright-core@1.60.0
           export PLAYWRIGHT_NODE_PATH="$RUNNER_TEMP/playwright/node_modules" CHROME_CHANNEL=chrome
+          node tests/compose.cjs
           node tests/notes.cjs
           node tests/page.cjs
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

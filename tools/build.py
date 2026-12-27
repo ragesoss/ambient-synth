@@ -66,12 +66,17 @@ def conductor() -> bytes:
     return out.getvalue()
 
 
+def module(**values) -> bytes:
+    """A script that exports these."""
+    return "".join(f"export const {k} = {json.dumps(v, ensure_ascii=False)};\n" for k, v in values.items()).encode()
+
+
 def main() -> None:
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(ROOT))
     sys.path.insert(0, str(ROOT / "tools"))
     import notes
-    from ambient import samples
+    from ambient import compose, samples
     from ambient.app import App, options
     from ambient.engine import orchestra
 
@@ -92,9 +97,12 @@ def main() -> None:
              for name, v in notes.voices().items()}
     paths = {"csound": f"../vendor/{CSOUND}/csound.js", "recordings": "../recordings/",
              "parts": {name: samples.parts(name) for name in samples.SAMPLES}}
-    voices = "".join(f"export const {k} = {json.dumps(v, ensure_ascii=False)};\n" for k, v in (("paths", paths), ("table", table)))
-    app |= {"ambient.zip": conductor(), "synth.orc": orchestra().encode(), "notes.orc": notes.orchestra().encode(),
-            "voices.js": voices.encode()}
+    # the composer, for other pages (web/compose.js): the presets, the settings, and which version of it gives the answers
+    code = conductor()
+    known = {"paths": {"pyodide": f"../vendor/{PYODIDE}/"}, "presets": compose.presets(), "settings": compose.settings(),
+             "version": hashlib.sha256(PYODIDE.encode() + code).hexdigest()[:12]}
+    app |= {"ambient.zip": code, "synth.orc": orchestra().encode(), "notes.orc": notes.orchestra().encode(),
+            "voices.js": module(paths=paths, table=table), "presets.js": module(**known)}
     # its folder is named by what is in it: a browser never mixes two versions
     digest = hashlib.sha256(b"".join(k.encode() + v for k, v in sorted(app.items()))).hexdigest()[:12]
     folder = f"app-{digest}"
@@ -102,8 +110,9 @@ def main() -> None:
     for name, data in app.items():
         (SITE / folder / name).write_bytes(data)
 
-    # the address other pages import, and the version of what it offers
+    # the addresses other pages import, each with the version of what it offers
     (SITE / "notes-1.js").write_text(f'export {{ voices, open, render }} from "./{folder}/notes.js";\n')
+    (SITE / "compose-1.js").write_text(f'export * from "./{folder}/compose.js";\n')
 
     baked = {"paths": {"app": folder, "csound": f"vendor/{CSOUND}/csound.js", "pyodide": f"vendor/{PYODIDE}/",
                        "recordings": "recordings/"},

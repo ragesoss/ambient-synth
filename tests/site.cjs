@@ -16,9 +16,11 @@ function serve(handler) {
   });
 }
 
+// { origin, url, close, missing: what was asked for and is not there, cut: a pattern for what does not get through }
 async function site() {
-  const missing = [];
+  const missing = [], ours = { missing, cut: null };
   const server = await serve((q, r) => {
+    if (ours.cut?.test(q.url)) { q.destroy(); return; }
     let name = decodeURIComponent(q.url.split("?")[0]).replace(BASE, "/");
     if (name.endsWith("/")) name += "index.html";
     fs.readFile(path.join(SITE, path.normalize(name)), (e, data) => {
@@ -27,7 +29,7 @@ async function site() {
       r.end(e ? "" : data);
     });
   });
-  return { ...server, url: server.origin + BASE, missing };
+  return Object.assign(ours, server, { url: server.origin + BASE });
 }
 
 async function browser(which) {

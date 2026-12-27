@@ -94,12 +94,102 @@ Before you use it:
 
 Those figures are from one desktop computer, in Chromium and in WebKit (Safari's engine), 2026-12-26.
 
+## Composition from your own page
+
+Any web page can also use what chooses the synth's notes, without its page and without its sound: the presets, their place
+on the map of energy and brightness, and Evolve.
+
+```js
+import * as compose from "https://ragesoss.github.io/ambient-synth/compose-1.js";
+
+const state = await compose.preset("Solventless Hop");
+await compose.position(state);  // { energy: 0.306, brightness: 0.634 }
+
+const step = await compose.evolve(state, { seed: 6, target: { energy: 0.8, brightness: 0.3 }, pull: 1 });
+step.state;     // the new state; `state` is as it was
+step.position;  // { energy: 0.314, brightness: 0.634 }
+step.changes;   // [{ path: "shape.notes", from: 0.83, to: 0.9, text: "Notes 0.83 → 0.90" }]
+```
+
+| `compose.` | is |
+| --- | --- |
+| `presets` | the 40 presets: `{ name, about, energy, brightness, tune, credit }` each. `tune`: it plays one of the tunes above |
+| `settings` | the 42 settings of a state that can be locked: `{ path, name, evolves }` each. `evolves`: Evolve can change it |
+| `version` | the version of the composer that answers |
+| `preset(name)` | a preset's state |
+| `position(state)` | its place on the map: `energy`, from calm (0) to energetic (1), and `brightness`, from dark (0) to bright (1) |
+| `evolve(state, options)` | one step of Evolve: `{ state, position, changes }` |
+| `load()` | settles when the composer is there. The first call fetches it by itself; this is for doing it sooner |
+
+The first three are there at once; the others are functions that return promises. What cannot be answered is an `Error` that
+says why.
+
+A state is plain JSON, with every setting of the synth in it: `shape.bright` is `state.shape.bright`. Keep it, send it, change
+it yourself, go on from any that you have.
+
+| An option of `evolve` | is | if left out |
+| --- | --- | --- |
+| `seed` | a number or a string: the dice | needed |
+| `size` | 0 to 1: how far a setting moves | the state's (`state.evolve`): 0.3 in the presets |
+| `changes` | how many settings change, 1 to 39, none of them twice | the state's: 1 in the presets |
+| `target` | `{ energy, brightness }`: where on the map to head for; `null`: nowhere | the state's: `null` in the presets |
+| `pull` | 0 to 1: how strongly. Each change is the best of 1 (at 0) to 8 (at 1) thrown | the state's: 0.5 in the presets |
+| `locks` | the paths of the settings that this step leaves alone | the state's (`state.locks`): `["volume"]` in the presets |
+
+**The same call has the same answer**, in any order and in any browser: it depends on the state, the seed and the options, and
+nothing is kept between calls. Give each step a seed of its own: with one seed for all of them, each throws the same dice. When
+the composer changes, `version` does too, and then the same seeds can lead elsewhere. Keep the states of a path that has to
+last.
+
+**A step is small.** It changes one setting, and many settings do not count on the map, so a target takes a number of steps.
+From every preset to five targets, with `pull: 1`, half of the walks were within 0.07 after 20 steps and within 0.01 after 40.
+
+**The map does not show everything.** How much of a tune's melody is kept (`melody.pull`: 0 free over its chords, 1 as written)
+and how many notes it has (`melody.density`: 0 a quarter of the tune's, 0.5 as many, 1 twice as many) have no place on it, and
+Evolve never changes them. States that differ in nothing else take the same path from the same seeds.
+
+**To keep a tune, lock it**: its chords (`harmony.style`, `harmony.loop`) and its line (`melody.style`). Otherwise Evolve gets
+to them sooner or later, and the tune is gone.
+
+There and back, against undoing:
+
+```js
+const start = await compose.preset("Cherokee Shuffle");
+const locks = [...start.locks, "harmony.style", "harmony.loop", "melody.style"];
+const from = await compose.position(start), to = { energy: 0.6, brightness: 0.3 };
+const way = Array.from({ length: 25 }, (_, i) => ({
+  energy: from.energy + (to.energy - from.energy) * i / 24,
+  brightness: from.brightness + (to.brightness - from.brightness) * i / 24,
+}));
+
+const states = [start];
+for (const [i, target] of [...way, ...way.slice().reverse()].entries()) {
+  const step = await compose.evolve(states.at(-1), { seed: `there and back ${i}`, target, pull: 1, locks });
+  states.push(step.state);
+}
+// states[50] is 0.13 from the start on the map, and 21 of its settings are not what they were.
+// To undo the way out instead is to go back through its states: states[24], states[23] ... states[0].
+```
+
+To undo one change and keep the later ones, put its `from` back at its `path`.
+
+`credit` says whose tune or chords a preset plays, under what terms (`terms`, or `null` where none are stated) and where to
+read about them (`url`). It goes for whatever is made from that preset: say it where that is heard.
+
+Before you use it:
+
+- The first call downloads about 6.5 MB (compressed): Python for the browser, and the synth's own. Then it takes one or two
+  seconds to start, on a thread of its own. After that a step of Evolve takes about 2 ms.
+- It makes no sound and needs no tap.
+- The address stays as it is. If a later version ever has to work differently, it will be `compose-2.js`.
+
 ## How it works
 
 `ambient/` is the music, in Python: what to play and when. [Pyodide](https://pyodide.org/) runs it in the browser, in a
 worker (`web/worker.js`). It sends the notes, a little ahead of time, to [Csound](https://csound.com/), which runs on the
 browser's audio thread (`web/engine.js`) with the instruments of `ambient/orc/ambient.orc`. Single notes (`web/notes.js`) use the
-same instruments, fitted by `tools/notes.py` to depend on nothing but the note.
+same instruments, fitted by `tools/notes.py` to depend on nothing but the note. Composition for other pages (`web/compose.js`)
+asks the same Python, by way of `ambient/compose.py`.
 
 ```
 python3 tools/build.py                 # makes the site in _site/; needs only Python 3.10 or later
@@ -108,9 +198,9 @@ python3 -m http.server -d _site 8000   # and serves it at http://localhost:8000
 
 [Other projects that do the same, or a part of it](ecosystem.md), and the ideas they are based on, have a page of their own.
 
-Tests: `python3 -m pytest` for the music (needs pytest), and `node tests/notes.cjs` and `node tests/page.cjs` for the built site
-in a browser (need [Playwright](https://playwright.dev/)). A push to `main` runs them, builds the site and publishes it
-(`.github/workflows/pages.yml`).
+Tests: `python3 -m pytest` for the music (needs pytest), and `node tests/page.cjs`, `node tests/notes.cjs` and
+`node tests/compose.cjs` for the built site in a browser (need [Playwright](https://playwright.dev/)). A push to `main` runs
+them, builds the site and publishes it (`.github/workflows/pages.yml`).
 
 `tools/cut_recordings.py` and `tools/level_notes.py` made files that are kept here (`recordings/`, `tools/levels.json`); each
 says how, and is only needed to make them again.

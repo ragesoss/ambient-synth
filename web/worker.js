@@ -1,16 +1,28 @@
-// The conductor's thread: the Python in ambient/, run by Pyodide, apart from the page so that neither waits for the
-// other. Each message is a call to ambient/app.py's App, and is answered with the JSON it returns.
+// The Python in ambient/, run by Pyodide on a thread of its own, so that it and the page never wait for each other. It
+// serves the synth's page (ambient/app.py) or another site's (ambient/compose.py): each message is a call to that
+// module's App, and is answered with the JSON it returns.
 
 let app = null;
 
-async function begin({ pyodide, code, kept }) {
-  const [{ loadPyodide }, zip] = await Promise.all([import(`${pyodide}pyodide.mjs`), fetch(code).then((r) => {
-    if (!r.ok) throw new Error(`${code}: ${r.status}`);
-    return r.arrayBuffer();
-  })]);
-  const python = await loadPyodide({ indexURL: pyodide });
+async function begin({ pyodide, code, module = "app", kept }) {
+  // Pyodide goes on without a part that it could not fetch, and then is never ready: this says so instead
+  const { fetch } = globalThis;
+  let python, zip;
+  try {
+    [python, zip] = await new Promise((yes, no) => {
+      globalThis.fetch = async (url, ...more) => {
+        try {
+          const r = await fetch(url, ...more);
+          if (!r.ok) throw new Error(`${url}: ${r.status}`);
+          return new Response(await r.arrayBuffer(), { headers: { "Content-Type": r.headers.get("Content-Type") } });
+        } catch (e) { no(e); throw e; }
+      };
+      Promise.all([import(`${pyodide}pyodide.mjs`).then(({ loadPyodide }) => loadPyodide({ indexURL: pyodide })),
+        globalThis.fetch(code).then((r) => r.arrayBuffer())]).then(yes, no);
+    });
+  } finally { globalThis.fetch = fetch; }
   python.unpackArchive(zip, "zip");
-  return python.pyimport("ambient.app").App(kept);
+  return python.pyimport(`ambient.${module}`).App(kept);
 }
 
 onmessage = async ({ data: { id, name, args } }) => {
