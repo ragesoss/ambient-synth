@@ -61,6 +61,7 @@ Any web page can play the synth's voices, a note at a time, on its own audio clo
 | `seed` | a whole number from 1: another seed is another take of the voice's chance (noise, drift) | 1 |
 | `attack`, `release` | seconds, for held voices and basses | 0.3 and 0.6 at most; a bass 0.004 and 0.05 |
 | `vibrato` | see below | none |
+| `string`, `open`, `pick` | for `Dobro (string)`: on which of its six strings, 1 being the highest; what that sounds when it is open, in Hz; where it is picked, as a share of the whole string from the bridge | the highest that has the note; tuned to D B G D B G; 0.15, as in the recordings |
 
 **It can change as it sounds.** `frequency`, `gain` and `brightness` are each a number or a curve, a list of points `[seconds, number]`,
 the seconds from the note's start. Between two points it changes evenly (the frequency by equal intervals), before the first and
@@ -97,9 +98,11 @@ up all sound for as long as a second, and many more can stop it altogether.
 
 `synth.stop()` lets go of everything that sounds within a few milliseconds and drops what is still to come.
 
-`voices` lists what there is: `{ name, about, recorded, pitched }` each, 68 in all. The recorded ones are downloads: name them
+`voices` lists what there is: `{ name, about, recorded, pitched }` each, 69 in all. The recorded ones are downloads: name them
 in `open()`. Opening the same context again gives the same synth with the voices added, so a page can fetch one when it is
-chosen. "(model)" after a name is the synthesised version of a recorded instrument, which needs no download.
+chosen. "(model)" after a name is the synthesised version of a recorded instrument, which needs no download. `Dobro (string)` is
+one too, made of what was measured in the recordings: six strings, each with its stiffness and its losses, on one body
+([performances.md](performances.md#hands-and-strings) has the numbers, and what it leaves out).
 
 `render(notes, { duration, sampleRate })` gives the same notes as an `AudioBuffer`, faster than they would play and with no
 need of a tap; their starts count from the buffer's beginning. A score can be as long as you like: 20,000 notes, eleven
@@ -115,7 +118,7 @@ Before you use it:
 - It downloads 1.8 MB (compressed) the first time, then what the recorded voices need.
 - `open()` takes about half a second, and sound already playing in that context stops for 0.1 to 0.2 s of it. Open it before
   your page makes a sound, or use `render()`, which works on a thread of its own.
-- Each sounding note costs about 0.2% of a desktop computer's core.
+- Each sounding note costs about 0.2% of a desktop computer's core, and one of `Dobro (string)` about 2%.
 - The address stays as it is. If a later version ever has to work differently, it will be `notes-2.js`.
 
 Those figures are from one desktop computer, in Chromium and in WebKit (Safari's engine), 2026-12-26.
@@ -388,8 +391,8 @@ Tests: `python3 -m pytest` for the music (needs pytest; for its sound without a 
 [Playwright](https://playwright.dev/)). A push to `main` runs them, builds the site and publishes it
 (`.github/workflows/pages.yml`).
 
-`tools/cut_recordings.py`, `tools/level_notes.py` and `tools/level_parts.py` made files that are kept here (`recordings/`,
-`tools/levels.json`, `ambient/balance.json`); each says how, and is only needed to make them again.
+`tools/cut_recordings.py`, `tools/measure_strings.py`, `tools/level_notes.py` and `tools/level_parts.py` made files that are kept here
+(`recordings/`, `tools/strings.json`, `tools/levels.json`, `ambient/balance.json`); each says how, and is only needed to make them again.
 
 ## Licences
 

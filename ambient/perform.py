@@ -65,10 +65,13 @@ def finished(t: Take, state: dict, parent: str | None, history: list) -> dict:
     return p
 
 
-def compare(one, other) -> dict:
-    """What is different between two performances, layer by layer, and where it can be heard (ambient/compare.py)."""
+def compare(one, other, *, voices=None) -> dict:
+    """What is different between two performances, layer by layer, and where it can be heard (ambient/compare.py). `voices`: others
+    that they are rendered with, {"Dobro": "Dobro (string)"}: what is heard, and from when on, depends on them."""
     from .compare import compare
-    return plain(compare(whole(one), whole(other)))
+    if voices is not None and not (isinstance(voices, dict) and all(isinstance(v, str) for v in voices.values())):
+        raise Invalid(f'voices is an object, which voice instead of which, {{ "Dobro": "Dobro (string)" }}, not {said(voices)}')
+    return plain(compare(whole(one), whole(other), voices or {}))
 
 
 def trace(performance, of=None) -> dict:

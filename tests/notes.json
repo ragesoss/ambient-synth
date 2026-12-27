@@ -67,7 +67,8 @@
   "Acoustic kick": 1687314462,
   "Acoustic snare": 2630155237,
   "Acoustic hat": 1347015074,
-  "Cross-stick": 2027520932
+  "Cross-stick": 2027520932,
+  "Dobro (string)": 3948635501
  },
  "curved": {
   "808": 1386580126,
@@ -123,6 +124,7 @@
   "Moog": 1809052248,
   "Short pluck": 3856939658,
   "Glint": 3633158323,
-  "Thump": 2799833483
+  "Thump": 2799833483,
+  "Dobro (string)": 1862463974
  }
 }

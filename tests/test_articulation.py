@@ -156,6 +156,31 @@ def test_a_hammer_adds_a_pick_of_its_own_if_it_is_asked_to():
 
 # What shakes it, and where it is
 
+def test_where_each_string_is_picked():
+    plain, p = played({"hammer": 0.3}), played({"hammer": 0.3, "pick": [0.1, 0.3]})
+    by_hand(p)
+    events, places = named(p["events"]), []
+    for g in p["gestures"]:
+        e, n = events[g["id"]], named(p["notes"])[g["notes"][0]["id"]]
+        assert (e["string"], e["open"]) == (g["string"], g["open"]) and e.get("pick") == g["pick"]
+        if g["by"] == "pick":
+            assert g["pick"] == n["articulation"]["pick"] and 0.1 <= g["pick"] <= 0.3
+            places.append(g["pick"])
+        else:  # it is struck where it is stopped now, or plucked where it was stopped: at the higher of the two
+            stopped = max(g["place"], *(m["from"] for m in g["moves"]), *(m["to"] for m in g["moves"]))
+            assert g["pick"] == pytest.approx(min(0.99, 2 ** (-stopped / 12)), abs=2e-3)
+    assert len(set(places)) > 20
+    # nothing else is different, and without it only what is hammered on has a place of its own
+    assert [but(e, "pick") for e in p["events"]] == [but(e, "pick") for e in plain["events"]]
+    assert all(("pick" in g) == (g["by"] != "pick") for g in plain["gestures"])
+    # only a voice that has strings lets it be heard
+    assert compare(plain, p)["sound"] == [] and compare(plain, p, voices={"Dobro": "Dobro (string)"})["sound"]
+    n = next(n for n in p["notes"] if n["part"] == "melody" and n["how"] == "pick")
+    other = vary(p, interventions={"change": n["id"], "pick": 0.5})
+    assert named(other["gestures"])[n["id"]]["pick"] == 0.5 and compare(p, other)["gestures"]["changed"] == [{"id": n["id"], "pick": [n["articulation"]["pick"], 0.5]}]
+    assert vary(other, interventions={"change": n["id"], "pick": None})["notes"] == p["notes"]
+
+
 def test_vibrato_is_for_long_notes_that_are_stopped():
     p = played({"vibrato": {"depth": [0.1, 0.5], "rate": 5, "from": 0.1, "over": 0.2, "least": 0.35}}, "Red Wing")
     beat, notes = 60 / p["composition"]["tempo"], named(p["notes"])

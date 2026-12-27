@@ -21,8 +21,8 @@ export const perform = (state, options = {}) => ask("perform", [state], options)
 // The same with interventions in it. options: interventions, one or an array, and if wanted propagate: the players answer them
 export const vary = (performance, options = {}) => ask("vary", [performance], options);
 
-// What is different between two, and why
-export const compare = (one, other) => ask("compare", [one, other]);
+// What is different between two, and why. options: voices, if they are rendered with others (below)
+export const compare = (one, other, options = {}) => ask("compare", [one, other], options);
 
 // All there is about a performance, layer by layer; or about one thing in it, by its name
 export const trace = (performance, of = null) => ask("trace", [performance, of]);

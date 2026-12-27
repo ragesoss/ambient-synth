@@ -15,12 +15,15 @@ WHEN = ("beat", "start", "at", "until")  # told by where a thing is, not by the 
 BLOCK_S = 128 / 48000  # what changes as a note sounds does so from one block of samples to the next
 # So long before its end a voice begins to fade out, s: before that it sounds the same however long it is. All that are not here
 # can depend on their length from their first moment on
-FADES = {**{v: 0.08 for (layer, v) in VOICES if layer == "melody"}, "Dobro (model)": 0.1, "Guitar": 0.1, "Acoustic guitar (model)": 0.08,
+FADES = {**{v: 0.08 for (layer, v) in VOICES if layer == "melody"}, "Dobro (string)": 0.08, "Dobro (model)": 0.1, "Guitar": 0.1, "Acoustic guitar (model)": 0.08,
          "Upright": 0.05, "Sub": 0.05, "Soft": 0.05, "Fifths": 0.05, "Reese": 0.05}
 HEARD = ("voice", "frequency", "start", "duration", "gain", "pan", "brightness", "motion", "seed", "attack", "release", "vibrato")
+RECORDED = {v for _, v in VOICES}
+OF_STRING = {"Dobro (string)": ("string", "open", "pick")}  # and these only with a voice that has strings
 
 
-def compare(one: dict, other: dict) -> dict:
+def compare(one: dict, other: dict, voices: dict) -> dict:
+    one, other = ({**p, "events": [{**e, "voice": voices.get(e["voice"], e["voice"])} for e in p["events"]]} for p in (one, other))
     a, b = Seen(one), Seen(other)
     out = {k: differences(a.layer(k), b.layer(k)) for k in ("bars", "phrases", "chords", "melody", "decisions", "notes", "gestures", "events")}
     beats = {"added": [x for x in b.beats if x not in a.at], "gone": [x for x in a.beats if x not in b.at]}
@@ -51,7 +54,7 @@ def alike(x, y) -> bool:
 def gesture(g: dict) -> dict:
     """What a hand does, its times from when it begins."""
     since = lambda x: {k: round(v - g["at"], 6) if k in ("leaves", "arrives", "from", "until") and ("path" not in x or k != "from") else v for k, v in x.items()}
-    return {**{k: g[k] for k in ("string", "open", "by", "place", "damp", "ended") if k in g}, "lasts": round(g["until"] - g["at"], 6),
+    return {**{k: g[k] for k in ("string", "open", "by", "pick", "place", "damp", "ended") if k in g}, "lasts": round(g["until"] - g["at"], 6),
             **{k: [since(x) for x in g[k]] for k in ("moves", "vibrato") if k in g},
             "notes": [n["id"] + (f" at fret {n['fret']}" if "fret" in n else "") for n in g["notes"]]}
 
@@ -91,7 +94,12 @@ class Seen:
                     for i, n in self.notes.items()}
         if which == "gestures":
             return {g["id"]: gesture(g) for g in p["gestures"]}
-        return {e["id"]: {**{k: e[k] for k in (*HEARD, "cut") if k in e}, "start": self.since(e["start"], self.notes[e["note"]])} for e in p["events"]}
+        return {e["id"]: {**{k: e[k] for k in (*heard(e), "cut") if k in e}, "start": self.since(e["start"], self.notes[e["note"]])} for e in p["events"]}
+
+
+def heard(e: dict) -> tuple[str, ...]:
+    """What of a single note there is to hear."""
+    return HEARD + OF_STRING.get(e["voice"], ())
 
 
 class Causes:
@@ -208,7 +216,7 @@ def moved(a: Seen, b: Seen) -> list[dict]:
 def sounding_differently(one: dict, other: dict) -> tuple[list, dict | None]:
     """The stretches of time, [from, to] in seconds, that single notes sound in which the other does not have, or not from then on:
     outside of them the two are the same sound. And the first of these notes."""
-    key = lambda e: tuple(str(x) if isinstance(x := e.get(k), list) else x for k in HEARD)
+    key = lambda e: tuple(str(x) if isinstance(x := e.get(k), list) else x for k in heard(e))
     both = [{(e["id"], e["start"]): e for e in p["events"]} for p in (one, other)]
     there = [{key(e) for e in events.values()} for events in both]
     alone = sorted((e["start"] + (apart(e, both[1 - i][k]) if k in both[1 - i] else 0), e["start"] + e["duration"], e["id"])
@@ -227,13 +235,14 @@ def sounding_differently(one: dict, other: dict) -> tuple[list, dict | None]:
 
 def apart(e: dict, f: dict) -> float:
     """From when on two single notes that begin together do not sound the same, s."""
-    if any(e.get(k) != f.get(k) for k in ("voice", "pan", "motion", "seed", "attack", "release")):
+    if any(e.get(k) != f.get(k) for k in ("voice", "pan", "motion", "seed", "attack", "release", *OF_STRING.get(e["voice"], ()))):
         return 0
     out = [min(e["duration"], f["duration"]) - FADES.get(e["voice"], 1e9)] if e["duration"] != f["duration"] else []
     for k in ("frequency", "gain", "brightness"):
         a, b = (curves.points(x, k) for x in (e, f))
         if a != b:
-            out.append(parting(a, b) if k != "brightness" or (len(a) > 1) == (len(b) > 1) else 0)  # (one that changes takes another way)
+            another = k == "brightness" and (len(a) > 1) != (len(b) > 1) and e["voice"] in RECORDED  # (it changes only by a curve, from its beginning on)
+            out.append(0 if another else parting(a, b))
     a, b = (curves.vibratos(x) for x in (e, f))
     for i in range(max(len(a), len(b))):
         x, y = a[i:i + 1], b[i:i + 1]

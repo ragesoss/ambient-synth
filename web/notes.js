@@ -137,7 +137,7 @@ class Notes extends Player {
   put(tables) { return fill(this.cs, tables, () => turn(this.context, this.cs)); }
 
   // One note, or an array of them: { voice, frequency, start, duration, gain, pan }, and if wanted { brightness, motion,
-  // seed, attack, release, vibrato }. Returns the time it starts, in the context's seconds: `start`, or as soon as it can if
+  // seed, attack, release, vibrato }, and on strings { string, open, pick }. Returns the time it starts, in the context's seconds: `start`, or as soon as it can if
   // that has passed or was left out.
   note(note) {
     if (Array.isArray(note)) return note.map((n) => this.note(n));
@@ -171,7 +171,7 @@ function voice(name) {
 }
 
 function check(note, rate) {
-  const { instrument, kind, level, low: lowest = 16 } = voice(note.voice);
+  const { instrument, kind, level, low: lowest = 16, strings, pick } = voice(note.voice);
   const number = (key, usual, low, high) => {
     const x = note[key] ?? usual;
     if (typeof x !== "number" || !(x >= low && x <= high)) throw new Error(`a note's ${key} is a number from ${low} to ${high}, not ${x}`);
@@ -184,10 +184,16 @@ function check(note, rate) {
   // whole blocks: a note's length must not depend on where in a block it begins
   const frames = Math.max(1, Math.round(number("duration", undefined, 0.01, 3600) * rate / BLOCK)) * BLOCK, seconds = frames / rate;
   const gain = loud.length > 1 ? 1 : loud[0][1], pan = number("pan", 0, -1, 1);
+  let string;
+  if (strings) {  // which one, what it sounds if it is open, and where it is picked: if it does not say, on the highest that has it
+    const k = number("string", strings.findIndex((x) => x <= hz * 1.03) + 1 || strings.length, 1, strings.length);
+    if (!Number.isInteger(k)) throw new Error(`a note's string is a whole number from 1 to ${strings.length}, not ${k}`);
+    string = [k, number("open", Math.min(strings[k - 1], hz), 1, 12000), number("pick", pick, 0.001, 0.999)];
+  }
   return {
     instrument, frames, frame: Math.round(number("start", 0, 0, 1e9) * rate),
     values: values(kind, hz, level, seconds, number("attack", Math.min(kind === "bass" ? 0.004 : 0.3, seconds / 4), 0.001, 60),
-      number("release", Math.min(kind === "bass" ? 0.05 : 0.6, seconds / 3), 0.001, 60)),
+      number("release", Math.min(kind === "bass" ? 0.05 : 0.6, seconds / 3), 0.001, 60), string),
     // equal power, as a StereoPannerNode; one curve for both sides, so that a note and its mirror image are exactly that
     left: gain * side(-pan), right: gain * side(pan),
     brightness: bright[0][1], motion: number("motion", 0.5, 0, 1), seed: Math.round(number("seed", 1, 1, 1e9)),
@@ -198,12 +204,13 @@ function check(note, rate) {
 const side = (pan) => Math.sin((1 + pan) * Math.PI / 4);
 
 // p4 to p9 of the voice's instrument (tools/notes.py, `values`)
-function values(kind, hz, level, seconds, attack, release) {
+function values(kind, hz, level, seconds, attack, release, string) {
   switch (kind) {
     case "held": case "texture": return [hz, level, attack, release, 0, 0];
     case "bass": return [hz, level, attack, release, 0, 0.5];
     case "stab": return [hz, level, 0, Math.max(seconds - 0.02, 0.01), 0, 0];
     case "drum": return [level, Math.max(seconds - 0.01, 0.01), hz, 0, 0, 0];
+    case "string": return [hz, level, ...string, 0];
     default: return [hz, level, 0, 0, 0, 0];
   }
 }

@@ -71,7 +71,8 @@ def render(voice: dict, hz: float, seconds: float) -> np.ndarray:
     recording = voice.get("recording")
     cs = csound(notes.orchestra() + (notes.tables(recording) if recording else ""), recording)
     values = notes.values(voice["kind"], hz, seconds)
-    cs.inputMessage(" ".join(map(str, ["i", 3, 0, 0.01, 2, voice["instrument"], seconds, *values, 0, 0.5 ** 0.5, 0.5 ** 0.5, 0.5, 0.5, 1, 0])))
+    unchanging = [0, 0, 0, 0]  # no curves and no vibrato (web/curves.js, `changes`)
+    cs.inputMessage(" ".join(map(str, ["i", 3, 0, 0.01, 2, voice["instrument"], seconds, *values, 0, 0.5 ** 0.5, 0.5 ** 0.5, 0.5, 0.5, 1, 0, *unchanging])))
     return sound_of(cs, seconds)[:, :2]
 
 

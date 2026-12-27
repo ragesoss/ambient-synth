@@ -139,7 +139,7 @@ def event(n: dict, shape: dict, seed: str, duration: float, start: float | None 
     """A single note, as web/notes.js takes it, and whose it is."""
     gain = loud(n, n["gain"] if gain is None else gain)
     return {
-        "id": n["id"], "note": note or n["id"], "part": n["part"], "voice": n["voice"],
+        "id": n["id"], "note": note or n["id"], "part": n["part"], "voice": n["voice"], **({"string": n["string"]} if "string" in n else {}),
         **({"frequency": round(n["frequency"], 6)} if n.get("frequency") else {}), "start": round(n["start"] if start is None else start, 6),
         "duration": round(max(0.01, duration), 6), "gain": round(gain, 6), "pan": 0,
         **{k: round(x, 6) if isinstance(x, float) else x for k, x in more.items()},
@@ -206,9 +206,10 @@ def in_strokes(notes: list[dict], player: Player, after: dict, time: Time, shape
     gestures, events = [], []
     for s in player.play(notes, lasts, long):
         n, gesture = s.notes[0], s.gesture(player.on(s))
+        of_string = {k: gesture[k] for k in ("open", "pick") if k in gesture}
         gestures.append(gesture)
         e = event({**n, "id": s.name}, shape, seed, s.until - s.at + (TAIL_S if s.damp else 0), s.at, note=n["id"],
-                  **({"cut": s.ended} if s.ended not in ("rang out", "damped", "over") else {}))
+                  **of_string, **({"cut": s.ended} if s.ended not in ("rang out", "damped", "over") else {}))
         e |= {"frequency": s.frequency(player.hz(s)), "gain": s.gain(player.loud(s, lambda n: loud(n, n["gain"])))}
         if bright := s.brightness(0.5 if ("melody", n["voice"]) in samples.VOICES else shape["bright"]):  # (0.5: as it was recorded)
             e["brightness"] = bright

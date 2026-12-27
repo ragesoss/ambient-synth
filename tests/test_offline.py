@@ -92,6 +92,8 @@ def test_the_files(tmp_path):
 
 
 def test_what_makes_no_sense_is_refused():
+    with pytest.raises(Invalid, match="string is a whole number from 1 to 6, not 7"):
+        play([{"voice": STRING, "frequency": 220, "duration": 1, "string": 7}], 1)
     with pytest.raises(Invalid, match="the stem all has no part kazoo"):
         render(perform(MOODS["Dawn"], seed=1, phrases=1), stems={"all": ["kazoo"]})
 
@@ -135,6 +137,93 @@ def test_from_when_on_a_stroke_is_another():
         said = compare(p, q)
         assert said["first"]["start"] - 1e-6 <= differ[0] <= said["first"]["start"] + 0.02 and (after is None or abs(said["first"]["start"] - after) < 0.004), (x, differ[0], said["first"])
         assert np.all(np.any([(t0 - 3e-5 <= differ) & (differ <= t1 + 0.003) for t0, t1 in said["sound"]], axis=0)), x
+
+
+STRING = "Dobro (string)"
+MEASURED = json.loads((ROOT / "tools" / "strings.json").read_text())
+
+
+def spectrum(x, seconds=1.0):
+    """What there is at a frequency, as a level in dB, and where its peak is within so many Hz."""
+    n, size = round(seconds * 48000), 1 << 20
+    found, bin_ = np.abs(np.fft.rfft(x[:n].astype(float) * np.blackman(n), size)) / np.blackman(n).sum() * 2, 48000 / size
+    def peak(hz, within=2.0):
+        low = round((hz - within) / bin_)
+        k = low + int(np.argmax(found[low:round((hz + within) / bin_)]))
+        return k * bin_, 20 * np.log10(found[k] + 1e-12)
+    return peak
+
+
+def strings(*notes, seconds=3):
+    """Notes of the voice that has strings, each by itself."""
+    sound = play([{"voice": STRING, "start": seconds * i, "duration": seconds - 0.1, "pan": -1, **n} for i, n in enumerate(notes)], seconds * len(notes))[:, 0]
+    return [sound[round(48000 * seconds * i):round(48000 * seconds * (i + 1))] for i in range(len(notes))]
+
+
+def sharp(m, hz, k, tension=1.0):
+    """Where partial m of a string is that is as stiff as it was measured."""
+    B = MEASURED["stiffness"][k - 1] * hz ** 2 / tension ** 2
+    return m * hz * ((1 + B * m * m) / (1 + B)) ** 0.5
+
+
+def test_each_string_is_as_stiff_as_it_was_measured():
+    notes = [(1, 293.665), (2, 293.665), (4, 293.665), (6, 98.0), (6, 110.0)]
+    for (k, hz), x in zip(notes, strings(*({"string": k, "frequency": hz} for k, hz in notes))):
+        peak = spectrum(x[4800:])
+        for m in (1, 2, 5, 9, 12):
+            assert abs(1200 * np.log2(peak(sharp(m, hz, k))[0] / sharp(m, hz, k))) < 0.3, (k, hz, m)
+    # the same string tuned down is slack: its tension goes with the square of its open note, and its stiffness counts for more
+    down, = strings({"string": 4, "frequency": 110.0, "open": 110.0})
+    f = sharp(12, 110.0, 4, tension=(110.0 / MEASURED["open"][3]) ** 2)
+    assert abs(spectrum(down[4800:])(f)[0] - f) < 0.3 and f > sharp(12, 110.0, 4) + 3
+
+
+def test_which_string_plays_a_note_is_heard():
+    lost, fourth = [], []
+    for x in strings(*({"string": k, "frequency": 293.665} for k in (1, 2, 3, 4))):
+        high = np.fft.irfft(np.fft.rfft(x) * (np.fft.rfftfreq(len(x), 1 / 48000) > 2000))
+        level = lambda at: 10 * np.log10((high[round(at * 48000):][:4800] ** 2).mean())
+        lost.append(level(0.05) - level(1.05))
+        peak = spectrum(x[2400:], 0.25)
+        fourth.append(peak(4 * 293.665, 8)[1] - peak(293.665, 8)[1])
+    assert lost == sorted(lost) and lost[0] < 22 and lost[3] > 38  # the thicker the string, the sooner its highs are gone
+    assert fourth[0] > fourth[2] + 6  # picked at the same place of the string, but not of what sounds of it
+
+
+def test_where_a_string_is_picked_is_heard():
+    middle, quarter, usual, same = strings({"frequency": 293.665, "pick": 0.5}, {"frequency": 293.665, "pick": 0.25}, {"frequency": 293.665},
+                                           {"frequency": 293.665, "string": 1, "open": 293.665, "pick": MEASURED["pick"]})
+    second, fourth = ([spectrum(x[2400:], 0.5)(m * 293.665, 6)[1] for x in (middle, quarter)] for m in (2, 4))
+    assert second[1] - second[0] > 15 and abs(fourth[1] - fourth[0]) < 3  # a string picked in its middle has no even partials, or next to none
+    assert np.array_equal(usual, same)  # if nothing is said, it is the highest string that has the note, as a dobro is tuned
+
+
+def test_a_string_bends_and_its_body_stays():
+    hz, up = 220.0, 220.0 * 2 ** (5 / 12)
+    slid, plain = strings({"frequency": [[0, hz], [0.2, hz], [0.4, up]], "string": 3}, {"frequency": up, "string": 3})
+    here, there = (spectrum(x[24000:], 1) for x in (slid, plain))
+    for m in range(1, 9):
+        assert abs(1200 * np.log2(here(sharp(m, up, 3))[0] / there(sharp(m, up, 3))[0])) < 0.5
+    # picked at 220 Hz, where one of its partials is under a peak of the body, that goes out from under it
+    at = lambda f: float(np.interp(np.log(f), np.linspace(np.log(MEASURED["low"]), np.log(MEASURED["high"]), len(MEASURED["body"])), MEASURED["body"]))
+    m = max(range(1, 9), key=lambda m: at(m * hz) - at(m * up))
+    before = spectrum(slid, 0.18)(m * hz, 12)[1]
+    assert at(m * hz) - at(m * up) > 5 and before - spectrum(slid[19200:], 0.18)(m * up, 12)[1] > 5
+
+
+def test_a_performance_on_strings():
+    one = perform(MOODS["Cherokee Shuffle"], seed=1, phrases=1, parts=["melody"], articulation={"pick": [0.1, 0.2], "hammer": 0.3})
+    using = {"Dobro": STRING}
+    sound, plain = render(one, voices=using)["mix"], render(one)["mix"]
+    picked = {g["id"] for g in one["gestures"] if g["by"] == "pick" and g["at"] > 1 and g["until"] - g["at"] > 0.3}
+    n = next(n for n in one["notes"] if n["id"] in picked and n["string"] < 3)
+    for x in ({"change": n["id"], "pick": 0.45}, {"change": n["id"], "string": n["string"] + 1}, {"change": n["id"], "brightness": [[0, 0.5], [0.05, 0.5], [0.1, 0.9]]}):
+        other = vary(one, interventions=x)
+        said, differ = compare(one, other, voices=using), np.flatnonzero((render(other, voices=using, duration=len(sound) / 48000)["mix"] != sound).any(axis=1)) / 48000
+        assert len(differ) > 1000 and -1e-4 < differ[0] - said["first"]["start"] < 0.005
+        assert np.all(np.any([(t0 - 3e-5 <= differ) & (differ <= t1 + 0.003) for t0, t1 in said["sound"]], axis=0))
+        if "pick" in x:  # and a recording knows nothing of it
+            assert compare(one, other)["sound"] == [] and np.array_equal(render(other)["mix"], plain)
 
 
 def test_which_voices_are_the_same_until_shortly_before_their_end():

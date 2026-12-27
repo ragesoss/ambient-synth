@@ -58,6 +58,18 @@ const fs = require("fs"), path = require("path"), { execFileSync } = require("ch
           gain: 0.05 + i % 11 / 371, pan: Math.sin(i), brightness: Math.abs(Math.cos(i)), motion: 0.31234567, seed: 1 + i }));
       }, ours.url + "notes-1.js");
     },
+    "a string: which one, how it is tuned, where it is picked": async () => {
+      const [r, refused] = await page.evaluate(async () => {
+        const note = (more) => ({ voice: "Dobro (string)", frequency: 246.94, start: 0, duration: 1, gain: 0.5, ...more }), x = async (more) => (await render([note(more)])).getChannelData(0);
+        const [plain, second, third, middle, slack, long] = await Promise.all([{}, { string: 2, open: 246.94 }, { string: 3 }, { pick: 0.5 }, { string: 1, open: 220 }, { duration: 2 }].map(x));
+        const refused = await Promise.all([{ string: 7 }, { string: 1.5 }, { string: "2" }, { open: 0 }, { pick: 1 }].map((bad) => x(bad).catch((e) => e.message)));
+        return [{ usual: same(plain, second), third: same(plain, third), middle: same(plain, middle), slack: same(plain, slack), longer: same(plain, long, 0.92 * 48000) }, refused];
+      });
+      assert.deepEqual([r.usual, r.longer], [0, 0]);  // left out: the highest string that has it, as a dobro is tuned
+      assert(r.third > 0.01 && r.middle > 0.01 && r.slack > 0.01, JSON.stringify(r));
+      assert.deepEqual(refused, ["a note's string is a number from 1 to 6, not 7", "a note's string is a whole number from 1 to 6, not 1.5", "a note's string is a number from 1 to 6, not 2",
+        "a note's open is a number from 1 to 12000, not 0", "a note's pick is a number from 0.001 to 0.999, not 1"]);
+    },
     "many renders at once, of recordings not yet fetched": async () => {
       const r = await page.evaluate(async () => { const n = { voice: "Banjo", frequency: 392, start: 0, duration: 0.5 };
         const all = await Promise.all(Array.from({ length: 12 }, (_, i) => render([i % 3 ? n : { ...n, voice: "Harmonica" }])));

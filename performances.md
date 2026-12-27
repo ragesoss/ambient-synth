@@ -237,7 +237,7 @@ Pairs of performances for a listener to tell apart:
 
 ```js
 import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
-import { perform, vary, compare } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+import { perform, vary, compare, render } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
 
 const one = await perform(await preset("Cherokee Shuffle"), { seed: 1, phrases: 4, articulation: {} });
 const played = (...interventions) => vary(one, { interventions });
@@ -263,6 +263,14 @@ const masked = await played(beside, { change: "melody:26", again: 0.7 });
 
 // One note on two strings: open on the second it rings on, stopped on the third it ends when the bar leaves
 const third = await played({ change: "melody:26", string: 3 });
+// ... and with a sound in which one string is not like another (below)
+const voices = { Dobro: "Dobro (string)" };
+const sounds = [await render(one, { voices }), await render(third, { voices })];
+
+// One note, picked near the middle of its string. In the recordings there is nothing to hear of that
+const middle = await played({ change: "melody:26", pick: 0.4 });
+(await compare(one, middle)).sound;              // []
+(await compare(one, middle, { voices })).first;  // { start: 9.176, events: ["melody:26"] }
 ```
 
 All of it is optional:
@@ -278,13 +286,14 @@ All of it is optional:
 | `reach` | how many frets apart the hand can hold. What it stopped farther away is still when it leaves | 0 for the Dobro's bar, 4 for fingers |
 | `ring` | for how many seconds a string rings | 4 on the Dobro; on others as long as their sound |
 | `damp` | in how many seconds a string is still under the hand | 0.04 |
+| `pick` | where a string is picked, as a share of all of it from the bridge: 0.1 is near the bridge, 0.5 the middle. Only `Dobro (string)` lets you hear it | as in the recordings of the Dobro, 0.15 |
 | `seed` | dice for all that is thrown for in it | the performance's |
 
 `leaves` and `arrives` are in seconds from when the note is to come; before it they are below 0. If only one of them is given, the
 other comes of the `speed`, but half of the note before is always heard. The `path` is `even`, `smooth` (it sets off and settles
 gently), `early` or `late` (most of the way at once, or at the end), or a list of points, `[share of the time, share of the way]`:
-`[[0, 0], [0.6, 1.1], [1, 1]]` goes too far and comes back. `leaves`, `arrives`, `speed` and the vibrato's `depth`, `rate`, `from`
-and `over` can be `[least, most]`: each note has its own, from dice of its own.
+`[[0, 0], [0.6, 1.1], [1, 1]]` goes too far and comes back. `leaves`, `arrives`, `speed`, `pick` and the vibrato's `depth`, `rate`,
+`from` and `over` can be `[least, most]`: each note has its own, from dice of its own.
 
 What can be asked of one note, as in `{ change: "melody:26", vibrato: 0.3 }`, or as it is put in:
 
@@ -298,40 +307,60 @@ What can be asked of one note, as in `{ change: "melody:26", vibrato: 0.3 }`, or
 | `string` | its string; 1 is the highest |
 | `rings` | for how many seconds it rings, wherever the hand goes, unless its string is picked again |
 | `damp` | in how many seconds it is still after that |
+| `pick` | where its string is picked; for a note that is slid to or hammered on there is no pick to place |
 
 A curve is a list of points, `[seconds from the note's beginning, number]`. `null` is as if you had not asked. What you asked of one
 note stays when the `articulation` is changed.
 
-`string`, `rings` and `damp` are for what is played by string: `Dobro`, `Acoustic guitar`, `Nylon guitar`, `Guitar`, `Banjo` and
+`string`, `rings`, `damp` and `pick` are for what is played by string: `Dobro`, `Acoustic guitar`, `Nylon guitar`, `Guitar`, `Banjo` and
 `Mandolin`. A voice that is held, such as `Fiddle`, `Harmonica` or `Flute`, plays one note at a time, each as loud as it is meant to
 be; on a string only the pick is loud or soft, and what is slid to is as loud as what is left of it. What is struck and rings, such
 as `Vibes` or `Harp`, is played as without an articulation.
 
 Three things are kept apart. `notes` are what is meant. `gestures` are what the hands do: what set a string going (`by`: a `pick`,
-or a `hammer` or `pull` that adds something), when, on which `string` and what that sounds when it is `open`, in hertz; the hand's
-`place`, in half steps above the open string, its `moves`, its `vibrato`; until when it sounds, what `ended` it, and in how many
+or a `hammer` or `pull` that adds something), when, on which `string`, what that sounds when it is `open`, in hertz, and where it was
+picked (`pick`), if you asked for that; the hand's `place`, in half steps above the open string, its `moves`, its `vibrato`; until when it sounds, what `ended` it, and in how many
 seconds it was stopped (`damp`). `events` are what sounds: one for each gesture, by the same name, with curves for `notes-1.js` and
 with the `notes` that it sounds.
 
 **What of an instrument is in the sound, and what is not:**
 
-| | Recorded voices | Synthesised voices |
-| --- | --- | --- |
-| Pitch | goes where the hand goes, sample by sample, on top of what is in the recording. The Dobro's notes begin some 3 cents sharp and are then mostly within 2.5; the fiddle's have a vibrato of about 20; low notes of the harmonica come up from as much as 50 below in their first 0.1 seconds | goes there in steps of 128 samples. But `Dobro (model)` slides into each pick from a half step below, in 0.09 seconds, and has 7 cents of vibrato from 0.3 seconds on. The models of the fiddle and the harmonica, `Flute`, `Voice` and most leads have such habits too, and the performance does not know of them |
-| Partials | those of one real pick, at the nearest of the recorded pitches (22 for the Dobro). In a slide all of it goes along, like a tape that is sped up: how fast they fade, and the noise of the pick | a model's. Those of the plucked strings fade each at its own rate |
-| How long it lasts | as long as the recording, which can be over before its gesture is: 6 seconds for the Dobro's lowest notes, 4.6 at the D of its first string, 1.6 to 3 from A above that | the plucked ones fade to nothing by themselves, high notes sooner |
-| Body | goes along as well: right for a half step or two, and less so for more | stays where it is |
-| Stiffness of the string | as recorded | none: the partials are exact multiples |
-| Which string, where and how hard it is picked | not heard: a harder pick is louder, not brighter. The string counts for what ends what | the same |
-| Damping | the whole sound goes to nothing on a straight line | the same |
-| Two strings at once | each is there by itself, and they add up: they beat, but do not drive each other | the same |
-| Not there at all | the noise of bar, fingers and pick on the string, buzzing, what the bar does to other strings that it slides over, strings that sound along | the same |
+| | Recorded voices | Synthesised voices | `Dobro (string)` |
+| --- | --- | --- | --- |
+| Pitch | goes where the hand goes, sample by sample, on top of what is in the recording. The Dobro's notes begin some 3 cents sharp and are then mostly within 2.5; the fiddle's have a vibrato of about 20; low notes of the harmonica come up from as much as 50 below in their first 0.1 seconds | goes there in steps of 128 samples. But `Dobro (model)` slides into each pick from a half step below, in 0.09 seconds, and has 7 cents of vibrato from 0.3 seconds on. The models of the fiddle and the harmonica, `Flute`, `Voice` and most leads have such habits too, and the performance does not know of them | goes there in steps of 128 samples, and has no habits |
+| Partials | those of one real pick, at the nearest of the recorded pitches (22 for the Dobro). In a slide all of it goes along, like a tape that is sped up: how fast they fade, and the noise of the pick | a model's. Those of the plucked strings fade each at its own rate | up to 48, each as loud as the place of the pick and the body make it. Each fades in its own time, fast at first and then slower, the high ones first, and beats a little: a string swings in two directions |
+| How long it lasts | as long as the recording, which can be over before its gesture is: 6 seconds for the Dobro's lowest notes, 4.6 at the D of its first string, 1.6 to 3 from A above that | the plucked ones fade to nothing by themselves, high notes sooner | as its string does. A string that is stopped higher dies sooner |
+| Body | goes along as well: right for a half step or two, and less so for more | stays where it is | stays where it is, and knocks at every pick |
+| Stiffness of the string | as recorded | none: the partials are exact multiples | that of each string, higher partials being sharper |
+| Which string, and where it is picked | not heard. The string counts for what ends what | the same | heard |
+| How hard it is picked | louder, not brighter | the same | the same |
+| Damping | the whole sound goes to nothing on a straight line | the same | the same |
+| Two strings at once | each is there by itself, and they add up: they beat, but do not drive each other | the same | the same |
+| Not there at all | the noise of bar, fingers and pick on the string, buzzing, what the bar does to other strings that it slides over, strings that sound along | the same | the same; also that a hard pick is sharp at first, and the faint partials at exact multiples that come of a string's changing tension |
 
 And in how it is played: a vibrato shakes only the string of its note, a slide stills what was stopped on other strings and does not
 take it along, frets are where the scale needs them, and only the melody is played like this.
 
-To measure pitch without anyone's habits, give the same performance a plain string:
-`render(one, { voices: { Dobro: "Acoustic guitar (model)" } })` is within 1 cent of what it says.
+**A voice that has strings.** `Dobro (string)` is made of what the recordings of the Dobro say about its six strings and its body
+(`tools/measure_strings.py` measures it, `tools/strings.json` is what it found). Any performance can be rendered with it, instead of
+any voice, and so can single notes (`string`, `open` and `pick`: README.md). The same D, 293.7 Hz, on four of its strings:
+
+| | its tenth partial is sharp by | above 2 kHz it loses in the first second | its third and fourth partials, against the first |
+| --- | --- | --- | --- |
+| first string, open | 4 cents | 17 dB | +9 and +2 dB |
+| second, at fret 3 | 11 | 24 | +8 and −1 |
+| third, at fret 7 | 5 | 31 | +5 and −10 |
+| fourth, at fret 12 | 13 | 49 | −5 and −8 |
+
+How near it is: beside the 22 recorded notes, its partials are off by 3 dB at the median after 0.1 seconds, by 5 after 0.6 and by 6
+after 1.5 and after 3. In a real string they differ more from each other, and each loses its own amount. In particular the first partial
+of the lowest string dies much faster on the real instrument, where the body takes it (below 120 Hz). The first string was recorded all
+the way up; what the others do beyond their third fret follows from the physics here, not from a recording. Nor was the voice made to
+sound beautiful: the recorded `Dobro` does.
+
+To measure pitch without anyone's habits, this is the voice for it: every partial is within 0.2 cents of where a stiff string has it.
+If you want exact multiples instead, `render(one, { voices: { Dobro: "Acoustic guitar (model)" } })` is within 1 cent of what the
+performance says.
 
 ## What is different, and why
 
@@ -344,6 +373,8 @@ To measure pitch without anyone's habits, give the same performance a plain stri
 | `notes.because` | what each note that is not the same hangs on: `asked`, `timing`, `articulation`, or the name of a decision, a chord, a beat or a phrase, `branch:32`, or the note beside it |
 | `moved` | what is the same but comes later or sooner: `[{ from: "20", beats: -4, seconds: -1.5 }]` |
 
+What can be heard depends on the voices. If you render both with others, say so here too: `compare(one, other, { voices })`.
+
 A place is compared by its name. So with `bar:16` left out, its notes are gone and all others are the same, though they come 1.5
 seconds sooner.
 
@@ -352,7 +383,7 @@ seconds sooner.
 | An option of `render` | is | if left out |
 | --- | --- | --- |
 | `stems` | `true`: every part by itself. Or which parts go together: `{ lead: "melody", band: ["pad", "bass"] }` | none |
-| `voices` | other voices to play the same notes with: `{ Banjo: "Banjo (model)" }` | the performance's |
+| `voices` | other voices to play the same notes with: `{ Banjo: "Banjo (model)" }`, or `{ Dobro: "Dobro (string)" }` to hear [which string it is](#hands-and-strings) | the performance's |
 | `sampleRate`, `duration` | as for `render` of [`notes-1.js`](README.md#single-notes-from-your-own-page) | 48000; until the last note has ended |
 
 It gives `{ mix, stems, sampleRate, duration, renderer }`: the sounds are `AudioBuffer`s, of one length. The mix is always its

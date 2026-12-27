@@ -94,7 +94,7 @@ def main() -> None:
     # single notes, for other pages (web/notes.js): their orchestra, and their voices with where everything is
     levels = json.loads((ROOT / "tools" / "levels.json").read_text())
     table = {name: {"instrument": v["instrument"], "kind": v["kind"], "level": float(f"{10 ** (levels[name] / 20):.6g}"),
-                    "about": v["about"], **{k: v[k] for k in ("recording", "low") if k in v}}
+                    "about": v["about"], **{k: v[k] for k in ("recording", "low", "strings", "pick") if k in v}}
              for name, v in notes.voices().items()}
     paths = {"csound": f"../vendor/{CSOUND}/csound.js", "recordings": "../recordings/",
              "parts": {name: samples.parts(name) for name in samples.SAMPLES}}

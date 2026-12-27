@@ -504,7 +504,7 @@ class Take:
         if "missed" in e:
             n.pop("missed", None)
             n |= {"missed": True} if e["missed"] else {}
-        own = {k: e[k] for k in (*HAND, "rings", "damp") if k in e}
+        own = {k: e[k] for k in (*HAND, "rings", "damp", "pick") if k in e}
         if "how" in e:  # another slide, or none
             own.setdefault("slide", None)
         self.notes[n["id"]] = self.by_hand(articulation.asked_of(n, own))
@@ -531,7 +531,7 @@ class Take:
         sounds = as_long_as_asked(like["sounds"]) if "beats" in new else like["sounds"]
         late = {"asked": round(new["late"], 6)} if new.get("late") else {}
         n |= {"by": "asked", "gain": new.get("gain", like["gain"]), "timing": late, "sounds": sounds, **({"string": new["string"]} if new.get("string") else {})}
-        self.notes[n["id"]] = self.by_hand(articulation.asked_of(self.in_time(n), {k: new[k] for k in (*HAND, "rings", "damp") if k in new}))
+        self.notes[n["id"]] = self.by_hand(articulation.asked_of(self.in_time(n), {k: new[k] for k in (*HAND, "rings", "damp", "pick") if k in new}))
 
     def new_name(self, kind: str, at: str) -> str:
         """The name of a note or a chord to put in."""

@@ -32,7 +32,7 @@ HAMMER = {"takes": 0.01, "adds": 0.0}
 VIBRATO = {"rate": 5.5, "from": 0.15, "over": 0.15, "least": 0.4}
 PATHS = {"even": lambda x: x, "smooth": lambda x: x * x * (3 - 2 * x), "early": lambda x: 1 - (1 - x) ** 3, "late": lambda x: x ** 3}
 HAND = ("slide", "vibrato", "off", "level", "brightness", "again")  # what can be asked of one note
-STRUNG = ("string", "rings", "damp")  # ... and only on a string
+STRUNG = ("string", "rings", "damp", "pick")  # ... and only on a string
 
 
 # What is asked for
@@ -116,9 +116,10 @@ SHAKE = {"depth": between(0, 3), "rate": between(0.1, 20), "from": between(0, 60
 ALL = {"slide": thing(MOTION, SLIDES["slide"]), "slideIn": thing(MOTION, SLIDES["slide-in"]),
        "hammer": thing({"takes": number(MOVE_S, 1), "adds": number(0, 4)}, HAMMER, "adds"),
        "vibrato": thing({**SHAKE, "least": number(0, 600)}, VIBRATO, "depth"), "off": number(0, 100),
-       "strings": strings, "reach": number(0, 24), "ring": number(0.05, 60), "damp": number(MOVE_S, 5), "seed": lambda v, name: asked.seed(v)}
+       "strings": strings, "reach": number(0, 24), "ring": number(0.05, 60), "damp": number(MOVE_S, 5), "pick": between(0.01, 0.99),
+       "seed": lambda v, name: asked.seed(v)}
 ONE = {"off": curve(-1200, 1200), "level": curve(-60, 40), "brightness": curve(0, 1), "again": times,
-       "rings": number(0.01, 60), "damp": number(MOVE_S, 5), "string": lambda v, name: asked.whole(v, name, 1, 12)}
+       "rings": number(0.01, 60), "damp": number(MOVE_S, 5), "pick": number(0.01, 0.99), "string": lambda v, name: asked.whole(v, name, 1, 12)}
 
 
 def read(v, voice: str) -> dict | None:
@@ -131,8 +132,9 @@ def read(v, voice: str) -> dict | None:
     for k in v:
         if k not in ALL:
             raise Invalid(f"articulation has no {k}: there are {', '.join(ALL)}")
-    if v.get("strings") is not None and voice not in OPEN:
-        raise Invalid(f"strings are for what is played by string, {', '.join(OPEN)}, not for {said(voice)}")
+    for k in ("strings", "pick"):
+        if v.get(k) is not None and voice not in OPEN:
+            raise Invalid(f"{k} {'are' if k == 'strings' else 'is'} for what is played by string, {', '.join(OPEN)}, not for {said(voice)}")
     return {k: x if x is None else ALL[k](x, k) for k, x in v.items()}
 
 
@@ -195,6 +197,8 @@ def its_own(n: dict, c: dict, spec: dict, dice: Decisions) -> dict:
         out["slide"] = {"leaves": 0.0, "arrives": spec.get("hammer", HAMMER)["takes"], "path": "even"}
     if "vibrato" in spec and n["beats"] * 60 / c["tempo"] >= spec["vibrato"]["least"] - EPS:
         out["vibrato"] = {k: x for k, x in thrown(spec["vibrato"], "vibrato").items() if k != "least"}
+    if "pick" in spec:
+        out |= thrown({"pick": spec["pick"]}, "string")
     if spec.get("off"):
         out["off"] = round(spec["off"] * normal(dice, f"{n['id']}:off", place, spec), 6)
     return out
@@ -256,6 +260,7 @@ class Stroke:
         self.name, self.notes, self.at, self.by, self.course, self.share = name, [n], at, by, course, share
         self.left: list[float] = []  # when the hand leaves each of its notes but the last
         self.until, self.damp, self.ended = math.inf, 0.0, "rang out"  # when it is still, in what time it was stopped, and by what
+        self.pick = None  # where on its string, as a share of all of it from the bridge, if that is known
 
     def goes_on(self, n: dict, leaves: float) -> None:
         self.notes.append(n)
@@ -270,7 +275,7 @@ class Stroke:
     def gesture(self, on: dict) -> dict:
         """As a performance has it. `on`: its string, and what that sounds if it is open."""
         moves = [m for m in self.course.moves if m["arrives"] > self.at and m["leaves"] < self.until]
-        return {"id": self.name, "part": self.notes[0]["part"], "by": self.by, **on, "at": self.at, "until": self.until, "ended": self.ended,
+        return {"id": self.name, "part": self.notes[0]["part"], "by": self.by, **on, **({"pick": self.pick} if self.pick else {}), "at": self.at, "until": self.until, "ended": self.ended,
                 "damp": self.damp, "place": self.course.at(self.at), "moves": moves, "vibrato": self.shaken(),
                 "notes": [{"id": n["id"], "at": max(n["start"], self.at), **({"fret": n["fret"]} if "fret" in n else {}),
                            **({"how": n["how"]} if i else {})} for i, n in enumerate(self.notes)]}
@@ -513,13 +518,15 @@ class Strings(Player):
         if on and k in self.sounding:
             there = self.sounding[k]
             leaves = self.go_on(there, n, place)
-            if how != "slide" and self.adds:
+            if how != "slide" and self.adds:  # it is struck where it is stopped now, or plucked where it was stopped
                 there.append(Stroke(n["id"], n, at, how, there[0].course, self.adds))
+                there[-1].pick = min(0.99, 2 ** (-max(place, there[0].course.at(leaves)) / 12))
                 self.strokes.append(there[-1])
         else:
             for s in self.sounding.get(k, ()):
                 s.stop(at, PICK_S if s.notes[-1]["fret"] == fret else LIFT_S, n["id"])
             self.sounding[k], on = [self.begin(n, place, 0.0)], False
+            self.sounding[k][0].pick = own.get("pick")
         if fret and how != "double":
             self.leave(k, fret, at, leaves, n["id"])
         lasts, ended = self.lasts(n)
@@ -547,6 +554,7 @@ class Strings(Player):
         there = self.sounding.get(k)
         if there and there[0].notes[-1] is n and there[0].ended in ("rang out", "damped"):
             s = Stroke(name, n, at, "pick", there[0].course)
+            s.pick = n.get("articulation", {}).get("pick")
             s.until, s.ended, s.damp = (there[0].until, "damped", there[0].damp) if there[0].ended == "damped" else (at + self.lasts(n)[0], "rang out", 0.0)
             for x in there:
                 x.stop(at, PICK_S, name)

@@ -18,11 +18,15 @@ its brightness, and how many vibratos it has. The points come after that, a time
 how deep, how fast, from when on, in what time it grows, and until when. Pitch is in half steps from p4.
 """
 
+import json
+import math
 import re
+from pathlib import Path
 
 from ambient import samples
+from ambient import voices as synth
 from ambient.engine import ORC
-from ambient.voices import voices
+from ambient.state import Invalid
 
 DRIVE = 0.1  # the synth's own setting, for the one instrument (808) that has it in its sound
 HEAD = """
@@ -277,8 +281,117 @@ RECORDED = [  # a recording is read as fast as its pitch says, sample by sample
 ]
 
 
+INSTRUMENT = 500  # what plays the voices of kind "string"
+STRINGS = json.loads(Path(__file__).with_name("strings.json").read_text())  # measured by tools/measure_strings.py
+STRING = """
+giSine2 ftgen 0, 0, 131072, 10, 1  ; (adsynt2 takes the nearest point)
+giBody ftgen 0, 0, -{steps}, -2, {body}
+giModes ftgen 0, 0, -{many}, -2, {modes}
+giOpen[] fillarray {open}
+giStiff[] fillarray {stiffness}
+giFast[] fillarray {fast}
+giSlow[] fillarray {slow}
+
+instr {number} ; a plucked string, and the body that it is on: the sum of their partials. p4 Hz, p5 level, p6 which string, p7 what
+  ; that sounds when it is open, Hz, p8 where it is picked, as a share of the whole string from the bridge
+{first}  iString = p6 - 1
+  ; stiffness goes with the square of the frequency, wherever the string is stopped, and with the tension that it is tuned to
+  iStiff = giStiff[iString] * (giOpen[iString] / p7) ^ 4
+  iPick = min(p8 * iHz / p7, 0.97)
+  iSlow random {slowest}, {slowmost}  ; how much of it swings in the slower of two directions: as the pick went
+  iMany = limit(int({high} / iHz), 1, {partials})
+  iModes = {many} / 5
+  iTop = min({high}, 0.46 * sr)
+  iF ftgentmp 0, 0, -(iMany + iModes), -2, 0
+  iA ftgentmp 0, 0, -(iMany + iModes), -2, 0
+  iAt[] init iMany
+  iApart[] init iMany
+  iN = 0
+  while iN < iMany do
+    iAt[iN] = 2 / ((iN + 1) * $M_PI) * sqrt(sin((iN + 1) * $M_PI * iPick) ^ 2 + {least} ^ 2)
+    iApart[iN] = 2 * $M_PI * {apart} * sin(12.9898 * (iN + 1) + 78.233 * p6)
+    iN += 1
+  od
+  iN = 0
+  while iN < iModes do
+    tabw_i table:i(5 * iN, giModes), iMany + iN, iF
+    iN += 1
+  od
+  kFast[] init iMany  ; how much of each partial is gone by now in each direction, dB
+  kSlow[] init iMany
+  kT = timeinstk() / kr  ; the end of this block: loudness goes straight from one to the next
+  kUp = (1 - exp(-kT / {rise})) * kBend  ; (a string that is made shorter as it swings pulls harder)
+  kHz = iHz * kBend
+  kB = iStiff * kHz * kHz
+  kShort = kHz / giOpen[iString]  ; what its ends take, they take each time that its motion comes by
+  kN = 0
+  while kN < iMany do
+    kM = kN + 1
+    kF = kM * kHz * sqrt((1 + kB * kM * kM) / (1 + kB))
+    kG = 0
+    if kF < iTop && kSlow[kN] < 120 then
+      kK = kF * kF / 1000000
+      kFast[kN] = kFast[kN] + (giFast[2 * iString] * kShort + giFast[2 * iString + 1] * kK) / kr
+      kSlow[kN] = kSlow[kN] + (giSlow[2 * iString] * kShort + giSlow[2 * iString + 1] * kK) / kr
+      kU = (1 - iSlow) * ampdb(-kFast[kN])
+      kW = iSlow * ampdb(-kSlow[kN])
+      kX = kF * kF / (16 * kHz * kHz)
+      kDb = tablei:k(log(kF / {low}) * {per}, giBody) + 24 * (kBright - 0.5) * kX / (1 + kX)
+      kG = kUp * iAt[kN] * ampdb(kDb) * sqrt(kU * kU + kW * kW + 2 * kU * kW * cos(iApart[kN] * kT))
+    endif
+    tablew kF, kN, iF
+    tablew kG, kN, iA
+    kN += 1
+  od
+  kN = 0
+  while kN < iModes do  ; the body's own ringing
+    kG = table:k(5 * kN + 1, giModes) * ampdb(-table:k(5 * kN + 2, giModes) * kT) + table:k(5 * kN + 3, giModes) * ampdb(-table:k(5 * kN + 4, giModes) * kT)
+    tablew kG, iMany + kN, iA
+    kN += 1
+  od
+  aS adsynt2 1, 1, giSine2, iF, iA, iMany + iModes, 0
+  aClick rand 1, random:i(0, 1), 1
+  aClick tone atone(aClick, 2500), 5000
+  kClick = {click0} * ampdb(-{click1} * kT) + {click2} * ampdb(-{click3} * kT)
+  iRel = min(0.08, p3 * 0.3)
+  aOut = p5 * (aS + aClick * interp(kClick, 0, 0, {click0} + {click2})) * linseg:a(1, max(p3 - iRel, 0.01), 1, iRel, 0)
+{last}endin
+"""
+
+
+def string() -> str:
+    """Csound code: the instrument that plays the voices of kind "string", from what was measured."""
+    v = STRINGS
+    listed = lambda x: ", ".join(f"{y:g}" for row in x for y in (row if isinstance(row, list) else [row]))
+    out = STRING
+    for k, x in {"first": FIRST, "last": LAST, "number": INSTRUMENT, "steps": len(v["body"]), "many": 5 * len(v["modes"]),
+                 "per": f"{(len(v['body']) - 1) / math.log(v['high'] / v['low']):.9g}",
+                 "slowest": f"{0.5 * v['share']:g}", "slowmost": f"{1.5 * v['share']:g}", **{f"click{i}": x for i, x in enumerate(v["click"])},
+                 **{k: v[k] for k in ("rise", "low", "high", "partials", "least", "apart")},
+                 **{k: listed(v[k]) for k in ("body", "modes", "open", "stiffness", "fast", "slow")}}.items():
+        out = out.replace(f"{{{k}}}", str(x))
+    return out
+
+
+def voices() -> dict[str, dict]:
+    """The synth's own (ambient/voices.py), and the string."""
+    return synth.voices() | {"Dobro (string)": {
+        "instrument": INSTRUMENT, "kind": "string", "strings": STRINGS["open"], "pick": STRINGS["pick"],
+        "about": "A model of the recorded Dobro's six strings, each with its own stiffness and losses, on its body: which string, and where it is picked."}}
+
+
+def strung(note: dict, hz: float, v: dict) -> tuple[int, float, float]:
+    """Which string a note is on, what that sounds when it is open, and where it is picked: as it says, or on the highest that has it."""
+    string = note.get("string") or next((k for k, x in enumerate(v["strings"], 1) if x <= hz * 1.03), len(v["strings"]))
+    if string not in range(1, len(v["strings"]) + 1):
+        raise Invalid(f"a note's string is a whole number from 1 to {len(v['strings'])}, not {string}")
+    return string, note.get("open") or min(v["strings"][string - 1], hz), note.get("pick", v["pick"])  # (lower than open: it is tuned down)
+
+
 def values(kind: str, hz: float, seconds: float) -> list[float]:
     """p4 to p9 of a note at level 1, as web/notes.js gives them (its `values`)."""
+    if kind == "string":
+        return [hz, 1, *strung({}, hz, voices()["Dobro (string)"]), 0]
     long = [hz, 1, min(0.3, seconds / 4), min(0.6, seconds / 3), 0, 0]
     return {"held": long, "texture": long, "bass": [hz, 1, min(0.004, seconds / 4), min(0.05, seconds / 3), 0, 0.5],
             "stab": [hz, 1, 0, max(seconds - 0.02, 0.01), 0, 0],
@@ -292,7 +405,7 @@ def tables(recording: str) -> str:
 
 def orchestra() -> str:
     source = ORC.read_text() + samples.orchestra()
-    wanted = {v["instrument"] for v in voices().values()}
+    wanted = {v["instrument"] for v in synth.voices().values()}
     env = re.search(r"^opcode Env,.*?^endop\n", source, re.M | re.S)[0]
     recorded = source[source.index("giT"):]
     for old, new in RECORDED:
@@ -300,7 +413,7 @@ def orchestra() -> str:
             raise SystemExit(f"the recorded instruments have no {old!r}")
         recorded = recorded.replace(old, new)
     parts = [HEAD, env, re.sub(r"^instr .*?^endin\n", "", recorded, flags=re.M | re.S)]
-    drums = {v["instrument"] for v in voices().values() if v["kind"] == "drum"}
+    drums = {v["instrument"] for v in synth.voices().values() if v["kind"] == "drum"}
     for numbers, body in re.findall(r"^instr ([\d, ]+)(?:;[^\n]*(?:\n  ;[^\n]*)*)?\n(.*?)^endin\n", source, re.M | re.S):
         numbers = [int(n) for n in numbers.split(",") if int(n) in wanted]
         if not numbers:
@@ -314,4 +427,4 @@ def orchestra() -> str:
         wanted -= set(numbers)
     if wanted:
         raise SystemExit(f"no instrument {sorted(wanted)}")
-    return "\n".join(parts)
+    return "\n".join([*parts, string()])
