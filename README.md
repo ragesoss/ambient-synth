@@ -97,7 +97,7 @@ Those figures are from one desktop computer, in Chromium and in WebKit (Safari's
 ## Composition from your own page
 
 Any web page can also use what chooses the synth's notes, without its page and without its sound: the presets, their place
-on the map of energy and brightness, and Evolve.
+on the map of energy and brightness, Evolve, and the tunes with their form.
 
 ```js
 import * as compose from "https://ragesoss.github.io/ambient-synth/compose-1.js";
@@ -119,6 +119,7 @@ step.changes;   // [{ path: "shape.notes", from: 0.83, to: 0.9, text: "Notes 0.8
 | `preset(name)` | a preset's state |
 | `position(state)` | its place on the map: `energy`, from calm (0) to energetic (1), and `brightness`, from dark (0) to bright (1) |
 | `evolve(state, options)` | one step of Evolve: `{ state, position, changes }` |
+| `tune(state)` | the tune whose chords a state plays, and its form (below); `null` if it plays none |
 | `load()` | settles when the composer is there. The first call fetches it by itself; this is for doing it sooner |
 
 The first three are there at once; the others are functions that return promises. What cannot be answered is an `Error` that
@@ -172,6 +173,32 @@ for (const [i, target] of [...way, ...way.slice().reverse()].entries()) {
 ```
 
 To undo one change and keep the later ones, put its `from` back at its `path`.
+
+**A tune's form**, in the state's key and at its tempo:
+
+```js
+const tune = await compose.tune(await compose.preset("Solventless Hop"));
+tune.metre;                          // 4: beats to its bar
+tune.tempo;                          // 160: its beats a minute
+tune.phrases.map((p) => p.bars);     // [4, 4, 4, 6]
+tune.phrases.map((p) => p.repeats);  // [null, 0, null, null]: the second plays the first again
+tune.phrases[3];                     // { part: 1, bar: 12, bars: 6, beat: 48, beats: 24, start: 18, duration: 9, repeats: null, arrival: 71.5 }
+```
+
+| `tune.` | is |
+| --- | --- |
+| `name`, `credit`, `key` | what it is, whose, and the key the state plays it in |
+| `metre`, `tempo`, `swing` | the beats in its bar, its beats a minute, and how much it swings, 0 to 1 |
+| `bars`, `beats`, `duration` | one time through it; `duration` in seconds |
+| `parts` | `{ name, bar, bars, beat, beats, start, duration, repeats, phrases }` each: `name` is a letter, the same one for a part that is played again, and `phrases` says which of the phrases are its own |
+| `phrases` | `{ part, bar, bars, beat, beats, start, duration, repeats, arrival }` each: `arrival` is the beat of the note it lands on |
+| `chords` | `{ beat, beats, name, pitches }` each: `pitches` count half steps up from C, the root first |
+| `notes` | the melody as written: `{ beat, beats, midi, how }` each, where the state's lead plays it. `how`: `pick`, `slide-in`, `slide`, `hammer`, `pull`, or `double` for the lower note of two |
+
+Everything counts from 0. `beat` and `bar` are where a thing begins, `beats` and `bars` how long it is, in the tune's own;
+`start` and `duration` are the same in seconds. `repeats` is the earlier part or phrase that this one plays again (three
+quarters of its notes the same), or `null`. The phrases are the ones that the lead varies: four bars each, with what is left of a
+part joined to its last.
 
 `credit` says whose tune or chords a preset plays, under what terms (`terms`, or `null` where none are stated) and where to
 read about them (`url`). It goes for whatever is made from that preset: say it where that is heard.

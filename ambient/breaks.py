@@ -178,20 +178,28 @@ class Tune:
         last = self.within(b1 - 1, b1) or self.within(b0, b1)[-1:]
         return max(reversed(last), key=lambda n: n.dur)
 
-    def _shape(self, j: int) -> set:
-        b0, b1 = self.phrases()[j]
+    def part_bars(self) -> list[tuple[int, int]]:
+        """Bars [start, end) of each part."""
+        return [(sum(self.parts[:i]), sum(self.parts[:i + 1])) for i in range(len(self.parts))]
+
+    def _shape(self, b0: int, b1: int) -> set:
         return {(round(n.t - b0 * self.bar, 3), n.midi) for n in self.within(b0, b1)}
 
-    def repeats(self, j: int) -> int | None:
-        """The earlier phrase this one plays again (three quarters of its notes at the same place and pitch)."""
-        ph, mine = self.phrases(), self._shape(j)
+    def again(self, stretches: list[tuple[int, int]], j: int) -> int | None:
+        """The earlier of these stretches of bars that the j-th plays again (three quarters of its notes at the same
+        place and pitch)."""
+        mine = self._shape(*stretches[j])
         for i in range(j):
-            if ph[i][1] - ph[i][0] != ph[j][1] - ph[j][0]:
+            if stretches[i][1] - stretches[i][0] != stretches[j][1] - stretches[j][0]:
                 continue
-            other = self._shape(i)
+            other = self._shape(*stretches[i])
             if mine and len(mine & other) >= 0.75 * max(len(mine), len(other)):
                 return i
         return None
+
+    def repeats(self, j: int) -> int | None:
+        """The earlier phrase this one plays again."""
+        return self.again(self.phrases(), j)
 
 
 def arpeggio_step(last: int, tones, direction: int) -> tuple[int, int]:

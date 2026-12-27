@@ -10,7 +10,8 @@ import inspect
 import json
 import random
 
-from . import evolve as evolution, tunes
+from . import breaks, evolve as evolution, harmony, music, tunes
+from .conductor import bpm
 from .presets import CREDITS, WHOLE
 from .state import DEFAULT, MOODS, Invalid, merge
 
@@ -49,7 +50,43 @@ def evolve(state, *, seed, size=OWN, changes=OWN, target=OWN, pull=OWN, locks=OW
                         for path, text in items]}
 
 
-CALLS = {f.__name__: f for f in (preset, position, evolve)}
+def tune(state) -> dict | None:
+    """The tune whose chords a state plays, in the state's key and at its tempo: whose it is, its parts and phrases, its
+    chords and its melody as written. Places and lengths are in its beats and bars, from 0, and in seconds. None: the
+    state plays no tune."""
+    state = _checked(state)
+    t = tunes.playing(state)
+    if t is None:
+        return None
+    here, beat = _melody(state, t), 60 / (bpm(state["shape"]["tempo"]) * t.k)
+
+    def stretch(b0: int, b1: int) -> dict:
+        return {"bar": b0, "bars": b1 - b0, "beat": b0 * t.metre, "beats": (b1 - b0) * t.metre,
+                "start": _s(b0 * t.metre * beat), "duration": _s((b1 - b0) * t.metre * beat)}
+
+    parts, phrases, letters = here.part_bars(), here.phrases(), []
+    for i in range(len(parts)):
+        same = here.again(parts, i)
+        letters.append("ABCDEFGH"[len(set(letters))] if same is None else letters[same])
+    slots, names, at, chords = music.slots_of(state["tones"]), _names(state), 0, []
+    for i, e in enumerate(state["harmony"]["loop"]):
+        pcs = harmony.loop_chord(state["key"], slots, state["harmony"], i)[0]
+        chords.append({"beat": at, "beats": e["beats"] * t.k, "name": music.chord_symbol(pcs, names), "pitches": pcs})
+        at += e["beats"] * t.k
+    return {
+        "name": t.name, "credit": CREDITS[t.name], "key": state["key"], "metre": t.metre,
+        "tempo": round(60 / beat, 3), "swing": state["shape"]["swing"],
+        "bars": here.bars, "beats": here.beats, "duration": _s(here.beats * beat),
+        "parts": [{"name": letters[i], **stretch(*p), "repeats": here.again(parts, i),
+                   "phrases": [j for j, (b0, _) in enumerate(phrases) if p[0] <= b0 < p[1]]} for i, p in enumerate(parts)],
+        "phrases": [{"part": next(i for i, p in enumerate(parts) if p[0] <= b0 < p[1]), **stretch(b0, b1),
+                     "repeats": here.repeats(j), "arrival": here.arrival(j).t} for j, (b0, b1) in enumerate(phrases)],
+        "chords": chords,
+        "notes": [{"beat": n.t, "beats": n.dur, "midi": n.midi, "how": n.how} for n in here.notes],
+    }
+
+
+CALLS = {f.__name__: f for f in (preset, position, evolve, tune)}
 
 
 # What needs no asking: the site is built with it (tools/build.py)
@@ -80,6 +117,22 @@ class App:
         except Invalid as e:
             out = {"error": str(e)}
         return json.dumps(out, ensure_ascii=False)
+
+
+# What the calls share
+
+def _melody(state: dict, t: tunes.Tune) -> breaks.Tune:
+    """A tune's melody where the state's lead plays it."""
+    return t.in_key(state["key"], breaks.IDIOMS.get(state["layers"]["melody"]["voice"], breaks.ANY))
+
+
+def _names(state: dict) -> dict[int, str]:
+    return music.spell(state["key"], music.slots_of(state["tones"]))
+
+
+def _s(seconds: float) -> float:
+    """To the microsecond, a twentieth of a sample: the same number in any browser."""
+    return round(seconds, 6)
 
 
 # What a call is given, checked

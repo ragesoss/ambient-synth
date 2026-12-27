@@ -44,7 +44,10 @@ print(json.dumps([json.loads(App().answer(json.dumps(c))) for c in json.load(sys
     },
     "every answer is the one Python gives here": async () => {
       const [steps, took] = await page.evaluate(async () => {
-        for (const p of compose.presets) if (JSON.stringify(await ask("position", await ask("preset", p.name))) !== JSON.stringify({ energy: p.energy, brightness: p.brightness })) throw new Error(p.name);
+        for (const p of compose.presets) {
+          const state = await ask("preset", p.name), { energy, brightness } = await ask("position", state), tune = await ask("tune", state);
+          if (energy !== p.energy || brightness !== p.brightness || !!tune !== p.tune) throw new Error(p.name);
+        }
         let steps = 0; const t = performance.now();
         for (const [k, { name }] of compose.presets.entries()) {
           let state = await compose.preset(name);

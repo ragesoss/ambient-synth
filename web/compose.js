@@ -25,6 +25,10 @@ export const position = (state) => ask("position", [state]);
 // options: seed, and if wanted size, changes, target, pull, locks
 export const evolve = (state, options = {}) => ask("evolve", [state], options);
 
+// The tune whose chords a state plays: its name, credit, key, metre, tempo, swing, length, parts, phrases, chords and notes.
+// null if it plays none
+export const tune = (state) => ask("tune", [state]);
+
 async function ask(name, given, options = {}) {
   const { answer, error } = JSON.parse(await answering().call("answer", JSON.stringify([name, given, options])));
   if (error) throw new Error(error);

@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT))
 
 import pytest  # noqa: E402
 
-from ambient import compose, evolve, tunes  # noqa: E402
+from ambient import compose, evolve, music, tunes  # noqa: E402
 from ambient.engine import Engine  # noqa: E402
 from ambient.room import Room  # noqa: E402
 from ambient.state import MOODS, get_path, set_path  # noqa: E402
@@ -144,6 +144,60 @@ def test_it_heads_for_its_target():
     assert sorted(ends)[len(ends) // 2] < 0.02 and max(ends) < 0.3
 
 
+# the tunes
+
+# as (part, bars, the earlier phrase it plays again): the parts' letters, the beats in a bar, beats a minute
+FORMS = {
+    "Cedar Point Reel": ("AABB", 4, 180, [(0, 4, None), (0, 4, None), (1, 4, 0), (1, 4, 1), (2, 4, None), (2, 4, None), (3, 4, 4), (3, 4, 5)]),
+    "Cherokee Shuffle": ("AABB", 4, 170, [(0, 4, None), (0, 4, None), (1, 4, 0), (1, 4, 1), (2, 4, None), (2, 6, None), (3, 4, 4), (3, 6, 5)]),
+    "Cognitive Surrender": ("AB", 4, 180, [(0, 4, None), (0, 4, None), (0, 4, 0), (0, 4, None), (1, 4, None), (1, 4, None), (1, 4, None), (1, 4, 3)]),
+    "Mode Collapse": ("AB", 3, 150, [(0, 4, None), (0, 4, None), (0, 4, 0), (0, 4, None), (1, 4, None), (1, 4, 0), (1, 4, 4), (1, 4, None)]),
+    "Perplexity Waltz": ("ABABC", 3, 75, [(0, 4, None), (0, 4, None), (0, 4, 0), (0, 4, 1), (1, 4, None), (1, 4, None), (2, 4, 0), (2, 4, 1),
+                                          (2, 4, 0), (2, 4, 1), (3, 4, 4), (3, 4, 5), (4, 4, 0), (4, 4, None)]),
+    "Solventless Hop": ("AB", 4, 160, [(0, 4, None), (0, 4, 0), (1, 4, None), (1, 6, None)]),
+}
+
+
+@pytest.mark.parametrize("name", FORMS)
+def test_a_tune_is_told_as_it_is_written(name):
+    t, file = ask("tune", ask("preset", name)), json.loads((ROOT / "tunes" / f"{name.lower().replace(' ', '-')}.json").read_text())
+    letters, metre, tempo, phrases = FORMS[name]
+    assert ("".join(p["name"] for p in t["parts"]), t["metre"], t["tempo"]) == (letters, metre, tempo)
+    assert [(p["part"], p["bars"], p["repeats"]) for p in t["phrases"]] == phrases
+    assert (t["name"], t["key"], t["swing"], [p["bars"] for p in t["parts"]]) == (name, file["key"], file["swing"], file["parts"])
+    assert t["credit"]["text"] == file["credit"] and t["credit"]["terms"] == file.get("terms")
+    for some in (t["parts"], t["phrases"]):  # one after another, without a gap, from the beginning to the end
+        for at, by in (("bar", "bars"), ("beat", "beats"), ("start", "duration")):
+            assert [p[at] for p in some] == pytest.approx([sum(q[by] for q in some[:i]) for i in range(len(some))], abs=1e-5)
+            assert sum(p[by] for p in some) == pytest.approx(t[by], abs=1e-5)
+        assert all(p["beats"] == metre * p["bars"] and p["duration"] == pytest.approx(60 * p["beats"] / tempo, abs=1e-6) for p in some)
+    assert [j for p in t["parts"] for j in p["phrases"]] == list(range(len(phrases)))
+    assert all(t["phrases"][j]["part"] == i for i, p in enumerate(t["parts"]) for j in p["phrases"])
+    for p in t["phrases"]:  # it lands on a note that sounds in its last bar
+        lands = next(n for n in t["notes"] if n["beat"] == p["arrival"])
+        assert p["beat"] <= p["arrival"] < p["beat"] + p["beats"] < p["arrival"] + lands["beats"] + metre
+    written = re.findall(r"[A-G][b#]?m?7?", " ".join(file["chart"]))
+    assert [c["name"].replace("♯", "#").replace("♭", "b") for c in t["chords"]] == written
+    assert sum(c["beats"] for c in t["chords"]) == t["beats"] and all(c["pitches"][0] == music.KEYS.index(re.match("[A-G][b#]?", w)[0].replace("D#", "Eb")) for c, w in zip(t["chords"], written))
+    assert len(t["notes"]) == len(file["melody"]) + len(file["pickup"])
+
+
+def test_a_tune_is_told_in_the_state_s_key_and_at_its_tempo():
+    s = ask("preset", "Solventless Hop")
+    as_it_is, s["key"], s["shape"]["tempo"] = ask("tune", s), "Bb", 0.0
+    t = ask("tune", s)
+    assert (t["key"], t["tempo"], t["duration"]) == ("Bb", 100, 43.2) and t["chords"][0]["name"] == "B♭"
+    assert {n["midi"] - m["midi"] for n, m in zip(t["notes"], as_it_is["notes"])} == {-2}
+    assert [{**p, "start": 0, "duration": 0} for p in t["phrases"]] == [{**p, "start": 0, "duration": 0} for p in as_it_is["phrases"]]
+
+
+def test_a_state_that_plays_no_tune_has_none():
+    assert {name for name in MOODS if ask("tune", ask("preset", name))} == set(tunes.TUNES)
+    s = ask("preset", "Mode Collapse")
+    s["harmony"]["loop"] = s["harmony"]["loop"][:4]
+    assert ask("tune", s) is None
+
+
 @pytest.mark.parametrize("call, words", [
     (lambda s: ask("preset", "Kazoo"), "no preset \"Kazoo\": there are Dawn"),
     (lambda s: ask("position", None), "a state is an object"),
@@ -169,12 +223,18 @@ def test_what_makes_no_sense_is_refused_in_words(call, words):
 
 def test_the_readme_says_what_it_answers():
     said = (ROOT / "README.md").read_text(encoding="utf-8")
-    as_js = lambda x: re.sub(r'"(\w+)":', r"\1:", json.dumps(x, ensure_ascii=False)).replace("{", "{ ").replace("}", " }")
+    as_js = lambda x: re.sub(r"\.0\b", "", re.sub(r'"(\w+)":', r"\1:", json.dumps(x, ensure_ascii=False)).replace("{", "{ ").replace("}", " }"))
     s = ask("preset", "Solventless Hop")
     step = ask("evolve", s, seed=6, target=at(0.8, 0.3), pull=1)
     for x in (ask("position", s), step["position"], step["changes"]):
         assert as_js(x) in said, as_js(x)
     assert f"the {len(MOODS)} presets" in said and f"the {len(compose.settings())} settings" in said
+
+    tune = ask("tune", s)
+    for x in (tune["metre"], tune["tempo"], [p["bars"] for p in tune["phrases"]], [p["repeats"] for p in tune["phrases"]], tune["phrases"][3]):
+        assert f"// {as_js(x)}" in said, as_js(x)
+    for some in (tune, tune["parts"][0], tune["phrases"][0], tune["chords"][0], tune["notes"][0]):
+        assert all(f"`{k}`" in said or re.search(rf"[{{,] {k}[, ]", said) for k in some), list(some)
 
     # there and back
     s = ask("preset", "Cherokee Shuffle")
