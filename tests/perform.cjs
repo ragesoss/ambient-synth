@@ -31,7 +31,7 @@ print(json.dumps([json.loads(App().answer(json.dumps(c))) for c in json.load(sys
   const failed = await run({
     "nothing more than the code is fetched before the first call": async () => {
       const got = asked.filter((u) => u.startsWith(ours.origin)).map((u) => path.basename(u));
-      assert.deepEqual([...new Set(got)].sort(), ["boot.js", "compose-1.js", "compose.js", "composer.js", "notes.js", "perform-1.js", "perform.js", "presets.js", "voices.js"]);
+      assert.deepEqual([...new Set(got)].sort(), ["boot.js", "compose-1.js", "compose.js", "composer.js", "curves.js", "notes.js", "perform-1.js", "perform.js", "presets.js", "voices.js"]);
       const [composer, renderer, same] = await page.evaluate(() => [P.version, P.renderer, P.version === C.version]);
       assert(same && /^[0-9a-f]{12}$/.test(composer) && /^[0-9a-f]{12}$/.test(renderer) && composer !== renderer);
     },

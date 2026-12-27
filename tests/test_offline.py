@@ -16,6 +16,7 @@ np = pytest.importorskip("numpy")
 if not shutil.which("csound"):
     pytest.skip("needs csound", allow_module_level=True)
 
+from ambient.curves import note_at  # noqa: E402
 from ambient.offline import play, render, voices  # noqa: E402
 from ambient.perform import compare, perform, vary  # noqa: E402
 from ambient.state import MOODS, Invalid  # noqa: E402
@@ -54,10 +55,30 @@ def test_a_note_is_the_same_wherever_it_is():
 
 
 def test_the_recorded_instruments_are_the_browsers_to_the_last_bit():
-    known, table = json.loads((ROOT / "tests" / "notes.json").read_text()), voices()  # (tests/notes.cjs)
+    known, table = json.loads((ROOT / "tests" / "notes.json").read_text())["plain"], voices()  # (tests/notes.cjs)
     recorded = [name for name in table if "recording" in table[name]]
     sound = play([{"voice": v, "frequency": 220, "start": i, "duration": 0.8, "gain": 0.5, "pan": 0.25, "seed": 7} for i, v in enumerate(recorded)], len(recorded))
     assert len(recorded) == 7 and {v: zlib.crc32(sound[48000 * i:48000 * (i + 1), 0].tobytes()) for i, v in enumerate(recorded)} == {v: known[v] for v in recorded}
+
+
+def test_a_note_follows_its_curves():
+    n = {"voice": "Vibes", "frequency": [[0, 400], [0.4, 400], [0.7, 600], [1, 500]], "gain": [[0, 0.1], [0.5, 0.4], [0.5, 0.2], [1.5, 0]],
+         "vibrato": [{"depth": 0.3, "rate": 7, "from": 0.05, "until": 0.37}, {"depth": 0.5, "rate": 5.5, "from": 1.05, "over": 0.2}], "start": 0.0123, "duration": 1.5}
+    sound, flat = (play([x], 1.6)[round(0.0123 * 48000):, 0].astype(float) for x in (n, {**n, "gain": 1}))
+    t = np.arange(len(sound)) / 48000
+    turns = np.cumsum([note_at(n, x)["frequency"] for x in t + 0.5 / 48000]) / 48000
+    left = np.convolve(sound * np.exp(-2j * np.pi * turns), np.hanning(961), "same")[960:int(1.35 * 48000):480]  # stands still, if it follows
+    assert np.abs(np.diff(np.unwrap(np.angle(left)))).max() < 0.02
+    for x in (0.1, 0.45, 0.6, 1.2):
+        s = slice(int(48000 * x) - 240, int(48000 * x) + 240)
+        assert abs(np.sqrt((sound[s] ** 2).sum() / (flat[s] ** 2).sum()) / note_at(n, x)["gain"] - 1) < 0.002
+
+
+def test_what_stays_is_a_number_and_a_recording_can_be_duller_than_it_is():
+    n = {"voice": "Dobro", "frequency": 196, "duration": 0.6, "gain": 0.4}
+    assert np.array_equal(play([n], 1), play([{**n, "frequency": [[0, 196], [1, 196]], "gain": [[0, 0.9], [0, 0.4]], "vibrato": {"depth": 0, "rate": 5}}], 1))
+    high = lambda b: np.abs(np.fft.rfft(play([{**n, "brightness": b}], 1)[:, 0]))[3000:].max()
+    assert high(0.1) == high(0.9) and 0.3 < high([[0, 0], [2, 0.001]]) / high(0.5) < 0.6 and 1.6 < high([[0, 0.8], [2, 0.801]]) / high(0.5) < 3
 
 
 def test_the_files(tmp_path):

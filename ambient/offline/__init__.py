@@ -23,7 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .. import samples
+from .. import curves, samples
 from ..score import PARTS
 from ..state import Invalid
 
@@ -107,14 +107,15 @@ def line(n: dict, rate: int) -> str:
     frames = max(1, math.floor(n["duration"] * rate / BLOCK + 0.5)) * BLOCK
     frame, seconds = math.floor(n.get("start", 0) * rate + 0.5) + BLOCK, frames / rate
     attack, release = n.get("attack", min(0.004 if v["kind"] == "bass" else 0.3, seconds / 4)), n.get("release", min(0.05 if v["kind"] == "bass" else 0.6, seconds / 3))
-    hz, level = n.get("frequency", 440), v["level"]
+    hz, level = curves.points(n, "frequency", 440)[0][1], v["level"]
     values = {"held": [hz, level, attack, release, 0, 0], "texture": [hz, level, attack, release, 0, 0], "bass": [hz, level, attack, release, 0, 0.5],
               "stab": [hz, level, 0, max(seconds - 0.02, 0.01), 0, 0], "drum": [level, max(seconds - 0.01, 0.01), hz, 0, 0, 0]}.get(v["kind"], [hz, level, 0, 0, 0, 0])
-    gain, pan, block = n.get("gain", 1), n.get("pan", 0), frame // BLOCK
+    loud, pan, block = curves.points(n, "gain", 1), n.get("pan", 0), frame // BLOCK
+    gain = loud[0][1] if len(loud) == 1 else 1
     sent = block // PART * PART * BLOCK / rate
     side = lambda pan: math.sin((1 + pan) * math.pi / 4)
     fields = [3, sent, 0.01, block + 1, v["instrument"], seconds, *values, frame % BLOCK, gain * side(-pan), gain * side(pan),
-              n.get("brightness", 0.5), n.get("motion", 0.5), n.get("seed", 1), 0]
+              curves.points(n, "brightness", 0.5)[0][1], n.get("motion", 0.5), n.get("seed", 1), 0, *curves.values(n)]
     return "i " + " ".join(map(repr, fields))
 
 

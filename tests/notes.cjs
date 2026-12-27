@@ -1,5 +1,5 @@
 // Single notes (web/notes.js), as another site's page would use them:  node tests/notes.cjs [chromium|webkit]
-const fs = require("fs"), path = require("path"), { serve, site, browser, run, assert } = require("./site.cjs");
+const fs = require("fs"), path = require("path"), { execFileSync } = require("child_process"), { serve, site, browser, run, assert } = require("./site.cjs");
 
 (async () => {
   const which = process.argv[2] || "chromium", ours = await site(), b = await browser(which);
@@ -91,9 +91,14 @@ const fs = require("fs"), path = require("path"), { serve, site, browser, run, a
     "every voice is the same samples as ever, in every browser": async () => {  // tests/notes.json: made anew with SAMPLES=new, when an instrument is meant to change
       const got = await page.evaluate(async () => {
         const T = Array.from({ length: 256 }, (_, i) => { for (let k = 0; k < 8; k++) i = i & 1 ? 0xedb88320 ^ (i >>> 1) : i >>> 1; return i; });
-        const notes = voices.map((v, i) => ({ voice: v.name, frequency: 220, start: i, duration: 0.8, gain: 0.5, pan: 0.25, seed: 7 }));
-        const sound = (await render(notes, { duration: notes.length })).getChannelData(0);
-        return Object.fromEntries(voices.map(({ name }, i) => [name, ~new Uint8Array(sound.buffer, 192000 * i, 192000).reduce((c, b) => T[(c ^ b) & 255] ^ (c >>> 8), -1) >>> 0])); });
+        const checksums = async (voices, more) => {
+          const notes = voices.map((v, i) => ({ voice: v.name, frequency: 220, start: i, duration: 0.8, gain: 0.5, pan: 0.25, seed: 7, ...more }));
+          const sound = (await render(notes, { duration: notes.length })).getChannelData(0);
+          return Object.fromEntries(voices.map(({ name }, i) => [name, ~new Uint8Array(sound.buffer, 192000 * i, 192000).reduce((c, b) => T[(c ^ b) & 255] ^ (c >>> 8), -1) >>> 0]));
+        };
+        window.bending = voices.filter((v) => v.pitched && !/kick/i.test(v.name));
+        return { plain: await checksums(voices), curved: await checksums(bending, { frequency: [[0, 220], [0.1, 220], [0.3, 329.6]], gain: [[0, 0.5], [0.5, 0.1]],
+          brightness: [[0, 0.9], [0.6, 0.2]], vibrato: { depth: 0.4, rate: 6, from: 0.3, over: 0.2 } }) }; });
       const file = path.join(__dirname, "notes.json");
       if (process.env.SAMPLES === "new") fs.writeFileSync(file, `${JSON.stringify(got, null, 1)}\n`);
       assert.deepEqual(got, JSON.parse(fs.readFileSync(file, "utf8")));
@@ -133,6 +138,53 @@ const fs = require("fs"), path = require("path"), { serve, site, browser, run, a
         const [a, b] = await Promise.all([render([n]), render([{ ...n, gain: 0.5 }])]);
         return same(a.getChannelData(0).map((v) => 2 * v), b.getChannelData(0)); }), 0);
     },
+    "a note follows its curves": async () => {
+      const r = await page.evaluate(async () => {
+        const n = { voice: "Sub", frequency: [[0, 200], [0.4, 200], [0.7, 300], [1, 250]], gain: [[0, 0.1], [0.5, 0.4], [0.5, 0.2], [1.8, 0]],
+          vibrato: [{ depth: 0.5, rate: 5.5, from: 1.1, over: 0.3 }, { depth: 0.3, rate: 7, from: 0.05, until: 0.37 }], start: 0.0123, duration: 2, brightness: 0, attack: 0.001, release: 0.001 }, flat = { ...n, gain: 1 };
+        const [x, y] = (await Promise.all([render([n]), render([flat])])).map((s) => s.getChannelData(0)), from = Math.round(0.0123 * 48000);
+        // the sound against a sine that goes as the curve says: what is left is to stand still
+        const turns = [0]; for (let i = 0; i < 1.9 * 48000; i++) turns.push(turns[i] + noteAt(n, (i + 0.5) / 48000).frequency / 48000);
+        const left = (at, w = 960) => { let re = 0, im = 0; for (let i = 0; i < w; i++) { const k = at + i, h = 1 - Math.cos(2 * Math.PI * i / w), p = 2 * Math.PI * turns[k]; re += h * x[from + k] * Math.cos(p); im -= h * x[from + k] * Math.sin(p); } return Math.atan2(im, re); };
+        const drift = []; for (let at = 960; at < 1.7 * 48000; at += 960) { const d = (left(at + 960) - left(at)) / (2 * Math.PI); drift.push(1200 * Math.log2(1 + (d - Math.round(d)) / 0.02 / noteAt(n, at / 48000 + 0.02).frequency)); }
+        const loud = [0.1, 0.45, 0.6, 1.2].map((t) => { let a = 0, b = 0; for (let i = -240; i < 240; i++) { a += x[from + Math.round(t * 48000) + i] ** 2; b += y[from + Math.round(t * 48000) + i] ** 2; } return Math.sqrt(a / b) / noteAt(n, t).gain; });
+        return [Math.max(...drift.map(Math.abs)), drift.reduce((a, b) => a + b) / drift.length, loud]; });
+      assert(r[0] < 6 && Math.abs(r[1]) < 0.05, `cents off: ${r[0]} at most, ${r[1]} on average`);
+      assert(r[2].every((x) => Math.abs(x - 1) < 0.002), `gains: ${r[2]}`);
+      return `within ${r[0].toFixed(1)} cents, ${r[1].toFixed(3)} on average`;
+    },
+    "Python has the same curves": async () => {
+      const notes = [{ frequency: [[0, 200], [0, 220], [0.3, 440.1], [0.3, 330], [1.7, 329.63]], gain: [[0.2, 0.1], [0.9, 1 / 3]], brightness: [[0, 0], [1, 1]] },
+        { frequency: 440, vibrato: [{ depth: 0.4, rate: 5.37, from: 0.1, over: 0.33, until: 1.234 }, { depth: 1, rate: 3, from: 1.3 }] }, { frequency: [[0.4, 100], [0.8, 100]], vibrato: { depth: 2, rate: 0 } }];
+      const code = `import json, sys; sys.path.insert(0, ${JSON.stringify(path.join(__dirname, ".."))}); from ambient.curves import note_at, values
+print(json.dumps([[values(n), [note_at(n, k / 16) for k in range(40)]] for n in json.load(sys.stdin)]))`;
+      const native = JSON.parse(execFileSync("python3", ["-c", code], { input: JSON.stringify(notes), encoding: "utf8" }));
+      const got = await page.evaluate(async ([url, notes]) => { const { changes, points } = await import(url); const all = (n) => ["frequency", "gain", "brightness"].map((k) => points(n, k, k === "gain" ? 1 : 0.5, 0, 12000));
+        return notes.map((n) => [changes(...all(n), n.vibrato), Array.from({ length: 40 }, (_, k) => noteAt(n, k / 16))]); }, [`${ours.url}${fs.readdirSync(path.join(__dirname, "..", "_site")).find((f) => f.startsWith("app-"))}/curves.js`, notes]);
+      const close = (a, b) => (Array.isArray(a) ? a.length === b.length && a.every((x, i) => close(x, b[i])) : typeof a === "object" ? Object.keys(a).every((k) => close(a[k], b[k])) : Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a)));
+      native.forEach((n, i) => assert(close(n, got[i]), JSON.stringify([n, got[i]]).slice(0, 900)));
+    },
+    "a note with curves is the same samples wherever it begins, and one that stays is a number": async () => {
+      const r = await page.evaluate(async () => {
+        const n = { frequency: [[0, 220], [0.2, 247], [0.2, 330], [0.5, 294]], gain: [[0.1, 0.3], [0.6, 0.1]], brightness: [[0, 1], [0.5, 0]], vibrato: { depth: 0.3, rate: 5 }, start: 0, duration: 0.7 };
+        const out = [];
+        for (const { name: voice } of bending) {
+          const from = 128 * 70 + 77, [a, b] = (await Promise.all([{ ...n, voice }, { ...n, voice, start: from / 48000 }].map((m) => render([m])))).map((s) => s.getChannelData(0));
+          if (same(a, b.subarray(from)) > 0 || peak(a) < 0.005) out.push(voice);
+        }
+        const m = { voice: "Dobro", frequency: 294, start: 0.01, duration: 0.5, gain: 0.4, brightness: 0.2 };
+        const [p, q] = (await Promise.all([m, { ...m, frequency: [[0, 294], [1, 294]], gain: [[0, 0.7], [0, 0.4]], brightness: [[0.3, 0.2]], vibrato: { depth: 0, rate: 5 } }].map((m) => render([m])))).map((s) => s.getChannelData(0));
+        return [out, same(p, q), bending.length]; });
+      assert.deepEqual(r.slice(0, 2), [[], 0]);
+      return `${r[2]} voices`;
+    },
+    "a note can have 900 points, also when it is played live beside others": async () => {
+      const r = await page.evaluate(async () => {
+        const course = Array.from({ length: 900 }, (_, i) => [i / 600 + 1e-7 * i, 440 * 2 ** (Math.sin(i / 25) / 12.345678)]), notes = Array.from({ length: 30 }, (_, i) => ({ voice: "Vibes", frequency: course.map(([t, hz]) => [t, hz * (1 + i / 30)]), start: 0, duration: 1.5, gain: 0.05 }));
+        const [all, ...each] = (await Promise.all([notes, ...notes.map((n) => [n])].map((n) => render(n)))).map((s) => s.getChannelData(0));
+        return [same(all, all.map((_, k) => each.reduce((sum, x) => sum + x[k], 0))), peak(all)]; });
+      assert(r[0] < 1e-6, `${r[0]} apart`); assert(r[1] > 0.05);
+    },
     "a note begins on its frame and is over at its end": async () => {
       const r = await page.evaluate(async () => Promise.all([0, 1, 127, 128, 12345].map(async (frame) => {
         // a sine: its first sample is 0, its second is not
@@ -152,7 +204,9 @@ const fs = require("fs"), path = require("path"), { serve, site, browser, run, a
     },
     "what cannot be played is refused": async () => {
       const r = await page.evaluate(async () => { const n = { voice: "Vibes", frequency: 440, start: 0, duration: 1 };
-        return Promise.all([{ voice: "Kazoo" }, { frequency: undefined }, { frequency: NaN }, { duration: undefined }, { pan: 2 }, { gain: "loud" }, { voice: "Fiddle (model)", frequency: 41 }].map((o) =>
+        return Promise.all([{ voice: "Kazoo" }, { frequency: undefined }, { frequency: NaN }, { duration: undefined }, { pan: 2 }, { gain: "loud" }, { voice: "Fiddle (model)", frequency: 41 },
+          { frequency: [] }, { frequency: [[0, 440], [1, 13000]] }, { frequency: [[0.5, 440], [0.2, 220]] }, { gain: [[0, 1], 2] }, { voice: "Kick", frequency: [[0, 50], [1, 60]] }, { voice: "Rain", vibrato: { depth: 1, rate: 5 } },
+          { vibrato: { depth: 1 } }, { gain: Array.from({ length: 901 }, (_, i) => [i, i % 2]) }].map((o) =>
           render([{ ...n, ...o }]).then(() => "played", (e) => e.message))); });
       assert(r.every((m) => m !== "played"), r.join(" | "));
       assert(/no voice "Kazoo"/.test(r[0]) && /frequency/.test(r[1]), r.join(" | "));

@@ -102,7 +102,7 @@ def main() -> None:
     known = {"paths": {"pyodide": f"../vendor/{PYODIDE}/"}, "presets": compose.presets(), "settings": compose.settings(),
              "version": perform.version()}
     # and what makes the samples: everything that they depend on
-    sounding = [CSOUND.encode(), notes.orchestra().encode(), json.dumps(table).encode(), *(app[n] for n in ("boot.js", "notes.js", "render.js")),
+    sounding = [CSOUND.encode(), notes.orchestra().encode(), json.dumps(table).encode(), *(app[n] for n in ("boot.js", "curves.js", "notes.js", "render.js")),
                 *(p.read_bytes() for p in sorted((ROOT / "recordings").glob("*.flac")))]
     app |= {"ambient.zip": conductor(), "synth.orc": orchestra().encode(), "notes.orc": notes.orchestra().encode(),
             "voices.js": module(paths=paths, table=table, renderer=hashlib.sha256(b"".join(sounding)).hexdigest()[:12]), "presets.js": module(**known)}
@@ -114,7 +114,7 @@ def main() -> None:
         (SITE / folder / name).write_bytes(data)
 
     # the addresses other pages import, each with the version of what it offers
-    (SITE / "notes-1.js").write_text(f'export {{ voices, open, render }} from "./{folder}/notes.js";\n')
+    (SITE / "notes-1.js").write_text(f'export {{ voices, open, render, noteAt }} from "./{folder}/notes.js";\n')
     (SITE / "compose-1.js").write_text(f'export * from "./{folder}/compose.js";\n')
     (SITE / "perform-1.js").write_text(f'export * from "./{folder}/perform.js";\n')
 

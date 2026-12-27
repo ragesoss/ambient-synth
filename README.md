@@ -60,6 +60,31 @@ Any web page can play the synth's voices, a note at a time, on its own audio clo
 | `brightness`, `motion` | 0 to 1, as the synth's own controls | 0.5 |
 | `seed` | a whole number from 1: another seed is another take of the voice's chance (noise, drift) | 1 |
 | `attack`, `release` | seconds, for held voices and basses | 0.3 and 0.6 at most; a bass 0.004 and 0.05 |
+| `vibrato` | see below | none |
+
+**It can change as it sounds.** `frequency`, `gain` and `brightness` are each a number or a curve, a list of points `[seconds, number]`,
+the seconds from the note's start. Between two points it changes evenly (the frequency by equal intervals), before the first and
+after the last it stays, and with two points at one time it jumps. So one attack can sound many pitches:
+
+```js
+import { render, noteAt } from "https://ragesoss.github.io/ambient-synth/notes-1.js";
+
+const slide = { voice: "Dobro", start: 0, duration: 2, gain: 0.5,
+  frequency: [[0, 349.23], [0.3, 349.23], [0.42, 392], [1.2, 392], [1.2, 440]],  // slid up to in 0.12 seconds; later, at once, another
+  vibrato: { depth: 0.3, rate: 5.5, from: 0.6, over: 0.2, until: 1.2 } };
+const buffer = await render([slide]);
+noteAt(slide, 0.36);  // { frequency: 369.998, gain: 0.5, brightness: 0.5 }: what is asked for at that moment
+```
+
+A `vibrato` goes `depth` half steps up and down, `rate` times a second, `from` so many seconds on, growing for `over` seconds, to
+the last moment before `until` at which it goes through the pitch itself. A note can have a list of them.
+
+- The pitch of the recorded voices moves from sample to sample; that of the others in steps of 128 samples, and so does every
+  brightness. A jump takes up to 128 samples.
+- A recording that is bent takes the sound of its body along: it is the recording nearest to the first pitch, played faster or slower.
+- A recording has a brightness of its own, whatever number you give. A curve makes it duller or brighter than that: 0.5 is as
+  recorded, 0 and 1 are 12 dB less and more of what lies well above four times its pitch.
+- The drums and the noises have no pitch to bend. A note can have 900 points in all its curves.
 
 **The same note is the same samples.** What a note sounds like depends on its own values and nothing else: not on what else
 sounds, nor when it is played, nor on whether it is played or rendered. Voices are dry (no echo or reverb) and mono before

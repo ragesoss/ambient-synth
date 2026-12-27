@@ -5,7 +5,7 @@ shares its chance and its reverb with whatever else sounds. A single note here d
 else. So of each instrument, as ambient/orc/ambient.orc and ambient/samples.py write it, this keeps what makes the
 sound and changes the rest:
 
-- the controls it follows are the note's own values, fixed for as long as it lasts;
+- the controls it follows are the note's own values; its pitch, its gain and its brightness can follow a curve;
 - its chance is drawn from the note's own seed, and the opcodes that draw from Csound's common stock (jspline, dust2,
   pluck) or go on from the note before (wgbow's vibrato) get stand-ins or a table of noise of their own;
 - it comes out dry and in mono, silent from the end of its length, and is then moved within its block to the sample
@@ -13,7 +13,9 @@ sound and changes the rest:
 
 Every note carries the instrument's own values in p4 to p9, and in p10 to p16: how many samples into its block it
 begins, its gain left and right, its brightness, its motion, its seed, and how many stops had been asked for when it
-was sent.
+was sent. In p17 to p20 is how it changes as it sounds: how many points there are to the curves of its pitch, its gain and
+its brightness, and how many vibratos it has. The points come after that, a time and a value each, and then the vibratos:
+how deep, how fast, from when on, in what time it grows, and until when. Pitch is in half steps from p4.
 """
 
 import re
@@ -57,7 +59,10 @@ schedule 1000, 0, -1
 
 instr 3 ; the relay: p4 the block a note begins in, p5 its instrument, p6 its length, from p7 its values. Messages arrive
   ; whenever they do; the blocks are counted
-  schedule p5, max(0, p4 - 1 - timek:i()) / kr, p6, p7, p8, p9, p10, p11, p12, p13, p14, p15, p16, p17, p18, p19
+  iNote[] passign 4
+  iNote[0] = p5
+  iNote[1] = max(0, p4 - 1 - timek:i()) / kr
+  schedule iNote
 endin
 
 instr 5 ; stop: every note sent before this one is let go, or never begins
@@ -126,6 +131,73 @@ opcode Tuned, ii, ii
   xout sr / (iPoints + 0.5), (round(iHz / iUnit) + 0.5) * iUnit
 endop
 
+; how a note changes, from its values from p17 on: its pitch as a ratio to p4, and its brightness, as they are halfway through
+; this block; and its pitch and its gain at the end of it, for what goes straight from there to there. A curve goes on a straight
+; line between two points, is level before the first and after the last, and of two at one time the later counts.
+; (All in one: in the browser, Csound hangs after a few notes that hand an array to an opcode)
+opcode Changes, kkkk, i
+  iBright xin
+  iP[] passign 17
+  iVibrato = 4 + 2 * (iP[0] + iP[1] + iP[2])  ; where they begin
+  kBend, kBends, kGain init 1
+  kTone init iBright
+  if iVibrato + iP[3] > 4 then
+    kP[] passign 17
+    kFrom[] fillarray 4, 4, 4 + 2 * iP[0], 4 + 2 * (iP[0] + iP[1])  ; where the points of each begin, and how many there are
+    kMany[] fillarray iP[0], iP[0], iP[1], iP[2]
+    kBack[] fillarray 0.5, 0, 0, 0.5  ; when: so many blocks before the end of this one
+    kNext[] init 4
+    kIs[] fillarray 0, 0, 1, iBright
+    kWhich = 0
+    while kWhich < 4 do
+      kT = (timeinstk() - kBack[kWhich]) / kr
+      kN = kMany[kWhich]
+      if kN > 0 then
+        kI = kNext[kWhich]
+        while kI < kN && kP[kFrom[kWhich] + 2 * min(kI, kN - 1)] <= kT do
+          kI += 1
+        od
+        kNext[kWhich] = kI
+        kA = kFrom[kWhich] + 2 * max(kI - 1, 0)
+        kB = kFrom[kWhich] + 2 * min(kI, kN - 1)
+        kX = kP[kA + 1]
+        if kP[kB] > kP[kA] then
+          kX += (kP[kB + 1] - kX) * (kT - kP[kA]) / (kP[kB] - kP[kA])
+        endif
+        kIs[kWhich] = kX
+      endif
+      if kWhich < 2 && iP[3] > 0 then
+        kX = (kN > 0 ? kIs[kWhich] : 0)
+        kV = iVibrato
+        while kV < iVibrato + 5 * iP[3] do
+          kLate = kT - kP[kV + 2]
+          if kLate > 0 && kT < kP[kV + 4] then
+            kX += kP[kV] * (kLate < kP[kV + 3] ? kLate / kP[kV + 3] : 1) * sin(2 * $M_PI * kP[kV + 1] * kLate)
+          endif
+          kV += 5
+        od
+        kIs[kWhich] = kX
+      endif
+      kWhich += 1
+    od
+    kBend = 2 ^ (kIs[0] / 12)
+    kBends = 2 ^ (kIs[1] / 12)
+    kGain = kIs[2]
+    kTone = kIs[3]
+  endif
+  xout kBend, kTone, kBends, kGain
+endop
+
+; a recording that is made duller or brighter than it is (0.5), by up to 12 dB in what lies well above four times its pitch
+opcode Tone, a, akii
+  aS, kBright, iHz, iPoints xin
+  if iPoints > 0 then
+    aLow tone aS, min(4 * iHz, 6000)
+    aS = aLow + (aS - aLow) * interp(ampdb(24 * kBright - 12), 0, 1)
+  endif
+  xout aS
+endop
+
 opcode Place, aa, ai  ; a note's own place comes last
   aS, iPan xin
   aL = aS
@@ -136,11 +208,16 @@ endop
 
 FIRST = """  seed p15
   xtratim 1.5 / kr
+  iHz = p4
   iBright = p13
   iMotion = p14
+  kBend, kBright, kBends, kGain Changes iBright
 """
 
-LAST = """  aOut = aOut * linseg:a(1, max(p3 - 0.005, 0.001), 1, 0.005, 0)
+LAST = """  if p18 > 0 then
+    aOut = aOut * interp(kGain, 0, 0, pindex:i(22 + 2 * p17))
+  endif
+  aOut = aOut * linseg:a(1, max(p3 - 0.005, 0.001), 1, 0.005, 0)
   if release() == 1 then
     clear aOut
   endif
@@ -160,7 +237,8 @@ LAST = """  aOut = aOut * linseg:a(1, max(p3 - 0.005, 0.001), 1, 0.005, 0)
 """
 
 OWN = [  # the synth's shared things, and what a note has instead
-    (r"i\(gkBright\)|gkBright", "iBright"),
+    (r"^(.*\bexpseg\b.*)i\(gkBright\)", r"\1iBright"),  # (an envelope is as bright as the note begins)
+    (r"i\(gkBright\)|gkBright", "kBright"),
     (r"i\(gkMotion\)|gkMotion", "iMotion"),
     (r"gkDrive", f"{DRIVE:g}"),
     (r"gk(Pad|Bass|Mel|Tex|Pulse|Drums)\b", "1"),
@@ -170,13 +248,26 @@ OWN = [  # the synth's shared things, and what a note has instead
     (r"\bjspline\b", "Drift"),
     (r"\bdust2\b", "Dust"),
     (r"^  aP pluck 1, (kF|p4), (p4(?: \* 0\.9)?), 0, 1$",
-     r"  iSize, iRate Tuned p4, \2\n  aP pluck 1, iRate * \1 / p4, iSize, giNoise[p15 % 8], 1"),
+     r"  iSize, iRate Tuned p4, \2\n  aP pluck 1, iRate * \1 / iHz, iSize, giNoise[p15 % 8], 1"),
     # wgbow's vibrato goes on from wherever its last note left it: this one begins with the note
     (r"wgbow 1, p4, (.*), 5\.6, kVibA, ", r"wgbow 1, p4 * (1 - kVibA * oscili:k(1, 5.6, giSine)), \1, 5.6, 0, "),
     (r"  gaWet[LR] \+= .*\n|  gkKick init .*\n", ""),
     (r"gaDrumL \+= (.*)$", r"aOut = (\1) * 0.5"),
     (r"gaDrumR \+= (.*)$", r"aOut += (\1) * 0.5"),
     (r"Send ([^,\n]+), ([^,\n]+), [^,\n]+, [^,\n]+, [^,\n]+$", r"aOut = (\1 + \2) * 0.5"),
+]
+BENDS = [  # and its pitch, p4, where it can change; what is laid out as a note begins stays, and bends as a whole
+    (r"^(\s*iKey = .*|\s*iSize, iRate Tuned .*)$", lambda m: re.sub(r"\bp4\b", "iHz", m[0])),
+    (r"^\s*(k\w+) expseg p4.*$", lambda m: re.sub(r"\bp4\b", "iHz", m[0]) + f"\n  {m[1]} = {m[1]} * kBend"),
+    (r"^(\s*)aS = p5 \* Recording\(p4, iKey, iP\)$",
+     r"\1aS = p5 * Tone(Recording(iHz * interp(kBends, 0, 0, 1), iKey, iP), kBright, iHz, p19)"),
+    (r"\bp4\b", "(iHz * kBend)"),
+]
+
+
+RECORDED = [  # a recording is read as fast as its pitch says, sample by sample
+    ("opcode Recording, a, kii\n  kHz, iKey, iP xin", "opcode Recording, a, aii\n  aHz, iKey, iP xin"),
+    ("aStep upsamp kHz / table(iN, ", "aStep = aHz / table(iN, "),
 ]
 
 
@@ -198,12 +289,17 @@ def orchestra() -> str:
     wanted = {v["instrument"] for v in voices().values()}
     env = re.search(r"^opcode Env,.*?^endop\n", source, re.M | re.S)[0]
     recorded = source[source.index("giT"):]
+    for old, new in RECORDED:
+        if old not in recorded:
+            raise SystemExit(f"the recorded instruments have no {old!r}")
+        recorded = recorded.replace(old, new)
     parts = [HEAD, env, re.sub(r"^instr .*?^endin\n", "", recorded, flags=re.M | re.S)]
+    drums = {v["instrument"] for v in voices().values() if v["kind"] == "drum"}
     for numbers, body in re.findall(r"^instr ([\d, ]+)(?:;[^\n]*(?:\n  ;[^\n]*)*)?\n(.*?)^endin\n", source, re.M | re.S):
         numbers = [int(n) for n in numbers.split(",") if int(n) in wanted]
         if not numbers:
             continue
-        for old, new in OWN:
+        for old, new in OWN + ([] if set(numbers) & drums else BENDS):  # (a drum's p4 is its level)
             body = re.sub(old, new, body, flags=re.M)
         shared = re.findall(r"\bg[ak][A-Z]\w*|\bSend\b|\blinsegr\b", body)
         if shared or "aOut" not in body:

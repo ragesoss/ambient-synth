@@ -8,7 +8,10 @@
 // is played. It begins on the frame of the context's clock nearest its start.
 
 import { boot, decode, fetchOk, fill, start, turn } from "./boot.js";
+import { changes, points } from "./curves.js";
 import { paths, table } from "./voices.js";
+
+export { noteAt } from "./curves.js";
 
 const BLOCK = 128;  // Csound's, and the browser's
 const RELAY = 3;  // the orchestra's instruments for these (tools/notes.py)
@@ -93,12 +96,17 @@ async function samples(recording) {
 
 // The lines that ask for notes, in batches, from a Csound whose block 0 would have begun at the frame `zero`
 export function score(notes, zero, rate) {
-  const lines = notes.map((n) => {
+  const batches = [];
+  let room = 0;  // for how many more characters there is in the last of them: Csound keeps what it has not read in 32 KB
+  for (const n of notes) {
     const into = n.frame - zero, block = Math.floor(into / BLOCK);
-    return ["i", RELAY, 0, 0.01, block, n.instrument, n.frames / rate, ...n.values,
-      into - block * BLOCK, n.left, n.right, n.brightness, n.motion, n.seed, n.stops].join(" ");
-  });
-  return Array.from({ length: Math.ceil(lines.length / 50) }, (_, i) => lines.slice(50 * i, 50 * i + 50).join("\n"));
+    const line = ["i", RELAY, 0, 0.01, block, n.instrument, n.frames / rate, ...n.values,
+      into - block * BLOCK, n.left, n.right, n.brightness, n.motion, n.seed, n.stops, ...n.changes].join(" ");
+    if (line.length > room) batches.push([]), room = 10000;
+    batches.at(-1).push(line);
+    room -= line.length + 1;
+  }
+  return batches.map((lines) => lines.join("\n"));
 }
 
 class Notes extends Player {
@@ -129,8 +137,8 @@ class Notes extends Player {
   put(tables) { return fill(this.cs, tables, () => turn(this.context, this.cs)); }
 
   // One note, or an array of them: { voice, frequency, start, duration, gain, pan }, and if wanted { brightness, motion,
-  // seed, attack, release }. Returns the time it starts, in the context's seconds: `start`, or as soon as it can if that
-  // has passed or was left out.
+  // seed, attack, release, vibrato }. Returns the time it starts, in the context's seconds: `start`, or as soon as it can if
+  // that has passed or was left out.
   note(note) {
     if (Array.isArray(note)) return note.map((n) => this.note(n));
     const n = check(note, this.context.sampleRate), { recording } = table[note.voice];
@@ -169,18 +177,21 @@ function check(note, rate) {
     if (typeof x !== "number" || !(x >= low && x <= high)) throw new Error(`a note's ${key} is a number from ${low} to ${high}, not ${x}`);
     return x;
   };
-  const pitched = voices.find((v) => v.name === note.voice).pitched;
-  const hz = number("frequency", pitched ? undefined : 440, lowest, 12000);
+  const { pitched } = voices.find((v) => v.name === note.voice), bends = pitched && kind !== "drum";
+  const pitch = points(note, "frequency", pitched ? undefined : 440, lowest, 12000), hz = pitch[0][1];
+  if (!bends && (pitch.length > 1 || note.vibrato)) throw new Error(`the pitch of a ${note.voice} does not change`);
+  const loud = points(note, "gain", 1, 0, 100), bright = points(note, "brightness", 0.5, 0, 1);
   // whole blocks: a note's length must not depend on where in a block it begins
   const frames = Math.max(1, Math.round(number("duration", undefined, 0.01, 3600) * rate / BLOCK)) * BLOCK, seconds = frames / rate;
-  const gain = number("gain", 1, 0, 100), pan = number("pan", 0, -1, 1);
+  const gain = loud.length > 1 ? 1 : loud[0][1], pan = number("pan", 0, -1, 1);
   return {
     instrument, frames, frame: Math.round(number("start", 0, 0, 1e9) * rate),
     values: values(kind, hz, level, seconds, number("attack", Math.min(kind === "bass" ? 0.004 : 0.3, seconds / 4), 0.001, 60),
       number("release", Math.min(kind === "bass" ? 0.05 : 0.6, seconds / 3), 0.001, 60)),
     // equal power, as a StereoPannerNode; one curve for both sides, so that a note and its mirror image are exactly that
     left: gain * side(-pan), right: gain * side(pan),
-    brightness: number("brightness", 0.5, 0, 1), motion: number("motion", 0.5, 0, 1), seed: Math.round(number("seed", 1, 1, 1e9)),
+    brightness: bright[0][1], motion: number("motion", 0.5, 0, 1), seed: Math.round(number("seed", 1, 1, 1e9)),
+    changes: changes(pitch, loud, bright, note.vibrato),
   };
 }
 
