@@ -65,9 +65,10 @@ Any web page can play the synth's voices, a note at a time, on its own audio clo
 sounds, nor when it is played, nor on whether it is played or rendered. Voices are dry (no echo or reverb) and mono before
 their pan, so a note and its mirror image are exactly that, and equal notes cancel exactly.
 
-**It begins on the frame you ask for**, the one nearest `start`. `synth.note()` returns the time it will begin, which is later
-than `start` only if that has passed: allow it 30 ms or so ahead. It also takes an array of notes. Send a long piece a few
-seconds at a time: 5,000 notes sent at once held up all sound for as long as a second, and many more can stop it altogether.
+**It begins on the frame you ask for**, the one nearest `start`, as the browser's own nodes do, also if the context is
+suspended in between. `synth.note()` returns the time it will begin, which is later than `start` only if that has passed: allow
+it 30 ms or so ahead. It also takes an array of notes. Send a long piece a few seconds at a time: 5,000 notes sent at once held
+up all sound for as long as a second, and many more can stop it altogether.
 
 `synth.stop()` lets go of everything that sounds within a few milliseconds and drops what is still to come.
 

@@ -13,12 +13,16 @@ const { serve, site, browser, run, assert } = require("./site.cjs");
       window.took = performance.now() - began;
       window.after = context.state;
       await context.audioWorklet.addModule("data:text/javascript," + encodeURIComponent(\`registerProcessor("tape", class extends AudioWorkletProcessor {
-        process([i]) { this.port.postMessage([currentFrame, (i[0] || new Float32Array(128)).slice(), (i[1] || new Float32Array(128)).slice()]); return true; } })\`));
+        process([i]) { // the clock there can stand still for a block or two, and is then right again
+          this.at = Math.max(currentFrame, (this.at ?? -128) + 128);
+          this.port.postMessage([this.at, (i[0] || new Float32Array(128)).slice(), (i[1] || new Float32Array(128)).slice()]); return true; } })\`));
       const node = new AudioWorkletNode(context, "tape"), tape = [];
       node.port.onmessage = ({ data }) => tape.push(data);
       synth.output.connect(node).connect(context.destination);
       // what sounded from a frame of the context's on
       window.cut = (frame, length, side = 0) => { const out = new Float32Array(length); for (const t of tape) { const o = t[0] - frame; if (o > -128 && o < length) for (let i = 0; i < 128; i++) if (o + i >= 0 && o + i < length) out[o + i] = t[1 + side][i]; } return out; };
+      // how far that is from what should have, by the blocks there are: a browser may leave some out as a context goes on
+      window.apart = (frame, want) => { let worst = 0, blocks = 0; for (const [at, sound] of tape) { const o = at - frame; if (o < 0 || o + 128 > want.length) continue; blocks++; for (let i = 0; i < 128; i++) worst = Math.max(worst, Math.abs(sound[i] - want[o + i])); } return [worst, blocks * 128 / want.length]; };
       window.synth = synth;
     } catch (e) { window.fault = e.message; }
   </script>`); });
@@ -185,6 +189,35 @@ const { serve, site, browser, run, assert } = require("./site.cjs");
         while (context.currentTime * 48000 < from + 1.9 * 48000) await later(0.05);
         const y = (await render(notes, { duration: 1.7 })).getChannelData(0); return [same(cut(from, y.length), y), peak(y)]; });
       assert(r[1] > 0.05); assert(r[0] < 1e-6, `${r[0]} apart`);
+    },
+    "what was asked for keeps its frames when the context is suspended and goes on, again and again": async () => {
+      // Chrome often goes on for two to four blocks without its audio worklets. WebKit does not, and Playwright's, on Linux,
+      // stops for good after a few of these, whatever plays
+      if (which === "webkit") return "not tried here";
+      const r = await page.evaluate(async () => {
+        const later = (s) => new Promise((r) => setTimeout(r, s * 1000)), from = Math.ceil((context.currentTime + 0.1) * 48000);
+        const notes = [{ voice: "Organ", frequency: 220, start: 0, duration: 2.2, gain: 0.3 }, ...many(40, 0.7).map((n) => ({ ...n, start: n.start + 1.2 }))];
+        synth.note(notes.map((n) => ({ ...n, start: (from + Math.round(n.start * 48000)) / 48000 })));
+        for (let i = 0; i < 10; i++) { await later(0.06); await context.suspend(); await later(0.03); await context.resume(); }
+        const early = context.currentTime * 48000 < from + 1.2 * 48000;
+        while (context.currentTime * 48000 < from + 2.6 * 48000) await later(0.05);
+        const y = (await render(notes, { duration: 2.4 })).getChannelData(0); return [early, ...apart(from, y), peak(y)]; });
+      assert(r[0], "the suspends were not over when the short notes began"); assert(r[2] > 0.95, `${r[2]} of it was heard`); assert(r[3] > 0.05); assert(r[1] < 1e-6, `${r[1]} apart`);
+    },
+    "notes asked for while the page makes nodes begin on their frames": async () => {
+      // which holds up the clock on Chrome's audio thread, now and then, for a block or two
+      const r = await page.evaluate(async () => {
+        const later = (s) => new Promise((r) => setTimeout(r, s * 1000)), notes = [], from = Math.ceil((context.currentTime + 1.4) * 48000);
+        for (const began = performance.now(); performance.now() - began < 1200 && notes.length < 150;) {
+          for (let k = 0; k < 150; k++) { const g = new GainNode(context); g.connect(context.destination); g.disconnect(); }
+          await later(0);
+          const i = notes.push({ voice: "Marimba", frequency: 300 + 5 * notes.length, start: notes.length / 100, duration: 0.16, gain: 0.1 }) - 1;
+          synth.note({ ...notes[i], start: (from + 480 * i) / 48000 });
+        }
+        while (context.currentTime * 48000 < from + 480 * notes.length + 0.4 * 48000) await later(0.05);
+        const y = (await render(notes)).getChannelData(0); return [notes.length, ...apart(from, y), peak(y)]; });
+      assert(r[0] > 20, `${r[0]} notes`); assert(r[2] > 0.95); assert(r[3] > 0.02); assert(r[1] < 1e-6, `${r[1]} apart`);
+      return `${r[0]} notes`;
     },
     "with no start it begins at once, and stop() ends everything asked for": async () => {
       const r = await page.evaluate(async () => {
