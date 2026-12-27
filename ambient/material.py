@@ -21,7 +21,7 @@ from .state import MAX_LOOP, Invalid, family_of
 
 SAYS = ("name", "credit", "key", "scale", "tuning", "metre", "tempo", "swing", "in_two", "bars", "chords", "notes", "phrases", "parts",
         "sections", "form")
-BESIDES = ("beats", "duration", "found")  # what `tune` (ambient/compose.py) and `inspect` say of one, and it need not say
+BESIDES = ("beats", "duration", "found", "altered")  # what `tune` (ambient/compose.py), `inspect` and `alter` (ambient/alter.py) say of one, and it need not say
 STRETCH = ("bars", "chords", "notes", "phrases")  # what a section has, and an ending
 HOWS = ("pick", "slide-in", "slide", "hammer", "pull", "double")
 LONGEST = 4096  # beats
@@ -164,7 +164,7 @@ def inspect(tune) -> dict:
         "phrases": [{"part": next(i for i, p in enumerate(parts) if p[0] <= b0 < p[1]), **stretch(b0, b1), "repeats": m.repeats(j),
                      "arrival": land[j].t if land[j] else None} for j, (b0, b1) in enumerate(spans)],
         "chords": [{"beat": beat, "beats": beats, "name": music.chord_symbol(list(pitches), named), "pitches": list(pitches)} for beat, beats, pitches in t.chords],
-        "notes": [note(n) for n in (*m.lead, *m.notes)], "found": list(t.found)})
+        "notes": [note(n) for n in (*m.lead, *m.notes)], "found": list(t.found), **({"altered": tune["altered"]} if tune.get("altered") else {})})
 
 
 CALLS = {"inspect": inspect}

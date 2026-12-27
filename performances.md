@@ -206,6 +206,9 @@ and what there was to choose from, its decision says: `chance`, `from`, `odds`.
 How many notes a phrase has is no move but the `density`. For one phrase, and at any fidelity, it can be told:
 `{ decide: "melody:0:density", as: 5 }` leaves the five that carry it.
 
+How much of the tune is left when they have played with it, in its rhythm, its contour and so on, says `likeness`; and `alter` disturbs
+these in the tune itself, before anyone plays it: [tunes.md](tunes.md#some-of-it-kept-some-disturbed).
+
 ## Time
 
 Unless you ask for more, everyone keeps perfect time but for the swing. A `timing` gives them a clock that changes, and each a

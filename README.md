@@ -375,6 +375,10 @@ They play tunes of your own as well, a melody, chords or both, with pickups, cro
 choose: [tunes.md](tunes.md). And each thing that they do with a tune can be had by itself, as often as you say: only fills, only slides
 into notes, only runs into the end of a phrase.
 
+What is a tune known by? Its rhythm, contour, intervals, strong beats, arrivals, ornaments and what it has to do with its chords can each be
+[disturbed while others are kept](tunes.md#some-of-it-kept-some-disturbed), and how much of each is left can be measured, also in what the
+musicians made of it.
+
 ## How it works
 
 `ambient/` is the music, in Python: what to play and when. [Pyodide](https://pyodide.org/) runs it in the browser, in a

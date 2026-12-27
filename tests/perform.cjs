@@ -28,6 +28,18 @@ print(json.dumps([json.loads(App().answer(json.dumps(c))) for c in json.load(sys
   };
   const page = await open();
 
+  // What the documents show, each in a page of its own
+  const examples = ["README.md", "performances.md", "tunes.md"].flatMap((doc) => [...fs.readFileSync(path.join(ROOT, doc), "utf8").matchAll(/```js\n([^]*?)```/g)].map(([, code]) => code)
+    .filter((code) => /(perform|tunes)-1\.js/.test(code)).map((code, i) => [doc, i, code]));
+  const ran = [], example = async (code) => {
+    try {
+      const its = await open(), whole = code.replaceAll("https://ragesoss.github.io/ambient-synth/", ours.url);
+      const r = await its.evaluate(async (code) => { try { await import(URL.createObjectURL(new Blob([code], { type: "text/javascript" }))); return "ran"; } catch (e) { return `FAULT ${e.stack || e}`; } }, whole);
+      await its.close();
+      return r;
+    } catch (e) { return `FAULT ${e.message}`; }
+  };
+
   const failed = await run({
     "nothing more than the code is fetched before the first call": async () => {
       const got = asked.filter((u) => u.startsWith(ours.origin)).map((u) => path.basename(u));
@@ -75,6 +87,25 @@ print(json.dumps([json.loads(App().answer(json.dumps(c))) for c in json.load(sys
       calls.forEach(([call, answer], i) => { if (answer !== JSON.stringify(native[i].answer ?? native[i])) assert.deepStrictEqual(JSON.parse(answer), native[i].answer ?? native[i], JSON.stringify(call).slice(0, 80)); });
       assert.equal(calls.filter(([, answer]) => answer.startsWith('{"error"')).length, 2);
       return `${calls.length} of them`;
+    },
+    "a tune is altered as Python alters it here, and measured": async () => {
+      const [tape, took] = await page.evaluate(async () => {
+        const N = Array.from({ length: 40 }, (_, i) => [i * 2 / 3, 2 / 3, 60 + (i * 7) % 13]), out = [], took = [];
+        const tunes = [await C.tune(await C.preset("Cherokee Shuffle")), await C.tune(await C.preset("Mode Collapse")), { key: "D", bars: [4, 4, 3, 5, 4, 4, 4], notes: [[-0.5, 0.5, 61], ...N], phrases: [3, 4], chords: "D | G | A | D | G A | % | D" }, { key: "C", chords: "C" }];
+        const ways = [{}, { contour: 0.5, rhythm: 0.6, keep: ["strong"] }, { intervals: 1, arrivals: 1, ornaments: 0.5, keep: ["rhythm"] }, { chords: 0.7, keep: "melody" }, { chords: 0.5, contour: 1, strong: 0.35 }, { contour: 2 }];
+        for (const [k, tune] of tunes.entries()) for (const [i, way] of ways.entries()) {
+          const keep = async (name, given, options = {}) => { const answer = await T[name](...given, options).catch((e) => ({ error: e.message })); out.push([[name, given, options], JSON.stringify(answer)]); return answer; };
+          const t = performance.now(), other = await keep("alter", [tune], { seed: k + 7, ...way });
+          took.push(performance.now() - t);
+          if (other.error) continue;
+          await keep("likeness", [tune, other]);
+          if (i % 2) await keep("likeness", [other, await P.perform(await C.preset("Cherokee Shuffle"), { seed: 3, tune: other, fidelity: 0.5, phrases: 9 })], { time: 1 });
+        }
+        return [JSON.stringify(out), took.reduce((a, x) => a + x) / took.length]; });
+      const calls = JSON.parse(tape), native = here(calls.map(([call]) => call));
+      calls.forEach(([call, answer], i) => { if (answer !== JSON.stringify(native[i].answer ?? native[i])) assert.deepStrictEqual(JSON.parse(answer), native[i].answer ?? native[i], JSON.stringify(call).slice(0, 80)); });
+      assert.equal(calls.filter(([, answer]) => answer.startsWith('{"error"')).length, 11);  // no melody, no ornaments, a dose of 2
+      return `${calls.length} of them, ${took.toFixed(0)} ms to alter one`;
     },
     "the same performance is the same samples, and its parts are the mix": async () => {
       const r = await page.evaluate(async () => {
@@ -150,14 +181,10 @@ print(json.dumps([json.loads(App().answer(json.dumps(c))) for c in json.load(sys
       const words = [/needs a seed/, /unknown key 'H'/, /there is no note melody:8\.1 in this performance: near it are/, /needs interventions/, /a performance is an object/, /a performance is an object/, /there is no melody:999/];
       r.forEach((e, i) => { assert.match(e, /^Error: /); assert.match(e, words[i]); });
     },
-    ...Object.fromEntries(["README.md", "performances.md", "tunes.md"].flatMap((doc) => [...fs.readFileSync(path.join(ROOT, doc), "utf8").matchAll(/```js\n([^]*?)```/g)].map(([, code]) => code)
-      .filter((code) => /(perform|tunes)-1\.js/.test(code)).map((code, i) => [doc, i, code]))
-      .map(([doc, i, code]) => [`${doc}: example ${i + 1} runs`, async () => {
-        const its = await open(), whole = code.replaceAll("https://ragesoss.github.io/ambient-synth/", ours.url);
-        const r = await its.evaluate(async (code) => { try { await import(URL.createObjectURL(new Blob([code], { type: "text/javascript" }))); return "ran"; } catch (e) { return `FAULT ${e.stack || e}`; } }, whole);
-        await its.close();
-        assert.equal(r, "ran");
-      }])),
+    ...Object.fromEntries(examples.map(([doc, i], k) => [`${doc}: example ${i + 1} runs`, async () => {
+      for (let j = k; j < Math.min(k + 3, examples.length); j++) ran[j] ||= example(examples[j][2]);  // it, and the next two meanwhile
+      assert.equal(await ran[k], "ran");
+    }])),
     "nothing was said, missing, or asked of another site": async () => {
       assert.deepEqual(said, []); assert.deepEqual(ours.missing, []);
       assert.deepEqual(asked.filter((u) => ![ours.origin, other.origin, "blob:"].some((o) => u.startsWith(o))), []);

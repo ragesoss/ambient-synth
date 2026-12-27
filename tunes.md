@@ -31,7 +31,9 @@ const one = await perform(band, { seed: 1, tune });
 const sound = await render(one);
 ```
 
-`tunes-1.js` has `inspect(tune)`, `version` and `load()`, which are as in [`perform-1.js`](performances.md).
+`tunes-1.js` has `inspect(tune)`, which says what they take it for; `alter(tune, options)` and `likeness(tune, other)`, which
+[disturb some of its properties, and measure them](#some-of-it-kept-some-disturbed); and `version` and `load()`, as in
+[`perform-1.js`](performances.md).
 
 ## What a tune says
 
@@ -156,6 +158,96 @@ const [dobro, fiddle, mandolin] = await Promise.all(["Dobro", "Fiddle", "Mandoli
 const same = await vary(dobro, { interventions: { change: "melody", voice: "Fiddle" } });  // the Dobro's line, note for note
 ```
 
+## Some of it kept, some disturbed
+
+What is a melody known by? `alter` makes another tune of one, in which some properties of its melody are not what they were, and others
+are. `likeness` says how much of each there still is.
+
+```js
+import { preset, tune } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
+import { alter, likeness } from "https://ragesoss.github.io/ambient-synth/tunes-1.js";
+
+const its = await tune(await preset("Cherokee Shuffle"));  // or one of your own
+const other = await alter(its, { seed: 1, contour: 0.5, keep: ["rhythm", "strong", "arrivals"] });
+const left = await likeness(its, other);
+left.contour;       // { share: 0.5138, of: 109, differ: ["4", "9.5", "10", ...] }: 56 of its 109 steps go as they went
+left.strong.share;  // 1: what is on the strong beats is the same
+```
+
+| `alter`'s option | its places | what is otherwise at one of them |
+| --- | --- | --- |
+| `rhythm` | the bars | as many notes come at other times |
+| `contour` | the steps from note to note | it goes up instead of down, or down instead of up; from a repeated note it goes either way |
+| `intervals` | the steps too | it is larger or smaller, counted in steps of the scale |
+| `strong` | the notes that begin on a strong beat, 1 or 3 of four, 1 of three | it is another note |
+| `arrivals` | the phrases | it lands on another note |
+| `ornaments` | the notes that are slid into or to, hammered on, pulled off or doubled | it is plain, and another note has its ornament |
+| `chords` | the notes | it is not in the chord under it any more; or it is now |
+
+Each is a dose from 0 to 1, the share of the places at which it is to be otherwise. The places are thrown for with dice of their own:
+with the same `seed` a larger dose has those of a smaller one and some more, and what you ask of one property does not move the
+places of another, as far as that can be. What is in `keep` is the same everywhere. What you name in neither changes as little as the
+rest allows. If that leaves no way to do it, the `Error` says so; if it comes to more or to fewer places, `likeness` tells you how many.
+
+So each property can be the only one that is disturbed, or the only one that is left. The same tune in five conditions, by the same
+player:
+
+```js
+import { preset, tune } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
+import { alter } from "https://ragesoss.github.io/ambient-synth/tunes-1.js";
+import { perform } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+
+const conditions = {
+  "another rhythm": { rhythm: 1, keep: ["contour", "intervals", "strong", "arrivals", "chords"] },
+  "only its rhythm": { contour: 0.5, intervals: 1, strong: 1, arrivals: 1, keep: ["rhythm"] },
+  "only its contour": { rhythm: 1, intervals: 1, strong: 1, arrivals: 1, keep: ["contour"] },
+  "only its frame": { rhythm: 1, contour: 0.5, intervals: 1, keep: ["strong", "arrivals"] },
+  "over other chords": { chords: 1, keep: ["melody"] },
+};
+const band = await preset("Cherokee Shuffle"), its = await tune(band), played = {};
+for (const [name, options] of Object.entries(conditions)) {
+  const other = await alter(its, { seed: 1, ...options });
+  played[name] = await perform(band, { seed: 1, tune: other, fidelity: 1, moves: {} });  // as it is written
+}
+```
+
+- A `contour` of 1 is the tune upside down. That is not the least alike: at 0.5 its steps go one way or the other as by chance.
+- `keep: ["melody"]` is all but `chords`. Then the notes stay and the chart changes: the dose is the share of its chords, and in the place
+  of each comes one of the key's that has the most of the notes that it had not, and the least of those that it had.
+- A phrase that is played again is altered in the same way again, wherever that can be, so the form is still heard.
+- The notes keep their `id`, and are as many. They stay in the scale, those that were not in it aside, and in the tune's range or near it.
+  A bar's new rhythm is made of beats that are divided as the tune's are, or in quarters.
+- The new tune's `credit` says what was altered, and `altered` how. It can be altered again.
+
+The second of the two can be a performance too: what is left of the tune once the musicians have played with it? With `{ time: 2 }` it is
+the second time through. It does not matter which key they play it in.
+
+```js
+import { preset, tune } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
+import { likeness } from "https://ragesoss.github.io/ambient-synth/tunes-1.js";
+import { perform } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+
+const band = await preset("Cherokee Shuffle"), played = await perform(band, { seed: 1, fidelity: 0.5 });
+(await likeness(await tune(band), played)).contour.share;  // 0.7339
+```
+
+Of the six tunes here, each played 20 times, this much was left in the lead's first time through:
+
+| fidelity | rhythm | contour | intervals | strong beats | arrivals | ornaments | chords |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0.9 | 0.91 | 0.94 | 0.91 | 0.95 | 1 | 0.94 | 0.96 |
+| 0.75 | 0.83 | 0.87 | 0.79 | 0.88 | 1 | 0.84 | 0.90 |
+| 0.5 | 0.74 | 0.73 | 0.59 | 0.69 | 1 | 0.70 | 0.79 |
+| 0.25 | 0.55 | 0.49 | 0.35 | 0.40 | 1 | 0.49 | 0.58 |
+
+`rhythm` there is the notes that begin when they did and last as long, and `pitches`, which `likeness` has as well, those that have the
+same pitch. A step counts if both of its notes are there, whatever was put between them.
+
+Listeners have been tried with distorted melodies for long: B. W. White, "Recognition of distorted melodies" (1960); W. J. Dowling and
+D. S. Fujitani, ["Contour, interval, and pitch recognition in memory for melodies"](https://labs.utdallas.edu/mpac/files/2021/03/1971-2.pdf)
+(1971); S. Hébert and I. Peretz, ["Recognition of music in long-term memory: Are melodic and temporal patterns equal
+partners?"](https://doi.org/10.3758/BF03201127) (1997).
+
 ## In a performance
 
 - `composition.credit` is what the tune says. It goes for whatever is made from it.
@@ -175,10 +267,13 @@ const same = await vary(dobro, { interventions: { change: "melody", voice: "Fidd
 ## From Python
 
 ```python
+from ambient.alter import alter, likeness
 from ambient.compose import preset
 from ambient.material import inspect
 from ambient.perform import perform
 
 tune = {"key": "D", "tempo": 200, "chords": "D | G | A | D", "notes": [[0, 2, 74], [2, 2, 78], [4, 4, 79], [8, 2, 76], [10, 2, 73], [12, 4, 74]]}
 one = perform(preset("Cherokee Shuffle"), seed=1, tune=tune, musicians={"melody": "Fiddle"})
+other = alter(tune, seed=1, contour=0.5, keep=["strong"])
+likeness(tune, other)["contour"]["share"]
 ```
