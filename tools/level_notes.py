@@ -36,42 +36,59 @@ def pitches(name: str, voice: dict) -> list[float]:
     return {"bass": [55, 82.4, 110], "drum": [440], "texture": [440]}.get(voice["kind"], [220, 330, 440, 660])
 
 
-def render(voice: dict, hz: float, seconds: float) -> np.ndarray:
-    """One note, in the middle, as web/notes.js sends it."""
+def csound(code: str, recording: str | None = None):
+    """Csound begun with an orchestra, which has room for the recording if there is one (notes.tables)."""
     import ctcsound
+    ctcsound.csoundInitialize(ctcsound.CSOUNDINIT_NO_SIGNAL_HANDLER | ctcsound.CSOUNDINIT_NO_ATEXIT)  # so that a signal ends it
     cs = ctcsound.Csound()
     cs.createMessageBuffer(False)  # keep what it says to itself
     for option in ("-n", "-d", "-m0"):
         cs.setOption(option)
-    code, sound = notes.orchestra(), None
-    if "recording" in voice:
-        raw = subprocess.run(["flac", "-sdc", "--force-raw-format", "--endian=little", "--sign=signed",
-                              str(ROOT / "recordings" / f"{voice['recording']}.flac")], capture_output=True, check=True)
-        sound = np.frombuffer(raw.stdout, "<i2") / 32768
-        code += notes.tables(voice["recording"])
     if cs.compileOrc(code):
         raise SystemExit("the orchestra did not compile")
     cs.readScore("f 0 z\n")
     cs.start()
-    for table, at, length in samples.parts(voice["recording"]) if sound is not None else ():
-        cs.tableCopyIn(table, sound[at:at + length].copy())
-    values = notes.values(voice["kind"], hz, seconds)
-    cs.inputMessage(" ".join(map(str, ["i", 3, 0, 0.01, 2, voice["instrument"], seconds, *values, 0, 0.5 ** 0.5, 0.5 ** 0.5, 0.5, 0.5, 1, 0])))
+    if recording:
+        raw = subprocess.run(["flac", "-sdc", "--force-raw-format", "--endian=little", "--sign=signed",
+                              str(ROOT / "recordings" / f"{recording}.flac")], capture_output=True, check=True)
+        sound = np.frombuffer(raw.stdout, "<i2") / 32768
+        for table, at, length in samples.parts(recording):
+            cs.tableCopyIn(table, sound[at:at + length].copy())
+    return cs
+
+
+def sound_of(cs, seconds: float) -> np.ndarray:
     out = []
     for _ in range(int(seconds * RATE / BLOCK) + 4):
         cs.performKsmps()
         out.append(cs.spout().copy())
     cs.cleanup()
-    return np.concatenate(out).reshape(-1, 3)[:, :2]
+    return np.concatenate(out).reshape(-1, cs.nchnls())
 
 
-def loudness(x: np.ndarray, window: float = 0.4) -> float:
-    n, z = 2 * len(x), np.exp(-2j * np.pi * np.fft.rfftfreq(2 * len(x)))
+def render(voice: dict, hz: float, seconds: float) -> np.ndarray:
+    """One note, in the middle, as web/notes.js sends it."""
+    recording = voice.get("recording")
+    cs = csound(notes.orchestra() + (notes.tables(recording) if recording else ""), recording)
+    values = notes.values(voice["kind"], hz, seconds)
+    cs.inputMessage(" ".join(map(str, ["i", 3, 0, 0.01, 2, voice["instrument"], seconds, *values, 0, 0.5 ** 0.5, 0.5 ** 0.5, 0.5, 0.5, 1, 0])))
+    return sound_of(cs, seconds)[:, :2]
+
+
+def powers(x: np.ndarray, window: float = 0.4) -> np.ndarray:
+    """How strong a sound is to the ear in every stretch this long (ITU-R BS.1770): its K-weighted power."""
+    n = 1 << (len(x) + RATE).bit_length()  # a power of two: any other length may take a hundred times as long
+    z = np.exp(-2j * np.pi * np.fft.rfftfreq(n))
     weight = ((1.53512485958697 - 2.69169618940638 * z + 1.19839281085285 * z ** 2) / (1 - 1.69065929318241 * z + 0.73248077421585 * z ** 2)
               * (1 - 2 * z + z ** 2) / (1 - 1.99004745483398 * z + 0.99007225036621 * z ** 2))
     y = np.fft.irfft(np.fft.rfft(x, n, axis=0) * weight[:, None], n, axis=0)[:len(x)]
     total, w = np.concatenate([[0], np.cumsum((y ** 2).sum(axis=1))]), min(int(window * RATE), len(x))
-    return -0.691 + 10 * np.log10((total[w:] - total[:-w]).max() / w)
+    return (total[w:] - total[:-w]) / w
+
+
+def loudness(x: np.ndarray) -> float:
+    """Its loudest moment, LUFS."""
+    return -0.691 + 10 * np.log10(powers(x).max())
 
 
 def level(name: str) -> float:

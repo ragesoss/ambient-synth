@@ -5,6 +5,7 @@
 
 import copy
 import hashlib
+import inspect
 import json
 import re
 import sys
@@ -15,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 
 import pytest  # noqa: E402
 
-from ambient import compose, evolve, music, tunes  # noqa: E402
+from ambient import compose, evolve, music, score, tunes  # noqa: E402
 from ambient.engine import Engine  # noqa: E402
 from ambient.room import Room  # noqa: E402
 from ambient.state import MOODS, get_path, set_path  # noqa: E402
@@ -214,6 +215,16 @@ def test_a_state_that_plays_no_tune_has_none():
     (lambda s: ask("evolve", s, seed=1, target=at(1.5, 0.5)), "a target's energy"),
     (lambda s: ask("evolve", s, seed=1, locks="key"), "a list"),
     (lambda s: ask("evolve", s, seed=1, locks=["fiddle"]), "cannot lock 'fiddle'"),
+    (lambda s: ask("phrase", s), "needs a seed"),
+    (lambda s: ask("phrase", s, seed=1, bars=4), "no option 'bars': there are seed, index, fidelity, density, parts, recordings"),
+    (lambda s: ask("phrase", s, seed=1, index=-1), "index is a number from 0 to 999, not -1"),
+    (lambda s: ask("phrase", s, seed=1, index=0.5), "index is a whole number"),
+    (lambda s: ask("phrase", s, seed=1, fidelity=0.5), "fidelity is for a line that plays a tune"),
+    (lambda s: ask("phrase", ask("preset", "Mode Collapse"), seed=1, density=2), "density is a number from 0 to 1, not 2"),
+    (lambda s: ask("phrase", {**ask("preset", "Mode Collapse"), "melody": {"style": "Motif"}}, seed=1, density=0.5), "density is for a line that plays a tune"),
+    (lambda s: ask("phrase", s, seed=1, parts="melody"), "parts is a list of names, not \"melody\""),
+    (lambda s: ask("phrase", s, seed=1, parts=["melody", "fiddle"]), "no part \"fiddle\": there are melody, pad, bass, pulse, drums, texture"),
+    (lambda s: ask("phrase", s, seed=1, recordings="no"), "recordings is true or false"),
 ])
 def test_what_makes_no_sense_is_refused_in_words(call, words):
     with pytest.raises(compose.Invalid, match=None) as e:
@@ -236,6 +247,20 @@ def test_the_readme_says_what_it_answers():
     for some in (tune, tune["parts"][0], tune["phrases"][0], tune["chords"][0], tune["notes"][0]):
         assert all(f"`{k}`" in said or re.search(rf"[{{,] {k}[, ]", said) for k in some), list(some)
 
+    p = ask("phrase", s, seed=1)
+    options = [x for x in inspect.signature(compose.phrase).parameters if x != "state"]
+    assert all(f"| `{x}` |" in said for x in options) and all(re.search(rf"^\|[^|]*`{k}`", said, re.M) for k in p), list(p)
+    assert [ask("phrase", s, seed="crooked", index=i)["duration"] for i in range(4)] == [6, 6, 6, 9] and "// 6, 6, 6 and 9 seconds" in said
+
+    # an invisible fiddler
+    s = ask("preset", "Mode Collapse")
+    one, other = ({**s, "melody": {**s["melody"], "pull": pull, "density": density}} for pull, density in ((1, 0.5), (0.4, 0.2)))
+    for i in range(8):
+        assert ask("phrase", one, seed="a", index=i)["events"] != ask("phrase", other, seed="a", index=i)["events"]
+        a, b = (ask("evolve", x, seed=f"step {i}", target=at(0.5, 0.2), pull=1, locks=KEEP_THE_TUNE) for x in (one, other))
+        assert a["changes"] == b["changes"] != [] and a["position"] == b["position"]
+        one, other = a["state"], b["state"]
+
     # there and back
     s = ask("preset", "Cherokee Shuffle")
     here = ask("position", s)
@@ -248,14 +273,17 @@ def test_the_readme_says_what_it_answers():
 # the answers written down
 
 def answers() -> dict:
-    """For every preset, a digest of a path from it: the same seeds must go on giving the same music."""
-    out = {}
+    """For every preset, a digest of a path from it, and one of some phrases: the same seeds must go on giving the same music."""
+    digest = lambda x: hashlib.sha256(json.dumps(x, sort_keys=True).encode()).hexdigest()[:12]
+    out, phrases = {}, {}
     for i, name in enumerate(MOODS):
         steps = [{"seed": f"{name} {k}", "size": k / 10, "changes": 1 + k % 3, **({"target": at(k / 10, 1 - k / 10), "pull": k / 10} if i % 2 else {})}
                  for k in range(11)]
-        text = json.dumps(walk(ask("preset", name), steps), sort_keys=True)
-        out[name] = hashlib.sha256(text.encode()).hexdigest()[:12]
-    return {"evolve": out}
+        out[name] = digest(walk(ask("preset", name), steps))
+        varied = [{"fidelity": x / 4, "density": 1 - x / 4} for x in range(5)] if name in tunes.TUNES else [{}] * 3
+        phrases[name] = digest([ask("phrase", ask("preset", name), seed=name, index=3 * k, parts=list(score.PARTS), recordings=k % 2 == 0, **how)
+                                for k, how in enumerate(varied)])
+    return {"evolve": out, "phrase": phrases}
 
 
 def test_the_answers_are_the_ones_written_down():

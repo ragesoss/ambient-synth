@@ -10,12 +10,13 @@ import inspect
 import json
 import random
 
-from . import breaks, evolve as evolution, harmony, music, tunes
+from . import breaks, evolve as evolution, harmony, music, score, tunes
 from .conductor import bpm
 from .presets import CREDITS, WHOLE
 from .state import DEFAULT, MOODS, Invalid, merge
 
 OWN = object()  # an option left out: the state's own setting
+FURTHEST = 999  # the last phrase to ask for where no tune plays: everything before it is composed first
 
 
 # The calls. What stands after the * is an option, by name.
@@ -43,7 +44,7 @@ def evolve(state, *, seed, size=OWN, changes=OWN, target=OWN, pull=OWN, locks=OW
     most = len(evolution.weights())
     count = evolution.changes_at_once(own["count"]) if changes is OWN else _whole(changes, "changes", 1, most)
     held = state["locks"] if locks is OWN else merge(state, {"locks": _list(locks, "locks")})["locks"]
-    new, items = evolution.step_detailed({**state, "locks": held}, _dice("evolve", seed), size, count, target, pull)
+    new, items = evolution.step_detailed({**state, "locks": held}, random.Random(f"evolve {_seed(seed)}"), size, count, target, pull)
     new = {**(new or state), "locks": state["locks"]}
     return {"state": new, "position": position(new),
             "changes": [{"path": path, "from": evolution.get(state, path), "to": evolution.get(new, path), "text": text}
@@ -86,7 +87,29 @@ def tune(state) -> dict | None:
     }
 
 
-CALLS = {f.__name__: f for f in (preset, position, evolve, tune)}
+def phrase(state, *, seed, index=0, fidelity=OWN, density=OWN, parts=("melody",), recordings=True) -> dict:
+    """A phrase of what a state plays (ambient/score.py): its notes, as web/notes.js takes them, from the phrase's start, each
+    with why it is there; and how it was played."""
+    state = _checked(state)
+    t = tunes.playing(state)
+    line = t is not None and state["melody"]["style"] == "Tune"
+    for name, given, setting in (("fidelity", fidelity, "pull"), ("density", density, "density")):
+        if given is not OWN:
+            if not line:
+                raise Invalid(f"{name} is for a line that plays a tune, and this state's does not: melody.style has to be Tune, "
+                              "and harmony.style and harmony.loop the tune's own")
+            state["melody"][setting] = _number(given, name, 0, 1)
+    parts = _list(list(parts) if isinstance(parts, tuple) else parts, "parts", score.PARTS)
+    if not isinstance(recordings, bool):
+        raise Invalid(f"recordings is true or false, not {_said(recordings)}")
+    found = score.phrase(state, _seed(seed), _whole(index, "index", 0, 10 ** 9 if t else FURTHEST), parts, recordings)
+    events = found.pop("events")
+    heard, played = {e["voice"] for e in events}, state["melody"] if line else {}
+    return {**found, "fidelity": played.get("pull"), "density": played.get("density"), "tune": t and t.name, "credit": _credit(state),
+            "voices": [v["name"] for v in score.VOICES.values() if "recording" in v and v["name"] in heard], "events": events}
+
+
+CALLS = {f.__name__: f for f in (preset, position, evolve, tune, phrase)}
 
 
 # What needs no asking: the site is built with it (tools/build.py)
@@ -126,6 +149,12 @@ def _melody(state: dict, t: tunes.Tune) -> breaks.Tune:
     return t.in_key(state["key"], breaks.IDIOMS.get(state["layers"]["melody"]["voice"], breaks.ANY))
 
 
+def _credit(state: dict) -> dict | None:
+    """Whose tune or chords a state plays, if they are a credited preset's."""
+    form = lambda s: [s["harmony"][k] for k in ("style", "metre", "loop")]
+    return next((credit for name, credit in CREDITS.items() if form(MOODS[name]) == form(state)), None)
+
+
 def _names(state: dict) -> dict[int, str]:
     return music.spell(state["key"], music.slots_of(state["tones"]))
 
@@ -161,10 +190,10 @@ def _checked(state) -> dict:
         raise Invalid(f"that is not a state: {e}")
 
 
-def _dice(what: str, seed) -> random.Random:
-    if isinstance(seed, bool) or not isinstance(seed, (int, float, str)):
-        raise Invalid(f"a seed is a number or a string, not {_said(seed)}")
-    return random.Random(f"{what} {int(seed) if isinstance(seed, float) and seed.is_integer() else seed}")
+def _seed(x) -> str:
+    if isinstance(x, bool) or not isinstance(x, (int, float, str)):
+        raise Invalid(f"a seed is a number or a string, not {_said(x)}")
+    return str(int(x) if isinstance(x, float) and x.is_integer() else x)
 
 
 def _number(x, name: str, low: float, high: float) -> float:
@@ -187,9 +216,12 @@ def _place(x) -> tuple[float, float] | None:
     return _number(x["energy"], "a target's energy", 0, 1), _number(x["brightness"], "a target's brightness", 0, 1)
 
 
-def _list(x, name: str) -> list:
+def _list(x, name: str, known=None) -> list:
     if not isinstance(x, list) or not all(isinstance(v, str) for v in x):
-        raise Invalid(f"{name} is a list of settings' paths, not {_said(x)}")
+        raise Invalid(f"{name} is a list of {'names' if known else "settings' paths"}, not {_said(x)}")
+    for v in x:
+        if known and v not in known:
+            raise Invalid(f"there is no part {_said(v)}: there are {', '.join(known)}")
     return x
 
 

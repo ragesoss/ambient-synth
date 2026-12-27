@@ -434,16 +434,19 @@ class Conductor:
                              0.25 * trim("bass", bass), att, rel, self.gen, 0.5)
         self.now = {"t": t, "hold": hold, "pcs": pcs, "voicing": list(self.voicing),
                     "bass": music.bass_note(pcs[0]) if bass != OFF else None}
-        # for the page: the chord as it is heard, and a held bass under it
+        self.show_chord(t, hold, bass if held_bass else None)
+
+    def show_chord(self, t: float, hold: float, bass: str | None) -> None:
+        """For the page: the chord as it is heard, and a held bass under it."""
+        s, slots, root = self.state, self.slots(), self.pcs[0]
         degs, pos = self.harmonist.view(s, self.slot)
-        slots = self.slots()
-        self.emit(t, "chord", dur=round(hold, 3), root=(pcs[0] - key) % 12,
+        self.emit(t, "chord", dur=round(hold, 3), root=(root - music.KEYS.index(s["key"])) % 12,
                   notes=[self.pitch_of(n) for n in self.voicing],
-                  # the progression it belongs to, for the page: items, numerals, roots, where this chord is
+                  # the progression it belongs to: items, numerals, roots, where this chord is
                   slot=self.slot, degs=degs, pos=pos, style=s["harmony"]["style"],
                   prog=[degree_numeral(s["key"], slots, d) for d in degs], roots=[item_slot(slots, d) for d in degs])
-        if held_bass:
-            self.emit(t, "bassheld", dur=round(hold, 3), voice=bass, **self.pitch_of(music.bass_note(pcs[0])))
+        if bass:
+            self.emit(t, "bassheld", dur=round(hold, 3), voice=bass, **self.pitch_of(music.bass_note(root)))
 
     def acid_line(self, pcs: list[int]) -> list:
         """A bar of acid bass for this chord: (semitones above the bass note,

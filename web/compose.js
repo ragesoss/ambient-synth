@@ -29,6 +29,10 @@ export const evolve = (state, options = {}) => ask("evolve", [state], options);
 // null if it plays none
 export const tune = (state) => ask("tune", [state]);
 
+// A phrase of what a state plays, as notes for notes-1.js: { events, duration, bars, beats, index, pass, phrase, fidelity,
+// density, departure, voices, tune, credit }. options: seed, and if wanted index, fidelity, density, parts, recordings
+export const phrase = (state, options = {}) => ask("phrase", [state], options);
+
 async function ask(name, given, options = {}) {
   const { answer, error } = JSON.parse(await answering().call("answer", JSON.stringify([name, given, options])));
   if (error) throw new Error(error);

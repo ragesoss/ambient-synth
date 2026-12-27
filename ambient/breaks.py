@@ -265,7 +265,7 @@ class Break:
     def reset(self) -> None:
         self.done: dict[tuple[int, int], list] = {}  # (pass, phrase) -> its plan as varied
         self.played: dict[tuple[int, int], list] = {}  # ... and as played, at the density
-        self.plan: dict[int, list] = {}  # the synth's sixteenth -> [(MIDI, length, velocity, offset, how)]
+        self.plan: dict[int, list] = {}  # the synth's sixteenth -> [(MIDI, length, velocity, offset, how, the Note)]
 
     def dense(self) -> bool:
         """The density moved from 1."""
@@ -322,7 +322,7 @@ class Break:
         if key not in self.done:
             b0, b1 = self.tune.phrases()[j]
             t0, t1 = b0 * self.tune.bar, b1 * self.tune.bar
-            notes = [self._fit(n) for n in self.tune.within(b0, b1, self.tune.notes)]
+            notes = self.written(j)
             d = self.departure(pass_i, j)
             if d <= EPS:
                 plan = notes
@@ -337,6 +337,18 @@ class Break:
                                   prev_last)
             self.done[key] = plan
         return self.done[key]
+
+    def written(self, j: int) -> list[Note]:
+        """Phrase j as the tune has it, in the instrument's range."""
+        return [self._fit(n) for n in self.tune.within(*self.tune.phrases()[j], self.tune.notes)]
+
+    def alone(self, pass_i: int, j: int, seed) -> None:
+        """Phrase j on pass `pass_i` comes next, by itself: its own dice, and those it answers or follows as written."""
+        self.reset()
+        self.rng, self.dense_seed, self.first_pass = random.Random(seed), seed, 0
+        for before in ((pass_i, j - 1) if j else (pass_i - 1, len(self.tune.phrases()) - 1), (pass_i, self.tune.repeats(j))):
+            if before[0] >= 0 and before[1] is not None:
+                self.done[before] = self.written(before[1])
 
     def _fit(self, n: Note) -> Note:
         """A note in the instrument's range, an octave at a time."""
@@ -906,7 +918,7 @@ class Break:
                 at = step0 + (n.t - t0) * 4 / self.k
                 st = int(math.floor(at + EPS))
                 how = f"slide-in:{n.bend}" if n.how == "slide-in" else n.how
-                self.plan.setdefault(st, []).append((n.midi, n.dur * 4 / self.k, accent(n, self.tune.bar), at - st, how))
+                self.plan.setdefault(st, []).append((n.midi, n.dur * 4 / self.k, accent(n, self.tune.bar), at - st, how, n))
 
     def _bring_in(self, notes: list[list], plan: list, t1: float) -> None:
         """A bar of the free line inside a break: moved by octaves to the tune's register, and its last note turned to
@@ -925,5 +937,5 @@ class Break:
             last[1] = self._step(nxt, t1 - 0.5, 1 if last[1] > nxt else -1)
 
     def at(self, step: int) -> list[tuple]:
-        """What to play in this sixteenth: (MIDI, length in sixteenths, velocity, offset within it[, how])."""
+        """What to play in this sixteenth: (MIDI, length in sixteenths, velocity, offset within it[, how, the Note])."""
         return self.plan.pop(step, [])

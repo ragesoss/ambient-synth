@@ -43,7 +43,7 @@ print(json.dumps([json.loads(App().answer(json.dumps(c))) for c in json.load(sys
       return `${(took / 1000).toFixed(1)} s`;
     },
     "every answer is the one Python gives here": async () => {
-      const [steps, took] = await page.evaluate(async () => {
+      const [steps, took, phrases, long] = await page.evaluate(async () => {
         for (const p of compose.presets) {
           const state = await ask("preset", p.name), { energy, brightness } = await ask("position", state), tune = await ask("tune", state);
           if (energy !== p.energy || brightness !== p.brightness || !!tune !== p.tune) throw new Error(p.name);
@@ -56,10 +56,34 @@ print(json.dumps([json.loads(App().answer(json.dumps(c))) for c in json.load(sys
             ({ state } = await ask("evolve", state, { seed: `${name}/${i}`, ...options }));
           }
         }
-        return [steps, performance.now() - t]; });
+        const took = performance.now() - t, t1 = performance.now(), parts = ["melody", "pad", "bass", "pulse", "drums", "texture"];
+        let phrases = 0;
+        for (const [k, p] of compose.presets.entries()) {
+          const state = await compose.preset(p.name);
+          for (const options of [{ index: k % 5, recordings: k % 2 === 0, parts }, ...(p.tune ? [0, 0.35, 0.7, 1] : []).map((fidelity, i) => ({ index: 3 * i, fidelity, density: 1 - fidelity }))]) {
+            await ask("phrase", state, { seed: p.name, ...options }); phrases++;
+          }
+        }
+        return [steps, took, phrases, performance.now() - t1]; });
       const tape = await page.evaluate(() => tape), native = here(tape.map(([name, given, options]) => [name, given, options]));
       tape.forEach(([name, , options, answer], i) => assert.deepStrictEqual({ answer }, native[i], `${name} ${JSON.stringify(options)}`));
-      return `${tape.length} of them, ${(took / steps).toFixed(1)} ms a step of Evolve`;
+      return `${tape.length} of them, ${(took / steps).toFixed(1)} ms a step of Evolve, ${(long / phrases).toFixed(0)} ms a phrase`;
+    },
+    "notes-1.js takes a phrase as it is": async () => {
+      const [took, levels] = await page.evaluate(async (url) => {
+        const { render } = await import(url), parts = ["melody", "pad", "bass", "pulse", "drums", "texture"], t = performance.now(), levels = [];
+        for (const { name } of compose.presets) await render((await compose.phrase(await compose.preset(name), { seed: 1, index: 1, parts, recordings: false })).events, { duration: 0.01 });
+        const took = performance.now() - t;
+        for (const recordings of [true, false]) {  // and one is heard, all through
+          const { events, duration, voices } = await compose.phrase(await compose.preset("Cherokee Shuffle"), { seed: 1, parts, recordings });
+          const sound = (await render(events, { duration })).getChannelData(0), n = sound.length / 16 | 0;
+          const rms = Array.from({ length: 16 }, (_, i) => Math.sqrt(sound.subarray(i * n, (i + 1) * n).reduce((a, x) => a + x * x, 0) / n));
+          levels.push([Math.min(...rms), Math.max(...rms), sound.reduce((a, x) => Math.max(a, Math.abs(x)), 0), voices.join()]);
+        }
+        return [took, levels]; }, `${ours.url}notes-1.js`);
+      for (const [least, most, peak] of levels) assert(least > 0.01 && most < 0.4 && peak < 1, levels.join(" / "));
+      assert.deepEqual(levels.map((l) => l[3]), ["Banjo,Acoustic guitar,Dobro,Upright", ""]);
+      return `${(took / 1000).toFixed(1)} s for all 40; one: ${levels.map((l) => l.slice(0, 3).map((x) => x.toFixed(2)).join(" to ")).join(", ")}`;
     },
     "calls made at once each get their own answer": async () => {
       const [alone, together] = await page.evaluate(async () => {
@@ -71,8 +95,10 @@ print(json.dumps([json.loads(App().answer(json.dumps(c))) for c in json.load(sys
     "what makes no sense is refused in words": async () => {
       const r = await page.evaluate(async () => { const s = await compose.preset("Dawn");
         return Promise.all([compose.preset("Kazoo"), compose.preset(), compose.position(), compose.evolve(s), compose.evolve(s, { seed: NaN }), compose.evolve(s, { seed: 1, size: 0.1 / 0 }),
-          compose.evolve(s, { seed: 1, target: [0.1, 0.2] }), compose.evolve({ ...s, key: "H" }, { seed: 1 })].map(refusal)); });
-      const words = [/no preset "Kazoo"/, /no preset null/, /a state is an object/, /needs a seed/, /a number or a string/, /size is a number/, /\{ energy, brightness \}/, /unknown key 'H'/];
+          compose.evolve(s, { seed: 1, target: [0.1, 0.2] }), compose.evolve({ ...s, key: "H" }, { seed: 1 }),
+          compose.phrase(s), compose.phrase(s, { seed: 1, fidelity: 0.5 }), compose.phrase(s, { seed: 1, parts: ["kazoo"] })].map(refusal)); });
+      const words = [/no preset "Kazoo"/, /no preset null/, /a state is an object/, /needs a seed/, /a number or a string/, /size is a number/, /\{ energy, brightness \}/, /unknown key 'H'/,
+        /needs a seed/, /a line that plays a tune/, /no part "kazoo"/];
       r.forEach((e, i) => { assert.match(e, /^Error: /); assert.match(e, words[i]); });
     },
     "when it cannot be fetched the call says so, and the next one tries again": async () => {

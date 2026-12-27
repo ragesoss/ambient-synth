@@ -98,7 +98,7 @@ Those figures are from one desktop computer, in Chromium and in WebKit (Safari's
 ## Composition from your own page
 
 Any web page can also use what chooses the synth's notes, without its page and without its sound: the presets, their place
-on the map of energy and brightness, Evolve, and the tunes with their form.
+on the map of energy and brightness, Evolve, the tunes with their form, and the music itself, a phrase at a time.
 
 ```js
 import * as compose from "https://ragesoss.github.io/ambient-synth/compose-1.js";
@@ -121,6 +121,7 @@ step.changes;   // [{ path: "shape.notes", from: 0.83, to: 0.9, text: "Notes 0.8
 | `position(state)` | its place on the map: `energy`, from calm (0) to energetic (1), and `brightness`, from dark (0) to bright (1) |
 | `evolve(state, options)` | one step of Evolve: `{ state, position, changes }` |
 | `tune(state)` | the tune whose chords a state plays, and its form (below); `null` if it plays none |
+| `phrase(state, options)` | a phrase of its music, as notes for `notes-1.js` (below) |
 | `load()` | settles when the composer is there. The first call fetches it by itself; this is for doing it sooner |
 
 The first three are there at once; the others are functions that return promises. What cannot be answered is an `Error` that
@@ -147,8 +148,8 @@ last.
 From every preset to five targets, with `pull: 1`, half of the walks were within 0.07 after 20 steps and within 0.01 after 40.
 
 **The map does not show everything.** How much of a tune's melody is kept (`melody.pull`: 0 free over its chords, 1 as written)
-and how many notes it has (`melody.density`: 0 a quarter of the tune's, 0.5 as many, 1 twice as many) have no place on it, and
-Evolve never changes them. States that differ in nothing else take the same path from the same seeds.
+and how many notes it has (`melody.density`: 0 a quarter of the tune's, 0.5 as many, 1 up to twice as many) have no place on
+it, and Evolve never changes them. States that differ in nothing else take the same path from the same seeds.
 
 **To keep a tune, lock it**: its chords (`harmony.style`, `harmony.loop`) and its line (`melody.style`). Otherwise Evolve gets
 to them sooner or later, and the tune is gone.
@@ -201,13 +202,123 @@ Everything counts from 0. `beat` and `bar` are where a thing begins, `beats` and
 quarters of its notes the same), or `null`. The phrases are the ones that the lead varies: four bars each, with what is left of a
 part joined to its last.
 
+**A phrase of the music**, as [single notes](#single-notes-from-your-own-page):
+
+```js
+import { preset, phrase } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
+import { render } from "https://ragesoss.github.io/ambient-synth/notes-1.js";
+
+const state = await preset("Solventless Hop");
+const { events, duration, voices, credit } = await phrase(state, { seed: 1, index: 2, fidelity: 0.5 });
+const sound = await render(events);  // an AudioBuffer; the next phrase begins `duration` seconds after this one
+```
+
+To play them, give them your own clock: `synth.note(events.map((e) => ({ ...e, start: start + e.start })))`, with the
+recordings they need: `open(context, { voices })`.
+
+| An option of `phrase` | is | if left out |
+| --- | --- | --- |
+| `seed` | a number or a string: the dice. One does for a whole performance: each phrase throws its own | needed |
+| `index` | which phrase, from 0. Over a tune they are the tune's, time after time through it: with four to the tune, 5 is the second phrase of the second time. A state that plays no tune has phrases of its own (1, 2, 4 or 8 bars), up to 999 | 0 |
+| `fidelity` | 0 to 1: how much of the tune the line keeps. 1: as written; 0: free over its chords | the state's (`melody.pull`): 0.75 in the presets |
+| `density` | 0 to 1: how many notes the line has. 0: a quarter of the tune's; 0.5: as many; 1: up to twice as many, as far as eighths go. At fidelity 1 it changes nothing; at 0 it can only thin the line | the state's (`melody.density`): 0.5 in the presets |
+| `parts` | who plays: any of `melody`, `pad` (the chords), `bass`, `pulse` (the rhythm), `drums`, `texture` (the atmosphere) | `["melody"]` |
+| `recordings` | `false`: the synthesised instruments ("Banjo (model)"), which need no download | `true` |
+
+| `phrase.` | is |
+| --- | --- |
+| `events` | the notes, in the order they begin; `start` counts from the phrase's beginning |
+| `duration` | its length in seconds: the next one begins then. Its last notes can ring on past it |
+| `index`, `pass`, `phrase` | which it is: `pass` is the time through the tune, `phrase` its place in `tune(state).phrases` |
+| `bars`, `beats` | its length in the tune's bars and beats |
+| `fidelity`, `density`, `departure` | how the line was played. `departure`: how far from the tune it could go. That is 1 − `fidelity`, and between the ends a little more where a phrase plays an earlier one again, and each time through the tune, up to the fourth |
+| `voices` | the recordings it needs |
+| `tune`, `credit` | the tune it plays, and whose tune or chords they are |
+
+What tells of a tune is `null` where none is played.
+
+Every event has a `why`, which `notes-1.js` takes no notice of:
+
+| `why.` | is |
+| --- | --- |
+| `part` | who plays it |
+| `beat` | where it is written, in beats from the tune's first (as in `tune(state).notes`), or from the phrase's where there is no tune. The swing is in `start`, not here |
+| `midi`, `chord` | the note, and the chord that sounds with it |
+| `beats` | the melody's: how long it is written |
+| `by` | the melody's: what put it there, as below |
+| `how` | the melody's: `pick`, `slide-in`, `slide`, `hammer`, `pull`, `double` for the added note of two, or `grace` for the short one that a `slide-in` comes from |
+| `form` | a free note's: what its bar is in the line's own phrase, `idea`, `variation`, `contrast`, `fragment` or `cadence` |
+
+| `by` | the note is |
+| --- | --- |
+| `tune` | the tune's own |
+| `substitute` | another note of the chord, in place of a strong one |
+| `anticipate` | a strong one, an eighth early |
+| `passing` | a weak one, changed |
+| `octave` | one moved by an octave, with half its phrase |
+| `fill` | one of several in place of a held one |
+| `approach`, `lick` | in a run into the note that the phrase lands on, or on it |
+| `slide-in`, `hammer`, `pull`, `triplet`, `double stop` | an ornament, or the note that has it |
+| `held` | held over others left out, at a low density |
+| `free` | not the tune's: the line that the synth makes up over any chords |
+
+**The same call has the same phrase**, here too, and it does not depend on which others you asked for: play them in any order,
+each with a `fidelity` of its own, or from a state of its own. It is made to follow what the state would have played before it,
+with the tune's line as written. Each part has its own dice: `fidelity`, `density` and `parts` change nothing in what the others
+play. A note that two versions of a phrase share has the same values in both, so the same samples.
+
+An invisible fiddler: two players who take the same path on the map.
+
+```js
+import * as compose from "https://ragesoss.github.io/ambient-synth/compose-1.js";
+
+const state = await compose.preset("Mode Collapse");
+const locks = [...state.locks, "harmony.style", "harmony.loop", "melody.style"];
+const plays = (pull, density) => ({ ...state, melody: { ...state.melody, pull, density } });
+
+let one = plays(1, 0.5), other = plays(0.4, 0.2);
+for (let index = 0; index < 8; index++) {
+  const heard = [await compose.phrase(one, { seed: "a", index }), await compose.phrase(other, { seed: "a", index })];
+  const how = { seed: `step ${index}`, target: { energy: 0.5, brightness: 0.2 }, pull: 1, locks };
+  const steps = [await compose.evolve(one, how), await compose.evolve(other, how)];
+  // steps[0].changes and steps[1].changes are the same, and so is their place on the map;
+  // heard[0].events and heard[1].events are not
+  [one, other] = steps.map((step) => step.state);
+}
+```
+
+A crooked clock: a walk of eight steps over phrases of 4, 4, 4 and 6 bars, so that it comes round with every second time through
+the tune.
+
+```js
+import { preset, phrase } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
+
+const state = await preset("Solventless Hop"), parts = ["melody", "pad", "bass"];
+const walk = (i) => 0.55 + 0.45 * Math.cos(2 * Math.PI * i / 8);
+const score = [];
+for (let index = 0, start = 0; index < 8; index++) {
+  const { events, duration } = await phrase(state, { seed: "crooked", index, fidelity: walk(index), parts });
+  score.push(...events.map((e) => ({ ...e, start: start + e.start })));
+  start += duration;  // 6, 6, 6 and 9 seconds
+}
+```
+
+What a phrase leaves out:
+
+- The synth's room: reverb, echo, the pump, the drive and where each voice stands. The notes are dry and in the middle.
+  Their gains keep the balance between the parts, so that a whole band is about as loud as the synth at its usual volume.
+- A slide from one note to the next is two notes, and a slide into the phrase's very first note is left out.
+- A chord that sounds on from one phrase into the next is struck again.
+- The tunes are the six above. There is no way to give it another.
+
 `credit` says whose tune or chords a preset plays, under what terms (`terms`, or `null` where none are stated) and where to
 read about them (`url`). It goes for whatever is made from that preset: say it where that is heard.
 
 Before you use it:
 
 - The first call downloads about 6.5 MB (compressed): Python for the browser, and the synth's own. Then it takes one or two
-  seconds to start, on a thread of its own. After that a step of Evolve takes about 2 ms.
+  seconds to start, on a thread of its own. After that a step of Evolve takes about 2 ms, and a phrase about 15 ms. Where no
+  tune plays, everything before a phrase is made on the way to it: up to 10 ms more for each one before it.
 - It makes no sound and needs no tap.
 - The address stays as it is. If a later version ever has to work differently, it will be `compose-2.js`.
 
@@ -217,7 +328,8 @@ Before you use it:
 worker (`web/worker.js`). It sends the notes, a little ahead of time, to [Csound](https://csound.com/), which runs on the
 browser's audio thread (`web/engine.js`) with the instruments of `ambient/orc/ambient.orc`. Single notes (`web/notes.js`) use the
 same instruments, fitted by `tools/notes.py` to depend on nothing but the note. Composition for other pages (`web/compose.js`)
-asks the same Python, by way of `ambient/compose.py`.
+asks the same Python, by way of `ambient/compose.py`; for a phrase, the synth plays into a list of notes instead of into Csound
+(`ambient/score.py`).
 
 ```
 python3 tools/build.py                 # makes the site in _site/; needs only Python 3.10 or later
@@ -230,8 +342,8 @@ Tests: `python3 -m pytest` for the music (needs pytest), and `node tests/page.cj
 `node tests/compose.cjs` for the built site in a browser (need [Playwright](https://playwright.dev/)). A push to `main` runs
 them, builds the site and publishes it (`.github/workflows/pages.yml`).
 
-`tools/cut_recordings.py` and `tools/level_notes.py` made files that are kept here (`recordings/`, `tools/levels.json`); each
-says how, and is only needed to make them again.
+`tools/cut_recordings.py`, `tools/level_notes.py` and `tools/level_parts.py` made files that are kept here (`recordings/`,
+`tools/levels.json`, `ambient/balance.json`); each says how, and is only needed to make them again.
 
 ## Licences
 

@@ -59,7 +59,8 @@ def vendor(name: str) -> None:
 def conductor() -> bytes:
     """What Python in the browser runs, as a zip: the same bytes for the same files."""
     out = io.BytesIO()
-    files = [*(ROOT / "ambient").glob("*.py"), *(ROOT / "tunes").glob("*.json"), ROOT / "recordings" / "recordings.json"]
+    files = [*(ROOT / "ambient").glob("*.py"), ROOT / "ambient" / "balance.json", *(ROOT / "tunes").glob("*.json"),
+             ROOT / "recordings" / "recordings.json"]
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for path in sorted(files):
             z.writestr(zipfile.ZipInfo(path.relative_to(ROOT).as_posix()), path.read_bytes(), zipfile.ZIP_DEFLATED)
