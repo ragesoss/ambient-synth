@@ -11,8 +11,8 @@ import math
 from .breaks import EPS
 
 # How common each chord is, its root in half steps above the key note, and its third: in a major key, and in a minor one. A chord
-# that has a note outside of the scale costs OUTSIDE more. (All these were set by the six tunes that are here, whose charts are known:
-# it has the chart's own chord on 68 of 100 beats. The best of a thousand settings had 71, the average one 62.)
+# that has a note outside of the scale costs OUTSIDE more. (All these were set by six tunes whose charts are known, five of which are here:
+# it had the chart's own chord on 68 of 100 beats. The best of a thousand settings had 71, the average one 62.)
 MAJOR = {(0, 4): 1.0, (5, 4): 0.6, (7, 4): 0.7, (9, 3): 0.3, (2, 3): 0.25, (10, 4): 0.25, (4, 3): 0.1, (2, 4): 0.12}
 MINOR = {(0, 3): 1.0, (10, 4): 0.6, (3, 4): 0.45, (5, 3): 0.4, (8, 4): 0.4, (7, 4): 0.4, (7, 3): 0.35, (5, 4): 0.4}
 OUTSIDE = 1.7

@@ -16,6 +16,8 @@ np = pytest.importorskip("numpy")
 if not shutil.which("csound"):
     pytest.skip("needs csound", allow_module_level=True)
 
+from test_material import BAND, SLIDES  # noqa: E402
+
 from ambient.compare import BY_CHANCE  # noqa: E402
 from ambient.curves import note_at  # noqa: E402
 from ambient.offline import line, play, render, voices  # noqa: E402
@@ -24,7 +26,7 @@ from ambient.state import MOODS, Invalid  # noqa: E402
 from ambient.voices import EVEN, fades, swell  # noqa: E402
 
 
-@pytest.mark.parametrize("name", ["Solventless Hop", "Cherokee Shuffle", "Techno"])
+@pytest.mark.parametrize("name", ["Solventless Hop", "Cognitive Surrender", "Techno"])
 def test_only_the_samples_that_it_says_are_different(name):
     one = perform(MOODS[name], seed=1, phrases=1)
     sound = render(one, stems=True)
@@ -94,7 +96,7 @@ def test_what_stays_is_a_number_and_a_recording_can_be_duller_than_it_is():
 
 
 def test_the_files(tmp_path):
-    one = perform(MOODS["Cherokee Shuffle"], seed=1, phrases=1, parts=["melody", "bass"])
+    one = perform(MOODS["Cognitive Surrender"], seed=1, phrases=1, parts=["melody", "bass"])
     (tmp_path / "one.json").write_text(json.dumps(one))
     subprocess.run([sys.executable, "-m", "ambient.offline", tmp_path / "one.json", tmp_path / "out", "--stems"], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
     assert sorted(p.name for p in (tmp_path / "out").iterdir()) == ["bass.wav", "melody.wav", "mix.wav"]
@@ -137,7 +139,7 @@ def test_a_slide_is_heard_where_the_hand_goes_and_a_string_is_silent_once_it_is_
 
 
 def test_from_when_on_a_stroke_is_another():
-    p = perform(MOODS["Cherokee Shuffle"], seed=1, phrases=1, parts=["melody"], articulation={"vibrato": 0.2})
+    p = perform(BAND, seed=1, phrases=1, tune=SLIDES, parts=["melody"], articulation={"vibrato": {"depth": 0.2, "least": 1}})  # (none before the hammer)
     n = next(n for g in p["gestures"] for n in p["notes"] if n["id"] == g["id"] and g["until"] - g["at"] > 1 and n["fret"] and "vibrato" in n.get("articulation", {}))
     slid = next(n for n in p["notes"] if n["how"] == "hammer")
     sound = render(p, duration=8)["mix"]
@@ -223,7 +225,7 @@ def test_a_string_bends_and_its_body_stays():
 
 
 def test_a_performance_on_strings():
-    one = perform(MOODS["Cherokee Shuffle"], seed=1, phrases=1, parts=["melody"], articulation={"pick": [0.1, 0.2], "hammer": 0.3})
+    one = perform(BAND, seed=1, phrases=1, tune=SLIDES, parts=["melody"], articulation={"pick": [0.1, 0.2], "hammer": 0.3})
     using = {"Dobro": STRING}
     sound, plain = render(one, voices=using)["mix"], render(one)["mix"]
     picked = {g["id"] for g in one["gestures"] if g["by"] == "pick" and g["at"] > 1 and g["until"] - g["at"] > 0.3}

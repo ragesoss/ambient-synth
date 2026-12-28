@@ -1,11 +1,12 @@
 """The tunes (tunes/*.json) and the line that plays them (ambient/breaks.py)."""
 
 import copy
+import json
 import math
 
 import pytest
 
-from ambient import breaks, tunes
+from ambient import breaks, material, tunes
 from ambient.breaks import Break, FreeSpan, Note
 from ambient.conductor import GRACE_S
 from ambient.presets import CREDITS, WHOLE
@@ -13,8 +14,9 @@ from ambient.sounds import PATTERNS
 from ambient.state import DEFAULT, MOODS, merge
 
 from playing import play
+from test_material import SLIDES
 
-NAMES = ["Cedar Point Reel", "Cherokee Shuffle", "Cognitive Surrender", "Mode Collapse", "Perplexity Waltz", "Solventless Hop"]
+NAMES = ["Cedar Point Reel", "Cognitive Surrender", "Mode Collapse", "Perplexity Waltz", "Solventless Hop"]
 every_tune = pytest.mark.parametrize("name", NAMES)
 
 
@@ -79,14 +81,19 @@ def test_the_authors_own_tunes_say_their_licence():
         assert tunes.TUNES[name].terms == "CC BY 4.0" and tunes.TUNES[name].credit == "Composed by Sage Ross"
 
 
-def test_cherokee_shuffle_is_played_as_on_the_dobro():
-    """Its slides, hammer-ons and double stops are the player's, kept while their notes are the tune's."""
-    t = tunes.TUNES["Cherokee Shuffle"].melody
-    ways = [n.how for n in t.notes]
-    assert {w: ways.count(w) for w in set(ways)} == {"pick": 82, "slide": 20, "slide-in": 6, "hammer": 2, "double": 6}
-    assert [t.arrival(j).midi for j in range(8)] == [66, 57, 66, 57, 76, 57, 76, 57]
-    assert [t.repeats(j) for j in range(8)] == [None, None, 0, 1, None, None, 4, 5]
-    changed = [n for seed in range(12) for n in line(a_break("Cherokee Shuffle", 0.5, seed))
+def test_a_file_says_how_each_note_is_played(tmp_path):
+    """Its slides, hammer-ons and double stops are the player's, kept while their notes are the tune's. (None of the tunes here has any.)"""
+    (tmp_path / "slides.json").write_text(json.dumps({
+        "name": "Slides", "credit": "made for the tests", "key": "A", "scale": "major", "metre": 4, "in_two": True, "bpm": 85, "swing": 0.1, "parts": SLIDES["parts"],
+        "chart": [SLIDES["chords"]], "pickup": [], "melody": SLIDES["notes"]}))
+    t = tunes._read(tmp_path / "slides.json")
+    ways = [n.how for n in t.melody.notes]
+    assert {w: ways.count(w) for w in set(ways)} == {"pick": 88, "slide": 14, "slide-in": 8, "hammer": 6, "double": 8}
+    assert sorted((n.t, n.midi, n.how, n.bend) for n in t.melody.notes) == sorted((n.t, n.midi, n.how, n.bend) for n in material.read(SLIDES).melody.notes)
+    s = merge(state_of("Cognitive Surrender"), {"key": "A", "scale": "major"})
+    s["harmony"]["loop"] = t.loop
+    chords, scales = tunes.by_beat(s, t)
+    changed = [n for seed in range(12) for n in line(Break(t.in_key("A", breaks.IDIOMS["Dobro"]), chords, scales, 0.5, seed, t.k, breaks.IDIOMS["Dobro"], 1.0))
                if n.by in ("substitute", "anticipate", "passing")]
     assert changed and all(n.how not in breaks.LEGATO for n in changed)  # another note cannot be slid to from the last
 

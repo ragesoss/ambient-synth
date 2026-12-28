@@ -51,7 +51,7 @@ def in_time(p):
 
 def test_the_notes_are_the_same_whatever_the_timing():
     specs = ({"tempo": 90}, {"clock": [i / 3 for i in range(80)]}, {"rubato": 0.1, "seed": 3, "musicians": {"all": {"drift": 0.02, "jitter": 0.01, "touch": 2, "hesitate": 0.1, "miss": 0.1}}})
-    for name in ("Solventless Hop", "Cherokee Shuffle", "Dawn", "Techno"):
+    for name in ("Solventless Hop", "Cognitive Surrender", "Dawn", "Techno"):
         p = perform(MOODS[name], seed=1, phrases=2)
         for spec in specs:
             q = perform(MOODS[name], seed=1, phrases=2, timing=spec)
@@ -172,7 +172,7 @@ def test_a_missed_attack():
     assert changed(p, q) == {min(lost)} and min(lost) in {e["note"] for e in q["events"]}
     out = edited(timed({"musicians": {"all": {"miss": {"chance": 0, "beats": 4}}}}), {"decide": "melody:16:miss", "as": True})
     assert {n["id"] for n in out["notes"] if n.get("missed")} == {n["id"] for n in out["notes"] if n["part"] == "melody" and 16 <= n["beat"] < 20}
-    dobro = perform(MOODS["Cherokee Shuffle"], seed=1, phrases=2, timing={"musicians": {"melody": {"miss": 0.2}}})
+    dobro = perform(MOODS["Cognitive Surrender"], seed=1, phrases=2, timing={"musicians": {"melody": {"miss": 0.2}}})
     in_time(dobro)  # the string goes on ringing
     assert not {n["id"] for n in dobro["notes"] if n.get("missed")} & {x["id"] for g in dobro["gestures"] for x in g["notes"]}
 
@@ -224,7 +224,7 @@ def test_another_timing_changes_what_it_names():
     assert {n["timing"].get("jitter") for n in other["notes"]}.isdisjoint({n["timing"].get("jitter") for n in p["notes"]} - {None}) and other["decisions"] == p["decisions"]
 
 
-@pytest.mark.parametrize("name", ["Solventless Hop", "Cherokee Shuffle", "Dawn"])
+@pytest.mark.parametrize("name", ["Solventless Hop", "Cognitive Surrender", "Dawn"])
 def test_a_branch_and_a_longer_performance_begin_the_same(name):
     spec = {"rubato": 0.05, "phrases": {"arch": 0.1}, "musicians": {"all": {"drift": 0.02, "jitter": 0.01, "hesitate": 0.05, "miss": 0.05}}}
     p, longer = (perform(MOODS[name], seed=3, phrases=k, timing=spec) for k in (2, 3))

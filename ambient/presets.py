@@ -355,8 +355,6 @@ WHOLE = {
                          "The tune in two", "Bluegrass in two", "String band",
                          {"layers": {"melody": {"voice": "Acoustic guitar"}, "pad": {"voice": "Mandolin", "level": 0.3},
                                      "pulse": {"level": 0.35}}}),
-    "Cherokee Shuffle": ("A quick fiddle tune on a dobro, slides and all, with a string band", *_tune("Cherokee Shuffle"),
-                         "The tune in two", "Bluegrass in two", "Country band", {}),
     "Cognitive Surrender": ("A minor fiddle tune, swung, on a dobro, with a string band", *_tune("Cognitive Surrender"),
                             "The tune in two", "Bluegrass in two", "Country band", {}),
     "Solventless Hop": ("A swung hop on a banjo, over guitar and bass", *_tune("Solventless Hop"),

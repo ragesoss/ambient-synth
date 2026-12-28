@@ -96,7 +96,7 @@ def test_at_fidelity_1_the_tune_is_played_as_written(name):
 
 
 def test_a_longer_performance_begins_with_the_shorter():
-    for name in ("Cherokee Shuffle", "Dawn", "Red Wing"):
+    for name in ("Cognitive Surrender", "Dawn", "Red Wing"):
         short, longer = (perform(MOODS[name], seed=3, phrases=n) for n in (2, 5))
         a, b, end = named(short["notes"]), named(longer["notes"]), len(short["composition"]["beats"])
         last = short["composition"]["metre"] * 2  # what leads on to the next phrase knows what comes
@@ -120,7 +120,7 @@ def test_the_options():
 
 # Its strings
 
-@pytest.mark.parametrize("name", ["Cherokee Shuffle", "Cognitive Surrender", "Red Wing"])
+@pytest.mark.parametrize("name", ["Cognitive Surrender", "Down Yonder", "Red Wing"])
 def test_a_string_holds_one_note_at_a_time(name):
     p = perform(MOODS[name], seed=5)
     notes, open_strings = named(p["notes"]), samples.SAMPLES["dobro"].strings
@@ -325,7 +325,7 @@ def test_an_edit_by_hand_survives_what_the_players_answer_elsewhere():
     assert len(changed(edited(p, {"decide": "melody:32:free", "as": True}, propagate=True), q)) == 2
 
 
-@pytest.mark.parametrize("name", ["Solventless Hop", "Cherokee Shuffle", "Dawn", "Song", "Red Wing"])
+@pytest.mark.parametrize("name", ["Solventless Hop", "Cognitive Surrender", "Dawn", "Song", "Red Wing"])
 def test_a_branch_keeps_the_opening(name):
     p = perform(MOODS[name], seed=1)
     at = len(p["composition"]["beats"]) // 2
@@ -442,7 +442,7 @@ def test_everything_about_one_thing():
     assert [n["id"] for n in trace(q, "bar:16")["performance"]] == [n["id"] for n in q["notes"] if 16 <= n["beat"] < 20]
     layers = trace(q)
     assert list(layers) == ["composition", "interpretation", "performance", "gestures", "rendering", "provenance"] and layers["rendering"]["events"] == q["events"]
-    assert trace(perform(MOODS["Cherokee Shuffle"], seed=1), "melody:4")["gestures"]
+    assert trace(perform(MOODS["Cognitive Surrender"], seed=1), "melody:4")["gestures"]
 
 
 # What makes no sense is refused in words

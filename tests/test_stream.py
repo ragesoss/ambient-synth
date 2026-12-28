@@ -9,8 +9,9 @@ np = pytest.importorskip("numpy")
 if not shutil.which("csound") or not (ctypes.util.find_library("csound64") or ctypes.util.find_library("CsoundLib64")):
     pytest.skip("needs csound and its library", allow_module_level=True)
 
-from test_changes import SHUFFLE  # noqa: E402
+from test_changes import TUNE  # noqa: E402
 from test_ensemble import HOP  # noqa: E402
+from test_material import BAND, SLIDES  # noqa: E402
 
 from ambient.ensemble import musician  # noqa: E402
 from ambient.offline import play, render  # noqa: E402
@@ -21,11 +22,11 @@ from ambient.state import MOODS, Invalid  # noqa: E402
 BY_HAND = {"hammer": 0.5, "ring": 2, "vibrato": 0.2, "slideIn": {"leaves": [-0.1, 0.05]}}
 PLANS = {
     "a banjo and its band": (HOP, ["melody", "pad", "bass"]),
-    "strokes": (perform(MOODS["Cherokee Shuffle"], seed=1, phrases=2, parts=["melody", "bass"], articulation=BY_HAND, moves={"fill": 0.5}), ["melody", "bass"]),
+    "strokes": (perform(BAND, seed=1, phrases=2, tune=SLIDES, parts=["melody", "bass"], articulation=BY_HAND, moves={"fill": 0.5}), ["melody", "bass"]),
     "a bow": (perform(MOODS["Mode Collapse"], seed=1, phrases=2, parts=["melody"], articulation={}), ["melody"]),
     "all that is slow": (perform(MOODS["Dawn"], seed=1, phrases=1), ["melody", "pad", "bass", "texture"]),
-    "a flute": (vary(SHUFFLE, interventions={"change": "melody", "voice": "Flute"}), ["melody"]),
-    "brass": (vary(SHUFFLE, interventions={"change": "melody", "voice": "Brass"}), ["melody"])}  # (it has the shape of its length)
+    "a flute": (vary(TUNE, interventions={"change": "melody", "voice": "Flute"}), ["melody"]),
+    "brass": (vary(TUNE, interventions={"change": "melody", "voice": "Brass"}), ["melody"])}  # (it has the shape of its length)
 
 
 def listen(player, sound, partner=(), changes=(), step=0.01):
@@ -70,7 +71,7 @@ def test_what_is_heard_step_by_step_is_the_sound_of_the_whole(name):
 
 def test_with_other_voices_in_other_steps_and_as_it_changes():
     using = {"Dobro": "Dobro (string)", "Upright": "Upright (model)"}
-    player = musician(SHUFFLE, seed=1, name="band", plays=["melody", "bass"], waits={"partner": 1})
+    player = musician(TUNE, seed=1, name="band", plays=["melody", "bass"], waits={"partner": 1})
     changes = [(4.013, {"interventions": {"change": "chord:12", "to": "Bm"}, "propagate": True}), (7, {"interventions": {"moves": {"fill": 1}}})]
     heard, t = listen(player, Stream(voices=using, stems={"lead": "melody", "both": ["melody", "bass"], "none": ["drums"]}, sample_rate=44100), changes=changes, step=0.0373)
     whole = render(player.record(), voices=using, stems={"lead": "melody"}, sample_rate=44100, duration=t)

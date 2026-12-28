@@ -474,7 +474,7 @@ class Seen:
     of its pickup, which are played in the last bar of the time before."""
 
     def __init__(self, x, time: int = 1, lead: set[str] = frozenset()):
-        self.performed = isinstance(x, dict) and "composition" in x
+        self.performed, self.tune = isinstance(x, dict) and "composition" in x, None
         if self.performed:
             self.played(x, time, lead)
         else:
@@ -517,7 +517,9 @@ class Seen:
                 "ornament": (n["how"], n.get("bend", 0), ()), "within": n["midi"] % 12 in chords.get(n.get("chord"), ())}
         for name, n in self.notes.items():
             n["ornament"] = (*n["ornament"][:2], tuple(self.steps.of(n["midi"]) - self.steps.of(m) for m in along.get(name, ())))
-        for n in c["melody"]:  # the tune as it is laid out there, before anyone plays with it
+        its = p["provenance"]["options"].get("tune")
+        self.tune = its and Seen(its)  # the tune that they were given; none: one of the synth's own
+        for n in c["melody"]:  # and as it is laid out there, before anyone plays with it
             name, nth = named(n["id"])
             if n["how"] != "double":
                 self.written.setdefault(name + "@0" * (nth == 0), n["midi"])
@@ -531,12 +533,15 @@ def named(name: str) -> tuple[str, int]:
 
 
 def raised(a: Seen, b: Seen) -> int:
-    """How many half steps higher the other has the same melody: it can be in another key, or in another octave."""
-    apart = sorted(midi - a.notes[name]["midi"] for name, midi in b.written.items() if name in a.notes)
-    if apart[0] == apart[-1] or b.performed:
-        return apart[len(apart) // 2]
-    up = b.key - a.key
-    return up and up + 12 * round((apart[len(apart) // 2] - up) / 12)
+    """How many half steps higher the other has the same melody: it can be in another key, or in another octave. A performance of a tune
+    that was brought has it as that tune has, and as much higher as its musicians play it: the notes of an altered one do not say that."""
+    apart = lambda one: sorted(midi - one.notes[name]["midi"] for name, midi in b.written.items() if name in one.notes)
+    if b.tune and (its := apart(b.tune)):
+        return raised(a, b.tune) + its[len(its) // 2]
+    its, up = apart(a), b.key - a.key
+    if its[0] == its[-1]:
+        return its[0]
+    return up + 12 * round((its[len(its) // 2] - up) / 12) if up or b.performed else 0
 
 
 def alike(one: tuple, other: tuple) -> bool:

@@ -14,7 +14,8 @@ from ambient.perform import perform
 from ambient.state import MOODS, Invalid
 
 OWN = {name: compose.tune(MOODS[name]) for name in tunes.TUNES}
-SHUFFLE, REEL, WALTZ = OWN["Cherokee Shuffle"], OWN["Cedar Point Reel"], OWN["Perplexity Waltz"]
+REEL, WALTZ = OWN["Cedar Point Reel"], OWN["Perplexity Waltz"]
+SLIDES = material.inspect(ALL["Slides"])
 SUNG = {**OWN, **{name: t for name, t in ALL.items() if "notes" in t or "sections" in t}}
 
 
@@ -60,7 +61,7 @@ def test_each_property_by_itself_and_what_is_kept(name):
     assert done > 30
 
 
-@pytest.mark.parametrize("name", ["Cedar Point Reel", "Cherokee Shuffle", "Perplexity Waltz"])
+@pytest.mark.parametrize("name", ["Cedar Point Reel", "Cognitive Surrender", "Perplexity Waltz"])
 def test_the_dose_is_the_share_that_is_otherwise(name):
     """Or as near to it as can be, as those that play the same again change together. And a larger one has the places of a smaller one,
     and some more."""
@@ -81,16 +82,16 @@ def test_what_is_asked_of_one_moves_no_other():
 
 def test_one_can_bring_more_of_another_about():
     """Upside down, few of the notes on the strong beats can stay: more of them change than was asked."""
-    for t in (SHUFFLE, WALTZ, ALL["Crooked"]):
+    for t in (SLIDES, WALTZ, ALL["Crooked"]):
         found = shares(t, altered(t, contour=1, strong=0.1))
         assert found["contour"] < 0.02 and found["strong"] < 0.8
 
 
 def test_the_rest_changes_as_little_as_it_can():
     """The arrivals alone: little more than those four notes and what leads there. The rhythm or the ornaments: no pitch."""
-    assert len(likeness(SHUFFLE, alter(SHUFFLE, seed=1, arrivals=1))["pitches"]["differ"]) <= 2 * len(lead(SHUFFLE)) / 25
+    assert len(likeness(SLIDES, alter(SLIDES, seed=1, arrivals=1))["pitches"]["differ"]) <= 2 * len(lead(SLIDES)) / 25
     for what in ("rhythm", "ornaments"):
-        found = shares(SHUFFLE, alter(SHUFFLE, seed=1, **{what: 1}))
+        found = shares(SLIDES, alter(SLIDES, seed=1, **{what: 1}))
         assert found["pitches"] == 1 and all(found[k] == 1 for k in COSTS if k not in (what, "strong"))
 
 
@@ -118,7 +119,7 @@ def test_another_rhythm():
 
 
 def test_what_is_played_again_is_altered_again():
-    for t in (REEL, SHUFFLE, WALTZ):
+    for t in (REEL, SLIDES, WALTZ):
         form = material.inspect(t)
         for options in ({"contour": 0.5}, {"rhythm": 0.6, "intervals": 0.7}, {"strong": 0.5, "keep": ["contour"]}, {"chords": 1, "keep": ["melody"]}):
             o, same, kept = {n["id"]: n for n in lead(altered(t, **options))}, 0, 0
@@ -134,17 +135,17 @@ def test_what_is_played_again_is_altered_again():
 
 def test_the_ornaments_go_to_other_notes():
     adorned = lambda t: {n["id"]: n["how"] for n in lead(t) if n["how"] != "pick"}
-    o = altered(SHUFFLE, ornaments=1)
-    assert not adorned(o).keys() & adorned(SHUFFLE).keys() and sorted(adorned(o).values()) == sorted(adorned(SHUFFLE).values())
-    assert sum(n["how"] == "double" for n in o["notes"]) == sum(n["how"] == "double" for n in SHUFFLE["notes"])
+    o = altered(SLIDES, ornaments=1)
+    assert not adorned(o).keys() & adorned(SLIDES).keys() and sorted(adorned(o).values()) == sorted(adorned(SLIDES).values())
+    assert sum(n["how"] == "double" for n in o["notes"]) == sum(n["how"] == "double" for n in SLIDES["notes"])
     notes = lead(o)
     for before, n in zip(notes, notes[1:]):
         if n["how"] in breaks.LEGATO:
             low, high = breaks.LEGATO[n["how"]]
             assert low <= n["midi"] - before["midi"] <= high and n["midi"] != before["midi"]
-    assert len(adorned(altered(SHUFFLE, ornaments=0.5)).keys() & adorned(SHUFFLE).keys()) == pytest.approx(len(adorned(SHUFFLE)) / 2, abs=4)
-    plain = altered(SHUFFLE, contour=1)  # what cannot be played so any more is picked
-    assert len(adorned(plain)) < len(adorned(SHUFFLE)) and adorned(plain).items() <= adorned(SHUFFLE).items()
+    assert len(adorned(altered(SLIDES, ornaments=0.5)).keys() & adorned(SLIDES).keys()) == pytest.approx(len(adorned(SLIDES)) / 2, abs=4)
+    plain = altered(SLIDES, contour=1)  # what cannot be played so any more is picked
+    assert len(adorned(plain)) < len(adorned(SLIDES)) and adorned(plain).items() <= adorned(SLIDES).items()
 
 
 def test_other_chords_under_the_same_melody():
@@ -182,6 +183,15 @@ def test_as_written_all_of_it_is_there(name):
             assert all(set(shares(t, p, time=k).values()) <= {1, None} for k in range(1, p["composition"]["times"] + 1)), options
         assert likeness(t, p)["pitches"]["of"] == (len(lead(t)) if options.get("phrases") != 1 or phrases == 1 else
                                                    sum(n["beat"] < material.inspect(t)["phrases"][1]["beat"] for n in lead(t)))
+
+
+@pytest.mark.parametrize("name", SUNG)
+def test_an_altered_tune_is_as_like_when_it_is_played(name):
+    """As it is written, in another key and on another instrument: though not one of its notes says any more how much higher that is."""
+    for options in ({"contour": 0.5, "intervals": 1, "strong": 1, "arrivals": 1, "keep": ["rhythm"]}, {"rhythm": 1, "intervals": 1, "strong": 1, "arrivals": 1, "keep": ["contour"]}):
+        o = alter(SUNG[name], seed=1, **options)
+        p = perform(BAND, seed=1, tune=o, key="E", musicians={"melody": "Mandolin"}, fidelity=1, moves={}, parts=["melody"])
+        assert likeness(SUNG[name], p) == likeness(SUNG[name], o)
 
 
 def test_less_of_it_is_left_the_further_they_go():
@@ -234,19 +244,20 @@ def test_what_tunes_md_says_of_it():
     said = (Path(__file__).parent.parent / "tunes.md").read_text(encoding="utf-8")
     section = said.partition("## Some of it kept, some disturbed")[2].partition("\n## ")[0]
     assert re.findall(r"^\| `(\w+)` \|", section, re.M) == list(PROPERTIES)
-    found = likeness(SHUFFLE, alter(SHUFFLE, seed=1, contour=0.5, keep=["rhythm", "strong", "arrivals"]))
-    share, differ, same = re.search(r"share: ([\d.]+), of: 109, differ: \[(.*), \.\.\.\] \}: (\d+) of its 109 steps", section).groups()
-    assert (found["contour"]["share"], found["contour"]["of"], 109 - len(found["contour"]["differ"])) == (float(share), 109, int(same)) and found["strong"]["share"] == 1
+    its, played = OWN["Mode Collapse"], lambda **how: perform(MOODS["Mode Collapse"], seed=1, **how)
+    found = likeness(its, alter(its, seed=1, contour=0.5, keep=["rhythm", "strong", "arrivals"]))
+    share, differ, same = re.search(r"share: ([\d.]+), of: 85, differ: \[(.*), \.\.\.\] \}: (\d+) of its 85 steps", section).groups()
+    assert (found["contour"]["share"], found["contour"]["of"], 85 - len(found["contour"]["differ"])) == (float(share), 85, int(same)) and found["strong"]["share"] == 1
     assert found["contour"]["differ"][:3] == json.loads(f"[{differ}]")
     conditions = re.findall(r'^  "([^"]+)": \{ (.*) \},$', section, re.M)
     assert len(conditions) == len(re.findall(r'^  "', section, re.M)) == 5
     for name, given in conditions:  # each leaves what it says, and is played so
         options = json.loads("{" + re.sub(r"(\w+):", r'"\1":', given) + "}")
-        o = alter(SHUFFLE, seed=1, **options)
-        found = likeness(SHUFFLE, o)
+        o = alter(its, seed=1, **options)
+        found = likeness(its, o)
         assert all(found[k]["share"] == 1 for k in options["keep"] if k != "melody") and all(found[k]["share"] < 0.55 for k in options if k != "keep"), name
-        assert likeness(SHUFFLE, perform(MOODS["Cherokee Shuffle"], seed=1, tune=o, fidelity=1, moves={})) == found, name
-    half = shares(SHUFFLE, perform(MOODS["Cherokee Shuffle"], seed=1, fidelity=0.5))
+        assert likeness(its, played(tune=o, fidelity=1, moves={})) == found, name
+    half = shares(its, played(fidelity=0.5))
     assert re.findall(r"contour\.share;  // (.*)", section) == [str(half["contour"])]
 
 
@@ -257,6 +268,6 @@ def test_what_tunes_md_says_is_left():
     assert list(rows) == [0.9, 0.75, 0.5, 0.25]
     for fidelity in (0.75, 0.25):
         got = [likeness(OWN[name], perform(MOODS[name], seed=seed, fidelity=fidelity, parts=["melody"])) for name in OWN for seed in range(4)]
-        for what, share in zip(PROPERTIES, rows[fidelity]):
+        for what, share in zip([k for k in PROPERTIES if k != "ornaments"], rows[fidelity], strict=True):
             of = sum(x[what]["of"] for x in got)
             assert abs(1 - sum(len(x[what]["differ"]) for x in got) / of - share) < 0.06, (what, fidelity)

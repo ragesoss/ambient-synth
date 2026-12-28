@@ -63,7 +63,7 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
         for (const [k, tune] of tunes.entries()) {
           const keep = async (name, given, options = {}) => { const answer = await (name === "inspect" ? T : P)[name](...given, options).catch((e) => ({ error: e.message })); out.push([[name, given, options], JSON.stringify(answer)]); return answer; };
           await keep("inspect", [tune]);
-          const p = await keep("perform", [await C.preset(["Cherokee Shuffle", "Solventless Hop", "Dawn"][k % 3])], { seed: k, tune, phrases: 5, musicians: { melody: ["Fiddle", "Dobro"][k % 2] }, ...(k % 2 ? { key: "E", range: [50, 80] } : { moves: moves[k % 3] }) });
+          const p = await keep("perform", [await C.preset(["Cognitive Surrender", "Solventless Hop", "Dawn"][k % 3])], { seed: k, tune, phrases: 5, musicians: { melody: ["Fiddle", "Dobro"][k % 2] }, ...(k % 2 ? { key: "E", range: [50, 80] } : { moves: moves[k % 3] }) });
           if (!p.error) await keep("vary", [p], { interventions: [{ change: "melody", voice: "Banjo" }, { omit: p.composition.bars[2].id }, { moves: moves[(k + 1) % 3] }, { branch: 7, seed: 2 }], propagate: true });
         }
         return JSON.stringify(out); });
@@ -75,7 +75,9 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
     "a tune is altered as Python alters it here, and measured": async () => {
       const [tape, took] = await page.evaluate(async () => {
         const N = Array.from({ length: 40 }, (_, i) => [i * 2 / 3, 2 / 3, 60 + (i * 7) % 13]), out = [], took = [];
-        const tunes = [await C.tune(await C.preset("Cherokee Shuffle")), await C.tune(await C.preset("Mode Collapse")), { key: "D", bars: [4, 4, 3, 5, 4, 4, 4], notes: [[-0.5, 0.5, 61], ...N], phrases: [3, 4], chords: "D | G | A | D | G A | % | D" }, { key: "C", chords: "C" }];
+        const slid = await C.tune(await C.preset("Cognitive Surrender")), step = (i) => slid.notes[i].midi - slid.notes[i - 1]?.midi;
+        slid.notes.forEach((n, i) => { if (i % 5 === 0 && step(i) >= 1 && step(i) <= 4) n.how = "hammer"; else if (i % 3 === 0 && step(i) && Math.abs(step(i)) <= 5) n.how = "slide"; });
+        const tunes = [slid, await C.tune(await C.preset("Mode Collapse")), { key: "D", bars: [4, 4, 3, 5, 4, 4, 4], notes: [[-0.5, 0.5, 61], ...N], phrases: [3, 4], chords: "D | G | A | D | G A | % | D" }, { key: "C", chords: "C" }];
         const ways = [{}, { contour: 0.5, rhythm: 0.6, keep: ["strong"] }, { intervals: 1, arrivals: 1, ornaments: 0.5, keep: ["rhythm"] }, { chords: 0.7, keep: "melody" }, { chords: 0.5, contour: 1, strong: 0.35 }, { contour: 2 }];
         for (const [k, tune] of tunes.entries()) for (const [i, way] of ways.entries()) {
           const keep = async (name, given, options = {}) => { const answer = await T[name](...given, options).catch((e) => ({ error: e.message })); out.push([[name, given, options], JSON.stringify(answer)]); return answer; };
@@ -83,7 +85,7 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
           took.push(performance.now() - t);
           if (other.error) continue;
           await keep("likeness", [tune, other]);
-          if (i % 2) await keep("likeness", [other, await P.perform(await C.preset("Cherokee Shuffle"), { seed: 3, tune: other, fidelity: 0.5, phrases: 9 })], { time: 1 });
+          if (i % 2) await keep("likeness", [other, await P.perform(await C.preset("Cognitive Surrender"), { seed: 3, tune: other, fidelity: 0.5, phrases: 9 })], { time: 1 });
         }
         return [JSON.stringify(out), took.reduce((a, x) => a + x) / took.length]; });
       const calls = JSON.parse(tape), native = here(calls.map(([call]) => call));
@@ -127,7 +129,7 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
       const r = await page.evaluate(async () => {
         const out = [], all = { vibrato: 0.2, slide: { leaves: -0.15 } };
         for (const [by, recordings, voices] of [["recorded", true, {}], ["model", false, {}], ["strings", true, { Dobro: "Dobro (string)" }]]) {
-          const p = await P.perform(await C.preset("Cherokee Shuffle"), { seed: 1, phrases: 2, parts: ["melody"], articulation: all, recordings }), its = (await P.render(p, { voices })).mix;
+          const p = await P.perform(await C.preset("Big Sciota"), { seed: 11, phrases: 3, parts: ["melody"], articulation: all, recordings }), its = (await P.render(p, { voices })).mix;
           const slid = p.gestures.find((g) => g.notes.length > 1), long = p.gestures.find((g) => g.until - g.at > 1 && g.notes[0].fret), at = long.at;
           const kinds = { path: [{ change: slid.notes[1].id, slide: { leaves: -0.15, path: "late" } }, slid.notes[1].at - 0.15], louder: [{ change: long.id, level: [[0.5, 0], [0.7, -9]] }, at + 0.5], again: [{ change: long.id, again: 0.5 }, at + 0.49],
             bent: [{ change: long.id, off: [[0.3, 0], [0.4, 30]] }, at + 0.3], damped: [{ change: long.id, rings: 0.6 }, at + 0.6], shaken: [{ change: long.id, vibrato: 0.4 }, at + 0.15], "all otherwise": [{ articulation: { vibrato: null, damp: 0.1 } }, null],
@@ -154,7 +156,7 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
     },
     "the recorded instruments play, and others can play their notes": async () => {
       const r = await page.evaluate(async () => {
-        const p = await P.perform(await C.preset("Cherokee Shuffle"), { seed: 1, phrases: 1, parts: ["melody", "bass"] });
+        const p = await P.perform(await C.preset("Cognitive Surrender"), { seed: 1, phrases: 1, parts: ["melody", "bass"] });
         const [a, b] = [await P.render(p), await P.render(p, { voices: { Dobro: "Dobro (model)" } })], c = await P.render(p, { stems: true, voices: { Dobro: "Dobro (model)" } });
         return [p.voices, P.differing(a, b).samples / a.mix.length, P.differing(b, c).samples, await refusal(P.render(p, { voices: { Dobro: "Kazoo" } })), await refusal(P.render(p, { stems: { all: ["kazoo"] } }))]; });
       assert.deepEqual([r[0], r[2]], [["Dobro", "Upright"], 0]); assert(r[1] > 0.5); assert.match(r[3], /no voice "Kazoo"/); assert.match(r[4], /the stem all has no part "kazoo"/);

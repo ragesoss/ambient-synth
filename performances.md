@@ -168,15 +168,15 @@ written: that is one mechanism by itself.
 import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
 import { perform, vary, compare } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
 
-const state = await preset("Cherokee Shuffle");
+const state = await preset("Mode Collapse");
 const play = (moves) => perform(state, { seed: 1, fidelity: 1, moves });
-const written = await play({});                          // 116 notes of melody, as the tune has them
-const filled = await play({ fill: 1 });                  // 321: every held note is filled
-const slid = await play({ ornament: { "slide-in": 0.3 } });    // 17 more of its notes are slid into
-const slid6 = await play({ ornament: { "slide-in": 0.6 } });   // 48: the same 17, and others
+const written = await play({});                          // 86 notes of melody, as the tune has them
+const filled = await play({ fill: 1 });                  // 192: every held note is filled
+const slid = await play({ ornament: { "slide-in": 0.3 } });    // 17 of its notes are slid into
+const slid6 = await play({ ornament: { "slide-in": 0.6 } });   // 46: the same 17, and others
 const led = await play({ approach: { chromatic: 1 } });  // each phrase lands from below, by half steps
 
-(await compare(written, led)).first;  // { start: 3.711764, events: ["melody:12:approach:0"] }
+(await compare(written, led)).first;  // { start: 4, events: ["melody:10", "melody:11.5:approach:0"] }
 ```
 
 `{ fill: 0.5 }` is the chance that a note is filled at all. `{ fill: { run: 0.4, roll: 0.1 } }` is that of some kinds, together 1 at
@@ -294,38 +294,38 @@ Pairs of performances for a listener to tell apart:
 import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
 import { perform, vary, compare, render } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
 
-const one = await perform(await preset("Cherokee Shuffle"), { seed: 1, phrases: 4, articulation: {} });
+const one = await perform(await preset("Big Sciota"), { seed: 11, phrases: 4, articulation: {} });
 const played = (...interventions) => vary(one, { interventions });
 
 // One pick, two notes
-one.gestures.find((g) => g.id === "melody:18");
-// { id: "melody:18", by: "pick", string: 1, at: 6.353, until: 7.059, ended: "melody:20", place: 7.02,
-//   moves: [{ leaves: 6.621, arrives: 6.888, from: 7.02, to: 2.04, path: "smooth" }],
-//   notes: [{ id: "melody:18", at: 6.353, fret: 7 }, { id: "melody:19.5", at: 6.888, fret: 2, how: "slide" }], ... }
+one.gestures.find((g) => g.id === "melody:8");
+// { id: "melody:8", by: "pick", string: 2, at: 4.8, until: 6.01, ended: "melody:10", place: 15.156,
+//   moves: [{ leaves: 5.147, arrives: 5.4, from: 15.156, to: 12, path: "smooth" }],
+//   notes: [{ id: "melody:8", at: 4.8, fret: 15 }, { id: "melody:9", at: 5.4, fret: 12, how: "slide" }], ... }
 
 // Slides from one pitch to another, at the same moments, by different ways
-const early = await played({ change: "melody:19.5", slide: { leaves: -0.2, path: "early" } });
-const late = await played({ change: "melody:19.5", slide: { leaves: -0.2, path: "late" } });
-(await compare(early, late)).first;  // { start: 6.686, events: ["melody:18"] }: until then every sample is the same
+const early = await played({ change: "melody:9", slide: { leaves: -0.2, path: "early" } });
+const late = await played({ change: "melody:9", slide: { leaves: -0.2, path: "late" } });
+(await compare(early, late)).first;  // { start: 5.197, events: ["melody:8"] }: until then every sample is the same
 
 // An old string that gets louder, or the same string picked again
-const louder = await played({ change: "melody:26", level: [[0.7, 0], [0.72, 6]] });
-const again = await played({ change: "melody:26", again: 0.7 });
+const louder = await played({ change: "melody:18", level: [[0.7, 0], [0.72, 6]] });
+const again = await played({ change: "melody:18", again: 0.7 });
 
 // The same, while another string sounds 10 cents higher
-const beside = { insert: { part: "melody", midi: 59, beat: 26, beats: 4, string: 3, off: 10, rings: 2 } };
-const masked = await played(beside, { change: "melody:26", again: 0.7 });
+const beside = { insert: { part: "melody", midi: 62, beat: 18, beats: 4, string: 2, off: 10, rings: 2 } };
+const masked = await played(beside, { change: "melody:18", again: 0.7 });
 
-// One note on two strings: open on the second it rings on, stopped on the third it ends when the bar leaves
-const third = await played({ change: "melody:26", string: 3 });
+// One note on two strings: open on the first it rings on, stopped on the second it ends when the bar leaves
+const second = await played({ change: "melody:18", string: 2 });
 // ... and with a sound in which one string is not like another (below)
 const voices = { Dobro: "Dobro (string)" };
-const sounds = [await render(one, { voices }), await render(third, { voices })];
+const sounds = [await render(one, { voices }), await render(second, { voices })];
 
 // One note, picked near the middle of its string. In the recordings there is nothing to hear of that
-const middle = await played({ change: "melody:26", pick: 0.4 });
+const middle = await played({ change: "melody:18", pick: 0.4 });
 (await compare(one, middle)).sound;              // []
-(await compare(one, middle, { voices })).first;  // { start: 9.176, events: ["melody:26"] }
+(await compare(one, middle, { voices })).first;  // { start: 10.8, events: ["melody:18"] }
 ```
 
 All of it is optional:
@@ -350,7 +350,7 @@ gently), `early` or `late` (most of the way at once, or at the end), or a list o
 `[[0, 0], [0.6, 1.1], [1, 1]]` goes too far and comes back. `leaves`, `arrives`, `speed`, `pick` and the vibrato's `depth`, `rate`,
 `from` and `over` can be `[least, most]`: each note has its own, from dice of its own.
 
-What can be asked of one note, as in `{ change: "melody:26", vibrato: 0.3 }`, or as it is put in:
+What can be asked of one note, as in `{ change: "melody:18", vibrato: 0.3 }`, or as it is put in:
 
 | Of one note | is |
 | --- | --- |

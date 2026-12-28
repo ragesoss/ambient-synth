@@ -12,7 +12,7 @@ from ambient import calls, compose, form, material, music, tunes
 from ambient.perform import compare, perform, trace, vary
 from ambient.state import MOODS, Invalid
 
-BAND = MOODS["Cherokee Shuffle"]
+BAND = MOODS["Cognitive Surrender"]
 GRACE = {  # in three, with a pickup
     "name": "Amazing Grace", "credit": "New Britain, traditional; public domain", "key": "G", "metre": 3, "tempo": 84,
     "chords": "G | G | C | G | G | G | D | D | G | G | C | G | G | D | G | G",
@@ -30,11 +30,23 @@ CROOKED = {  # in two, in sections, with a pickup, short bars and two endings
         "B": {"bars": 8, "chords": "| G | G D/F# | Em | A7 | G | D | A | D |", "phrases": [3, 5],
               "notes": [{"beat": b, "beats": 1, "midi": m, **({"how": "slide-in", "bend": 1} if b % 8 == 0 else {"how": "hammer"} if b % 8 == 1 else {})}
                         for b, m in enumerate((71, 74, 79, 74, 71, 74, 78, 74, 76, 79, 76, 71, 73, 76, 79, 76, 79, 78, 76, 74, 74, 69, 66, 69, 69, 73, 76, 73, 74, 69))]}}}
+FIRST = [[0, 1.5, 69, "slide-in", 2], [1.5, .5, 66], [2, 1, 64], [3, .5, 61], [3.5, .5, 64, "slide"], [4, 1, 57], [5, 1, 61], [6, 1.5, 64], [7.5, .5, 66, "hammer"],
+         [8, 1, 69], [8, 1, 64, "double"], [9, .5, 71], [9.5, .5, 73, "slide"], [10, 1, 71], [11, 1, 69], [12, 3, 66], [15, 1, 64],
+         [16, 1.5, 61], [17.5, .5, 64, "slide"], [18, 1, 61], [19, 1, 57], [20, 1, 59], [21, 1, 64], [22, 1, 68, "slide-in", 1], [23, 1, 71],
+         [24, .5, 69], [24.5, .5, 66, "slide"], [25, 1, 62], [26, 4, 52], [27, 1, 59], [28, 1, 61], [29, 3, 57]]
+THEN = [[0, 2, 74, "slide-in", 2], [2, .5, 73], [2.5, .5, 74, "hammer"], [3, 1, 71], [4, 1, 69], [5, 1, 66], [6, 2, 69], [6, 2, 62, "double"],
+        [8, 1.5, 73], [9.5, .5, 76, "slide"], [10, 1, 73], [11, 1, 69], [12, 1, 64], [13, 3, 69],
+        [16, 1, 71, "slide-in", 2], [17, 1, 68], [18, .5, 64], [18.5, .5, 66, "hammer"], [19, 1, 68], [20, 1.5, 71], [21.5, .5, 74, "slide"], [22, 2, 71], [22, 2, 64, "double"],
+        [24, 1, 69], [25, .5, 73], [25.5, .5, 71, "slide"], [26, 1, 68], [27, 1, 64], [28, 4, 69], [28, 4, 61, "double"]]
+SLIDES = {  # in two, as somebody might write down what they play on a dobro: slides, hammer-ons, double stops, a string that rings on
+    "name": "Slides", "key": "A", "tempo": 170, "swing": 0.1, "parts": [8, 8, 8, 8],
+    "chords": "A | / | / | D | A | E | D | A | / | / | / | D | A | E | D | A" + 2 * " | D | / | A | / | E | / | A E | A",
+    "notes": [[beat + 32 * i, *n] for i, its in enumerate((FIRST, FIRST, THEN, THEN)) for beat, *n in its]}
 CHART = {"key": "Bb", "chords": "Bb | Gm7 | Cm7 F7 | Bb", "tempo": 120}
 MELODY = {"key": "Am", "tempo": 100, "notes": [[0, 1, 69], [1, 1, 72], [2, 1, 76], [3, 1, 72], [4, 2, 74], [6, 2, 77], [8, 1, 76], [9, 1, 71], [10, 2, 68], [12, 4, 69]]}
 ODD = {"key": "G", "bars": [4, 4, 6, 4, 3, 4], "chords": "G | C | G / D | Em | C / D | G", "tempo": 132,
        "notes": [[b, 1, m] for b, m in enumerate((67, 71, 74, 71, 72, 76, 72, 67, 67, 71, 74, 69, 66, 62, 64, 67, 71, 67, 72, 74, 66, 67, 71, 67, 67))]}
-ALL = {"Amazing Grace": GRACE, "Crooked": CROOKED, "chart": CHART, "melody": MELODY, "odd": ODD}
+ALL = {"Amazing Grace": GRACE, "Crooked": CROOKED, "Slides": SLIDES, "chart": CHART, "melody": MELODY, "odd": ODD}
 
 
 def played(tune, seed=1, state=BAND, **options):

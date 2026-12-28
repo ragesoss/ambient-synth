@@ -6,14 +6,14 @@ import re
 from pathlib import Path
 
 import pytest
-from test_material import CROOKED, GRACE
+from test_material import BAND, CROOKED, GRACE, SLIDES
 from test_perform import SOLVENTLESS, TUNES, but, changed, edited, named, some, whole
 
 from ambient import moves
 from ambient.perform import compare, perform, vary
 from ambient.state import MOODS, Invalid
 
-ON_A_TUNE = {"Cherokee Shuffle": moves.MOVES["melody"][:9], "Mode Collapse": [x for x in moves.MOVES["melody"][:9] if x != "lick"],
+ON_A_TUNE = {"Slides": moves.MOVES["melody"][:9], "Mode Collapse": [x for x in moves.MOVES["melody"][:9] if x != "lick"],
              "Solventless Hop": [x for x in moves.MOVES["melody"][:9] if x not in ("lick", "octave")]}  # the last two of all are for a line of their own
 
 
@@ -22,7 +22,9 @@ def made(p, what=None):
 
 
 def lead(name, m, seed=1, **more):
-    return perform(MOODS[name], seed=seed, parts=["melody"], moves=m, **{"fidelity": 1, **more})
+    """The melody of a preset by itself, or of the tests' own tune, some of whose notes are slid to."""
+    state, its = (BAND, {"tune": SLIDES}) if name == "Slides" else (MOODS[name], {})
+    return perform(state, seed=seed, parts=["melody"], moves=m, **{"fidelity": 1, **its, **more})
 
 
 @pytest.mark.parametrize("name, move", [(name, move) for name, own in ON_A_TUNE.items() for move in own])
@@ -42,8 +44,8 @@ def test_a_move_by_itself(name, move):
 
 
 def test_what_is_not_named_is_as_it_was():
-    usual = lead("Cherokee Shuffle", None, fidelity=0.5)
-    no_fills = lead("Cherokee Shuffle", {"fill": 0}, fidelity=0.5)
+    usual = lead("Slides", None, fidelity=0.5)
+    no_fills = lead("Slides", {"fill": 0}, fidelity=0.5)
     assert made(usual, "fill") and not made(no_fills, "fill")
     a, b = named(usual["decisions"]), named(no_fills["decisions"])
     assert {i for i in a.keys() & b.keys() if a[i]["what"] in ("substitute", "anticipate") and a[i]["outcome"] != b[i]["outcome"]} == set()
@@ -72,9 +74,9 @@ def test_kinds_of_a_move():
     assert few < many
     full = lead("Solventless Hop", {"ornament": {"slide-in": 1}}, fidelity=0.5)
     assert {d["outcome"] for d in full["decisions"] if d["what"] == "ornament"} == {"slide-in"}
-    assert set(made(lead("Cherokee Shuffle", {"approach": {"chromatic": 1}}), "approach").values()) == {"chromatic"}
-    assert set(made(lead("Cherokee Shuffle", {"fill": {"roll": 1}}), "fill").values()) == {"roll"}
-    assert made(perform(MOODS["Cherokee Shuffle"], seed=1, fidelity=1, musicians={"melody": "Fiddle"}, moves={"fill": {"roll": 1}})) == {}  # it has no roll
+    assert set(made(lead("Slides", {"approach": {"chromatic": 1}}), "approach").values()) == {"chromatic"}
+    assert set(made(lead("Slides", {"fill": {"roll": 1}}), "fill").values()) == {"roll"}
+    assert made(lead("Slides", {"fill": {"roll": 1}}, musicians={"melody": "Fiddle"})) == {}  # it has no roll
 
 
 @pytest.mark.parametrize("name", TUNES)
@@ -100,8 +102,8 @@ def test_the_band_has_moves_too():
 
 
 def test_a_note_that_rings_on_under_the_next_still_does():
-    written = lead("Cherokee Shuffle", None)  # its melody:27 is four beats long, with notes at 28 and 29
-    assert named(written["notes"])["melody:27"]["beats"] == 4
+    written = lead("Slides", None)  # its melody:26 is four beats long, with notes at 27, 28 and 29
+    assert named(written["notes"])["melody:26"]["beats"] == 4
     d = next(d["id"] for d in written["decisions"] if d["what"] == "ornament" and d["beat"] in (17, 18, 19, 20))
     for p in (edited(written, {"decide": d, "as": "slide-in"}), edited(written, {"decide": d, "as": "slide-in"}, propagate=True)):
         assert changed(written, p) == {d.removesuffix(":ornament")}
@@ -112,7 +114,7 @@ def test_a_note_that_rings_on_under_the_next_still_does():
 
 
 def test_a_decision_can_still_be_told():
-    p = lead("Cherokee Shuffle", {"ornament": {"slide-in": 0.2}, "fill": 0})
+    p = lead("Slides", {"ornament": {"slide-in": 0.2}, "fill": 0})
     d = next(d for d in p["decisions"] if d["what"] == "ornament" and not d["outcome"] and "double" in d["from"])
     for propagate in (False, True):
         q = edited(p, {"decide": d["id"], "as": "double"}, propagate=propagate)
@@ -139,7 +141,7 @@ def test_whatever_is_done_after_it(which):
         rng = random.Random(f"{which} {i}")
         chances = lambda: {k: rng.choice([0, 0.5, 1, None, {rng.choice(moves.KINDS[k]): 0.5}] if k in moves.KINDS else [0, 0.5, 1, None]) for k in rng.sample(moves.ALL, 4)}
         tune = {"tune": name} if isinstance(name, dict) else {}
-        p = perform(MOODS["Cherokee Shuffle" if tune else name], seed=i, phrases=3, moves=chances(), **({} if name in ("Red Wing", "Country") else {"fidelity": rng.choice([0.4, 1])}), **tune)
+        p = perform(BAND if tune else MOODS[name], seed=i, phrases=3, moves=chances(), **({} if name in ("Red Wing", "Country") else {"fidelity": rng.choice([0.4, 1])}), **tune)
         for x in (some(rng, p), {"moves": chances()}, some(rng, p)):
             try:
                 q = vary(p, interventions=x, propagate=rng.random() < 0.5)
@@ -175,12 +177,12 @@ def test_what_performances_md_says():
     rows = [(words(name), words(what)) for name, what in re.findall(r"^\| (`.*?) \| (.*?) \|", section, re.M)[1:]]
     assert sorted(x for names, _ in rows for x in names) == sorted(moves.ALL)
     assert all(set(moves.KINDS[names[0]]) <= set(what) for names, what in rows if names[0] in moves.KINDS)
-    play = lambda m: perform(MOODS["Cherokee Shuffle"], seed=1, fidelity=1, moves=m)
-    line = lambda p: [n for n in p["notes"] if n["part"] == "melody"]
+    play = lambda m: perform(MOODS["Mode Collapse"], seed=1, fidelity=1, moves=m)
+    line, into = lambda p: [n for n in p["notes"] if n["part"] == "melody"], lambda p: {i for i in made(p) if i.startswith("melody")}
     written, filled, slid, slid6 = play({}), play({"fill": 1}), play({"ornament": {"slide-in": 0.3}}), play({"ornament": {"slide-in": 0.6}})
-    assert (len(line(written)), len(line(filled)), len(made(slid)), len(made(slid6))) == (116, 321, 17, 48) and made(slid).keys() < made(slid6).keys()
-    assert compare(written, play({"approach": {"chromatic": 1}}))["first"] == {"start": 3.711764, "events": ["melody:12:approach:0"]}
-    assert len([n for n in edited(written, {"decide": "melody:0:density", "as": 5})["notes"] if n["part"] == "melody" and n["beat"] < 16]) == 5
+    assert (len(line(written)), len(line(filled)), len(into(slid)), len(into(slid6))) == (86, 192, 17, 46) and into(slid) < into(slid6)
+    assert compare(written, play({"approach": {"chromatic": 1}}))["first"] == {"start": 4, "events": ["melody:10", "melody:11.5:approach:0"]}
+    assert len([n for n in edited(written, {"decide": "melody:0:density", "as": 5})["notes"] if n["part"] == "melody" and n["beat"] < 12]) == 5
 
 
 def test_what_makes_no_sense():
@@ -188,10 +190,10 @@ def test_what_makes_no_sense():
                          ({"fill": True}, "a number from 0 to 1"), ({"fill": {"rum": 1}}, "fill has no kind rum: there are arpeggio, run"), ({"lick": {"run": 1}}, "lick has no kinds"),
                          ({"ornament": {"pull": 0.6, "hammer": 0.6}}, "the kinds of ornament have a chance of 1 at most"), ({"ornament": {"pull": -1}}, "the chance of ornament's pull is a number")]:
         with pytest.raises(Invalid, match=words):
-            lead("Cherokee Shuffle", given)
+            lead("Slides", given)
         with pytest.raises(Invalid, match=words):
             edited(SOLVENTLESS, {"moves": given})
     with pytest.raises(Invalid, match="moves is an intervention by itself"):
         edited(SOLVENTLESS, {"moves": {"fill": 1}, "seed": 3})
     with pytest.raises(Invalid, match="a chance of 1 at most"):  # also with what was asked for before
-        edited(lead("Cherokee Shuffle", {"ornament": {"pull": 0.6}}), {"moves": {"ornament": {"hammer": 0.6}}})
+        edited(lead("Slides", {"ornament": {"pull": 0.6}}), {"moves": {"ornament": {"hammer": 0.6}}})

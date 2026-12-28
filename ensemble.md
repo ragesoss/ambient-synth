@@ -188,30 +188,30 @@ import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
 import { perform, vary, compare } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
 import { ensemble } from "https://ragesoss.github.io/ambient-synth/ensemble-1.js";
 
-const tune = await preset("Cherokee Shuffle"), plan = await perform(tune, { seed: 1 });
+const tune = await preset("Mode Collapse"), plan = await perform(tune, { seed: 1 });
 const play = (musicians) => ensemble(plan, { seed: 1, musicians });
 const did = (p, who, what) => p.reactions.filter((r) => r.who === who && r.what === what);
 
-// The chords go to B minor instead of A, and have told nobody. The bass hears that, and goes along
-const minor = await vary(plan, { interventions: { change: "chord:28", to: "Bm" }, propagate: true });
-const along = await play({ pad: { plan: minor }, bass: { follows: { pad: { phase: 0.25, chords: 0.5 } } } });
+// The chords go to F instead of A minor, and have told nobody. The bass hears that, and goes along
+const other = await vary(plan, { interventions: { change: "chord:24", to: "F" }, propagate: true });
+const along = await play({ pad: { plan: other }, bass: { follows: { pad: { phase: 0.25, chords: 0.5 } } } });
 did(along, "bass", "goes along")[0];
-// { at: 10.438235, who: "bass", id: "bass:goes along:chord:28", what: "goes along", with: "pad", chord: "chord:28", to: "Bm", since: "28", beat: "30", sure: 0.998 }
-const bass = (p) => p.notes.filter((n) => n.part === "bass" && n.beat >= 28 && n.beat < 44).map((n) => n.midi);
-[bass(plan), bass(along)];  // [[45, 45, 40, 45], [45, 47, 42, 47]]: what it plays over that chord
-(await compare(plan, along)).notes.because["bass:32"];  // ["bass:goes along:chord:28"]
+// { at: 10.25, who: "bass", id: "bass:goes along:chord:24", what: "goes along", with: "pad", chord: "chord:24", to: "F", since: "24", beat: "26", sure: 0.931 }
+const bass = (p) => p.notes.filter((n) => n.part === "bass" && n.beat >= 24 && n.beat < 36).map((n) => n.midi);
+[bass(plan), bass(along)];  // [[45, 40, 45, 45, 43, 41], [45, 36, 41, 41, 43, 41]]: what it plays over that chord
+(await compare(plan, along)).notes.because["bass:27"];  // ["bass:goes along:chord:24"]
 
 // The soloist fills every gap in the tune. The chords leave room
 const fills = await perform(tune, { seed: 1, moves: { fill: 1 } });
 const room = await play({ melody: { plan: fills }, pad: { yields: { melody: { more: 2, beats: 2 } } } });
-did(room, "pad", "leaves room").length;  // 33: so many of their 72 chords they leave out
+did(room, "pad", "leaves room").length;  // 39: so many of their 96 chords they leave out
 
 // The soloist stops for 5 seconds. The others go round the bar until they are there again
 const vamp = { waits: { melody: { most: 10, after: 0.3, at: "phrase", meanwhile: "bar" } } };
-const round = await play({ melody: { mishaps: [{ before: 32, pause: 5 }] }, pad: vamp, bass: vamp });
-did(round, "bass", "goes round").map((r) => r.at);  // [12.555882, 13.967647, 15.379412]
+const round = await play({ melody: { mishaps: [{ before: 24, pause: 5 }] }, pad: vamp, bass: vamp });
+did(round, "bass", "goes round").map((r) => r.at);  // [10.65, 11.85, 13.05, 14.25]
 did(round, "bass", "goes on")[0];
-// { at: 16.294118, who: "bass", id: "bass:goes on:melody:32", what: "goes on", for: "melody", note: "melody:32", waited: 4.7 }
+// { at: 14.6, who: "bass", id: "bass:goes on:melody:24", what: "goes on", for: "melody", note: "melody:24", waited: 4.7 }
 ```
 
 ## With a program of your own
@@ -328,18 +328,18 @@ this can have been: a few notes later it can turn out that it was that. `sure` i
 In the first example the chords know the soloist's first notes after the wait for what they are, but are sure of them by 0.27, then by 0.44,
 and with the third by 0.6: that is the first that they follow. With `hears: { place: true }` they follow two notes sooner.
 
-How often it was right, with four phrases of each of the six fiddle tunes, played four times (nothing was adjusted by these):
+How often it was right, with four phrases of each of the five fiddle tunes, played four times (nothing was adjusted by these):
 
 | The other | the chords hear the melody | the melody hears the chords |
 | --- | --- | --- |
 | plays what is expected | 100% | 100% |
 | pauses for 1 to 8 beats | 100% | 98% |
-| goes on half as fast, twice as fast, or something between | 100% | 95% |
-| leaves out one note in ten | 99% | 94% |
-| goes on 2 to 8 beats before or after | 97%; right again after 3 notes, and nine times in ten after 6 | 86%; after 5 or 6, and after 11 |
-| plays another version of the tune | 83% | 100%: they are the same chords |
-| plays one other chord | 100% | 97% |
-| plays three other chords | 100% | 92% |
+| goes on half as fast, twice as fast, or something between | 100% | 96% |
+| leaves out one note in ten | 99% | 95% |
+| goes on 2 to 8 beats before or after | 97%; right again after 3 notes, and nine times in ten after 7 | 86%; after 6, and after 11 |
+| plays another version of the tune | 87% | 100%: they are the same chords |
+| plays one other chord | 100% | 98% |
+| plays three other chords | 100% | 93% |
 
 By default it only goes by what it is at least half `sure` of. When the other had gone on somewhere else it was that sure, and wrong, 2% and
 9% of the time; over another chord, less than once in 1,000 notes. Of somebody of whom it only knows how many notes to a beat there can be,
@@ -352,23 +352,23 @@ and is not in it, and every note of its own that is missing when a chord is stru
 not expected, and a little more if they are seldom heard in that key. How much each of that counts is set by hand. What the tune has to have there
 anyway says nothing, and a note of somebody who plays a line of their own says less than one of a chord or the bass.
 
-How often it was right, when the others played one chord of a bar or more otherwise in one of the six fiddle tunes (865 trials; nothing was
+How often it was right, when the others played one chord of a bar or more otherwise in one of the five fiddle tunes (802 trials; nothing was
 adjusted by these):
 
 | With `chords: 0.5` it goes along | the melody hears the chords and the bass | the bass hears the chords | the chords hear the bass |
 | --- | --- | --- | --- |
-| with that chord | 85% | 84% | 30% |
-| with another on the same root, D7 instead of D | 10% | 10% | 32% |
-| with one on another root | 1% | 2% | 1% |
-| not at all | 4% | 5% | 36% |
+| with that chord | 84% | 84% | 34% |
+| with another on the same root, D7 instead of D | 12% | 11% | 30% |
+| with one on another root | 2% | 1% | 1% |
+| not at all | 3% | 4% | 34% |
 
-Half of the time it does so within half a bar, and nine times in ten within two thirds of a bar; or one and a third, if there is only the bass
-to hear. A chord that lasts for less than a bar is mostly over before it notices.
+Half of the time it does so within half a bar, and nine times in ten within two thirds of a bar; or one and three quarters, if there is
+only the bass to hear. A chord that lasts for less than a bar is mostly over before it notices.
 
 - Where all played what was expected, it was as good as never wrong. If it mishears one note in twenty, the melody goes along with a chord that
-  nobody plays 3 times in 100 chords, and with those that are played 74% of the time.
-- With `chords: 0.9` that is less than once in 1,000, and 72%. Without any misheard notes it is 82% instead of 85%. For somebody who hears
-  only the bass this is too much to ask: 14%.
+  nobody plays twice in 100 chords, and with those that are played 71% of the time.
+- With `chords: 0.9` that is about once in 1,000, and 74%. Without any misheard notes it is 83% instead of 84%. For somebody who hears
+  only the bass this is too much to ask: 16%.
 - When somebody goes on somewhere else in the tune, it takes what they play there for other chords, once or twice each time, until it knows
   where they are.
 

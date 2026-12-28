@@ -5,14 +5,16 @@ import random
 
 import pytest
 from test_ensemble import BEAT, HOP, PLANS, WALK, by_hand, did, json_of, starts
+from test_material import BAND as STRINGS
+from test_material import SLIDES
 
 from ambient import changes, form
 from ambient.ensemble import ensemble, musician
 from ambient.perform import compare, perform, trace, vary
 from ambient.state import MOODS, Invalid
 
-SHUFFLE = perform(MOODS["Cherokee Shuffle"], seed=1, phrases=4)  # over A for 16 beats, from beat 28 on
-MINOR = vary(SHUFFLE, interventions={"change": "chord:28", "to": "Bm"}, propagate=True)
+TUNE = perform(STRINGS, seed=1, phrases=4, tune=SLIDES)  # over A for 16 beats, from beat 28 on
+MINOR = vary(TUNE, interventions={"change": "chord:28", "to": "Bm"}, propagate=True)
 GOES_ALONG = {"bass": {"follows": {"pad": {"chords": 0.5}}}, "melody": {}}
 
 
@@ -24,19 +26,19 @@ def of(p, part, start=0, end=1e9):
 
 def test_it_goes_along_with_another_chord():
     """The chords play another than the bass knows of: with the first that it hears of it, it takes that for what it is."""
-    e = ensemble(SHUFFLE, seed=1, musicians={"pad": {"plan": MINOR}, **GOES_ALONG})
+    e = ensemble(TUNE, seed=1, musicians={"pad": {"plan": MINOR}, **GOES_ALONG})
     (r,) = did(e, "goes along")
     assert {k: r[k] for k in ("who", "with", "chord", "to", "since", "beat")} == {"who": "bass", "with": "pad", "chord": "chord:28", "to": "Bm", "since": "28", "beat": "30"} and 0.9 < r["sure"] < 1
     heard = next(x for x in did(e, "hears", "bass") if x["note"] == "pad:29:0")
     assert heard["at"] < r["at"] <= starts(e, "bass")[32] - 0.15, "it has heard the chord on beat 29, and that is in time for its next note"
-    knew = vary(SHUFFLE, interventions={"insert": {"chord": "Bm", "beat": 30, "beats": 14}}, propagate=True)
-    assert of(e, "bass") == of(knew, "bass") != of(SHUFFLE, "bass"), "from there on it plays what it would have played over that"
-    assert of(e, "bass", 44) == of(SHUFFLE, "bass", 44) and of(e, "melody") == of(SHUFFLE, "melody") and of(e, "pad") == of(MINOR, "pad")
+    knew = vary(TUNE, interventions={"insert": {"chord": "Bm", "beat": 30, "beats": 14}}, propagate=True)
+    assert of(e, "bass") == of(knew, "bass") != of(TUNE, "bass"), "from there on it plays what it would have played over that"
+    assert of(e, "bass", 44) == of(TUNE, "bass", 44) and of(e, "melody") == of(TUNE, "melody") and of(e, "pad") == of(MINOR, "pad")
     assert [(x["id"], x["name"]) for x in e["musicians"]["bass"]["chords"] if 28 <= x["beat"] < 44] == [("chord:28", "A"), ("chord:30:new", "Bm")]
-    assert "chords" not in e["musicians"]["melody"] and e["composition"] == SHUFFLE["composition"]
+    assert "chords" not in e["musicians"]["melody"] and e["composition"] == TUNE["composition"]
     assert {n["id"]: n["because"] for n in e["notes"] if "because" in n} == {f"bass:{beat}": [r["id"]] for beat in (32, 36, 40)}
     for deaf in ({}, {"follows": 0.3}, {"follows": {"melody": {"chords": 0.5}}}):
-        assert not did(ensemble(SHUFFLE, seed=1, musicians={"pad": {"plan": MINOR}, "bass": deaf}), "goes along"), "only if it is to, and with whom it is to"
+        assert not did(ensemble(TUNE, seed=1, musicians={"pad": {"plan": MINOR}, "bass": deaf}), "goes along"), "only if it is to, and with whom it is to"
 
 
 @pytest.mark.parametrize("name", PLANS)
@@ -63,25 +65,25 @@ def test_another_chord_throws_nobody(tune, seed, chord, to, chords):
 
 
 def test_it_goes_back_when_they_do():
-    there = vary(SHUFFLE, interventions={"insert": {"chord": "Bm", "beat": 28, "beats": 8}}, propagate=True)
-    e = ensemble(SHUFFLE, seed=1, musicians={"pad": {"plan": there}, **GOES_ALONG})
+    there = vary(TUNE, interventions={"insert": {"chord": "Bm", "beat": 28, "beats": 8}}, propagate=True)
+    e = ensemble(TUNE, seed=1, musicians={"pad": {"plan": there}, **GOES_ALONG})
     assert [(r["to"], r["since"], r["beat"]) for r in did(e, "goes along")] == [("Bm", "28", "30"), ("A", "37", "38")]
     assert [(x["name"], x["beat"], x["beats"]) for x in e["musicians"]["bass"]["chords"] if 28 <= x["beat"] < 44] == [("A", 28, 2), ("Bm", 30, 8), ("A", 38, 6)]
-    assert of(e, "bass", 40) == of(SHUFFLE, "bass", 40)
+    assert of(e, "bass", 40) == of(TUNE, "bass", 40)
 
 
 def test_two_who_go_along_with_each_other():
     """The chords hear the bass alone, and take the root for the chord that the key has there; the bass hears that this is what they play."""
-    e = ensemble(SHUFFLE, seed=1, musicians={"bass": {"plan": MINOR}, "pad": {"follows": {"bass": {"chords": 0.5}}}})
+    e = ensemble(TUNE, seed=1, musicians={"bass": {"plan": MINOR}, "pad": {"follows": {"bass": {"chords": 0.5}}}})
     (r,) = did(e, "goes along")
     assert r["who"] == "pad" and r["to"] == "Bm" and 0.5 < r["sure"] < 0.8 and of(e, "pad", 32, 44) == of(MINOR, "pad", 32, 44)
-    unsure = ensemble(SHUFFLE, seed=1, musicians={"bass": {"plan": MINOR}, "pad": {"follows": {"bass": {"chords": 0.8}}}})
+    unsure = ensemble(TUNE, seed=1, musicians={"bass": {"plan": MINOR}, "pad": {"follows": {"bass": {"chords": 0.8}}}})
     assert not did(unsure, "goes along") or did(unsure, "goes along")[0]["at"] > r["at"], "who wants to be surer needs to hear more"
 
 
 def test_a_tune_says_nothing_about_the_chords():
     """It is the same over any of them."""
-    alone, both = ({r["beat"]: r["to"] for r in did(ensemble(SHUFFLE, seed=1, musicians={"bass": {"plan": MINOR}, "pad": {"follows": who}}), "goes along")}
+    alone, both = ({r["beat"]: r["to"] for r in did(ensemble(TUNE, seed=1, musicians={"bass": {"plan": MINOR}, "pad": {"follows": who}}), "goes along")}
                    for who in ({"bass": {"chords": 0.5}}, {"bass": {"chords": 0.5}, "melody": {"chords": 0.5}}))
     assert alone == both != {}
 
@@ -96,15 +98,15 @@ HEARD = {"a chord": ([(29, "pad", 11), (29, "pad", 2), (29, "pad", 6)], "Bm", 0.
 @pytest.mark.parametrize("what", HEARD)
 def test_which_chord_that_is(what):
     heard, name, sure, since = (*HEARD[what], 28)[:4]
-    c = SHUFFLE["composition"]
-    chords, expected = changes.Chords(SHUFFLE["provenance"]["state"], c), form.chord_at(c, 28)
+    c = TUNE["composition"]
+    chords, expected = changes.Chords(TUNE["provenance"]["state"], c), form.chord_at(c, 28)
     found = chords.other(expected, [], heard, {"pad": "chords", "bass": "bass", "you": "solo"})
     assert (found and found[0]["name"]) == name and (not found or found[1] == since and sure <= found[2] < 1)
 
 
 def test_it_is_not_talked_out_of_a_chord_by_one_note():
-    c = SHUFFLE["composition"]
-    chords, expected, minor = changes.Chords(SHUFFLE["provenance"]["state"], c), form.chord_at(c, 28), [[28, form.chord_at(MINOR["composition"], 28)["pitches"]]]
+    c = TUNE["composition"]
+    chords, expected, minor = changes.Chords(TUNE["provenance"]["state"], c), form.chord_at(c, 28), [[28, form.chord_at(MINOR["composition"], 28)["pitches"]]]
     heard = [(beat, "pad", pitch) for beat in (29, 31, 33, 35) for pitch in (11, 2, 6)]
     for wrong in range(12):
         assert chords.other(expected, minor, [*heard, (37, "pad", 11), (37, "pad", 2), (37, "pad", wrong)], {"pad": "chords"}) is None, wrong
@@ -118,22 +120,22 @@ def filled(p, beat, more=5):
 
 
 def test_it_leaves_room_for_a_fill():
-    fill, own = filled(SHUFFLE, 12), {"yields": {"melody": {"more": 2, "beats": 2}}}
-    e = ensemble(SHUFFLE, seed=1, musicians={"melody": {"plan": fill}, "pad": own})
+    fill, own = filled(TUNE, 12), {"yields": {"melody": {"more": 2, "beats": 2}}}
+    e = ensemble(TUNE, seed=1, musicians={"melody": {"plan": fill}, "pad": own})
     room = did(e, "leaves room")
     assert [r["note"] for r in room] == ["pad:15"] and room[0]["for"] == "melody" and room[0]["more"] >= 2 and room[0]["who"] == "pad"
-    assert [x for x in of(SHUFFLE, "pad") if x[0] != 15] == of(e, "pad"), "it had decided on what is on beat 13 before it could know, and plays on after it"
-    assert not did(ensemble(SHUFFLE, seed=1, musicians={"melody": {}, "pad": own}), "leaves room"), "what it expects is no reason"
-    softer = ensemble(SHUFFLE, seed=1, musicians={"melody": {"plan": fill}, "pad": {"yields": {"melody": {"more": 2, "softer": 6}}}})
-    assert of(softer, "pad") == of(SHUFFLE, "pad") and did(softer, "leaves room")[0]["softer"] == 6
+    assert [x for x in of(TUNE, "pad") if x[0] != 15] == of(e, "pad"), "it had decided on what is on beat 13 before it could know, and plays on after it"
+    assert not did(ensemble(TUNE, seed=1, musicians={"melody": {}, "pad": own}), "leaves room"), "what it expects is no reason"
+    softer = ensemble(TUNE, seed=1, musicians={"melody": {"plan": fill}, "pad": {"yields": {"melody": {"more": 2, "softer": 6}}}})
+    assert of(softer, "pad") == of(TUNE, "pad") and did(softer, "leaves room")[0]["softer"] == 6
     loud = lambda p: {e["note"]: e["gain"] for e in p["events"] if e["note"].startswith("pad:")}
     for n in (n for n in softer["notes"] if n["part"] == "pad"):
-        assert loud(softer)[n["id"]] / loud(SHUFFLE)[n["id"]] == pytest.approx(10 ** (-6 / 20) if n["beat"] == 15 else 1, abs=1e-4)
+        assert loud(softer)[n["id"]] / loud(TUNE)[n["id"]] == pytest.approx(10 ** (-6 / 20) if n["beat"] == 15 else 1, abs=1e-4)
         assert n.get("because") == (["pad:leaves room:pad:15"] if n["beat"] == 15 else None) and n.get("dynamics", {}).get("room") == (-6 if n["beat"] == 15 else None)
 
 
 def test_when_it_leaves_room_and_what_it_keeps():
-    left = lambda notes, **how: [r["note"] for r in did(ensemble(SHUFFLE, seed=1, musicians={"melody": {"plan": filled(SHUFFLE, 12, notes)}, "pad": {"yields": {"melody": how}}}), "leaves room")]
+    left = lambda notes, **how: [r["note"] for r in did(ensemble(TUNE, seed=1, musicians={"melody": {"plan": filled(TUNE, 12, notes)}, "pad": {"yields": {"melody": how}}}), "leaves room")]
     assert left(1, more=1) == ["pad:13"] and left(1, more=2) == [] and left(5, more=2) == ["pad:15"] and left(5, more=2, keeps=[15]) == []
     assert left(9, more=2, beats=4) != left(9, more=2, beats=1), "what is longer ago does not count"
     bars = ensemble(HOP, seed=1, musicians={"melody": {"plan": filled(HOP, 15.5, 9)}, "bass": {"yields": {"melody": {"more": 2, "keeps": "bar"}}}})
@@ -215,14 +217,14 @@ KEEPS_TIME, ROUND = {"phase": 0.4, "tempo": 0.2, "beyond": 0.6}, {"melody": {"mo
 @pytest.mark.parametrize("varies", [False, True])
 def test_in_any_steps_it_is_the_same(name, varies):
     """With all of that, and when it is to play something else on the way as well."""
-    other = vary(filled(SHUFFLE, 12), interventions=[{"change": "chord:28", "to": "Bm"}, {"change": "chord:16", "to": "Bm"}], propagate=True)
-    musicians = {"melody": {**HUMAN, "plan": filled(SHUFFLE, 12), "follows": {"pad": {**KEEPS_TIME, "chords": 0.6}}, "mishaps": [{"before": 32, "pause": 3}]},
+    other = vary(filled(TUNE, 12), interventions=[{"change": "chord:28", "to": "Bm"}, {"change": "chord:16", "to": "Bm"}], propagate=True)
+    musicians = {"melody": {**HUMAN, "plan": filled(TUNE, 12), "follows": {"pad": {**KEEPS_TIME, "chords": 0.6}}, "mishaps": [{"before": 32, "pause": 3}]},
                  "pad": {**HUMAN, "plan": other, "follows": {"melody": KEEPS_TIME}, "waits": ROUND, "yields": {"melody": {"more": 2, "keeps": "phrase"}}},
                  "bass": {**HUMAN, "follows": {"pad": {**KEEPS_TIME, "chords": 0.6}}, "waits": ROUND, "yields": {"melody": {"more": 2, "softer": 9}}}}
-    e = ensemble(SHUFFLE, seed=1, musicians=musicians)
+    e = ensemble(TUNE, seed=1, musicians=musicians)
     assert {"goes along", "goes round", "leaves room"} <= {r["what"] for r in e["reactions"]}
     own, others = [n for n in e["notes"] if n["part"] == name], [n for n in e["notes"] if n["part"] != name]
-    plan, given = musicians[name].get("plan", SHUFFLE), {k: v for k, v in musicians[name].items() if k != "plan"}
+    plan, given = musicians[name].get("plan", TUNE), {k: v for k, v in musicians[name].items() if k != "plan"}
     when = [(3.21, {"interventions": {"change": "chord:20", "to": "F#m"}, "propagate": True}), (9.5, {"interventions": {"insert": "bar:16", "at": 40}})] if varies else []
     whole, said = by_hand(plan, name, given, others, lambda: 1000, varies=when)
     rng = random.Random(4)
@@ -234,13 +236,13 @@ def test_in_any_steps_it_is_the_same(name, varies):
 
 
 def test_a_snapshot_knows_what_it_had_in_mind():
-    m = musician(SHUFFLE, seed=1, plays="bass", follows={"pad": {"chords": 0.5}})
+    m = musician(TUNE, seed=1, plays="bass", follows={"pad": {"chords": 0.5}})
     m.advance(11, [n for n in MINOR["notes"] if n["part"] == "pad"])
     s = json_of(m.snapshot())
-    on = musician(SHUFFLE, snapshot=s)
-    assert on.plan.p == m.plan.p != SHUFFLE and [len(x.plans) for x in (m, on)] == [2, 2]
+    on = musician(TUNE, snapshot=s)
+    assert on.plan.p == m.plan.p != TUNE and [len(x.plans) for x in (m, on)] == [2, 2]
     with pytest.raises(Invalid, match="is by another version of the composer, 0123"):
-        musician(SHUFFLE, snapshot={**s, "composer": "0123"})
+        musician(TUNE, snapshot={**s, "composer": "0123"})
 
 
 # Its clock
@@ -257,9 +259,9 @@ def test_what_is_late_is_made_up_for_by_the_clock_that_says_so():
 # The account of it
 
 def test_why_they_played_something_else():
-    band = lambda sure: {"melody": {"plan": filled(SHUFFLE, 12)}, "pad": {"plan": MINOR, "yields": {"melody": 2}}, "bass": {"follows": {"pad": {"chords": sure}}}}
-    e = ensemble(SHUFFLE, seed=1, musicians=band(0.5))
-    why = compare(SHUFFLE, e)["notes"]["because"]
+    band = lambda sure: {"melody": {"plan": filled(TUNE, 12)}, "pad": {"plan": MINOR, "yields": {"melody": 2}}, "bass": {"follows": {"pad": {"chords": sure}}}}
+    e = ensemble(TUNE, seed=1, musicians=band(0.5))
+    why = compare(TUNE, e)["notes"]["because"]
     assert all(why.values()), "nothing without a reason"
     assert why["bass:32"] == ["bass:goes along:chord:28"] and why["pad:15:0"] == ["pad:leaves room:pad:15"] and why["pad:29:0"] == why["melody:12.25:new"] == ["musicians"]
     of_ = trace(e, "bass:32")
@@ -268,14 +270,14 @@ def test_why_they_played_something_else():
     over = trace(e, "chord:28")
     assert {part: [x["name"] for x in its] for part, its in over["minds"].items()} == {"bass": ["A", "Bm"], "pad": ["Bm"]}
     own = next(n["chord"] for n in e["notes"] if n["id"] == "bass:32")
-    assert own == "chord:30:new" and trace(e, own)["composition"] is None and trace(e, own)["seconds"] == [round(SHUFFLE["clock"][30], 6), round(SHUFFLE["clock"][44], 6)]
-    assert not compare(e, ensemble(SHUFFLE, seed=1, musicians=band(0.6)))["notes"]["changed"]
+    assert own == "chord:30:new" and trace(e, own)["composition"] is None and trace(e, own)["seconds"] == [round(TUNE["clock"][30], 6), round(TUNE["clock"][44], 6)]
+    assert not compare(e, ensemble(TUNE, seed=1, musicians=band(0.6)))["notes"]["changed"]
 
 
 def test_every_chord_that_was_played_over_can_be_found():
     """Also one that they had in mind the first time round, and not the second."""
-    m = musician(SHUFFLE, seed=1, plays="pad", follows={"you": {"chords": 0.5}}, knows={"you": ["bass"]})
-    m.advance(30.4 * 0.352941, [{"who": "you", "at": SHUFFLE["clock"][28], "midi": 47}])
+    m = musician(TUNE, seed=1, plays="pad", follows={"you": {"chords": 0.5}}, knows={"you": ["bass"]})
+    m.advance(30.4 * 0.352941, [{"who": "you", "at": TUNE["clock"][28], "midi": 47}])
     m.vary(interventions={"change": "chord:28", "to": "D"}, propagate=True)
     m.advance(100)
     p = m.record()

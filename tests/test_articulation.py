@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import pytest  # noqa: E402
+from test_material import BAND, SLIDES  # noqa: E402
 from test_perform import TUNES, but, edited, named, some, whole  # noqa: E402
 
 from ambient import curves  # noqa: E402
@@ -21,9 +22,11 @@ from ambient.strings import OPEN  # noqa: E402
 DOBRO = OPEN["Dobro"]
 
 
-def played(articulation, name="Cherokee Shuffle", voice=None, **options):
-    state = merge(MOODS[name], {"layers": {"melody": {"voice": voice}}}) if voice else MOODS[name]
-    return perform(state, **{"seed": 1, "articulation": articulation, **options})
+def played(articulation, name=None, voice=None, **options):
+    """A preset; or the band with a tune that has slides and more of the kind."""
+    state = MOODS[name] if name else BAND
+    state = merge(state, {"layers": {"melody": {"voice": voice}}}) if voice else state
+    return perform(state, **{"seed": 1, "articulation": articulation, **({} if name else {"tune": SLIDES}), **options})
 
 
 def cents(a, b):
@@ -67,7 +70,7 @@ def by_hand(p):
 
 # All of it
 
-@pytest.mark.parametrize("name, voice", [("Cherokee Shuffle", None), ("Solventless Hop", None), ("Mode Collapse", None), ("Red Wing", None), ("Cedar Point Reel", "Mandolin"), ("Dawn", "Dobro"), ("Dawn", "Flute")])
+@pytest.mark.parametrize("name, voice", [(None, None), ("Solventless Hop", None), ("Mode Collapse", None), ("Red Wing", None), ("Cedar Point Reel", "Mandolin"), ("Dawn", "Dobro"), ("Dawn", "Flute")])
 def test_the_notes_are_the_same_however_they_are_played(name, voice):
     spec = {"vibrato": {"depth": [0.1, 0.3], "least": 0.2}, "slide": {"leaves": -0.1}, "slideIn": {"arrives": [0.02, 0.1]}, "hammer": 0.2, "off": 5, "damp": 0.02}
     for timing in (None, {"tempo": 80, "musicians": {"melody": {"behind": 0.03, "jitter": 0.01, "hesitate": 0.1, "miss": 0.1}}}):
@@ -80,7 +83,7 @@ def test_the_notes_are_the_same_however_they_are_played(name, voice):
         assert but(edited(p, {"articulation": None}), "provenance") == but(plain, "provenance")
         if voice != "Flute" and name != "Mode Collapse":
             assert all(n["string"] for n in p["notes"] if n["part"] == "melody")
-    if name in ("Cherokee Shuffle", "Red Wing"):  # on the same strings
+    if name in (None, "Red Wing"):  # on the same strings
         assert [(n["string"], n["fret"]) for n in p["notes"] if n["part"] == "melody"] == [(n["string"], n["fret"]) for n in plain["notes"] if n["part"] == "melody"]
 
 
@@ -147,7 +150,8 @@ def test_a_hammer_adds_a_pick_of_its_own_if_it_is_asked_to():
     p, q = played({}), played({"hammer": {"takes": 0.02, "adds": 0.25}})
     assert {g["by"] for g in p["gestures"]} == {"pick"}
     notes, events, added = named(q["notes"]), named(q["events"]), [g for g in q["gestures"] if g["by"] == "hammer"]
-    assert {g["id"] for g in added} == {n["id"] for n in q["notes"] if n.get("how") == "hammer"} and len(added) > 3
+    line = [n for n in q["notes"] if n["part"] == "melody" and n["how"] != "double"]  # (at the end of the neck the note before is on another string: then it is picked)
+    assert {g["id"] for g in added} == {n["id"] for a, n in zip(line, line[1:]) if n["how"] == "hammer" and n["string"] == a["string"]} and len(added) > 3
     for g in added:
         n, gain = notes[g["id"]], events[g["id"]]["gain"]
         assert g["at"] == n["start"] and (gain if isinstance(gain, (int, float)) else gain[0][1]) == pytest.approx(0.25 * n["gain"], abs=1e-5)
@@ -394,4 +398,5 @@ def test_what_cannot_be_asked_of_a_note():
     with pytest.raises(Invalid, match="strings are for what is played by string"):
         played({"strings": [76, 69, 62, 55]}, "Mode Collapse")
     with pytest.raises(Invalid, match="changes too often for one single note"):
-        edited(p, {"change": picked, "level": [[i / 100, 40 * (i % 2)] for i in range(300)], "rings": 4})
+        long = max(p["gestures"], key=lambda g: g["until"] - g["at"])["id"]
+        edited(p, {"change": long, "level": [[i / 100, 40 * (i % 2)] for i in range(300)], "rings": 4})

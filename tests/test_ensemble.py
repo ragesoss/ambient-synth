@@ -6,7 +6,7 @@ import math
 import random
 
 import pytest
-from test_material import CROOKED, GRACE
+from test_material import CROOKED, GRACE, SLIDES
 
 from ambient import curves
 from ambient.calls import App
@@ -24,7 +24,7 @@ LATE = {"bass": {"mishaps": [{"before": 16, "pause": 0.8}], "follows": {"melody"
 
 
 def steady_state():
-    s = copy.deepcopy(MOODS["Cherokee Shuffle"])
+    s = copy.deepcopy(MOODS["Cognitive Surrender"])
     s["beat"]["bass"], s["shape"]["swing"] = "Walking", 0
     return s
 
@@ -56,11 +56,11 @@ def did(p, what, who=None):
 PLANS = {
     "Solventless Hop": HOP,
     "Dawn": perform(MOODS["Dawn"], seed=2),
-    "by hand, in no even time": perform(MOODS["Cherokee Shuffle"], seed=3, phrases=3, articulation={"vibrato": 0.2, "slide": {"leaves": -0.3}},
+    "by hand, in no even time": perform(MOODS["Cognitive Surrender"], seed=3, phrases=3, tune=SLIDES, articulation={"vibrato": 0.2, "slide": {"leaves": -0.3}},
                                         timing={"tempo": [[0, 120], [20, 90]], "pauses": [{"before": 8, "seconds": 0.5}],
                                                 "musicians": {"all": {"behind": 0.02, "jitter": 0.01, "hesitate": 0.1, "miss": 0.05}}}),
     "a bow": perform(MOODS["Mode Collapse"], seed=1, phrases=2, articulation={}, timing={"musicians": {"melody": {"hesitate": 0.2}}}),
-    "crooked": perform(MOODS["Cherokee Shuffle"], seed=1, tune=CROOKED)}
+    "crooked": perform(MOODS["Cognitive Surrender"], seed=1, tune=CROOKED)}
 
 
 @pytest.mark.parametrize("name", PLANS)

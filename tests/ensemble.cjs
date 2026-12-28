@@ -40,7 +40,7 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
         const tape = [], took = [];
         const ask = async (name, given, options = {}) => { const answer = await (name === "ensemble" ? E : P)[name](...given, options); tape.push([[name, given, options], answer]); return answer; };
         window.plans = [];
-        for (const [k, options] of [["Solventless Hop", {}], ["Cherokee Shuffle", { articulation: { vibrato: 0.2, slide: { leaves: -0.2 } }, timing: { tempo: [[0, 120], [16, 100]], musicians: { all: { jitter: 0.01, hesitate: 0.1 } } } }], ["Mode Collapse", { articulation: {} }]].entries()) {
+        for (const [k, options] of [["Solventless Hop", {}], ["Down Yonder", { articulation: { vibrato: 0.2, slide: { leaves: -0.2 } }, timing: { tempo: [[0, 120], [16, 100]], musicians: { all: { jitter: 0.01, hesitate: 0.1 } } } }], ["Mode Collapse", { articulation: {} }]].entries()) {
           const plan = await P.perform(await C.preset(options[0]), { seed: k, phrases: 2, ...options[1] });
           plans.push(plan);
           // Those who play another chord than the others know of, with notes put into the tune; who leave them room; and who go round until they come
@@ -119,7 +119,7 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
         const name = (p) => p.composition.chords.find((x) => x.id === went[0]?.to || x.beat <= chord.beat + 2 && x.beat + x.beats > chord.beat + 2).name;
         return [tape, ms, [went.map((r) => r.to), name(plan), name(mind), varied.reactions.map((r) => r.what)]]; });
       compared(tape);
-      assert.deepEqual(went, ["D"]); assert.deepEqual([was, is], ["F♯m", "D"]); assert.deepEqual(other, ["varies"]);
+      assert.deepEqual(went, ["C"]); assert.deepEqual([was, is], ["G", "C"]); assert.deepEqual(other, ["varies"]);
       return `${took.toFixed(0)} ms for a change of its plan`;
     },
     "what they play is a performance like any other": async () => {

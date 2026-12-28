@@ -25,8 +25,8 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
   const failed = await run({
     "the presets and the settings are there at once, and nothing more is fetched for them": async () => {
       const { presets, settings, version } = await page.evaluate(() => ({ ...compose }));
-      assert(presets.length === 44 && settings.length === 42 && /^[0-9a-f]{12}$/.test(version), version);
-      assert.deepEqual(presets.find((p) => p.name === "Cherokee Shuffle").credit.text, "Traditional, in the form credited to Tommy Jackson; public domain");
+      assert(presets.length === 43 && settings.length === 42 && /^[0-9a-f]{12}$/.test(version), version);
+      assert.deepEqual(presets.find((p) => p.name === "Mode Collapse").credit.text, "Composed by Sage Ross");
       assert.deepEqual(asked.filter((u) => u.startsWith(ours.origin)).map((u) => path.basename(u)), ["compose-1.js", "compose.js", "composer.js", "presets.js"]);
     },
     "the first call fetches what answers": async () => {
@@ -67,7 +67,7 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
         for (const { name } of compose.presets) await render((await compose.phrase(await compose.preset(name), { seed: 1, index: 1, parts, recordings: false })).events, { duration: 0.01 });
         const took = performance.now() - t;
         for (const recordings of [true, false]) {  // and one is heard, all through
-          const { events, duration, voices } = await compose.phrase(await compose.preset("Cherokee Shuffle"), { seed: 1, parts, recordings });
+          const { events, duration, voices } = await compose.phrase(await compose.preset("Cognitive Surrender"), { seed: 1, parts, recordings });
           const sound = (await render(events, { duration })).getChannelData(0), n = sound.length / 16 | 0;
           const rms = Array.from({ length: 16 }, (_, i) => Math.sqrt(sound.subarray(i * n, (i + 1) * n).reduce((a, x) => a + x * x, 0) / n));
           levels.push([Math.min(...rms), Math.max(...rms), sound.reduce((a, x) => Math.max(a, Math.abs(x)), 0), voices.join()]);

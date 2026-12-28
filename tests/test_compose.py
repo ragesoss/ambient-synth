@@ -126,7 +126,7 @@ def test_what_is_locked_stays():
 def test_what_the_map_does_not_show_never_moves():
     still = [p["path"] for p in compose.settings() if not p["evolves"]]
     assert {"melody.pull", "melody.density"} <= set(still)
-    s = ask("preset", "Cherokee Shuffle")
+    s = ask("preset", "Cognitive Surrender")
     other = copy.deepcopy(s)
     other["melody"] |= {"pull": 0.1, "density": 0.9}
     steps = [{"seed": i, "target": at(0.8, 0.2), "pull": 0.7, "locks": KEEP_THE_TUNE} for i in range(30)]
@@ -150,7 +150,6 @@ def test_it_heads_for_its_target():
 # as (part, bars, the earlier phrase it plays again): the parts' letters, the beats in a bar, beats a minute
 FORMS = {
     "Cedar Point Reel": ("AABB", 4, 180, [(0, 4, None), (0, 4, None), (1, 4, 0), (1, 4, 1), (2, 4, None), (2, 4, None), (3, 4, 4), (3, 4, 5)]),
-    "Cherokee Shuffle": ("AABB", 4, 170, [(0, 4, None), (0, 4, None), (1, 4, 0), (1, 4, 1), (2, 4, None), (2, 6, None), (3, 4, 4), (3, 6, 5)]),
     "Cognitive Surrender": ("AB", 4, 180, [(0, 4, None), (0, 4, None), (0, 4, 0), (0, 4, None), (1, 4, None), (1, 4, None), (1, 4, None), (1, 4, 3)]),
     "Mode Collapse": ("AB", 3, 150, [(0, 4, None), (0, 4, None), (0, 4, 0), (0, 4, None), (1, 4, None), (1, 4, 0), (1, 4, 4), (1, 4, None)]),
     "Perplexity Waltz": ("ABABC", 3, 75, [(0, 4, None), (0, 4, None), (0, 4, 0), (0, 4, 1), (1, 4, None), (1, 4, None), (2, 4, 0), (2, 4, 1),
@@ -262,7 +261,7 @@ def test_the_readme_says_what_it_answers():
         one, other = a["state"], b["state"]
 
     # there and back
-    s = ask("preset", "Cherokee Shuffle")
+    s = ask("preset", "Mode Collapse")
     here = ask("position", s)
     way = [{k: here[k] + (to - here[k]) * i / 24 for k, to in at(0.6, 0.3).items()} for i in range(25)]
     end = walk(s, [{"seed": f"there and back {i}", "target": t, "pull": 1, "locks": KEEP_THE_TUNE} for i, t in enumerate(way + way[::-1])])[-1]

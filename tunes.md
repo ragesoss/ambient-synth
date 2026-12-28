@@ -26,7 +26,7 @@ const form = await inspect(tune);  // what the musicians take it for
 form.phrases.map((p) => [p.beat, p.beats, p.repeats, p.arrival]);  // [[0, 12, null, 9], [12, 12, null, 18], [24, 12, 0, 33], [36, 12, null, 42]]
 form.found;                                                        // ["bars", "parts", "phrases", "arrivals"]: this they were not told
 
-const band = await preset("Cherokee Shuffle");  // who plays, and how they accompany
+const band = await preset("Mode Collapse");  // who plays, and how they accompany
 const one = await perform(band, { seed: 1, tune });
 const sound = await render(one);
 ```
@@ -122,8 +122,8 @@ Each note has an `id` there, the beat that it is named after: in a performance `
 ## A melody alone, or chords alone
 
 A melody alone is given chords: major and minor triads of its key, one to a bar or to half of one, so that its long and its strong notes
-are in them, and that it ends at home. It is a simple guess. Given only the melodies of the six tunes here, it has their charts' own chord on 68
-of 100 beats, and it was tuned on these.
+are in them, and that it ends at home. It is a simple guess. Given only the melodies of the five tunes here, it has their charts' own chord on 67
+of 100 beats, and it was tuned on these and one more.
 
 Over chords alone the lead makes up a line, as it does in the presets that have no tune, in phrases as long as the tune's: another one
 each time through.
@@ -149,7 +149,7 @@ The same tune by three musicians, each in the way of their instrument, and the s
 import { preset, tune } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
 import { perform, vary } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
 
-const band = await preset("Cherokee Shuffle");
+const band = await preset("Mode Collapse");
 const its = await tune(band);
 its.notes[0].midi += 3;  // it begins on another note
 const [dobro, fiddle, mandolin] = await Promise.all(["Dobro", "Fiddle", "Mandolin"].map((melody) =>
@@ -167,10 +167,10 @@ are. `likeness` says how much of each there still is.
 import { preset, tune } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
 import { alter, likeness } from "https://ragesoss.github.io/ambient-synth/tunes-1.js";
 
-const its = await tune(await preset("Cherokee Shuffle"));  // or one of your own
+const its = await tune(await preset("Mode Collapse"));  // or one of your own
 const other = await alter(its, { seed: 1, contour: 0.5, keep: ["rhythm", "strong", "arrivals"] });
 const left = await likeness(its, other);
-left.contour;       // { share: 0.5138, of: 109, differ: ["4", "9.5", "10", ...] }: 56 of its 109 steps go as they went
+left.contour;       // { share: 0.5059, of: 85, differ: ["6.5", "7.5", "8", ...] }: 43 of its 85 steps go as they went
 left.strong.share;  // 1: what is on the strong beats is the same
 ```
 
@@ -204,7 +204,7 @@ const conditions = {
   "only its frame": { rhythm: 1, contour: 0.5, intervals: 1, keep: ["strong", "arrivals"] },
   "over other chords": { chords: 1, keep: ["melody"] },
 };
-const band = await preset("Cherokee Shuffle"), its = await tune(band), played = {};
+const band = await preset("Mode Collapse"), its = await tune(band), played = {};
 for (const [name, options] of Object.entries(conditions)) {
   const other = await alter(its, { seed: 1, ...options });
   played[name] = await perform(band, { seed: 1, tune: other, fidelity: 1, moves: {} });  // as it is written
@@ -227,18 +227,19 @@ import { preset, tune } from "https://ragesoss.github.io/ambient-synth/compose-1
 import { likeness } from "https://ragesoss.github.io/ambient-synth/tunes-1.js";
 import { perform } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
 
-const band = await preset("Cherokee Shuffle"), played = await perform(band, { seed: 1, fidelity: 0.5 });
-(await likeness(await tune(band), played)).contour.share;  // 0.7339
+const band = await preset("Mode Collapse"), played = await perform(band, { seed: 1, fidelity: 0.5 });
+(await likeness(await tune(band), played)).contour.share;  // 0.4824
 ```
 
-Of the six tunes here, each played 20 times, this much was left in the lead's first time through:
+Of the five tunes here, each played 20 times, this much was left in the lead's first time through (none of them has ornaments that
+are written down):
 
-| fidelity | rhythm | contour | intervals | strong beats | arrivals | ornaments | chords |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 0.9 | 0.91 | 0.94 | 0.91 | 0.95 | 1 | 0.94 | 0.96 |
-| 0.75 | 0.83 | 0.87 | 0.79 | 0.88 | 1 | 0.84 | 0.90 |
-| 0.5 | 0.74 | 0.73 | 0.59 | 0.69 | 1 | 0.70 | 0.79 |
-| 0.25 | 0.55 | 0.49 | 0.35 | 0.40 | 1 | 0.49 | 0.58 |
+| fidelity | rhythm | contour | intervals | strong beats | arrivals | chords |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.9 | 0.92 | 0.94 | 0.91 | 0.95 | 1 | 0.96 |
+| 0.75 | 0.85 | 0.87 | 0.79 | 0.88 | 1 | 0.90 |
+| 0.5 | 0.77 | 0.73 | 0.59 | 0.70 | 1 | 0.79 |
+| 0.25 | 0.58 | 0.49 | 0.35 | 0.41 | 1 | 0.58 |
 
 `rhythm` there is the notes that begin when they did and last as long, and `pitches`, which `likeness` has as well, those that have the
 same pitch. A step counts if both of its notes are there, whatever was put between them.
@@ -273,7 +274,7 @@ from ambient.material import inspect
 from ambient.perform import perform
 
 tune = {"key": "D", "tempo": 200, "chords": "D | G | A | D", "notes": [[0, 2, 74], [2, 2, 78], [4, 4, 79], [8, 2, 76], [10, 2, 73], [12, 4, 74]]}
-one = perform(preset("Cherokee Shuffle"), seed=1, tune=tune, musicians={"melody": "Fiddle"})
+one = perform(preset("Cognitive Surrender"), seed=1, tune=tune, musicians={"melody": "Fiddle"})
 other = alter(tune, seed=1, contour=0.5, keep=["strong"])
 likeness(tune, other)["contour"]["share"]
 ```
