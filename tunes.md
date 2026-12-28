@@ -122,8 +122,8 @@ Each note has an `id` there, the beat that it is named after: in a performance `
 ## A melody alone, or chords alone
 
 A melody alone is given chords: major and minor triads of its key, one to a bar or to half of one, so that its long and its strong notes
-are in them, and that it ends at home. It is a simple guess. Given only the melodies of the five tunes here, it has their charts' own chord on 67
-of 100 beats, and it was tuned on these and one more.
+are in them, and that it ends at home. It is a simple guess. Given only the melodies of the eight tunes here, it has their charts' own chord, but for
+the sevenths, on 71 of 100 beats. It was tuned on five of them and one more: on those five it has 67, and on the other three 76.
 
 Over chords alone the lead makes up a line, as it does in the presets that have no tune, in phrases as long as the tune's: another one
 each time through.
@@ -231,15 +231,15 @@ const band = await preset("Mode Collapse"), played = await perform(band, { seed:
 (await likeness(await tune(band), played)).contour.share;  // 0.4824
 ```
 
-Of the five tunes here, each played 20 times, this much was left in the lead's first time through (none of them has ornaments that
-are written down):
+Of the eight tunes here, each played 20 times, this much was left in the lead's first time through (only Red Wing, Down Yonder and Big
+Sciota have ornaments that are written down):
 
-| fidelity | rhythm | contour | intervals | strong beats | arrivals | chords |
-| --- | --- | --- | --- | --- | --- | --- |
-| 0.9 | 0.92 | 0.94 | 0.91 | 0.95 | 1 | 0.96 |
-| 0.75 | 0.85 | 0.87 | 0.79 | 0.88 | 1 | 0.90 |
-| 0.5 | 0.77 | 0.73 | 0.59 | 0.70 | 1 | 0.79 |
-| 0.25 | 0.58 | 0.49 | 0.35 | 0.41 | 1 | 0.58 |
+| fidelity | rhythm | contour | intervals | strong beats | arrivals | ornaments | chords |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0.9 | 0.90 | 0.95 | 0.92 | 0.95 | 1 | 0.91 | 0.96 |
+| 0.75 | 0.80 | 0.88 | 0.80 | 0.88 | 1 | 0.82 | 0.91 |
+| 0.5 | 0.70 | 0.74 | 0.61 | 0.70 | 1 | 0.65 | 0.81 |
+| 0.25 | 0.51 | 0.50 | 0.36 | 0.41 | 1 | 0.42 | 0.59 |
 
 `rhythm` there is the notes that begin when they did and last as long, and `pitches`, which `likeness` has as well, those that have the
 same pitch. A step counts if both of its notes are there, whatever was put between them.

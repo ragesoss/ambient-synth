@@ -70,11 +70,11 @@ add(Genre(NAME, "a fiddle and two guitars, slowly", arrange, Ballad, PRESET), "M
 ```
 
 Put it after the others in `BANDS`, in `ambient/presets.py`, and there is a preset "Mode Collapse, ballad" with an address of its own,
-`#mode-collapse-ballad`.
+`#mode-collapse-ballad`. On the page it is one more button under "Played as", in the Presets window.
 
 - `arrange` gives a `Tune` (`ambient/tunes.py`). `tempo` is the page's control, 0 to 1 for 50 to 150 beats a minute. A tune that is faster is
-  laid in two, `k=2`: two of its bars are one of the synth's. The page knows a tune by its metre and its chart, so a genre has to change one of
-  them.
+  laid in two, `k=2`: two of its bars are one of the synth's. The page knows a tune by its metre and its chart. If a genre leaves both as they
+  are, `arranged` (`ambient/genres.py`) writes one of the chords as two halves, which sounds the same and can be told apart.
 - `loop` is the chart: `{"chord", "beats"}` each, in the synth's beats. A chord is a step of the scale, 1 to 7, or a numeral: `V7`, `i6`, `♭VI7`,
   `iiø`, `V7♭9`.
 - `write` gives the melody part's line and the rhythm part's (its pattern is "Second line"). `self.chord_at(t)` is the chord there,
@@ -92,7 +92,35 @@ Put it after the others in `BANDS`, in `ambient/presets.py`, and there is a pres
   by hand under another genre's band, or with none, so it looks whose band it is (`isinstance(c.band, HotClub)`) before it asks for what only that
   one has.
 
-Another tune is one more file in `tunes/`, laid out like `tunes/mode-collapse.json`, a preset for it in `ambient/presets.py`, and its name in `add`.
+`add` puts the tunes that it names in the genre: here one, for this beat is for a waltz. If it names none, it is every tune that says under what
+`terms` it is. Another tune is one more file in `tunes/`, laid out like `tunes/mode-collapse.json`, and a preset for it in `ambient/presets.py`.
+
+## Any other tune
+
+All five bands were made for one tune, a waltz of 32 bars with long notes and runs in threes, and that is the one that has been listened to. They
+play every other in `tunes/` too, by the same rules. What a band must not take for granted:
+
+- **32 bars.** `divided(tune, 4)` gives the bars at which a tune falls into four stretches: where its parts begin, if they are long enough, or else after
+  eight bars, or four, or two. For 18 bars of eight and ten that is 0, 4, 8, 12 and 18. The tables of dub and acid techno are laid over these.
+- **Runs in threes.** `in_threes(tune)` says whether a tune has them. If not, accents and slides go by the beat, or by three, three and two eighths.
+- **Any runs.** In acid techno's second time through the tune's machine has only what runs, over the bass. Where nothing does, it has every other two bars.
+- **A long note to answer in.** Gypsy jazz's second guitar has its say in notes that are held for almost two bars, or runs along with what runs. A
+  tune that has neither it answers in two beats, at the end of a note of three beats or more. In the tango the bandoneon does the same, and under a
+  tune that goes on and on it holds chords, ends every eight bars with the fiddle, and marks the beat the last time.
+- **A place to stop.** Where gypsy jazz stops, the next player leads on. But a tune that is still running there has the stop to itself. In bossa nova
+  everyone stops for the tune's last run, and then the flute is alone with the guitar. If there is none, they stop for two other bars near the end that have enough in them.
+- **A major key.** Mode Collapse is in A minor. A tune in G rests on G, and a major seventh under that, as bossa nova has it, is a half step away: there
+  it has the sixth.
+- **An end at home.** Mode Collapse ends on its dominant, Solventless Hop runs on until its last eighth and does not come home at all, and Cedar Point
+  Reel is home only from the middle of its last bar. The tango looks for the bar in which it can end. Red Wing holds its last note until the end,
+  and there lets go of it for the tango's last two strokes.
+- **Chords of whole bars.** They change on any beat, and in a waltz put into four on one that has to be found (`bars_of`). Dub's bass goes with them.
+  Where a beat goes by too quickly for a chord of its own, `halves=True` puts it on the half bar.
+- **An even number of bars.** The bands go by two bars, and laid in two, nine of them are four and a half of the synth's. `arranged` takes such a tune
+  twice through as once.
+- **Few chords.** A chart has 64 at most. If a genre makes more of them, `arranged` writes a chord that goes on only once.
+
+`tests/test_genres.py` puts every tune in `tunes/` in every genre, and then tunes that it makes up.
 
 ## Another one: tango
 
@@ -132,7 +160,8 @@ stroke. The band is an organ, a guitar, a bass and drums, and a harmonica in a m
 - **A run that leaves room.** The waltz's twelve notes stay twelve in `into_four`, one straight after another, and the two beats that are over are
   for the echo.
 - **The desk as a table.** `MIXES` has a line for each part and a sign for every two bars of the tune: what is open, what is thrown, where the filter
-  is, where there is a fill. Whoever wants another version changes signs. A test holds the notes to it.
+  is, where there is a fill. Whoever wants another version changes signs. A test holds the notes to it. Over a tune that has not 32 bars each half of the
+  table still ends as it does here (`laid`).
 
 So that the listener knows where in the 32 bars they are, what is left of the tune is always in its own place, and never away for more than four
 bars. The chords stay. A fill leads into bar 17 and back to bar 1, and a splash is on the beat after it.
@@ -168,7 +197,8 @@ from the first bar to the last; and everything, until little is left. What it ne
 
 - **One note in the place of the chords.** This music has hardly any. The tune has nine in 32 bars, but each of them begins with a long note in the
   tune, and that note is its root: over a bass that stays at home it is enough to tell them apart. So `chart` has one chord for 28 bars, and another
-  one only where the tune has the half step under the home note. Whether that can be done with another tune, its long notes will say.
+  one only where the tune has the half step under the home note for a beat or more. In a tune that says less by itself its chords are lost here: Cedar
+  Point Reel has 42, and one is left.
 - **A waltz's beats as a figure over four.** Two bars of the waltz are two bars here, with two beats more. The long notes have those. A run of A B C
   becomes sixteenths that go round ten times, three steps over a drum that counts four, and both sides of the echo keep step with it.
 - **A model that is told step by step.** The bass voice "Acid" is a 303, but it began every note anew. A note can now have a
@@ -204,7 +234,7 @@ not? Is a silence silent? Then measure the sound. What was found that way in gyp
 
 Whether it swings, or is any good, does not show there. Someone has to listen.
 
-What the tests ask of any band, so that you do not have to find it out from them:
+What the tests ask of any band, with any tune, so that you do not have to find it out from them:
 
 - The first time through, the lead's own line has the whole tune up to where the band stops: in order, each note on its beat or half a beat early.
 - A note's `vel` is 1.3 at most, and the lead stays on its instrument: from 55 to 88 for one that has no range of its own in `ambient/breaks.py`.
@@ -224,7 +254,7 @@ And one thing that they do not ask: `self.pull` is the page's control "The tune"
   loud a tune is on it. `MELODY_STEPS` in `ambient/conductor.py` says how long its notes are where no tune does, `ambient/evolve.py` how lively it is, and
   `melodyFx` in `web/page.js` how it looks. If it is there for one band, `FOR_BANDS` keeps it out of what Evolve and Surprise pick.
 - **What is written down about all presets.** Their number is in `README.md` and in `tests/compose.cjs`. `python3 tests/test_compose.py` writes
-  `tests/compose.json` again: only the new preset's two lines may change, for every other preset has to play on as it did.
+  `tests/compose.json` again: only the new presets' lines may change, for every other preset has to play on as it did.
 
 ## Giving it to someone to listen to
 
@@ -235,4 +265,4 @@ Give the link, two or three places to listen to, in seconds, and what you would 
 If something is wrong, change that one thing and give both to compare. The first version is a draft.
 
 The arrangement stays under the terms of the tune, and its credit goes with it: the page shows it. If no licence is stated for a tune, ask who
-made it before you publish it in another genre.
+made it before you publish it in another genre. Until its file says under what `terms` it is, `add` leaves it out.

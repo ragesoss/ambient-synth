@@ -14,9 +14,9 @@ with whichever of these there are:
 import json
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from . import evolve, explain, music, samples, tunes
+from . import evolve, explain, genres, music, samples, tunes
 from .engine import Engine
-from .presets import ASPECTS, CREDITS, WHOLE
+from .presets import ASPECTS, BANDS, CREDITS, WHOLE
 from .room import NOT_KEPT, STOP_FADE_S, Room
 from .state import MOODS, Invalid
 
@@ -29,10 +29,11 @@ class Refused(Exception):
 
 def options() -> dict:
     """Everything the page builds itself from: the controls, and the presets, calm to energetic, each with where it
-    sits on the compass, and who made the tune it plays."""
-    o = explain.options()
-    o["presets"] = sorted(({"id": k, "about": WHOLE[k][0], "pos": evolve.position(m), "tune": tunes.playing(m) is not None,
-                            "credit": CREDITS.get(k),
+    sits on the compass, which tune it plays, in which genre if not as it was written, and who made that; and the genres."""
+    o, plays = explain.options(), {k: tunes.playing(m) for k, m in MOODS.items()}
+    o["genres"] = [{"id": b.NAME, "name": b.NAME.capitalize(), "about": genres.GENRES[b.NAME].about} for b in BANDS]
+    o["presets"] = sorted(({"id": k, "about": WHOLE[k][0], "pos": evolve.position(m), "tune": plays[k] and plays[k].of,
+                            "genre": plays[k] and plays[k].genre, "credit": CREDITS.get(k),
                             "summary": f"{music.pretty(m['key'])} {music.describe_scale(m['key'], m['tones'])['name']}"
                                        + ("" if m["harmony"]["style"] == "Wander" else " · " + explain.progression_name(m))}
                            for k, m in MOODS.items()), key=lambda p: p["pos"][0])

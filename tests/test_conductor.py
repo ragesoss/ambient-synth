@@ -7,7 +7,7 @@ import pytest
 
 from ambient.conductor import Conductor
 from ambient.sounds import LAYERS
-from ambient import explain
+from ambient import explain, tunes
 from ambient.state import DEFAULT, MOODS, Invalid, merge, surprise
 
 from playing import Clock, run
@@ -20,6 +20,15 @@ def test_moods_and_surprises_are_valid():
     for _ in range(50):
         s = surprise(DEFAULT, rng)
         assert merge(DEFAULT, s)["layers"]["pad"]["voice"] in LAYERS["pad"]
+
+
+def test_a_surprise_has_no_chart_of_a_tune_in_another_genre():
+    """That is for its band, and nobody has drawn the band."""
+    rng, drawn = random.Random(3), set()
+    for _ in range(600):
+        h = surprise(DEFAULT, rng)["harmony"]
+        drawn |= {t.name for t in {**tunes.TUNES, **tunes.ARRANGED}.values() if h["style"] == "Loop" and t.loop == h["loop"]}
+    assert len(drawn & set(tunes.TUNES)) > 4 and not drawn & set(tunes.ARRANGED)
 
 
 def test_merge_rejects_unknowns_and_clamps():

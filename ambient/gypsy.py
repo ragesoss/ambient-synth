@@ -14,8 +14,8 @@ import math
 import random
 from dataclasses import dataclass, replace
 
-from . import breaks, harmony, music
-from .genres import EPS, Band, Genre, Play, add, closed_shape, figure, in_four, spans, strum
+from . import harmony, music
+from .genres import EPS, Band, Genre, Play, add, closed_shape, in_four, in_threes, spans, strum
 from .tunes import Tune
 
 NAME = "gypsy jazz"
@@ -27,7 +27,7 @@ BPM = 200  # a bar of four in the time that the waltz at 150 has for three
 def chart(t: Tune, bars: int) -> list[dict]:
     """A tune's chords as this music has them, a bar of four to each of its bars: the home chord and other minor ones with a sixth,
     the dominant with a seventh, and in the last bar of a chord what leads into the next."""
-    minor, its = harmony.minorish(music.preset_slots(t.scale)), spans(t)
+    minor, its = harmony.minorish(music.preset_slots(t.scale)), spans(t, halves=True)
     name = lambda root, kind: harmony.any_chord(root, "min" if kind[0] == "m" else "maj") + kind.lstrip("m")
     out = []
     for i, (root, low, n) in enumerate(its):
@@ -193,6 +193,10 @@ class HotClub(Band):
         super().reset()
         self.heard: list[str] = []  # the bars that the solos were made of, the last two dozen
         self.intos: dict[int, list] = {}
+        tune, stop = self.tune.melody, self.stop()
+        rests = any(n.t < stop + 1 - EPS and n.end > stop + 4 - EPS for n in tune)  # (what comes after that only leads into its next time through)
+        self.ends_it = any(n.t > stop + 1 - EPS for n in tune) and not rests  # whether the tune goes on through the stop, and so has it to itself
+        self.threes = in_threes(self.tune)
 
     def stop(self) -> float:
         """The beat on which the band stops, for the last two bars."""
@@ -207,14 +211,16 @@ class HotClub(Band):
     def write(self, pass_i: int, rng: random.Random) -> tuple[list[Play], list[Play]]:
         who, lead, second = self.who(pass_i), [], []
         if who == "tune":
-            lead = self.head(pass_i, rng)
+            lead = [n for n in self.head(pass_i, rng) if self.ends_it or n.t < self.stop() + 1 - EPS]
             second = self.guitar(self.answers(pass_i, rng), rng, 0.62)
         elif who == "guitar":
             second = self.guitar(self.chorus(pass_i, rng, GUITAR), rng, 0.86)
         else:
             lead = self.fiddle(self.chorus(pass_i, rng, FIDDLE), rng)
         into = self.into(pass_i + 1)  # the next one's two bars alone
-        if self.who(pass_i + 1) == "guitar":
+        if who == "tune" and self.ends_it:
+            second = [n for n in second if n.t < self.stop() - EPS]
+        elif self.who(pass_i + 1) == "guitar":
             second = [n for n in second if n.t < self.stop() - EPS] + self.guitar(into, rng, 0.86)
         else:
             lead = [n for n in lead if n.t < self.stop() - EPS] + self.fiddle(into, rng)
@@ -251,7 +257,8 @@ class HotClub(Band):
                 out.append(Play(t, d * 0.92, n.midi, 0.92, quick=0.6))
             else:
                 k = i - next((j for j in range(i, -1, -1) if notes[j].dur >= 1 - EPS), -1) - 1  # its place in its run
-                out.append(Play(t, d, n.midi, 1.0 if k % 3 == 0 else 0.84, quick=1.0))  # leaning on each time round of three
+                leant = k % 3 == 0 if self.threes else t % 1 < EPS  # on each time round of three, or on the beat
+                out.append(Play(t, d, n.midi, 1.0 if leant else 0.84, quick=1.0))
         return out
 
     def above(self, m: int, t: float) -> int:
@@ -260,7 +267,7 @@ class HotClub(Band):
 
     def answers(self, pass_i: int, rng: random.Random) -> list[list]:
         """The guitar under the tune: in the second bar of a note held for almost two, an answer; along with the figure that runs,
-        when it comes again, a third above."""
+        when it comes again, a third above. A tune that has neither is answered in two beats, at the end of a note that lasts three or more."""
         out, quiet, last, heard = [], bool(pass_i % 2), None, set()
         notes, bar = self.tune.melody, self.tune.bar
         for i, n in enumerate(notes):
@@ -287,11 +294,22 @@ class HotClub(Band):
                 goal, at = (notes[j].midi, notes[j].t) if j < len(notes) else (notes[0].midi, 0.0)
                 third = lambda m, t: self.above(self.above(m, t), t)
                 land = third(goal, at) - 12
-                out += [[n.t, n.dur, land - 1 if x == j - 1 else third(n.midi, notes[i].t) - 12, False, x == i]
+                scale_at = lambda t: notes[i].t + 8 * ((t - notes[i].t) // 8)  # two bars at a time
+                out += [[n.t, n.dur, land - 1 if x == j - 1 else third(n.midi, scale_at(n.t)) - 12, False, x == i]
                         for x, n in enumerate(notes[i:j], i)]
                 if j < len(notes):
                     out.append([at, 1.0, land, False, False])
             heard.add(part)
+        for n in notes if not out else ():
+            at = n.end - 2
+            if n.dur >= 3 - EPS and n.end < self.stop() + EPS and self.chord_at(at) == self.chord_at(n.end - 1):
+                if not quiet:
+                    fam, root = family(self.chord_at(at))
+                    cell = rng.choice([c for c in CELLS[fam]["half"] if c.text != last])
+                    last = cell.text
+                    base = min(range(root + 36, 90, 12), key=lambda x: abs(x + 11 - 68))
+                    out += [[at + t, d, base + x, three, j == 0] for j, (t, d, x, three) in enumerate(cell.notes)]
+                quiet = not quiet and rng.random() < 0.75
         return sorted(out)
 
     # The solos
@@ -436,4 +454,4 @@ def swing_bass(c, k0: int, root: int) -> None:
 
 
 PRESET = ("The tune in two", "Gypsy jazz", "Hot club", {})
-add(Genre(NAME, "a fiddle, two guitars and a bass, swinging", arrange, HotClub, PRESET), "Mode Collapse")
+add(Genre(NAME, "a fiddle, two guitars and a bass, swinging", arrange, HotClub, PRESET))

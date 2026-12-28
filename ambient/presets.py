@@ -17,8 +17,6 @@ all four, in a key.
 """
 
 from . import acid, bossa, dub, genres, gypsy, tango
-from .harmony import parse_chart
-from .music import preset_slots
 from .sounds import OFF
 from .tunes import ARRANGED, TUNES
 
@@ -74,22 +72,6 @@ def _s(pad, bass, melody, texture=(OFF, 0.3), pulse=("Pluck", 0.4), drums=("Elec
             "shape": {"space": space, "echo": echo, "bright": bright, "motion": motion, "drive": drive}}
 
 
-# Three fiddle tunes' chords, read in G and kept as degrees, so they play in any key. The dominants are written as
-# sevenths where the melodies lean on them: a written seventh sounds even with plain triads, and the melody counts it a
-# chord tone. Red Wing and Down Yonder are laid in two: two bars of the tune to a bar here, at half its tempo, so the
-# melody's running sixteenths are the tune's eighths. A chord lasts a beat here at least (half a bar of the tune).
-RED_WING = parse_chart("""
-| G / C G | D7 G A7 D7 | G / C G | D7 G D7 G |
-| C G | D7 G | C G | D7 G |
-""", "G", preset_slots("major"))
-DOWN_YONDER = parse_chart("""
-| G G7 | C | G | G | A7 | D7 | G G7 | C | G | A7 D7 G / |
-""", "G", preset_slots("major"))
-# Bar for bar; both parts twice, the second time with the second ending
-BIG_SCIOTA = parse_chart("""
-| G / | G / | G C | D7 G | G / | G / | G C | D7 G |
-| G D7 | D7 C | C Em | D7 G | G D7 | D7 C | C Em | D7 G |
-""", "G", preset_slots("major"))
 # Solventless Hop's own chart a bar to a bar, at the pace of a slow reel: the tune itself is laid in two
 HOP = TUNES["Solventless Hop"]
 HOP_IN_FOUR = [{**e, "beats": HOP.k * e["beats"]} for e in HOP.loop]
@@ -121,13 +103,7 @@ HARMONY = {
     "Bluegrass": ("Major, I–IV–I–V | I–IV–V–I, a chord a bar, plain triads: a half cadence, then home",
                   _h("major", "Loop", 1.0, 0.0, [1, 4, 1, 5, 1, 4, 5, 1], plain=True)),
     "Phrygian drone": ("Phrygian, i and ♭II, eight bars each: techno", _h("phrygian", "Loop", 0.25, 0.3, [1, 2])),
-    "Red Wing": ("Major, Red Wing's chart in two (two of its bars to a bar): a verse and a chorus; the dominants as sevenths",
-                 _h("major", "Loop", 1.0, 0.0, RED_WING, plain=True)),
-    "Down Yonder": ("Major, Down Yonder's chart in two (two of its bars to a bar): G7 into C, A7 to D7",
-                    _h("major", "Loop", 1.0, 0.0, DOWN_YONDER, plain=True)),
-    "Big Sciota": ("Major, Big Sciota's chart: two parts of 4 bars, each twice; plain triads, the dominants as sevenths",
-                   _h("major", "Loop", 1.0, 0.0, BIG_SCIOTA, plain=True)),
-    # the tunes whose melodies are here too (ambient/tunes.py)
+    # the tunes (ambient/tunes.py)
     **{t.name: (f"{t.name}'s chart, one time through as it is played", _h(t.scale, "Loop", 1.0, 0.0, t.loop, plain=True, metre=t.metre))
        for t in TUNES.values()},
     # ... and some of them in another genre (ambient/genres.py): in equal temperament, as its instruments are made, if nobody chooses
@@ -143,17 +119,10 @@ MELODY = {
     "Bluegrass break": ("Running two-bar phrases, new each time round: runs and chord outlines, chord tones on the beat",
                         _m("Phrases", 0.87, 0.45, phrase=0.3, variation=0.8, range=0.45, leaps=0.42, syncopation=0.35,
                            pickups=0.2)),
-    # Found by scoring settings against three fiddle tunes, each over its own chart: notes a bar, where in the
-    # bar they fall and how far apart, steps against skips and leaps, the span, chord tones on beats 1 and 3.
-    "Fiddle tune": ("A tune's melody at the tune's tempo: about six notes a bar, new each time, led into",
-                    _m("Phrases", 0.49, 0.2, phrase=0.32, variation=0.97, range=0.43, leaps=0.44, syncopation=0.09,
-                       pickups=1.0)),
-    # In two, two bars of a tune to a bar at half its tempo: its eighths are the line's running sixteenths.
-    "Fiddle tune in two": ("A tune's melody in two: running notes in phrases of eight of its bars, led into",
-                           _m("Phrases", 0.83, 0.26, phrase=0.65, variation=0.87, range=0.46, leaps=0.46,
-                              syncopation=0.33, pickups=0.8)),
     # A tune's own melody (ambient/breaks.py). The rest is for the bars it takes from the free line, and for a harmony
-    # that is no tune's.
+    # that is no tune's: found by scoring settings against three fiddle tunes, each over its own chart, two bars of a
+    # tune to a bar (notes a bar, where in the bar they fall and how far apart, steps against skips and leaps, the span,
+    # chord tones on beats 1 and 3).
     "The tune in two": ("The tune's own melody, decorated and played with, a little further from it each time round",
                         _m("Tune", 0.83, 0.26, phrase=0.65, variation=0.87, range=0.46, leaps=0.46, syncopation=0.33,
                            pickups=0.8, pull=0.75)),
@@ -348,14 +317,7 @@ WHOLE = {
                   "Solventless Hop in four", "Bluegrass break", "Bluegrass", "String band", {}),
     "Folk song": ("Fingerpicked guitar, a harmonica line", "D", "Ballad", "Song", "Folk", "Folk", {}),
     "Country": ("A train beat on brushes, boom-chick guitar, a dobro", "G", "Bluegrass", "Song", "Country", "Country band", {}),
-    # Fiddle tunes' charts, a dobro making up a tune over them
-    "Red Wing": ("Red Wing's chart in two at 100, a dobro making up a tune over it, a string band", "G", "Red Wing",
-                 "Fiddle tune in two", "Bluegrass in two", "Country band", {"shape": {"tempo": 0.0}}),
-    "Down Yonder": ("Down Yonder's chart in two at 120, a dobro making up a tune over it, a string band", "G",
-                    "Down Yonder", "Fiddle tune in two", "Bluegrass in two", "Country band", {"shape": {"tempo": 0.1}}),
-    "Big Sciota": ("Big Sciota's chart at 100, a dobro making up a tune over it, a string band", "G", "Big Sciota",
-                   "Fiddle tune", "Bluegrass", "Country band", {"shape": {"tempo": 0.5}}),
-    # The tunes themselves, each led by another instrument, at their own tempos
+    # The tunes, at their own tempos
     "Cedar Point Reel": ("A reel on a flatpicked guitar, over a mandolin's chop, a bass and a quiet banjo", *_tune("Cedar Point Reel"),
                          "The tune in two", "Bluegrass in two", "String band",
                          {"layers": {"melody": {"voice": "Acoustic guitar"}, "pad": {"voice": "Mandolin", "level": 0.3},
@@ -369,10 +331,16 @@ WHOLE = {
                       "The tune in three", "Waltz", "String band", {}),
     "Perplexity Waltz": ("A slow waltz on a harmonica, over a fingerpicked guitar", *_tune("Perplexity Waltz"),
                          "The tune in three", "Slow waltz", "Folk", {}),
+    "Red Wing": ("A song of 1907 on a dobro, with a string band", *_tune("Red Wing"),
+                 "The tune in two", "Bluegrass in two", "Country band", {}),
+    "Down Yonder": ("A song of 1921 on a dobro, quick, with a string band", *_tune("Down Yonder"),
+                    "The tune in two", "Bluegrass in two", "Country band", {}),
+    "Big Sciota": ("An old-time reel on a dobro, with a string band", *_tune("Big Sciota"),
+                   "The tune in two", "Bluegrass in two", "Country band", {}),
 }
 for _name, _t in IN_GENRES.items():
     _genre = genres.GENRES[_t.genre]
-    WHOLE[_name] = (f"{_name.split(',')[0]} by {_genre.about}", _t.key, _name, *_genre.preset[:-1], dict(_genre.preset[-1]))
+    WHOLE[_name] = (f"{_t.of} by {_genre.about}", _t.key, _name, *_genre.preset[:-1], dict(_genre.preset[-1]))
 # ... and a tune's at its own tempo and swing
 for _name, _t in (TUNES | IN_GENRES).items():
     WHOLE[_name][-1]["shape"] = {**WHOLE[_name][-1].get("shape", {}), "tempo": _t.tempo, "swing": _t.swing}
@@ -381,9 +349,6 @@ for _name, _t in (TUNES | IN_GENRES).items():
 CREDITS = {
     **{t.name: {"text": t.credit, "terms": t.terms, "url": t.terms_url or t.source} for t in (TUNES | IN_GENRES).values()},
     "Bluegrass": {"text": "Solventless Hop's chords by Sage Ross", "terms": HOP.terms, "url": HOP.terms_url},
-    "Red Wing": {"text": "Red Wing by Kerry Mills, 1907", "terms": None, "url": None},
-    "Down Yonder": {"text": "Down Yonder by L. Wolfe Gilbert, 1921", "terms": None, "url": None},
-    "Big Sciota": {"text": "Big Sciota, traditional, from West Virginia", "terms": None, "url": None},
 }
 
 # What a preset can bring, toggle by toggle: the key, and each part's settings

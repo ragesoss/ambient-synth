@@ -328,7 +328,8 @@ this can have been: a few notes later it can turn out that it was that. `sure` i
 In the first example the chords know the soloist's first notes after the wait for what they are, but are sure of them by 0.27, then by 0.44,
 and with the third by 0.6: that is the first that they follow. With `hears: { place: true }` they follow two notes sooner.
 
-How often it was right, with four phrases of each of the five fiddle tunes, played four times (nothing was adjusted by these):
+How often it was right, with four phrases of each of five fiddle tunes, played four times (nothing was adjusted by these; Red Wing, Down Yonder
+and Big Sciota came later):
 
 | The other | the chords hear the melody | the melody hears the chords |
 | --- | --- | --- |
@@ -352,7 +353,7 @@ and is not in it, and every note of its own that is missing when a chord is stru
 not expected, and a little more if they are seldom heard in that key. How much each of that counts is set by hand. What the tune has to have there
 anyway says nothing, and a note of somebody who plays a line of their own says less than one of a chord or the bass.
 
-How often it was right, when the others played one chord of a bar or more otherwise in one of the five fiddle tunes (802 trials; nothing was
+How often it was right, when the others played one chord of a bar or more otherwise in one of those five fiddle tunes (802 trials; nothing was
 adjusted by these):
 
 | With `chords: 0.5` it goes along | the melody hears the chords and the bass | the bass hears the chords | the chords hear the bass |

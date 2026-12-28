@@ -137,11 +137,11 @@ def test_what_was_done_by_hand_stays():
 @pytest.mark.parametrize("which", range(3))
 def test_whatever_is_done_after_it(which):
     done = 0
-    for i, name in enumerate([*TUNES, "Red Wing", "Country", GRACE, CROOKED]):
+    for i, name in enumerate([*TUNES, "Country", GRACE, CROOKED]):
         rng = random.Random(f"{which} {i}")
         chances = lambda: {k: rng.choice([0, 0.5, 1, None, {rng.choice(moves.KINDS[k]): 0.5}] if k in moves.KINDS else [0, 0.5, 1, None]) for k in rng.sample(moves.ALL, 4)}
         tune = {"tune": name} if isinstance(name, dict) else {}
-        p = perform(BAND if tune else MOODS[name], seed=i, phrases=3, moves=chances(), **({} if name in ("Red Wing", "Country") else {"fidelity": rng.choice([0.4, 1])}), **tune)
+        p = perform(BAND if tune else MOODS[name], seed=i, phrases=3, moves=chances(), **({} if name == "Country" else {"fidelity": rng.choice([0.4, 1])}), **tune)
         for x in (some(rng, p), {"moves": chances()}, some(rng, p)):
             try:
                 q = vary(p, interventions=x, propagate=rng.random() < 0.5)

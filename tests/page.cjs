@@ -1,7 +1,8 @@
 // The page itself, in a browser:  node tests/page.cjs [chromium|webkit]
 const fs = require("fs"), path = require("path");
 const { serve, site, browser, run, assert } = require("./site.cjs");
-const TUNES = { "Cedar Point Reel": "Marcel Ardans", "Cognitive Surrender": "Sage Ross", "Mode Collapse": "Sage Ross", "Perplexity Waltz": "Sage Ross", "Solventless Hop": "Sage Ross" };
+const TUNES = { "Cedar Point Reel": "Marcel Ardans", "Cognitive Surrender": "Sage Ross", "Mode Collapse": "Sage Ross", "Perplexity Waltz": "Sage Ross", "Solventless Hop": "Sage Ross",
+  "Red Wing": "Kerry Mills", "Down Yonder": "L. Wolfe Gilbert", "Big Sciota": "West Virginia" };
 
 // In every page, before its own scripts: what it connects to the speakers can be listened to
 const HOOK = () => {
@@ -44,7 +45,8 @@ const HOOK = () => {
     o.observe(document.body, { subtree: true, childList: true }); await new Promise((r) => setTimeout(r, 1000 * seconds)); o.disconnect();
     return [...found];
   }, seconds);
-  const choose = async (tune) => { await page.click("#moodsBtn"); await page.click(`#tunes [data-value="${tune}"]`); };
+  const tap = (row, value) => page.click(`#${row} [data-value="${value}"]`);
+  const choose = async (tune, genre = "as written") => { await page.click("#moodsBtn"); await tap("tunes", tune); await tap("genres", genre); await page.click("#moodsClose"); };
 
   const failed = await run({
     "it loads, silent until Play is tapped": async () => {
@@ -78,7 +80,7 @@ const HOOK = () => {
     },
     "of a long chart, the rows around the chord that sounds are in sight, also in a window that is hardly wider than tall": async () => {
       await page.setViewportSize({ width: 1180, height: 900 });
-      await choose("Mode Collapse, bossa nova");
+      await choose("Mode Collapse", "bossa nova");
       await page.waitForFunction(() => document.querySelectorAll(".toprow #cornerProg .c").length === 32, null, { timeout: 9000 });
       const [over, more] = await page.evaluate(() => { const strip = document.getElementById("cornerProg"), end = (e) => e.getBoundingClientRect().bottom;
         return [end(strip) - end(strip.closest(".toprow")), strip.scrollHeight - strip.clientHeight]; });
@@ -93,9 +95,9 @@ const HOOK = () => {
       }, id, { timeout: 9000 });
       const press = (id) => page.click(`#families [data-value="${id}"]`);
       await page.click('[data-tab="harmony"]');
-      await choose("Mode Collapse, gypsy jazz"); await lit("equal"); await sounds("equal");
+      await choose("Mode Collapse", "gypsy jazz"); await lit("equal"); await sounds("equal");
       await press("just"); await lit("just"); await sounds("just");
-      await choose("Mode Collapse, tango"); await page.waitForFunction(() => document.getElementById("credit").textContent.includes("tango"), null, { timeout: 5000 });
+      await choose("Mode Collapse", "tango"); await page.waitForFunction(() => document.getElementById("credit").textContent.includes("tango"), null, { timeout: 5000 });
       await lit("just"); await sounds("just");
       await press("equal"); await lit("equal"); await sounds("equal");
     },
@@ -117,6 +119,23 @@ const HOOK = () => {
       const links = names.map((n) => n.toLowerCase().replace(/[^a-z0-9]+/g, "-"));
       assert(new Set([...links, ...tabs]).size === links.length + new Set(tabs).size && links.every((l) => /^[a-z0-9-]+$/.test(l)));
       return `${links.length} presets`;
+    },
+    "a tune is chosen, and then a genre for it": async () => {
+      const lit = () => page.evaluate(() => ["tunes", "genres"].map((row) => [...document.querySelectorAll(`#${row} .sel`)].map((b) => b.dataset.value).join()));
+      const offered = () => page.evaluate(() => [...document.querySelectorAll("#genres .chip:not(:disabled)")].length);
+      await page.click("#moodsBtn"); await tap("tunes", "Red Wing"); await at("#red-wing"); assert.deepEqual(await lit(), ["Red Wing", "as written"]);
+      await tap("genres", "tango"); await at("#red-wing-tango"); assert.deepEqual(await lit(), ["Red Wing", "tango"]);
+      await tap("tunes", "Down Yonder"); await at("#down-yonder-tango");  // the next tune stays in it
+      await page.evaluate(() => { for (const [row, value] of [["tunes", "Big Sciota"], ["genres", "dub"]]) document.querySelector(`#${row} [data-value="${value}"]`).click(); });  // one straight after the other
+      await at("#big-sciota-dub"); assert.deepEqual([await lit(), await offered()], [["Big Sciota", "dub"], 6]);
+      await tap("tunes", "Cedar Point Reel"); await at("#cedar-point-reel");  // nobody has said that it may be changed
+      assert.deepEqual([await lit(), await offered()], [["Cedar Point Reel", "as written"], 1]);
+      assert((await page.textContent("#genreAbout")).includes("only as written"));
+      await tap("tunes", "Solventless Hop"); await at("#solventless-hop"); assert.equal(await offered(), 6);
+      await tap("moods", "Dawn"); await at("#dawn"); assert.equal(await page.isVisible("#moodsPop"), false);
+      await page.click("#moodsBtn"); assert.deepEqual(await lit(), ["", ""]);
+      await tap("genres", "acid techno"); await at("#solventless-hop-acid-techno");  // while something else plays, a genre is for the last tune
+      await page.click("#moodsClose");
     },
     "once something is changed the address is plain, and opening it again keeps the change": async () => {
       await page.click('#keys [data-value="Eb"]'); await at("");

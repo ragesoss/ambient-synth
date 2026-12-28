@@ -10,6 +10,7 @@ line"), as notes that say how they are played (`Play`). The rest of the band are
 (ambient/sounds.py), which ask it about the form.
 """
 
+import itertools
 import math
 import random
 from dataclasses import dataclass, replace
@@ -95,11 +96,23 @@ def stretches(notes: list[breaks.Note], bar: int) -> list[tuple[list[breaks.Note
     return [(s, r and s[-1].end - s[0].t >= bar - EPS) for s, r in out]
 
 
-def spans(t: tunes.Tune) -> list[list]:
+def bars_of(t: tunes.Tune, halves: bool = False) -> list[float]:
+    """How many of the tune's bars each entry of its chart lasts, as bars of four beats: a chord that a waltz has on its third beat comes on the fourth.
+    `halves`: or on the third, where a beat goes by too quickly for a chord of its own."""
+    ends, at = [0], 0.0  # in beats
+    for e in t.loop:
+        at += e["beats"] * t.k / t.metre
+        ends.append(round(4 * at))
+    if halves:
+        ends = [x - 1 if x % 2 and x - 1 not in ends else x for x in ends]
+    return [(b - a) / 4 for a, b in zip(ends, ends[1:])]
+
+
+def spans(t: tunes.Tune, halves: bool = False) -> list[list]:
     """A tune's chords, each for as long as it lasts: [root above the key, whether it is minor, how many of the tune's bars]."""
     slots, out = music.preset_slots(t.scale), []
-    for e in t.loop:
-        item, n = harmony.chord_of(e), e["beats"] * t.k / t.metre
+    for e, n in zip(t.loop, bars_of(t, halves)):
+        item = harmony.chord_of(e)
         root, pcs = harmony.item_slot(slots, item), harmony.build("C", slots, item, 3, True, random.Random(0))
         low = (pcs[1] - pcs[0]) % 12 == 3
         if out and out[-1][:2] == [root, low]:
@@ -109,9 +122,25 @@ def spans(t: tunes.Tune) -> list[list]:
     return out
 
 
+def divided(tune: breaks.Tune, many: int) -> list[int]:
+    """The bars at which a tune is divided into so many stretches, about as long as each other, with 0 and its end: where a part of it begins if that
+    is near enough, else after eight bars of a part, or four, or in a short tune two."""
+    bars, even = tune.bars, [round(tune.bars * i / many) for i in range(many + 1)]
+    near = 2 if bars < 40 else 4 if bars < 128 else 8
+    far = {x: 0 if x == a else 2 if (x - a) % 8 == 0 else 5 if (x - a) % 4 == 0 else 9 for a, b in tune.part_bars() for x in range(a, b, near) if x}
+    ways = [(0, *way, bars) for way in itertools.combinations(sorted(far), many - 1)]
+    ways = [w for w in ways if min(b - a for a, b in zip(w, w[1:])) >= bars / many / 2]  # none of them much too short
+    return list(min(ways, key=lambda w: sum(abs(x - bars * i / many) + far.get(x, 0) for i, x in enumerate(w)), default=even))
+
+
 def figure(midis: list[int]) -> int:
     """After how many notes a run begins again (its own length, if it never does)."""
     return next((k for k in range(1, len(midis)) if all(a == b for a, b in zip(midis, midis[k:]))), len(midis))
+
+
+def in_threes(tune: breaks.Tune) -> bool:
+    """Whether what runs in a tune goes round in threes, up to its last note, which may lead on."""
+    return any(figure([n.midi for n in s[:-1]]) == 3 for s, runs in stretches(tune.melody, tune.bar) if runs)
 
 
 def run_on(run: list[breaks.Note], end: float, nxt: int) -> list[breaks.Note]:
@@ -162,7 +191,8 @@ class Band:
         if pass_i not in self.passes:
             for old in [p for p in self.passes if p < pass_i - 1]:
                 del self.passes[old]
-            self.passes[pass_i] = self.write(pass_i, random.Random(f"{self.seed} {pass_i}"))
+            its = self.write(pass_i, random.Random(f"{self.seed} {pass_i}"))
+            self.passes[pass_i] = tuple([n for n in line if n.t < self.tune.beats - EPS] for line in its)
         return self.passes[pass_i]
 
     def plan_bar(self, pass_i: int, a: int, step0: int, free=None) -> None:
@@ -275,14 +305,52 @@ GENRES: dict[str, Genre] = {}
 
 
 def add(genre: Genre, *names: str) -> None:
-    """A genre, and the tunes to have in it. A tune is known by its metre and its chart (tunes.playing), so it needs a chart of its own."""
+    """A genre, and the tunes to have in it: these, or else every one that says under what terms it is (tunes/*.json). Whoever made one that does not has
+    not said that it may be changed, so it is played as it was written."""
     GENRES[genre.name] = genre
-    for name in names:
-        t = genre.arrange(tunes.TUNES[name])
-        same = [x.name for x in (*tunes.TUNES.values(), *tunes.ARRANGED.values()) if (x.metre, x.loop) == (t.metre, t.loop) and x.name != t.name]
-        if same:
-            raise ValueError(f"{t.name} has the metre and the chart of {same[0]}, and would be taken for it: one other chord is enough")
+    for name in names or [t.name for t in tunes.TUNES.values() if t.terms]:
+        t = arranged(genre, tunes.TUNES[name])
         tunes.ARRANGED[t.name] = t
+
+
+LONGEST = 64  # beats: no entry of a chart is longer (ambient/state.py)
+
+
+def written_once(loop: list[dict]) -> list[dict]:
+    """A chart in which a chord that follows itself is one entry, as long as both."""
+    out: list[dict] = []
+    for e in loop:
+        if out and {**out[-1], "beats": 0} == {**e, "beats": 0} and out[-1]["beats"] + e["beats"] <= LONGEST:
+            out[-1] = {**e, "beats": out[-1]["beats"] + e["beats"]}
+        else:
+            out.append(e)
+    return out
+
+
+def twice(t: tunes.Tune) -> tunes.Tune:
+    """Two times through a tune as one."""
+    m = t.melody
+    return replace(t, loop=2 * t.loop, melody=replace(m, bars=2 * m.bars, parts=2 * m.parts, notes=[*m.notes, *(replace(n, t=n.t + m.beats) for n in m.notes)]))
+
+
+def arranged(genre: Genre, tune: tunes.Tune) -> tunes.Tune:
+    """A tune in a genre, with a chart of its own. A tune is known by its metre and its chart (tunes.playing). If the genre leaves both as they were, or makes
+    the same of two tunes, one of its chords is written as two halves: that is another chart, and sounds as it did. So is a chord that lasts longer than an entry
+    can. If a chart would have too many, a chord that goes on is written once. The bands go by two bars, so one time through a tune with an odd number of them
+    is two."""
+    t, most = genre.arrange(twice(tune) if tune.melody.bars % 2 else tune), harmony.MAX_LOOP
+    if len(t.loop) > most:
+        t = replace(t, loop=written_once(t.loop))
+    while any(e["beats"] > LONGEST for e in t.loop):
+        t = replace(t, loop=[x for e in t.loop for x in ([e] if e["beats"] <= LONGEST else 2 * [{**e, "beats": e["beats"] / 2}])])
+    if len(t.loop) > most:
+        raise ValueError(f"{t.name} has {len(t.loop)} chords, and a chart has room for {most}")
+    taken = [x.loop for x in (*tunes.TUNES.values(), *tunes.ARRANGED.values()) if x.metre == t.metre and x.name != t.name]
+    halves = ([*t.loop[:i], *2 * [{**e, "beats": e["beats"] / 2}], *t.loop[i + 1:]] for i, e in enumerate(t.loop) if e["beats"] % 0.5 == 0 and len(t.loop) < most)
+    loop = next((way for way in itertools.chain([t.loop], halves) if way not in taken), None)
+    if loop is None:
+        raise ValueError(f"{t.name} has the metre and the chart of another tune, and would be taken for it")
+    return replace(t, loop=loop)
 
 
 def of(tune) -> Genre | None:

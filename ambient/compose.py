@@ -103,9 +103,10 @@ CALLS = {f.__name__: f for f in (preset, position, evolve, tune, phrase)}
 # What needs no asking: the site is built with it (tools/build.py)
 
 def presets() -> list[dict]:
-    """The presets, calm to energetic: where each is on the map, whether it plays a tune, and whose."""
-    return sorted(({"name": name, "about": WHOLE[name][0], **position(state), "tune": tunes.playing(state) is not None,
-                    "credit": CREDITS.get(name)} for name, state in MOODS.items()), key=lambda p: p["energy"])
+    """The presets, calm to energetic: where each is on the map, whether it plays a tune, in which genre if not as it was
+    written, and whose."""
+    return sorted(({"name": name, "about": WHOLE[name][0], **position(state), "tune": (plays := tunes.playing(state)) is not None,
+                    "genre": plays and plays.genre, "credit": CREDITS.get(name)} for name, state in MOODS.items()), key=lambda p: p["energy"])
 
 
 def settings() -> list[dict]:

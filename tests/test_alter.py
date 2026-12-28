@@ -177,7 +177,7 @@ def test_as_written_all_of_it_is_there(name):
     """In whichever key, on whichever instrument, every time through, and however much of it is played."""
     t = SUNG[name]
     phrases = len(material.inspect(t)["phrases"])
-    for options in ({"phrases": 2 * phrases}, {"key": "E", "musicians": {"melody": "Mandolin"}}, {"phrases": 1}):
+    for options in ({"phrases": 2 * phrases}, {"key": "Ab", "musicians": {"melody": "Mandolin"}}, {"phrases": 1}):
         p = perform(BAND, seed=1, tune=t, fidelity=1, moves={}, parts=["melody"], **options)
         if name != "melody":  # (it does not fit on every instrument)
             assert all(set(shares(t, p, time=k).values()) <= {1, None} for k in range(1, p["composition"]["times"] + 1)), options
@@ -190,7 +190,7 @@ def test_an_altered_tune_is_as_like_when_it_is_played(name):
     """As it is written, in another key and on another instrument: though not one of its notes says any more how much higher that is."""
     for options in ({"contour": 0.5, "intervals": 1, "strong": 1, "arrivals": 1, "keep": ["rhythm"]}, {"rhythm": 1, "intervals": 1, "strong": 1, "arrivals": 1, "keep": ["contour"]}):
         o = alter(SUNG[name], seed=1, **options)
-        p = perform(BAND, seed=1, tune=o, key="E", musicians={"melody": "Mandolin"}, fidelity=1, moves={}, parts=["melody"])
+        p = perform(BAND, seed=1, tune=o, key="Ab", musicians={"melody": "Mandolin"}, fidelity=1, moves={}, parts=["melody"])
         assert likeness(SUNG[name], p) == likeness(SUNG[name], o)
 
 
@@ -234,7 +234,7 @@ def test_what_makes_no_sense():
         (lambda: alter({"key": "C", "notes": [[0, 1, 60]]}, seed=1, contour=1), "it has one note, and no steps"),
         (lambda: alter(ALL["odd"], seed=1, arrivals=0.6, strong=0, keep=["rhythm", "contour", "intervals"]), "its arrivals cannot be otherwise while its rhythm and contour and intervals stay as they are, not with these doses of its strong beats"),
         (lambda: likeness(p, t), "the first is a tune"), (lambda: likeness(t, p, time=3), "there is no time 3 through the tune: there is 1"), (lambda: likeness(t, p, time=0), "time"),
-        (lambda: likeness(t, perform(MOODS["Red Wing"], seed=1, phrases=1)), "a performance without a tune"), (lambda: likeness({"key": "C", "notes": [[0.3, 1, 60]]}, t), "no note in common"),
+        (lambda: likeness(t, perform(MOODS["Bluegrass"], seed=1, phrases=1)), "a performance without a tune"), (lambda: likeness({"key": "C", "notes": [[0.3, 1, 60]]}, t), "no note in common"),
     ]:
         with pytest.raises(Invalid, match=re.escape(words)):
             call()
@@ -268,6 +268,6 @@ def test_what_tunes_md_says_is_left():
     assert list(rows) == [0.9, 0.75, 0.5, 0.25]
     for fidelity in (0.75, 0.25):
         got = [likeness(OWN[name], perform(MOODS[name], seed=seed, fidelity=fidelity, parts=["melody"])) for name in OWN for seed in range(4)]
-        for what, share in zip([k for k in PROPERTIES if k != "ornaments"], rows[fidelity], strict=True):
+        for what, share in zip(PROPERTIES, rows[fidelity], strict=True):
             of = sum(x[what]["of"] for x in got)
             assert abs(1 - sum(len(x[what]["differ"]) for x in got) / of - share) < 0.06, (what, fidelity)

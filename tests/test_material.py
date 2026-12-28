@@ -187,13 +187,13 @@ def test_a_melody_alone_is_given_chords():
     t = material.inspect(MELODY)
     assert [c["name"] for c in t["chords"]] == ["Am", "Dm", "E", "Am"] and "chords" in t["found"]
     right = beats = 0
-    for name in tunes.TUNES:  # against the charts of those that have one
+    for name in tunes.TUNES:  # against their own charts, whose sevenths it does not give
         t = compose.tune(MOODS[name])
         found = material.inspect({k: t[k] for k in ("key", "scale", "metre", "tempo", "notes", "bars")})["chords"]
         at = lambda chords, b: set(next(c for c in reversed(chords) if c["beat"] <= b)["pitches"])
-        right += sum(at(found, b) == at(t["chords"], b) for b in range(t["beats"]))
+        right += sum(at(found, b) <= at(t["chords"], b) for b in range(t["beats"]))
         beats += t["beats"]
-    assert 0.65 < right / beats < 0.75
+    assert round(100 * right / beats) == 71
 
 
 def test_a_chord_is_the_notes_that_its_name_says():

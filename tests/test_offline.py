@@ -22,7 +22,7 @@ from ambient.compare import BY_CHANCE  # noqa: E402
 from ambient.curves import note_at  # noqa: E402
 from ambient.offline import line, play, render, voices  # noqa: E402
 from ambient.perform import compare, perform, vary  # noqa: E402
-from ambient.state import MOODS, Invalid  # noqa: E402
+from ambient.state import MOODS, Invalid, merge  # noqa: E402
 from ambient.voices import EVEN, fades, swell  # noqa: E402
 
 
@@ -121,7 +121,8 @@ def tuned(x, hz):
 
 
 def test_a_slide_is_heard_where_the_hand_goes_and_a_string_is_silent_once_it_is_stopped():
-    p = perform(MOODS["Red Wing"], seed=1, phrases=4, parts=["melody"], articulation={"slide": {"leaves": -0.12, "path": "even"}, "damp": 0.05})
+    made_up = merge(MOODS["Red Wing"], {"melody": {"style": "Phrases"}})  # a line over its chords, with slides
+    p = perform(made_up, seed=1, phrases=4, parts=["melody"], articulation={"slide": {"leaves": -0.12, "path": "even"}, "damp": 0.05})
     notes = {n["id"]: n for n in p["notes"]}
     strokes = [g for g in p["gestures"] if len(g["notes"]) == 2 and 0.12 < notes[g["notes"][1]["id"]]["start"] - g["at"] < 1 and g["damp"]][:8]
     events = {e["id"]: e for e in p["events"]}

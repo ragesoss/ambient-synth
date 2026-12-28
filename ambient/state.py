@@ -13,7 +13,7 @@ import random
 from .harmony import MAX_LOOP, METRES, PRESETS as LOOPS, STYLES as HARMONY_STYLES, parse_chart, valid_chord
 from .melody import STYLES as MELODY_STYLES
 from .music import ET, FAMILIES, KEYS, SCALES, check_tones, default_tones, preset_slots, slots_of
-from .presets import BY_PART, PARTS, WHOLE
+from .presets import BY_PART, IN_GENRES, PARTS, WHOLE
 from .sounds import FOR_BANDS, LAYERS, OFF, PATTERN_OFF, PATTERNS
 
 SHAPE = ["bright", "motion", "space", "echo", "notes", "tempo", "height", "swing", "pump", "drive"]
@@ -281,11 +281,13 @@ def keep_locked(new: dict, old: dict) -> dict:
 def surprise(state: dict, rng: random.Random, family: str | None = None) -> dict:
     """Something new that still sounds fine: a preset for each part, at
     random, in a random key; now and then a part's voice swapped. In this
-    tuning or, if none is given, in the harmony's own."""
+    tuning or, if none is given, in the harmony's own. (The chart of a tune
+    in another genre is for its band, and there are more of those than of
+    all the others.)"""
     s = copy.deepcopy(state)
     s["key"] = rng.choice(KEYS)
     for part, presets in BY_PART.items():
-        for path, v in preset_values(part, rng.choice(list(presets)), family).items():
+        for path, v in preset_values(part, rng.choice([n for n in presets if n not in IN_GENRES]), family).items():
             set_path(s, path, v)
     for layer in ("pad", "bass", "melody"):
         if rng.random() < 0.3:

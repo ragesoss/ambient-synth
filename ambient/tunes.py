@@ -5,7 +5,8 @@ chart in letter names, a row to a part, bar by bar ("/": the chord goes on), and
 length, MIDI number], in the tune's beats from its first bar; the pickup into that bar is apart), with how it is played
 where it is not plainly picked (`breaks.Note`: "slide", "hammer", "double", or "slide-in" and from how far below). A
 fiddle tune felt in two (`in_two`) is laid two of its bars to a bar here, at half its tempo: its eighths are the grid's
-sixteenths.
+sixteenths. It has who made it (`credit`), and under what terms it is, if whoever made it has said (`terms`): a tune
+with none is played as it was written, and not put in other genres.
 """
 
 import json
@@ -30,10 +31,15 @@ class Tune:
     loop: list  # its chart, as a loop of the harmony's
     melody: breaks.Tune
     credit: str  # who made it
-    terms: str | None  # the licence it is under, and where that is; none: it has none
+    terms: str | None  # the licence it is under, or why it needs none; none: nobody has said
     terms_url: str | None
     source: str | None  # where it was published
     genre: str | None = None  # the one that it was put in (ambient/genres.py); none: it is as it was written
+
+    @property
+    def of(self) -> str:
+        """The name of the tune, whatever genre it is in."""
+        return self.name.removesuffix(f", {self.genre}") if self.genre else self.name
 
     def in_key(self, key: str, idiom: breaks.Idiom) -> breaks.Tune:
         """The melody in a key (the nearest way to it) and in an instrument's range."""
@@ -58,7 +64,7 @@ def _read(path: Path) -> Tune:
 
 
 TUNES = {t.name: t for t in map(_read, sorted(FOLDER.glob("*.json")))}
-ARRANGED: dict[str, Tune] = {}  # some of them in other genres (ambient/genres.py puts them here)
+ARRANGED: dict[str, Tune] = {}  # the same in other genres (ambient/genres.py puts them here)
 
 
 def playing(state: dict) -> Tune | None:

@@ -65,7 +65,8 @@ def test_a_preset_is_a_state_as_json(name):
     assert ask("position", s) == at(energy, brightness)
     listed = next(p for p in compose.presets() if p["name"] == name)
     assert (listed["energy"], listed["brightness"]) == (energy, brightness)
-    assert not listed["tune"] or listed["credit"]["text"] == {**tunes.TUNES, **tunes.ARRANGED}[name].credit
+    t = {**tunes.TUNES, **tunes.ARRANGED}.get(name)
+    assert (listed["tune"], listed["genre"]) == (t is not None, t and t.genre) and (not t or listed["credit"]["text"] == t.credit)
 
 
 def test_a_state_can_leave_out_what_is_as_in_the_first_one():
@@ -275,8 +276,9 @@ def answers() -> dict:
     """For every preset, a digest of a path from it, and one of some phrases: the same seeds must go on giving the same music."""
     digest = lambda x: hashlib.sha256(json.dumps(x, sort_keys=True).encode()).hexdigest()[:12]
     out, phrases = {}, {}
-    for i, name in enumerate(MOODS):
-        steps = [{"seed": f"{name} {k}", "size": k / 10, "changes": 1 + k % 3, **({"target": at(k / 10, 1 - k / 10), "pull": k / 10} if i % 2 else {})}
+    for name in MOODS:
+        aims = int(digest(name), 16) % 2  # one in two goes somewhere (by its name: a new preset changes nothing for the others)
+        steps = [{"seed": f"{name} {k}", "size": k / 10, "changes": 1 + k % 3, **({"target": at(k / 10, 1 - k / 10), "pull": k / 10} if aims else {})}
                  for k in range(11)]
         out[name] = digest(walk(ask("preset", name), steps))
         varied = [{"fidelity": x / 4, "density": 1 - x / 4} for x in range(5)] if name in tunes.TUNES else [{}] * 3

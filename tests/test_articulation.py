@@ -22,11 +22,14 @@ from ambient.strings import OPEN  # noqa: E402
 DOBRO = OPEN["Dobro"]
 
 
+LINE = "a line on a dobro"  # made up over a tune's chords, with many slides, each of them with time to arrive
+
+
 def played(articulation, name=None, voice=None, **options):
-    """A preset; or the band with a tune that has slides and more of the kind."""
-    state = MOODS[name] if name else BAND
+    """A preset, or such a line; or the band with a tune that has slides and more of the kind."""
+    state = merge(MOODS["Red Wing"], {"melody": {"style": "Phrases"}}) if name == LINE else MOODS[name] if name else BAND
     state = merge(state, {"layers": {"melody": {"voice": voice}}}) if voice else state
-    return perform(state, **{"seed": 1, "articulation": articulation, **({} if name else {"tune": SLIDES}), **options})
+    return perform(state, **{"seed": 7 if name == LINE else 1, "articulation": articulation, **({} if name else {"tune": SLIDES}), **options})
 
 
 def cents(a, b):
@@ -110,7 +113,7 @@ def test_one_pick_is_one_single_note():
 
 @pytest.mark.parametrize("path, half", [("even", 0.5), ("smooth", 0.5), ("early", 0.875), ("late", 0.125), ([[0, 0], [0.25, 1.5], [0.5, 0.25], [1, 1]], 0.25)])
 def test_a_slide_leaves_moves_and_arrives_as_asked(path, half):
-    p = played({"slide": {"leaves": -0.08, "arrives": 0.05, "path": path}}, "Red Wing")
+    p = played({"slide": {"leaves": -0.08, "arrives": 0.05, "path": path}}, LINE)
     found = slides(p)
     assert len(found) > 10
     for g, a, b in found:
@@ -124,7 +127,7 @@ def test_a_slide_leaves_moves_and_arrives_as_asked(path, half):
 
 def test_left_to_itself_the_hand_slides_at_its_speed():
     for speed in (12.5, 30):
-        p = played({"slide": {"speed": speed}, "slideIn": {"speed": speed}}, "Red Wing", timing={"tempo": 60})
+        p = played({"slide": {"speed": speed}, "slideIn": {"speed": speed}}, LINE, timing={"tempo": 60})
         for g, a, b in slides(p):
             m = next(m for m in g["moves"] if abs(m["arrives"] - b["start"]) < 1e-5)  # it arrives as the note is to come
             assert m["arrives"] - m["leaves"] == pytest.approx(min(abs(m["to"] - m["from"]) / speed, (b["start"] - a["start"]) / 2), abs=1e-5)
@@ -136,7 +139,7 @@ def test_left_to_itself_the_hand_slides_at_its_speed():
 
 
 def test_two_slides_with_the_same_ends_are_told_apart_only_between_them():
-    p = played({}, "Red Wing")
+    p = played({}, LINE)
     g, a, b = next(x for x in slides(p) if x[2]["start"] - x[1]["start"] > 0.3)
     early, late = (edited(p, {"change": b["id"], "slide": {"leaves": -0.15, "path": path}}) for path in ("early", "late"))
     found = compare(early, late)
@@ -186,7 +189,7 @@ def test_where_each_string_is_picked():
 
 
 def test_vibrato_is_for_long_notes_that_are_stopped():
-    p = played({"vibrato": {"depth": [0.1, 0.5], "rate": 5, "from": 0.1, "over": 0.2, "least": 0.35}}, "Red Wing")
+    p = played({"vibrato": {"depth": [0.1, 0.5], "rate": 5, "from": 0.1, "over": 0.2, "least": 0.35}}, LINE)
     beat, notes = 60 / p["composition"]["tempo"], named(p["notes"])
     shaken = {v["note"]: (g, v) for g in p["gestures"] for v in g["vibrato"]}
     assert set(shaken) <= {n["id"] for n in notes.values() if n["part"] == "melody" and n["fret"] and n["beats"] * beat >= 0.35 - 1e-6}
@@ -307,7 +310,7 @@ def test_a_note_on_another_string():
 
 
 def test_another_way_to_play_a_note():
-    p = played({}, "Red Wing")
+    p = played({}, LINE)
     g, a, b = slides(p)[0]
     q = edited(p, {"change": b["id"], "slide": {"path": "late"}}, {"change": b["id"], "how": "pick"})
     assert "articulation" not in named(q["notes"])[b["id"]] and next(h for h in q["gestures"] if h["id"] == b["id"])["by"] == "pick"

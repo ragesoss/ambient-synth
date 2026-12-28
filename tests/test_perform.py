@@ -18,7 +18,8 @@ from ambient.score import VOICES  # noqa: E402
 from ambient.sounds import LAYERS  # noqa: E402
 from ambient.state import MOODS, Invalid  # noqa: E402
 
-TUNES = [name for name, s in MOODS.items() if tunes.playing(s) and s["melody"]["style"] == "Tune"]
+# the tunes as they were written, and one of them in every genre
+TUNES = [name for name, s in MOODS.items() if (t := tunes.playing(s)) and s["melody"]["style"] == "Tune" and (not t.genre or t.of == "Mode Collapse")]
 KNOWN = {v["name"]: v for v in VOICES.values()}
 SOLVENTLESS = perform(MOODS["Solventless Hop"], seed=42)
 
@@ -226,7 +227,7 @@ def test_an_edit_of_a_voice_keeps_the_line():
 def test_every_kind_of_decision_can_come_out_otherwise(which):
     """Only its own notes are different; what is as it was stays so; and back again it is the same."""
     rng, met = random.Random(which), collections.Counter()
-    for name in [*TUNES, "Red Wing", "Techno", "Jazz club", "Song", "Deep", "Lo-fi"][which::4]:
+    for name in [*TUNES, "Bluegrass", "Techno", "Jazz club", "Song", "Deep", "Lo-fi"][which::4]:
         for k in ({}, {"fidelity": 0.5, "density": 0.3}, {"fidelity": 0.6, "density": 0.8}) if name in TUNES else ({},):
             p = perform(MOODS[name], seed=which, phrases=2, **k)
             a, kinds = named(p["notes"]), collections.defaultdict(list)
@@ -306,7 +307,7 @@ def test_the_players_answer_a_note():
 
 
 def test_the_players_answer_a_chord():
-    p = perform(MOODS["Red Wing"], seed=1)
+    p = perform(MOODS["Bluegrass"], seed=1)  # a chart and no tune
     q = edited(p, {"change": "chord:8", "to": "E7"}, propagate=True)
     parts = {(named(p["notes"]).get(i) or named(q["notes"])[i])["part"] for i in changed(p, q)}
     assert "melody" in parts and "pad" in parts and {i for i in changed(p, q) if named(p["notes"]).get(i, {"beat": 8})["beat"] < 7} == set()
@@ -325,7 +326,7 @@ def test_an_edit_by_hand_survives_what_the_players_answer_elsewhere():
     assert len(changed(edited(p, {"decide": "melody:32:free", "as": True}, propagate=True), q)) == 2
 
 
-@pytest.mark.parametrize("name", ["Solventless Hop", "Cognitive Surrender", "Dawn", "Song", "Red Wing"])
+@pytest.mark.parametrize("name", ["Solventless Hop", "Red Wing", "Dawn", "Song", "Bluegrass"])
 def test_a_branch_keeps_the_opening(name):
     p = perform(MOODS[name], seed=1)
     at = len(p["composition"]["beats"]) // 2
@@ -487,9 +488,9 @@ def test_what_performances_md_says():
     assert compare(p, edited(p, {"branch": 32, "seed": 7}))["first"] == {"start": 13.35, "events": ["melody:35.5"]}
     assert compare(p, edited(p, {"omit": "bar:16"}))["moved"] == [{"from": "20", "beats": -4, "seconds": -1.5}]
     assert compare(p, edited(p, {"change": "melody:24", "midi": 62}))["notes"]["changed"] == [{"id": "melody:24", "midi": [60, 62], "frequency": [261.625565, 294.328761]}]
-    red = perform(MOODS["Red Wing"], seed=1)
-    parts = lambda q: {x["id"].partition(":")[0] for x in compare(red, q)["notes"]["changed"]}
-    assert parts(edited(red, {"change": "chord:8", "to": "E7"})) == {"pad", "bass", "pulse"} and parts(edited(red, {"change": "chord:8", "to": "E7"}, propagate=True)) == {"melody", "pad", "bass", "pulse"}
+    grass = perform(MOODS["Bluegrass"], seed=1)
+    parts = lambda q: {x["id"].partition(":")[0] for x in compare(grass, q)["notes"]["changed"]}
+    assert parts(edited(grass, {"change": "chord:8", "to": "E7"})) == {"pad", "bass", "pulse"} and parts(edited(grass, {"change": "chord:8", "to": "E7"}, propagate=True)) == {"melody", "pad", "bass", "pulse"}
 
 
 @pytest.mark.parametrize("name", TUNES)

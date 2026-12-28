@@ -127,9 +127,10 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
     },
     "what the hands do is heard from where it says": async () => {
       const r = await page.evaluate(async () => {
-        const out = [], all = { vibrato: 0.2, slide: { leaves: -0.15 } };
+        const out = [], all = { vibrato: 0.2, slide: { leaves: -0.15 } }, line = await C.preset("Big Sciota");
+        line.melody.style = "Phrases";  // made up over its chords, with more slides in it than the tune has
         for (const [by, recordings, voices] of [["recorded", true, {}], ["model", false, {}], ["strings", true, { Dobro: "Dobro (string)" }]]) {
-          const p = await P.perform(await C.preset("Big Sciota"), { seed: 11, phrases: 3, parts: ["melody"], articulation: all, recordings }), its = (await P.render(p, { voices })).mix;
+          const p = await P.perform(line, { seed: 5, phrases: 4, parts: ["melody"], articulation: all, recordings }), its = (await P.render(p, { voices })).mix;
           const slid = p.gestures.find((g) => g.notes.length > 1), long = p.gestures.find((g) => g.until - g.at > 1 && g.notes[0].fret), at = long.at;
           const kinds = { path: [{ change: slid.notes[1].id, slide: { leaves: -0.15, path: "late" } }, slid.notes[1].at - 0.15], louder: [{ change: long.id, level: [[0.5, 0], [0.7, -9]] }, at + 0.5], again: [{ change: long.id, again: 0.5 }, at + 0.49],
             bent: [{ change: long.id, off: [[0.3, 0], [0.4, 30]] }, at + 0.3], damped: [{ change: long.id, rings: 0.6 }, at + 0.6], shaken: [{ change: long.id, vibrato: 0.4 }, at + 0.15], "all otherwise": [{ articulation: { vibrato: null, damp: 0.1 } }, null],

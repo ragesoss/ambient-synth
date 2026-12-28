@@ -16,7 +16,10 @@ from ambient.state import DEFAULT, MOODS, merge
 from playing import play
 from test_material import SLIDES
 
-NAMES = ["Cedar Point Reel", "Cognitive Surrender", "Mode Collapse", "Perplexity Waltz", "Solventless Hop"]
+OWN = ["Cognitive Surrender", "Mode Collapse", "Perplexity Waltz", "Solventless Hop"]
+FROM_A_DOBRO = {"Big Sciota": ("Traditional, from West Virginia", "traditional"), "Down Yonder": ("Composed by L. Wolfe Gilbert, 1921", "public domain in the US"),
+                "Red Wing": ("Composed by Kerry Mills, 1907", "public domain in the US")}
+NAMES = sorted(["Cedar Point Reel", *OWN, *FROM_A_DOBRO])
 every_tune = pytest.mark.parametrize("name", NAMES)
 
 
@@ -60,6 +63,7 @@ def test_a_tune_is_whole(name):
     assert all(a.t < b.t and a.end <= b.end + 1e-6 for a, b in zip(line, line[1:]))  # one may ring on under the next
     assert all(any(n.t == x.t and n.midi < x.midi for x in line) for n in t.melody.notes if n.how == "double")
     assert {n.how for n in t.melody.notes} <= {"pick", "slide-in", "double", *breaks.LEGATO}
+    assert all(b.how != "double" or a.t == b.t for a, b in zip([None, *t.melody.notes], t.melody.notes))  # a double stop comes after its note
 
 
 @every_tune
@@ -77,12 +81,19 @@ def test_no_licence_is_claimed_for_cedar_point_reel():
 
 
 def test_the_authors_own_tunes_say_their_licence():
-    for name in ("Cognitive Surrender", "Mode Collapse", "Perplexity Waltz", "Solventless Hop"):
+    for name in OWN:
         assert tunes.TUNES[name].terms == "CC BY 4.0" and tunes.TUNES[name].credit == "Composed by Sage Ross"
 
 
+def test_what_was_transcribed_says_who_made_it_and_from_whose_playing():
+    for name, (by, terms) in FROM_A_DOBRO.items():
+        t = tunes.TUNES[name]
+        assert (t.credit, t.terms, t.terms_url) == (f"{by}; transcribed from Sage Ross's dobro playing", terms, None)
+        assert MOODS[name]["layers"]["melody"]["voice"] == "Dobro"
+
+
 def test_a_file_says_how_each_note_is_played(tmp_path):
-    """Its slides, hammer-ons and double stops are the player's, kept while their notes are the tune's. (None of the tunes here has any.)"""
+    """Its slides, hammer-ons and double stops are the player's, kept while their notes are the tune's."""
     (tmp_path / "slides.json").write_text(json.dumps({
         "name": "Slides", "credit": "made for the tests", "key": "A", "scale": "major", "metre": 4, "in_two": True, "bpm": 85, "swing": 0.1, "parts": SLIDES["parts"],
         "chart": [SLIDES["chords"]], "pickup": [], "melody": SLIDES["notes"]}))

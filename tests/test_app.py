@@ -5,7 +5,7 @@ from urllib.parse import quote
 
 import pytest
 
-from ambient import samples, tunes
+from ambient import genres, samples, tunes
 from ambient.app import App
 from ambient.presets import ASPECTS, IN_GENRES
 from ambient.state import MOODS, merge
@@ -54,6 +54,16 @@ def test_what_the_page_is_built_from(page):
     assert {p["id"] for p in o["presets"] if p["tune"]} == {*tunes.TUNES, *tunes.ARRANGED} and all(p["credit"] for p in o["presets"] if p["tune"])
     s = page.ok("GET", "/api/status")
     assert s["playing"] is False and s["state"]["key"]
+
+
+def test_the_page_can_choose_a_tune_and_then_a_genre_for_it(page):
+    o = page.ok("GET", "/api/options")
+    assert {g["id"]: g["about"] for g in o["genres"]} == {g.name: g.about for g in genres.GENRES.values()} and all(g["name"][0].isupper() for g in o["genres"])
+    version = {(p["tune"], p["genre"]): p["id"] for p in o["presets"] if p["tune"]}
+    for tune, t in tunes.TUNES.items():
+        assert version[tune, None] == tune
+        assert {g["id"] for g in o["genres"] if (tune, g["id"]) in version} == (set(genres.GENRES) if t.terms else set()), tune
+    assert len(version) == len(tunes.TUNES) + len(tunes.ARRANGED) and {p["genre"] for p in o["presets"] if not p["tune"]} == {None}
 
 
 def test_change_play_preset_surprise_stop(page):

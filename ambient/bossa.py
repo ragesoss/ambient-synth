@@ -14,7 +14,7 @@ A chord that lasts moves inside: one of its notes goes down by half steps, a bar
 There is nobody to sing here. A flute does, and plainly: a long note sinks a little, is let go when the guitar has something to say, and has no
 vibrato until the last time, and hardly any then. Three times through, in three minutes: the flute, and the others come in one by one; vibes, with
 what the tune cannot do without (`Conjunto.less`); the flute again, before the beat or behind it (`Conjunto.sung`), until everyone stops for its
-last run, and it is alone with the guitar, as in the beginning.
+last run, and it is alone with the guitar, as in the beginning. (A tune that does not run there is stopped for as well, for two of its bars.)
 """
 
 import math
@@ -62,10 +62,13 @@ def into_four(tune: breaks.Tune) -> breaks.Tune:
 INSIDE = {"first": ("", "maj7", "7", "6"), "minor": ("7", "6", "6", None), "dominant": ("9", "7♭9", "7", None), "major": ("maj7", "6", "maj7", None)}
 
 
-def chart(t: Tune, m: breaks.Tune) -> list[dict]:
+def chart(t: Tune, m: breaks.Tune, moves: bool = True) -> list[dict]:
     """A tune's chords as this music has them, of four notes, one chord to a bar. Where one lasts, a note in it goes down by half steps and the
-    others stay: from a minor chord's root to its sixth, or from a dominant's ninth to its root. Its last bar leads into the next."""
+    others stay: from a minor chord's root to its sixth, or from a dominant's ninth to its root. Its last bar leads into the next. A major chord has
+    its seventh and its sixth by turns, but only the sixth while the tune rests on its root, which is a half step from that seventh. If a tune is so long
+    that a chart has no room for all that, a chord that lasts stays as it is."""
     home, its, out, seen, at = music.KEYS.index(t.key), spans(t), [], set(), 0
+    rests = lambda root, a, b: any((x.midi - home - root) % 12 == 0 and min(x.end, b) - max(x.t, a) > 1 + EPS for x in m.melody)
     for i, (root, low, n) in enumerate(its):
         goal, goal_low, _ = its[(i + 1) % len(its)]
         what = "minor" if low else "major" if root in (0, 3, 5, 8) else "dominant"
@@ -73,15 +76,16 @@ def chart(t: Tune, m: breaks.Tune) -> list[dict]:
             what = "first"
             seen.add(root)
         for j in range(math.ceil(n)):
-            kind, beats = INSIDE[what][j % 4], 4 * min(1, n - j)
+            kind, beats = INSIDE[what][j % 4 if moves else 0], 4 * min(1, n - j)
             if kind is None and j == n - 1 and goal != root:
                 has = {(x.midi - home) % 12 for x in m.melody if x.t < at + beats - EPS and x.end > at + EPS}
                 chord = leading(goal, goal_low, has) or named(root, low, INSIDE[what][2])
             else:
-                chord = named(root, low, INSIDE[what][2] if kind is None else kind)
+                kind = INSIDE[what][2] if kind is None else kind
+                chord = named(root, low, "6" if what == "major" and rests(root, at, at + beats) else kind)
             out.append({"chord": chord, "beats": beats})
             at += beats
-    return out
+    return chart(t, m, False) if moves and len(out) > harmony.MAX_LOOP else out
 
 
 def named(root: int, low: bool, kind: str) -> str:
@@ -124,7 +128,8 @@ BRUSH = "32423242"
 TWO = (0.55, 0.9)
 LOWEST = 28  # MIDI number: the double bass's open E
 
-# What is left of a run on the vibes: on which beat, and which of its notes. The first way has its first notes slowly, the others have theirs in place
+# What is left of a run on the vibes: on which beat, and which of its notes. The first way has its first notes slowly, the others have theirs in place.
+# (These are the notes of a run in threes, twelve in two bars. Of any other it is those that the tune has on these beats.)
 LESS = {
     "one to a stroke": ((0, 0), (1.5, 1), (3, 2), (5, 3), (6.5, 5)),
     "one note": ((0, 0), (1.5, 3), (3, 6), (5, 9), (5.5, 10), (6, 11)),
@@ -143,7 +148,10 @@ class Conjunto(Band):
         inside = lambda a: [n for n in self.tune.melody if a - EPS <= n.t < a + PAIR - EPS]
         self.phrases = [(a, inside(a), a // PAIR in runs) for a in range(0, beats, PAIR)]  # two bars each: from where, its notes, whether it runs
         self.enters = {"bass": PAIR * round(beats / 4 / PAIR), "brush": PAIR * round(beats / 2 / PAIR)}
-        self.stop = max((a for a, _, r in self.phrases if r and a >= 0.75 * beats), default=beats)  # the run that they stop for, if there is one
+        late = [(a, its, r) for a, its, r in self.phrases if a >= 0.75 * beats]
+        some = [a for a, its, _ in late if len(its) > 4 and its[0].t < a + EPS and a < beats - PAIR]  # (enough to be alone with, from the beat on)
+        # What they stop for: the last run, or where the tune does not run any more, two bars of it, about six before the end
+        self.stop = max((a for a, _, r in late if r), default=min(some, key=lambda a: abs(beats - 3 * PAIR - a), default=beats))
         self.guitar: dict[int, dict[int, str]] = {}  # which time through -> from which beat -> the strokes of two bars
 
     # The form
@@ -235,19 +243,24 @@ class Conjunto(Band):
 
     def less(self, rng: random.Random, whole: bool) -> list[Play]:
         """The vibes have what the tune cannot do without: its long notes, with another under them, and of a run a few notes, as LESS says; or if
-        they are to have it whole, all of them."""
+        they are to have it whole, all of them. Where it has many notes and no run, they leave out what is short and off the beat, and
+        damp each as the next one comes, so as not to blur."""
         out, had = [], []
         for a, notes, runs in self.phrases:
             if runs:
                 had.append(min(LESS, key=lambda w: (had.count(w), w == (had or [""])[-1], rng.random())))
                 way = [(n.t - a, i) for i, n in enumerate(notes)] if whole else LESS[had[-1]]
+                if not whole and (len(notes) != 12 or figure([n.midi for n in notes]) != 3):
+                    way = [(t, i) for t, _ in way for i, n in enumerate(notes) if n.t - EPS <= a + t < n.end - EPS]
                 out += [Play(a + t, 1 if whole else 2, notes[i].midi, 0.8 if t in STICK else 0.62, late=max(0.0, rng.gauss(0.01, 0.006)))
                         for t, i in way if i < len(notes)]
                 continue
-            for n in notes:
-                long = n.dur >= 4
+            its = notes if whole or len(notes) < 7 else [n for n in notes if n.dur >= 1 - EPS or n.t % 1 < EPS]
+            for n, nxt in zip(its, [*its[1:], None]):
+                long, soon = n.dur >= 4, nxt.t - n.t if nxt else 2.0
                 early = long and a > 0 and rng.random() < 0.6
-                now = Play(n.t - 0.5 * early, 8 if long else 2.5, n.midi, 0.85 if long else 0.72, late=0.0 if early else rng.uniform(0.01, 0.04))
+                rings = 8 if long else min(2.5, soon + 0.5) if len(notes) > 4 else 2.5
+                now = Play(n.t - 0.5 * early, rings, n.midi, 0.85 if long else 0.72, late=0.0 if early else rng.uniform(0.01, 0.04))
                 out += [now, replace(now, midi=self.under(n), vel=0.5)] if long else [now]
             if not notes or notes[-1].t < a + EPS:  # the tune stands still
                 out += [n for t in rng.choice(((3.5,), (3.5, 5.5), (5.5,))) for n in self.gap(a + t)]
@@ -380,4 +393,4 @@ def kit(c, t: float, k: int) -> None:
 
 
 PRESET = ("The tune in two", "Bossa nova", "Bossa nova group", {})
-add(Genre(NAME, "a guitar, a flute, vibes, a bass and hardly any drums", arrange, Conjunto, PRESET), "Mode Collapse")
+add(Genre(NAME, "a guitar, a flute, vibes, a bass and hardly any drums", arrange, Conjunto, PRESET))

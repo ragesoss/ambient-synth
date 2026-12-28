@@ -25,7 +25,7 @@ from collections import defaultdict
 from dataclasses import replace
 
 from . import breaks, harmony, music
-from .genres import EPS, Band, Desk, Genre, Play, Turn, add, figure, play, spans, stretches
+from .genres import EPS, Band, Desk, Genre, Play, Turn, add, divided, figure, in_threes, play, spans, stretches
 from .sounds import HELD, instr, kind
 from .tunes import Tune
 
@@ -56,16 +56,19 @@ def into_four(tune: breaks.Tune) -> breaks.Tune:
 
 
 def chart(t: Tune, m: breaks.Tune) -> list[dict]:
-    """The chord that the tune begins with, four bars at a time. Where the tune has the note a half step under its root, the one that it had there."""
-    its, out, at = spans(t), [], 0.0
-    home, root, low = music.KEYS.index(t.key), *its[0][:2]
-    had = [(r, x) for r, x, n in its for _ in range(round(n))]  # bar by bar
-    while at < m.beats:
-        beats = min(FOUR, m.beats - at)
-        rubs = any((n.midi - home - root) % 12 == 11 for n in m.between(at, at + beats))
-        r, x = had[int(at / 4)] if rubs else (root, low)
-        out.append({"chord": harmony.any_chord(r, "min" if x else "maj"), "beats": beats})
-        at += beats
+    """The chord that the tune begins with, four bars at a time. Where the tune has the note a half step under its root, for a beat in all or more, the one
+    that it had there. If the tune holds the note under that one's root too, which a pedal cannot bear, these four bars have a chord for every two."""
+    its, home, out = spans(t), music.KEYS.index(t.key), []
+    had = [(r, x) for r, x, n in its for _ in range(round(4 * n))]  # beat by beat
+    under = lambda root, a, b: [n for n in m.between(a, b) if (n.midi - home - root) % 12 == 11]
+    for a in range(0, m.beats, FOUR):
+        b = min(a + FOUR, m.beats)
+        chord = had[a] if sum(n.dur for n in under(its[0][0], a, b)) > 1 - EPS else tuple(its[0][:2])
+        held = any(n.dur >= 1 - EPS for n in under(chord[0], a, b))
+        for a_ in range(a, b, FOUR // 2) if held else (a,):
+            b_ = min(a_ + FOUR // 2, b) if held else b
+            r, x = had[a_] if held and under(chord[0], a_, b_) else chord
+            out.append({"chord": harmony.any_chord(r, "min" if x else "maj"), "beats": b_ - a_})
     return out
 
 
@@ -77,8 +80,8 @@ def arrange(t: Tune) -> Tune:
                    credit=f"{t.credit}; arranged here", genre=NAME)
 
 
-# Who plays: a sign for every quarter of the tune, which is eight bars of this one.
-#   tune   h its long notes held   s held on into each other, and nothing but the hand   p struck again in threes   r only its runs   . nothing
+# Who plays: a sign for every quarter of the tune, which is eight bars of this one (`divided` says where they are in another).
+#   tune   h its long notes held   s held on into each other, and nothing but the hand   p struck again in threes   r only its runs (`has`)   . nothing
 #   bass   a its line; between the beats while the tune runs   t the same with the tune on top of it   u its line, and the runs with the tune
 #   the others  x   . nothing;  clap  b a roll that gets thicker
 MIXES = {
@@ -105,6 +108,7 @@ RIFFS = (
     "1 . 8~ 1 . 1! . 1  8! . 1 1 . 8~ 1! .   1 . 8~ 1 . 1! . 1  3~ 2 . 1 8! . 1 1",
 )
 BETWEEN = ". . 1 . . . 1 . . . 1! . . . 1 ."  # a bar, while the tune runs
+LEANT = (0, 1.5, 3)  # the beats of a bar that a run in eighths leans on, if it does not go round in threes by itself
 LOWEST = 31  # MIDI number: the line's home note is this or up to eleven half steps higher
 WIDE = 0.26  # how much further the filter is open at the end of a long note of the tune than the hand has it, over all of the note: an octave
 HIGHEST = 80  # and nothing jumps up over this
@@ -162,6 +166,10 @@ class Machines(Band):
     def reset(self) -> None:
         super().reset()
         self.rest: dict[int, dict[str, dict[int, list]]] = {}  # which time through -> part -> sixteenth of it -> what it plays there
+        self.quarters = divided(self.tune, 4)  # from which of its bars on each quarter of the tune is, and its end
+        self.runs = [(s[0].t, s[-1].end) for s, runs in stretches(self.tune.melody, self.tune.bar) if runs]
+        self.threes = in_threes(self.tune)
+        self.still = set(range(4)) - {self.quarter(n.t) for n in self.tune.melody if self.runs_at(n.t)}  # the quarters of the tune in which nothing runs
 
     # The form
 
@@ -169,7 +177,20 @@ class Machines(Band):
         return self.ROUND[pass_i % len(self.ROUND)]
 
     def quarter(self, t: float) -> int:
-        return min(3, max(0, int(4 * t / self.tune.beats + EPS)))
+        return sum(4 * bar < t + EPS for bar in self.quarters[1:4])
+
+    def into_it(self, t: float) -> float:
+        """How far through its quarter of the tune a beat is, 0 to 1."""
+        a, b = (4 * bar for bar in self.quarters[self.quarter(t):][:2])
+        return (t - a) / (b - a)
+
+    def line(self, bar: int) -> tuple[int, int]:
+        """The bars of the line that a bar is in: eight of its quarter's, or what is left of that if it is four or more."""
+        a, b = self.quarters[self.quarter(4 * bar):][:2] if bar >= 0 else (-self.intro, 0)
+        first = a + 8 * ((bar - a) // 8)
+        if b - first < 4 and first > a:
+            first -= 8
+        return first, b if b - first < 12 else first + 8
 
     def sign(self, part: str, pass_i: int, t: float) -> str:
         """What a part does on a beat (MIXES); before the tune, the kick and the bass, and halfway through the hat."""
@@ -181,9 +202,9 @@ class Machines(Band):
         """How far a machine's filter is open on a beat."""
         if t < 0:
             return SHUT + (HANDS[self.ROUND[0]][part][0] - SHUT) * (1 + t / (4 * self.intro))
-        at, x = HANDS[self.who(pass_i)][part], 4 * min(t, self.tune.beats) / self.tune.beats
-        i = min(3, int(x))
-        return at[i] + (at[i + 1] - at[i]) * (x - i)
+        at, t = HANDS[self.who(pass_i)][part], min(t, self.tune.beats)
+        i = self.quarter(t)
+        return at[i] + (at[i + 1] - at[i]) * self.into_it(t)
 
     def silent(self, pass_i: int, t: float) -> bool:
         """Half a bar of nothing, before everything comes in."""
@@ -199,12 +220,11 @@ class Machines(Band):
     def write(self, pass_i: int, rng: random.Random) -> tuple[list[Play], list[Play]]:
         for old in [p for p in self.rest if p < pass_i - 1]:
             del self.rest[old]
-        self.runs = [(s[0].t, s[-1].end) for s, runs in stretches(self.tune.melody, self.tune.bar) if runs]
         self.rest[pass_i] = {"drums": defaultdict(list), "bass": defaultdict(list)}
         riff = rng.choice(RIFFS)
         for bar in range(-self.intro if pass_i == 0 else 0, self.tune.bars):
             self.drums_in(pass_i, bar, rng)
-        for pair in range(-self.intro // 2 if pass_i == 0 else 0, self.tune.bars // 2):
+        for pair in range(-self.intro // 2 if pass_i == 0 else 0, -(-self.tune.bars // 2)):
             self.bass_in(pass_i, 8 * pair, riff, rng)
         self.lean(self.rest[pass_i]["bass"])
         return self.sung(pass_i, rng), []
@@ -221,8 +241,15 @@ class Machines(Band):
 
     # The tune
 
+    def has(self, pass_i: int, t: float) -> bool:
+        """Whether the tune's 303 has the note that begins on a beat: any, or only what runs. Where nothing does it has every other two bars, as if they ran."""
+        sign, q = self.sign("tune", pass_i, t), self.quarter(t)
+        if sign == "r" and not self.runs_at(t):
+            return q in self.still and int((t + EPS) // 4 - self.quarters[q]) % 4 > 1
+        return sign != "."
+
     def sung(self, pass_i: int, rng: random.Random) -> list[Play]:
-        """The tune's 303, all of it or only its runs."""
+        """The tune's 303, as much of it as it has."""
         its, out = self.tune.melody, []
         far = its[0].t + self.tune.beats
         for i, n in enumerate(its):
@@ -230,13 +257,13 @@ class Machines(Band):
             until = nxt.t if i + 1 < len(its) else far
             if self.silent(pass_i, until - EPS):
                 until = min(until, self.tune.beats - 2)
-            if sign == "." or n.t >= until - EPS or self.silent(pass_i, n.t):
+            if not self.has(pass_i, n.t) or n.t >= until - EPS or self.silent(pass_i, n.t):
                 continue
             if self.runs_at(n.t):
-                out.append(self.step(pass_i, n, sign, until, rng))
+                out.append((self.step if self.threes else self.eighth)(pass_i, n, sign, until, rng))
             elif sign == "p" and n.dur >= 4:
                 out += self.struck(pass_i, n, until, rng)
-            elif sign != "r":
+            else:
                 out.append(self.long(pass_i, n, nxt, sign, until, rng))
         for i, a in enumerate(charged([(n.t, n.turn.accent) for n in out])):
             out[i] = replace(out[i], turn=out[i].turn._replace(accent=a))
@@ -249,11 +276,24 @@ class Machines(Band):
         k, x = figure([m.midi for m in self.tune.between(a, b)]), (n.t - a) / (b - a)
         first, last = at % k == 0, n.dur > 0.25 + EPS
         accent = 0.65 + 0.35 * x if first else 0.6 * (x > 0.62) if at % k == k - 1 else 0.45 * (x > 0.8)
-        held = at % k == k - 2 and (at // k) % 2 == 1  # every other time the half step up is a slide
+        held = at % k == k - 2 and (at // k) % 2 == 1 and self.runs_at(n.end)  # every other time the half step up is a slide
         turn = self.hand("tune", pass_i, n.t) + rng.uniform(-0.015, 0.015)
         if last:
             return Play(n.t, until - n.t - 0.1, n.midi, self.loud(sign, n.t), turn=Turn(turn, turn + 0.12, accent), desk=self.desk(sign))
         return Play(n.t, 0.25 if held else 0.25 * SHORT, n.midi, self.loud(sign, n.t), turn=Turn(turn, turn, accent, held), desk=self.desk(sign))
+
+    def eighth(self, pass_i: int, n: breaks.Note, sign: str, until: float, rng: random.Random) -> Play:
+        """A note of a run that has no figure of three. It leans on where three, three and two begin, and in every other bar it slides into that. The filter goes up too."""
+        a, b = next(r for r in self.runs if r[0] - EPS <= n.t < r[1] - EPS)
+        x, held = (n.t - a) / (b - a), self.slides(n) and not self.silent(pass_i, n.end)
+        accent = 0.65 + 0.35 * x if n.t % 4 in LEANT else 0.45 * (x > 0.8)
+        turn = self.hand("tune", pass_i, n.t) + 0.08 * x + rng.uniform(-0.015, 0.015)
+        return Play(n.t, n.dur if held else min(until - n.t, 1.0) - 0.4 * n.dur, n.midi, self.loud(sign, n.t), turn=Turn(turn, turn, accent, held), desk=self.desk(sign))
+
+    def slides(self, n: breaks.Note) -> bool:
+        """Whether a note of such a run is held until the next one, which is leant on."""
+        nxt = next(iter(self.tune.between(n.end, n.end + 0.1)), None)
+        return nxt is not None and nxt.midi != n.midi and self.runs_at(nxt.t) and nxt.t % 4 in LEANT and int(n.t // 4) % 2 == 1
 
     def long(self, pass_i: int, n: breaks.Note, nxt: breaks.Note, sign: str, until: float, rng: random.Random) -> Play:
         """A long note, and what leads on from it, in one breath: it opens while it lasts, and slides."""
@@ -263,7 +303,8 @@ class Machines(Band):
             turn = Turn(now, then, 0.0 if leads else 0.35)
         else:
             turn = Turn(now + wide if leads else max(SHUT, now - 0.08), then + wide, 0.0 if leads else 0.6)
-        on = nxt.midi != n.midi and (nxt.dur < 4 - EPS or sign == "s") and not self.runs_at(until) and until == nxt.t
+        on = (nxt.midi != n.midi and (nxt.dur < 4 - EPS or sign == "s") and until == nxt.t
+              and self.has(pass_i, until) and not self.runs_at(until) and not self.silent(pass_i, until))
         return Play(n.t, until - n.t - (0.0 if on else 0.12), n.midi, self.loud(sign, n.t), turn=turn._replace(held=on), desk=self.desk(sign))
 
     def struck(self, pass_i: int, n: breaks.Note, until: float, rng: random.Random) -> list[Play]:
@@ -273,7 +314,7 @@ class Machines(Band):
             t = n.t + 0.75 * i
             end = until if i == count - 1 else t + 0.75
             up = 12 if i and rng.random() < 0.6 * (1 - self.pull) and n.midi + 12 <= HIGHEST else 0
-            turn, leaves = self.hand("tune", pass_i, t) + 0.1 * (i / count), max(0.0, 4 * t / self.tune.beats - 3)  # it goes in the last quarter
+            turn, leaves = self.hand("tune", pass_i, t) + 0.1 * (i / count), self.into_it(t) if self.quarter(t) == 3 else 0.0  # it goes in the last quarter
             out.append(Play(t, end - t - 0.1, n.midi + up, LOUD + 0.15 - 0.6 * leaves, turn=Turn(turn, turn, (1.0, 0.45, 0.7)[i % 3])))
         return out
 
@@ -288,30 +329,36 @@ class Machines(Band):
     # The bass
 
     def bass_in(self, pass_i: int, t0: float, riff: str, rng: random.Random) -> None:
-        """Two bars of it, from beat `t0`."""
+        """Two bars of it, from beat `t0`: its line, and for as long as the tune runs, what it has while that does."""
         sign, out = self.sign("bass", pass_i, t0), self.rest[pass_i]["bass"]
         if sign == ".":
             return
-        runs, beat0 = t0 >= 0 and self.runs_at(t0), int(max(0, t0))
+        beat0, under = int(max(0, t0)), {k for k in range(2 * STEPS) if t0 >= 0 and self.runs_at(t0 + k / 4)}
         pcs, scale = self.chord_at(beat0), self.scales[beat0]
-        if runs and sign in "tu":
-            line = self.with_the_run(t0)
-        elif runs:
-            line = [(k, m, a, on) for bar in (0, STEPS) for k, m, a, on in ((k + bar, *x) for k, *x in steps_of(BETWEEN, pcs, scale))]
-        elif sign == "t":
-            line = self.with_the_tune(t0, steps_of(riff, pcs, scale), low(pcs[0]), rng.random() < self.pull / KEEPS)
-        else:
-            line = steps_of(riff, pcs, scale)
-        for k, midi, accent, held in line:
-            t = t0 + k / 4
-            open_ = self.hand("bass", pass_i, t)
-            long = 1.0 if held else LONG if runs and sign == "a" else SHORT
+        line = steps_of(riff, pcs, scale)
+        if sign == "t" and len(under) < 2 * STEPS:
+            line = self.with_the_tune(t0, line, low(pcs[0]), rng.random() < self.pull / KEEPS)
+        if under:
+            its = self.with_the_run(t0) if sign in "tu" else [(k + bar, *x) for bar in (0, STEPS) for k, *x in steps_of(BETWEEN, pcs, scale)]
+            line = sorted([x for x in line if x[0] not in under] + [x for x in its if x[0] in under])
+        for (k, midi, accent, held), nxt in zip(line, [*line[1:], None]):
+            t, along = t0 + k / 4, k in under and sign in "tu"
+            if t > self.tune.beats - EPS:
+                break
+            open_, many = self.hand("bass", pass_i, t), 1  # how many sixteenths it has: two if it goes along with an eighth of the tune
+            if along and not self.threes and any(n.dur > 0.5 - EPS for n in self.tune.between(t, t + 0.1)):
+                many = 2
+            held = held and nxt is not None and nxt[0] == k + many and nxt[1] != midi
+            soon = nxt is not None and nxt[0] == k + 1
+            long = 1.0 * many if held else LONG if k in under and sign == "a" and not soon else SHORT * many
             hard = 0.8 if sign == "t" else min(0.5, 1 - t / self.tune.beats) if sign == "u" else 0.5  # with the tune, harder; at the end it goes
             out[round(4 * t)] = [(midi, long, hard, Turn(open_, open_, accent, held))]
 
     def with_the_run(self, t0: float) -> list[tuple[int, int, float, bool]]:
         """The tune's run, an octave under it."""
-        its = self.tune.between(t0, t0 + 8)
+        its = [n for n in self.tune.between(t0, t0 + 8) if self.runs_at(n.t)]
+        if not self.threes:
+            return [(round(4 * (n.t - t0)), n.midi - 12, 1.0 if n.t % 4 in LEANT else 0.0, self.slides(n)) for n in its]
         k = figure([n.midi for n in its])
         return [(round(4 * (n.t - t0)), n.midi - 12, 1.0 if i % k == 0 else 0.0, i % k == k - 2 and (i // k) % 2 == 1) for i, n in enumerate(its)]
 
@@ -331,19 +378,24 @@ class Machines(Band):
         slides = lambda k: k + 1 in steps and steps[k + 1][0] != steps[k][0]
         return [(k, m, a, on and slides(k)) for k, (m, a, on) in sorted(steps.items())]
 
+    def stands(self, beat: float) -> int:
+        """For how many beats the drone has the note that it begins here: four bars, or less if another chord comes or the tune ends. 0: it begins none."""
+        begins = lambda t: t % FOUR == 0 or self.chord_at(t) != self.chord_at(t - 1)
+        beat = round(beat)
+        return next((n for n in range(4, FOUR, 4) if beat + n >= self.tune.beats or begins(beat + n)), FOUR) if begins(beat) else 0
+
     # The drum machine
 
     def drums_in(self, pass_i: int, bar: int, rng: random.Random) -> None:
         t0, out = 4 * bar, self.rest[pass_i]["drums"]
         has = {part: self.sign(part, pass_i, t0) for part in ("kick", "hat", "ohat", "clap", "rim")}
-        left = -bar if bar < 0 else 8 - bar % 8  # bars to the end of the line, this one with them
-        last, floor = left == 1, has["kick"] == "x"
+        last, floor = bar + 1 == self.line(bar)[1], has["kick"] == "x"
         ends, fill = STEPS, ()
         if last and floor:
             if self.who(pass_i) == "the bass has it" and bar == self.tune.bars - 1:
                 has["kick"] = "."  # the floor is gone a bar before the rest
             else:
-                ends, fill = rng.choice(LARGE if bar % 16 == 15 and self.who(pass_i) != "everything" else SMALL)
+                ends, fill = rng.choice(LARGE if bar + 1 in self.quarters[::2] and self.who(pass_i) != "everything" else SMALL)
 
         def hit(k: int, part: str, v: float, desk: Desk | None = None) -> None:
             if not self.silent(pass_i, t0 + k / 4):
@@ -356,10 +408,10 @@ class Machines(Band):
         for k, part, v in fill:
             hit(k, part, v)
         if has["clap"] == "b":  # on every beat, on every half, on every sixteenth, and louder all the time
-            x = 8 - left  # bars of it that are over
-            every = 4 if x < 4 else 2 if x < 6 else 1
+            x = self.into_it(t0)
+            every = 4 if x < 0.5 else 2 if x < 0.75 else 1
             for k in range(0, STEPS, every):
-                hit(k, "snare", 0.18 + 0.6 * ((x + k / STEPS) / 8) ** 1.5)
+                hit(k, "snare", 0.18 + 0.6 * self.into_it(t0 + k / 4) ** 1.5)
         if bar == 0 and self.who(pass_i) == "everything":
             hit(0, "clap", 0.9, SPLASH)
 
@@ -405,9 +457,10 @@ def drone(c, t: float, k: int) -> None:
     beats, last, level = c.metre(), 0.0, 0.11 * c.trim_of("pad") * c.pattern_gain("chords")
     if isinstance(c.band, Machines):
         pass_i, beat = c.place_in_tune(0)
-        if beat < 0 or beat % FOUR or c.band.sign("pad", pass_i, beat) == ".":
+        beats = c.band.stands(beat) if beat >= 0 and c.band.sign("pad", pass_i, beat) != "." else 0
+        if not beats:
             return
-        beats, last = (FOUR - 2, 0.0) if c.band.silent(pass_i, beat + FOUR - EPS) else (FOUR, 0.5)  # s that it melts into the next one
+        beats, last = (beats - 2, 0.0) if c.band.silent(pass_i, beat + beats - EPS) else (beats, 0.5)  # s that it melts into the next one
         level *= 0.45 + 0.55 * beat / c.band.tune.beats
     root, seconds, voice = 45 + (c.pcs[0] - 45) % 12, beats * c.beat(), c.voice("pad")
     for midi, much in ((root, 1.0), (root + 7, 0.8), (root + 12, 0.7)):
@@ -420,4 +473,4 @@ def drone(c, t: float, k: int) -> None:
 
 
 PRESET = ("The tune in two", "Acid techno", "Two 303s", {})
-add(Genre(NAME, "two 303s and a drum machine", arrange, Machines, PRESET), "Mode Collapse")
+add(Genre(NAME, "two 303s and a drum machine", arrange, Machines, PRESET))

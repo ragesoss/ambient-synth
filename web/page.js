@@ -238,18 +238,54 @@ function renderAspects() {
     ? "All of it: a preset replaces the whole sound (your volume, tuning and anything locked stay)."
     : `Only its ${names.join(", ")}: the rest of the sound stays as it is.`;
   $("surprise").querySelector("small").textContent = all ? "everything, at random" : `${names.join(", ")}, at random`;
-  for (const b of $("moodsPop").querySelectorAll(".moods [data-value]:not(#yours *)")) b.classList.toggle("part", !all);
+  for (const b of $("moodsPop").querySelectorAll("#tunes .chip, #genres .chip, #moods .chip")) b.classList.toggle("part", !all);
   memo.presetMatch = null;
   if (status) renderPresetMatch(status);
 }
 // a preset lights up when the sound now matches it in everything the toggles bring
 function renderPresetMatch(s) {
-  const on = aspectsOn(), match = s.explain.preset_match || {};
-  if (!changed("presetMatch", [on, match])) return;
-  for (const b of $("moodsPop").querySelectorAll(".moods [data-value]:not(#yours *)")) {
-    const m = match[b.dataset.value] || [];
-    b.classList.toggle("sel", on.every((a) => m.includes(a)));
+  const on = aspectsOn(), match = s.explain.preset_match || {}, now = tuneNow(s);
+  if (!changed("presetMatch", [on, match, now?.id])) return;
+  const lit = (p) => !!p && on.every((a) => (match[p.id] || []).includes(a));
+  for (const b of $("moods").children) b.classList.toggle("sel", lit({ id: b.dataset.value }));
+  if (now) tuneLast = now.tune;
+  for (const b of $("tunes").children) b.classList.toggle("sel", lit(version(b.dataset.value, now?.genre)));
+  for (const b of $("genres").children) {
+    const p = version(tuneLast, b.dataset.value);
+    b.classList.toggle("sel", !!now && lit(p)); b.disabled = !p;
   }
+  const only = !options.presets.some((p) => p.tune === tuneLast && p.genre);
+  write($("genreAbout"), only ? `${tuneLast} is here only as written: nobody has said that it may be changed.` : now ? now.about + "." : "");
+}
+
+/* ---------- a tune, and the genre it is played in: two rows, one preset ---------- */
+const AS_WRITTEN = "as written";  // the chip for a tune in no other genre
+let tuneLast = "Mode Collapse";  // the last one that played: the one a genre is for while something else plays
+const version = (tune, genre) => options.presets.find((p) => p.tune === tune && (p.genre || AS_WRITTEN) === (genre || AS_WRITTEN));
+// the preset of the tune that plays, whatever has been changed since
+const tuneNow = (s) => (s.state.melody.style === "Tune" && options.presets.find((p) => p.id === s.explain.harmony.tune)) || null;
+let asked = null;  // the preset that was tapped last, until it is set: a genre can be tapped at once
+const play = async (p) => {
+  asked = p;
+  await send("POST", `/api/preset/${encodeURIComponent(p.id)}`, { aspects: aspectsOn() });
+  if (asked === p) asked = null;
+};
+// (the window stays open: a tune, and then a genre)
+function buildTunes() {
+  const on = () => asked || tuneNow(status);
+  for (const p of options.presets.filter((x) => x.tune && !x.genre)) {
+    const b = chip(p.tune, p.tune, p.about, () => play(version(p.tune, on()?.genre) || p));
+    b.title = p.summary; $("tunes").append(b);
+  }
+  for (const g of [{ id: AS_WRITTEN, name: "As written", about: "with its own band" }, ...options.genres]) {
+    const b = chip(g.id, g.name, "", () => { const p = version(on()?.tune || tuneLast, g.id); if (p) play(p); });
+    b.title = g.about; $("genres").append(b);
+  }
+  // the tunes by who made them
+  const by = {};
+  for (const p of options.presets) if (p.tune && !p.genre) (by[p.credit.text] ||= { ...p.credit, names: [] }).names.push(p.id);
+  $("tuneCredits").innerHTML = Object.values(by).map((c) => `${esc(c.names.join(", "))}: ${creditHtml(c)}`).join("<br>") +
+    "<br>In another genre, they are arranged here.";
 }
 
 /* ---------- the four parts: a lock for each, the Beat tab's patterns ---------- */
@@ -499,15 +535,11 @@ function build() {
     });
     $("aspects").append(b);
   }
-  for (const p of options.presets) {
-    const b = chip(p.id, p.id, p.about, () => {
-      send("POST", `/api/preset/${encodeURIComponent(p.id)}`, { aspects: aspectsOn() }); $("moodsPop").classList.remove("show"); });
-    b.title = p.summary; $(p.tune ? "tunes" : "moods").append(b);
+  for (const p of options.presets.filter((x) => !x.tune)) {
+    const b = chip(p.id, p.id, p.about, () => { play(p); $("moodsPop").classList.remove("show"); });
+    b.title = p.summary; $("moods").append(b);
   }
-  // the tunes by who made them
-  const by = {};
-  for (const p of options.presets) if (p.tune) (by[p.credit.text] ||= { ...p.credit, names: [] }).names.push(p.id);
-  $("tuneCredits").innerHTML = Object.values(by).map((c) => `${esc(c.names.join(", "))}: ${creditHtml(c)}`).join("<br>");
+  buildTunes();
   renderAspects();
   $("saveBtn").onclick = () => {
     const name = $("saveName").value.trim();
@@ -1739,7 +1771,7 @@ function renderCompass(s) {
     <line x1="${S / 2}" y1="0" x2="${S / 2}" y2="${S}" stroke="#ffffff22"/><line x1="0" y1="${S / 2}" x2="${S}" y2="${S / 2}" stroke="#ffffff22"/>
     <text class="ax" x="6" y="${S / 2 - 6}">calm</text><text class="ax" x="${S - 6}" y="${S / 2 - 6}" text-anchor="end">energetic</text>
     <text class="ax" x="${S / 2 + 6}" y="14">bright</text><text class="ax" x="${S / 2 + 6}" y="${S - 6}">dark</text>`;
-  for (const m of options.presets) h += `<text class="lm" x="${X(m.pos[0])}" y="${Y(m.pos[1])}" text-anchor="middle">${esc(m.id)}</text>`;
+  for (const m of options.presets) if (!m.genre) h += `<text class="lm" x="${X(m.pos[0])}" y="${Y(m.pos[1])}" text-anchor="middle">${esc(m.id)}</text>`;
   const trail = (ev.trail || []).concat([ex.position]);
   if (trail.length > 1) {
     h += `<polyline points="${trail.map((p) => `${X(p[0])},${Y(p[1])}`).join(" ")}" fill="none" stroke="#ffffff" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="3 3"/>`;

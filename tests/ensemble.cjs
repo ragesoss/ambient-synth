@@ -41,7 +41,9 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
         const ask = async (name, given, options = {}) => { const answer = await (name === "ensemble" ? E : P)[name](...given, options); tape.push([[name, given, options], answer]); return answer; };
         window.plans = [];
         for (const [k, options] of [["Solventless Hop", {}], ["Down Yonder", { articulation: { vibrato: 0.2, slide: { leaves: -0.2 } }, timing: { tempo: [[0, 120], [16, 100]], musicians: { all: { jitter: 0.01, hesitate: 0.1 } } } }], ["Mode Collapse", { articulation: {} }]].entries()) {
-          const plan = await P.perform(await C.preset(options[0]), { seed: k, phrases: 2, ...options[1] });
+          const state = await C.preset(options[0]);
+          if (k === 1) state.melody.style = "Phrases";  // a line made up over the tune's chords
+          const plan = await P.perform(state, { seed: k, phrases: 2, ...options[1] });
           plans.push(plan);
           // Those who play another chord than the others know of, with notes put into the tune; who leave them room; and who go round until they come
           const { chords, metre, phrases } = plan.composition, chord = chords.find((x) => x.beat > 8 && x.beats >= metre);

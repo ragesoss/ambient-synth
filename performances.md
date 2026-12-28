@@ -130,7 +130,7 @@ A chord changed under the same melody, alone and answered:
 import { preset } from "https://modecollapse.ragesoss.com/compose-1.js";
 import { perform, vary, compare, trace } from "https://modecollapse.ragesoss.com/perform-1.js";
 
-const one = await perform(await preset("Red Wing"), { seed: 1 });
+const one = await perform(await preset("Bluegrass"), { seed: 1 });  // it has a chart, and no tune
 const chord = { change: "chord:8", to: "E7" };
 const alone = await vary(one, { interventions: chord });
 const answered = await vary(one, { interventions: chord, propagate: true });
@@ -294,38 +294,40 @@ Pairs of performances for a listener to tell apart:
 import { preset } from "https://modecollapse.ragesoss.com/compose-1.js";
 import { perform, vary, compare, render } from "https://modecollapse.ragesoss.com/perform-1.js";
 
-const one = await perform(await preset("Big Sciota"), { seed: 11, phrases: 4, articulation: {} });
+const state = await preset("Big Sciota");
+state.melody.style = "Phrases";  // not the tune, but a line of the player's own over its chords, with more slides in it
+const one = await perform(state, { seed: 5, phrases: 4, articulation: {} });
 const played = (...interventions) => vary(one, { interventions });
 
 // One pick, two notes
-one.gestures.find((g) => g.id === "melody:8");
-// { id: "melody:8", by: "pick", string: 2, at: 4.8, until: 6.01, ended: "melody:10", place: 15.156,
-//   moves: [{ leaves: 5.147, arrives: 5.4, from: 15.156, to: 12, path: "smooth" }],
-//   notes: [{ id: "melody:8", at: 4.8, fret: 15 }, { id: "melody:9", at: 5.4, fret: 12, how: "slide" }], ... }
+one.gestures.find((g) => g.id === "melody:56");
+// { id: "melody:56", by: "pick", string: 3, at: 33.6, until: 34.665, ended: "melody:57.75", place: 8.844,
+//   moves: [{ leaves: 34.037, arrives: 34.2, from: 8.844, to: 10.883, path: "smooth" }],
+//   notes: [{ id: "melody:56", at: 33.6, fret: 9 }, { id: "melody:57", at: 34.2, fret: 11, how: "slide" }], ... }
 
 // Slides from one pitch to another, at the same moments, by different ways
-const early = await played({ change: "melody:9", slide: { leaves: -0.2, path: "early" } });
-const late = await played({ change: "melody:9", slide: { leaves: -0.2, path: "late" } });
-(await compare(early, late)).first;  // { start: 5.197, events: ["melody:8"] }: until then every sample is the same
+const early = await played({ change: "melody:57", slide: { leaves: -0.2, path: "early" } });
+const late = await played({ change: "melody:57", slide: { leaves: -0.2, path: "late" } });
+(await compare(early, late)).first;  // { start: 33.997, events: ["melody:56"] }: until then every sample is the same
 
 // An old string that gets louder, or the same string picked again
-const louder = await played({ change: "melody:18", level: [[0.7, 0], [0.72, 6]] });
-const again = await played({ change: "melody:18", again: 0.7 });
+const louder = await played({ change: "melody:50", level: [[0.7, 0], [0.72, 6]] });
+const again = await played({ change: "melody:50", again: 0.7 });
 
 // The same, while another string sounds 10 cents higher
-const beside = { insert: { part: "melody", midi: 62, beat: 18, beats: 4, string: 2, off: 10, rings: 2 } };
-const masked = await played(beside, { change: "melody:18", again: 0.7 });
+const beside = { insert: { part: "melody", midi: 62, beat: 50, beats: 4, string: 2, off: 10, rings: 2 } };
+const masked = await played(beside, { change: "melody:50", again: 0.7 });
 
 // One note on two strings: open on the first it rings on, stopped on the second it ends when the bar leaves
-const second = await played({ change: "melody:18", string: 2 });
+const second = await played({ change: "melody:50", string: 2 });
 // ... and with a sound in which one string is not like another (below)
 const voices = { Dobro: "Dobro (string)" };
 const sounds = [await render(one, { voices }), await render(second, { voices })];
 
 // One note, picked near the middle of its string. In the recordings there is nothing to hear of that
-const middle = await played({ change: "melody:18", pick: 0.4 });
+const middle = await played({ change: "melody:50", pick: 0.4 });
 (await compare(one, middle)).sound;              // []
-(await compare(one, middle, { voices })).first;  // { start: 10.8, events: ["melody:18"] }
+(await compare(one, middle, { voices })).first;  // { start: 30, events: ["melody:50"] }
 ```
 
 All of it is optional:
@@ -350,7 +352,7 @@ gently), `early` or `late` (most of the way at once, or at the end), or a list o
 `[[0, 0], [0.6, 1.1], [1, 1]]` goes too far and comes back. `leaves`, `arrives`, `speed`, `pick` and the vibrato's `depth`, `rate`,
 `from` and `over` can be `[least, most]`: each note has its own, from dice of its own.
 
-What can be asked of one note, as in `{ change: "melody:18", vibrato: 0.3 }`, or as it is put in:
+What can be asked of one note, as in `{ change: "melody:50", vibrato: 0.3 }`, or as it is put in:
 
 | Of one note | is |
 | --- | --- |
