@@ -5,7 +5,7 @@ const http = require("http"), fs = require("fs"), path = require("path"), assert
 if (process.env.PLAYWRIGHT_NODE_PATH) module.paths.push(process.env.PLAYWRIGHT_NODE_PATH);
 const playwright = (() => { try { return require("playwright"); } catch (e) { return require("playwright-core"); } })();
 
-const ROOT = path.join(__dirname, ".."), SITE = path.join(ROOT, "_site"), BASE = "/ambient-synth/";
+const ROOT = path.join(__dirname, ".."), SITE = path.join(ROOT, "_site"), BASE = "/mode-collapse/";
 const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json",
   ".wasm": "application/wasm", ".svg": "image/svg+xml", ".flac": "audio/flac", ".webmanifest": "application/manifest+json" };
 
@@ -51,7 +51,7 @@ const examples = (doc, pattern) => [...fs.readFileSync(path.join(ROOT, doc), "ut
 // That, run in a page with this site in place of the public one: "ran", or what went wrong
 const example = (page, code, url) => page.evaluate(async (code) => {
   try { await import(URL.createObjectURL(new Blob([code], { type: "text/javascript" }))); return "ran"; } catch (e) { return `FAULT ${e.stack || e}`; }
-}, code.replaceAll("https://ragesoss.github.io/ambient-synth/", url));
+}, code.replaceAll("https://ragesoss.github.io/mode-collapse/", url));
 
 // Runs each test: a name and an async function, which has so many seconds. Says what failed and counts it
 async function run(tests, seconds = 15) {

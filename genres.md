@@ -1,7 +1,7 @@
 # A tune in another genre
 
-**[Mode Collapse, gypsy jazz](https://ragesoss.github.io/ambient-synth/#mode-collapse-gypsy-jazz)** is
-[Mode Collapse](https://ragesoss.github.io/ambient-synth/#mode-collapse), a waltz, as two guitars, a fiddle and a bass would play it who
+**[Mode Collapse, gypsy jazz](https://ragesoss.github.io/mode-collapse/#mode-collapse-gypsy-jazz)** is
+[Mode Collapse](https://ragesoss.github.io/mode-collapse/#mode-collapse), a waltz, as two guitars, a fiddle and a bass would play it who
 have listened to the Hot Club of France. This page is for whoever wants to put another tune in another genre: a person, or an agent that a
 person has asked to.
 

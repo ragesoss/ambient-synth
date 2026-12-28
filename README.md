@@ -1,12 +1,15 @@
-# Ambient synth
+# Mode Collapse
 
 Music that is made as you listen, by a program in the browser: ambient music, bands in many styles, and fiddle tunes.
-**[Play it](https://ragesoss.github.io/ambient-synth/)**
+**[Play it](https://ragesoss.github.io/mode-collapse/)**
 
 Choose a preset and press Play, then change what you like while it plays: the key, the scale and its tuning, the chords,
 who plays, how much happens. With Evolve on, it changes by itself. A preset has its own address: choose it, and the
 page's address is a link to it. It needs no account and no server: the page is a set of files, everything runs in the
 browser, and nothing is sent anywhere.
+
+It is named after one of its [tunes](#the-tunes). Until 2026-12-28 it was called ambient-synth, and so were its addresses: in
+a link or an `import` from before then, write `mode-collapse` for `ambient-synth`.
 
 The first visit downloads about 8 MB (compressed), and each recorded instrument 0.2 to 4 MB more when a preset or you
 choose it.
@@ -26,10 +29,10 @@ as written. The band around it is the synth's own.
 Each is one file in `tunes/`. Without it, and its preset in `ambient/presets.py`, the tune is gone.
 
 A tune can also be put in another genre, with a band that knows it: who has the lead, when to answer, when to stop.
-[Mode Collapse, gypsy jazz](https://ragesoss.github.io/ambient-synth/#mode-collapse-gypsy-jazz) is the first,
-[Mode Collapse, tango](https://ragesoss.github.io/ambient-synth/#mode-collapse-tango) the second,
-[Mode Collapse, dub](https://ragesoss.github.io/ambient-synth/#mode-collapse-dub) the third, and
-[Mode Collapse, bossa nova](https://ragesoss.github.io/ambient-synth/#mode-collapse-bossa-nova) the fourth.
+[Mode Collapse, gypsy jazz](https://ragesoss.github.io/mode-collapse/#mode-collapse-gypsy-jazz) is the first,
+[Mode Collapse, tango](https://ragesoss.github.io/mode-collapse/#mode-collapse-tango) the second,
+[Mode Collapse, dub](https://ragesoss.github.io/mode-collapse/#mode-collapse-dub) the third, and
+[Mode Collapse, bossa nova](https://ragesoss.github.io/mode-collapse/#mode-collapse-bossa-nova) the fourth.
 [How it is made, and how to make another](genres.md).
 
 ## Single notes from your own page
@@ -39,7 +42,7 @@ Any web page can play the synth's voices, a note at a time, on its own audio clo
 ```html
 <button id="play">Play</button>
 <script type="module">
-  import { open } from "https://ragesoss.github.io/ambient-synth/notes-1.js";
+  import { open } from "https://ragesoss.github.io/mode-collapse/notes-1.js";
 
   const context = new AudioContext();
   const synth = await open(context, { voices: ["Dobro"] });  // the recorded voices it will play
@@ -74,7 +77,7 @@ the seconds from the note's start. Between two points it changes evenly (the fre
 after the last it stays, and with two points at one time it jumps. So one attack can sound many pitches:
 
 ```js
-import { render, noteAt } from "https://ragesoss.github.io/ambient-synth/notes-1.js";
+import { render, noteAt } from "https://ragesoss.github.io/mode-collapse/notes-1.js";
 
 const slide = { voice: "Dobro", start: 0, duration: 2, gain: 0.5,
   frequency: [[0, 349.23], [0.3, 349.23], [0.42, 392], [1.2, 392], [1.2, 440]],  // slid up to in 0.12 seconds; later, at once, another
@@ -115,7 +118,7 @@ need of a tap; their starts count from the buffer's beginning. A score can be as
 minutes of music, took 14 seconds.
 
 ```js
-import { render } from "https://ragesoss.github.io/ambient-synth/notes-1.js";
+import { render } from "https://ragesoss.github.io/mode-collapse/notes-1.js";
 const buffer = await render([{ voice: "Bell", frequency: 440, start: 0, duration: 2 }]);
 ```
 
@@ -125,7 +128,8 @@ Before you use it:
 - `open()` takes about half a second, and sound already playing in that context stops for 0.1 to 0.2 s of it. Open it before
   your page makes a sound, or use `render()`, which works on a thread of its own.
 - Each sounding note costs about 0.2% of a desktop computer's core, and one of `Dobro (string)` about 2%.
-- The address stays as it is. If a later version ever has to work differently, it will be `notes-2.js`.
+- The address stays as it is: it has changed once, with the project's name. If a later version ever has to work differently, it will
+  be `notes-2.js`.
 
 Those figures are from one desktop computer, in Chromium and in WebKit (Safari's engine), 2026-12-26.
 
@@ -135,7 +139,7 @@ Any web page can also use what chooses the synth's notes, without its page and w
 on the map of energy and brightness, Evolve, the tunes with their form, and the music itself, a phrase at a time.
 
 ```js
-import * as compose from "https://ragesoss.github.io/ambient-synth/compose-1.js";
+import * as compose from "https://ragesoss.github.io/mode-collapse/compose-1.js";
 
 const state = await compose.preset("Solventless Hop");
 await compose.position(state);  // { energy: 0.306, brightness: 0.634 }
@@ -241,8 +245,8 @@ part joined to its last.
 **A phrase of the music**, as [single notes](#single-notes-from-your-own-page):
 
 ```js
-import { preset, phrase } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
-import { render } from "https://ragesoss.github.io/ambient-synth/notes-1.js";
+import { preset, phrase } from "https://ragesoss.github.io/mode-collapse/compose-1.js";
+import { render } from "https://ragesoss.github.io/mode-collapse/notes-1.js";
 
 const state = await preset("Solventless Hop");
 const { events, duration, voices, credit } = await phrase(state, { seed: 1, index: 2, fidelity: 0.5 });
@@ -306,7 +310,7 @@ play. A note that two versions of a phrase share has the same values in both, so
 An invisible fiddler: two players who take the same path on the map.
 
 ```js
-import * as compose from "https://ragesoss.github.io/ambient-synth/compose-1.js";
+import * as compose from "https://ragesoss.github.io/mode-collapse/compose-1.js";
 
 const state = await compose.preset("Mode Collapse");
 const locks = [...state.locks, "harmony.style", "harmony.loop", "melody.style"];
@@ -327,7 +331,7 @@ A crooked clock: a walk of eight steps over phrases of 4, 4, 4 and 6 bars, so th
 the tune.
 
 ```js
-import { preset, phrase } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
+import { preset, phrase } from "https://ragesoss.github.io/mode-collapse/compose-1.js";
 
 const state = await preset("Solventless Hop"), parts = ["melody", "pad", "bass"];
 const walk = (i) => 0.55 + 0.45 * Math.cos(2 * Math.PI * i / 8);
@@ -366,8 +370,8 @@ behind it, hesitate and miss notes, each in their own way. The melody can be pla
 choose, vibrato, strings that ring on or are stopped, and one note on another string.
 
 ```js
-import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
-import { perform, vary, compare, render, differing } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+import { preset } from "https://ragesoss.github.io/mode-collapse/compose-1.js";
+import { perform, vary, compare, render, differing } from "https://ragesoss.github.io/mode-collapse/perform-1.js";
 
 const one = await perform(await preset("Solventless Hop"), { seed: 42 });
 const other = await vary(one, { interventions: { change: "chord:32", to: "Dm" } });

@@ -5,9 +5,9 @@ which they play the tunes that are here, and what comes of it is a [performance]
 compare, and to render.
 
 ```js
-import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
-import { inspect } from "https://ragesoss.github.io/ambient-synth/tunes-1.js";
-import { perform, render } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+import { preset } from "https://ragesoss.github.io/mode-collapse/compose-1.js";
+import { inspect } from "https://ragesoss.github.io/mode-collapse/tunes-1.js";
+import { perform, render } from "https://ragesoss.github.io/mode-collapse/perform-1.js";
 
 const tune = {
   name: "Amazing Grace", credit: "New Britain, traditional; public domain",
@@ -79,7 +79,7 @@ none. Around the arrival the musicians vary the least, and a phrase that is play
 ## Sections and endings
 
 ```js
-import { inspect } from "https://ragesoss.github.io/ambient-synth/tunes-1.js";
+import { inspect } from "https://ragesoss.github.io/mode-collapse/tunes-1.js";
 
 const tune = {
   key: "D", tempo: 200, form: "AAB",
@@ -146,8 +146,8 @@ is still out of its range is played an octave higher or lower.
 The same tune by three musicians, each in the way of their instrument, and the same decisions on another instrument:
 
 ```js
-import { preset, tune } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
-import { perform, vary } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+import { preset, tune } from "https://ragesoss.github.io/mode-collapse/compose-1.js";
+import { perform, vary } from "https://ragesoss.github.io/mode-collapse/perform-1.js";
 
 const band = await preset("Mode Collapse");
 const its = await tune(band);
@@ -164,8 +164,8 @@ What is a melody known by? `alter` makes another tune of one, in which some prop
 are. `likeness` says how much of each there still is.
 
 ```js
-import { preset, tune } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
-import { alter, likeness } from "https://ragesoss.github.io/ambient-synth/tunes-1.js";
+import { preset, tune } from "https://ragesoss.github.io/mode-collapse/compose-1.js";
+import { alter, likeness } from "https://ragesoss.github.io/mode-collapse/tunes-1.js";
 
 const its = await tune(await preset("Mode Collapse"));  // or one of your own
 const other = await alter(its, { seed: 1, contour: 0.5, keep: ["rhythm", "strong", "arrivals"] });
@@ -193,9 +193,9 @@ So each property can be the only one that is disturbed, or the only one that is 
 player:
 
 ```js
-import { preset, tune } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
-import { alter } from "https://ragesoss.github.io/ambient-synth/tunes-1.js";
-import { perform } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+import { preset, tune } from "https://ragesoss.github.io/mode-collapse/compose-1.js";
+import { alter } from "https://ragesoss.github.io/mode-collapse/tunes-1.js";
+import { perform } from "https://ragesoss.github.io/mode-collapse/perform-1.js";
 
 const conditions = {
   "another rhythm": { rhythm: 1, keep: ["contour", "intervals", "strong", "arrivals", "chords"] },
@@ -223,9 +223,9 @@ The second of the two can be a performance too: what is left of the tune once th
 the second time through. It does not matter which key they play it in.
 
 ```js
-import { preset, tune } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
-import { likeness } from "https://ragesoss.github.io/ambient-synth/tunes-1.js";
-import { perform } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+import { preset, tune } from "https://ragesoss.github.io/mode-collapse/compose-1.js";
+import { likeness } from "https://ragesoss.github.io/mode-collapse/tunes-1.js";
+import { perform } from "https://ragesoss.github.io/mode-collapse/perform-1.js";
 
 const band = await preset("Mode Collapse"), played = await perform(band, { seed: 1, fidelity: 0.5 });
 (await likeness(await tune(band), played)).contour.share;  // 0.4824

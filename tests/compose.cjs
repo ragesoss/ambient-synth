@@ -106,7 +106,7 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
       await fresh.close();
     },
     ...Object.fromEntries(examples("README.md", /compose/).filter((code) => !/(perform|ensemble)-1\.js/.test(code)).map((code, i) => [`the README's example ${i + 1} runs`, async () => {
-      const its = await open(await b.newContext()), from = `import * as compose from "https://ragesoss.github.io/ambient-synth/compose-1.js";\n`;
+      const its = await open(await b.newContext()), from = `import * as compose from "https://ragesoss.github.io/mode-collapse/compose-1.js";\n`;
       const r = await example(its, code.includes("import ") ? code : from + code, ours.url);
       await its.close();
       assert.equal(r, "ran");

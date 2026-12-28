@@ -129,7 +129,7 @@ function renderAddress(s) {
   const hash = name ? hashOf(name) : "";
   // cleared once something is changed: the page opened again here would set the preset over it
   if (location.hash !== hash) history.replaceState(null, "", hash || location.pathname + location.search);
-  document.title = name ? `${name} · ${TITLE}` : TITLE;
+  document.title = !name ? TITLE : name.startsWith(TITLE) ? name : `${name} · ${TITLE}`;  // (some presets have the name that it has)
 }
 window.addEventListener("hashchange", follow);
 let toastTimer = null;

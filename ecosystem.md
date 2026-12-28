@@ -1,6 +1,6 @@
 # Ecosystem
 
-Other projects that do what the ambient synth does, or a part of it: what each one does, and the ideas it is based on.
+Other projects that do what Mode Collapse does, or a part of it: what each one does, and the ideas it is based on.
 Taken from their own pages, papers, manuals and code, 2026-12-26.
 
 ## Endless generated music
@@ -162,5 +162,5 @@ By Sam Aaron, the author of Sonic Pi. For web pages, and as a program of its own
 sends timed messages, which are played to the sample.
 
 **Ideas.** SuperCollider's third version separated the language that writes the music from the engine that makes the sound. The
-two exchange only messages (OSC), so any program can drive the engine. The ambient synth divides the work in a similar way:
+two exchange only messages (OSC), so any program can drive the engine. Mode Collapse divides the work in a similar way:
 Python chooses the notes, and Csound plays them.

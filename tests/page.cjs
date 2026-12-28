@@ -107,11 +107,11 @@ const HOOK = () => {
     "a link to a preset opens on it, and the address follows what is chosen": async () => {
       await page.goto("about:blank"); await page.goto(`${ours.url}#mode-collapse`); await ready(); await at("#mode-collapse");
       assert((await page.textContent("#credit")).includes("Mode Collapse"));
-      assert.equal(await page.title(), "Mode Collapse · Ambient synth");
+      assert.equal(await page.title(), "Mode Collapse");
       assert.equal(await page.locator(".evo-pending").count(), 0);
       await choose("Cognitive Surrender"); await at("#cognitive-surrender");
       await page.evaluate(() => { location.hash = "#night-drive"; });  // another link, with the page open
-      await page.waitForFunction(() => document.title.startsWith("Night drive"), null, { timeout: 5000 });
+      await page.waitForFunction(() => document.title === "Night drive · Mode Collapse", null, { timeout: 5000 });
       const { names, tabs } = await page.evaluate(() => ({ names: JSON.parse(document.getElementById("baked").textContent).options.presets.map((p) => p.id),
         tabs: [...document.querySelectorAll("[data-tab]")].map((b) => b.dataset.tab) }));
       const links = names.map((n) => n.toLowerCase().replace(/[^a-z0-9]+/g, "-"));
@@ -134,7 +134,7 @@ const HOOK = () => {
     "on none of its pages was anything said, missing, or asked of another site": async () => { assert.deepEqual(said, []); assert.deepEqual(ours.missing, []); assert.deepEqual(elsewhere, []); },
     "the README's example plays, from another site": async () => {
       const readme = fs.readFileSync(path.join(__dirname, "..", "README.md"), "utf8"), example = readme.match(/```html\n([^]*?)```/)[1];
-      const other = await serve((q, r) => { r.writeHead(200, { "Content-Type": "text/html" }); r.end("<!DOCTYPE html>" + example.replace("https://ragesoss.github.io/ambient-synth/", ours.url)); });
+      const other = await serve((q, r) => { r.writeHead(200, { "Content-Type": "text/html" }); r.end("<!DOCTYPE html>" + example.replace("https://ragesoss.github.io/mode-collapse/", ours.url)); });
       const its = await context.newPage(), faults = [];
       its.on("pageerror", (e) => faults.push(e.message)); its.on("console", (m) => faults.push(m.text()));
       await its.goto(other.origin); await its.waitForFunction(() => document.getElementById("play").onclick, null, { timeout: 9000 });

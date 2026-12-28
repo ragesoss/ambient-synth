@@ -5,8 +5,8 @@ thing in it, let the musicians answer or not, render both, and see which notes a
 is reproducible, and it all runs in the page, or in Python.
 
 ```js
-import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
-import { perform, vary, compare, render, differing } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+import { preset } from "https://ragesoss.github.io/mode-collapse/compose-1.js";
+import { perform, vary, compare, render, differing } from "https://ragesoss.github.io/mode-collapse/perform-1.js";
 
 const one = await perform(await preset("Solventless Hop"), { seed: 42 });  // 339 notes in 27 seconds
 const other = await vary(one, { interventions: { decide: "melody:6.5:ornament", as: false } });
@@ -127,8 +127,8 @@ they play something else there now. It can be said for one intervention alone: `
 A chord changed under the same melody, alone and answered:
 
 ```js
-import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
-import { perform, vary, compare, trace } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+import { preset } from "https://ragesoss.github.io/mode-collapse/compose-1.js";
+import { perform, vary, compare, trace } from "https://ragesoss.github.io/mode-collapse/perform-1.js";
 
 const one = await perform(await preset("Red Wing"), { seed: 1 });
 const chord = { change: "chord:8", to: "E7" };
@@ -146,8 +146,8 @@ await trace(answered, note.id);  // where it is composed, what was decided about
 Two musicians who play the same opening and then part ways:
 
 ```js
-import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
-import { perform, vary, compare } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+import { preset } from "https://ragesoss.github.io/mode-collapse/compose-1.js";
+import { perform, vary, compare } from "https://ragesoss.github.io/mode-collapse/perform-1.js";
 
 const one = await perform(await preset("Solventless Hop"), { seed: 42 });
 for (const seed of [7, 8, 9]) {
@@ -165,8 +165,8 @@ of its own, each time that it can be made, in place of the one that comes of the
 written: that is one mechanism by itself.
 
 ```js
-import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
-import { perform, vary, compare } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+import { preset } from "https://ragesoss.github.io/mode-collapse/compose-1.js";
+import { perform, vary, compare } from "https://ragesoss.github.io/mode-collapse/perform-1.js";
 
 const state = await preset("Mode Collapse");
 const play = (moves) => perform(state, { seed: 1, fidelity: 1, moves });
@@ -217,8 +217,8 @@ way of their own with it. It never changes which notes are played, or on which s
 Someone who is always late, and someone who is slowing down:
 
 ```js
-import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
-import { perform } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+import { preset } from "https://ragesoss.github.io/mode-collapse/compose-1.js";
+import { perform } from "https://ragesoss.github.io/mode-collapse/perform-1.js";
 
 const state = await preset("Solventless Hop");
 const play = (melody) => perform(state, { seed: 42, timing: { musicians: { melody } } });
@@ -291,8 +291,8 @@ sounds. Which notes are played, and when, stays the same.
 Pairs of performances for a listener to tell apart:
 
 ```js
-import { preset } from "https://ragesoss.github.io/ambient-synth/compose-1.js";
-import { perform, vary, compare, render } from "https://ragesoss.github.io/ambient-synth/perform-1.js";
+import { preset } from "https://ragesoss.github.io/mode-collapse/compose-1.js";
+import { perform, vary, compare, render } from "https://ragesoss.github.io/mode-collapse/perform-1.js";
 
 const one = await perform(await preset("Big Sciota"), { seed: 11, phrases: 4, articulation: {} });
 const played = (...interventions) => vary(one, { interventions });
