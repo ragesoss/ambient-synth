@@ -8,9 +8,9 @@ then, and all of that is written down.
 The bass comes in late. The soloist waits for it. The chords take that for a slower tempo:
 
 ```js
-import { preset } from "https://ragesoss.github.io/mode-collapse/compose-1.js";
-import { perform, compare, trace, render } from "https://ragesoss.github.io/mode-collapse/perform-1.js";
-import { ensemble } from "https://ragesoss.github.io/mode-collapse/ensemble-1.js";
+import { preset } from "https://modecollapse.ragesoss.com/compose-1.js";
+import { perform, compare, trace, render } from "https://modecollapse.ragesoss.com/perform-1.js";
+import { ensemble } from "https://modecollapse.ragesoss.com/ensemble-1.js";
 
 const plan = await perform(await preset("Solventless Hop"), { seed: 1 });  // what they mean to play
 const together = await ensemble(plan, { seed: 1, musicians: {
@@ -158,9 +158,9 @@ heard of it (`at` and `midi`, with their errors), what was made of that (`as` an
 hangs on; and for a chord what each had in `minds` there, if that was another:
 
 ```js
-import { preset } from "https://ragesoss.github.io/mode-collapse/compose-1.js";
-import { perform, compare, trace } from "https://ragesoss.github.io/mode-collapse/perform-1.js";
-import { ensemble } from "https://ragesoss.github.io/mode-collapse/ensemble-1.js";
+import { preset } from "https://modecollapse.ragesoss.com/compose-1.js";
+import { perform, compare, trace } from "https://modecollapse.ragesoss.com/perform-1.js";
+import { ensemble } from "https://modecollapse.ragesoss.com/ensemble-1.js";
 
 const plan = await perform(await preset("Solventless Hop"), { seed: 1 });
 const play = (tempo) => ensemble(plan, { seed: 1, musicians: {
@@ -184,9 +184,9 @@ first;                 // { start: 8.192917, events: ["pad:21:0"] }: and from he
 Another chord, a fill, a pause; and what the others do about it:
 
 ```js
-import { preset } from "https://ragesoss.github.io/mode-collapse/compose-1.js";
-import { perform, vary, compare } from "https://ragesoss.github.io/mode-collapse/perform-1.js";
-import { ensemble } from "https://ragesoss.github.io/mode-collapse/ensemble-1.js";
+import { preset } from "https://modecollapse.ragesoss.com/compose-1.js";
+import { perform, vary, compare } from "https://modecollapse.ragesoss.com/perform-1.js";
+import { ensemble } from "https://modecollapse.ragesoss.com/ensemble-1.js";
 
 const tune = await preset("Mode Collapse"), plan = await perform(tune, { seed: 1 });
 const play = (musicians) => ensemble(plan, { seed: 1, musicians });
@@ -220,9 +220,9 @@ did(round, "bass", "goes on")[0];
 This one plays beats of 0.41 seconds, and the band means to play them in 0.375:
 
 ```js
-import { preset } from "https://ragesoss.github.io/mode-collapse/compose-1.js";
-import { perform } from "https://ragesoss.github.io/mode-collapse/perform-1.js";
-import { musician } from "https://ragesoss.github.io/mode-collapse/ensemble-1.js";
+import { preset } from "https://modecollapse.ragesoss.com/compose-1.js";
+import { perform } from "https://modecollapse.ragesoss.com/perform-1.js";
+import { musician } from "https://modecollapse.ragesoss.com/ensemble-1.js";
 
 const plan = await perform(await preset("Solventless Hop"), { seed: 1 });
 const band = await musician(plan, { seed: 1, name: "band", plays: ["melody", "pad", "bass"],
@@ -269,9 +269,9 @@ A musician goes on from a snapshot as it would have; or with other options, from
 the same `version`: another refuses it. What is to be kept for longer than that is better kept as a `record()`.
 
 ```js
-import { preset } from "https://ragesoss.github.io/mode-collapse/compose-1.js";
-import { perform, compare } from "https://ragesoss.github.io/mode-collapse/perform-1.js";
-import { musician } from "https://ragesoss.github.io/mode-collapse/ensemble-1.js";
+import { preset } from "https://modecollapse.ragesoss.com/compose-1.js";
+import { perform, compare } from "https://modecollapse.ragesoss.com/perform-1.js";
+import { musician } from "https://modecollapse.ragesoss.com/ensemble-1.js";
 
 const plan = await perform(await preset("Solventless Hop"), { seed: 1 });
 const player = await musician(plan, { seed: 1, plays: "melody", knows: { you: 1 }, follows: { you: { phase: 0.25, tempo: 0.1 } } });
@@ -290,10 +290,10 @@ const one = await from({}), other = await from({ steady: 0.2 });  // the same on
 What is decided 0.15 seconds ahead can be made to sound in time. A band that goes along with what you tap:
 
 ```js
-import { preset } from "https://ragesoss.github.io/mode-collapse/compose-1.js";
-import { perform } from "https://ragesoss.github.io/mode-collapse/perform-1.js";
-import { musician } from "https://ragesoss.github.io/mode-collapse/ensemble-1.js";
-import { open } from "https://ragesoss.github.io/mode-collapse/notes-1.js";
+import { preset } from "https://modecollapse.ragesoss.com/compose-1.js";
+import { perform } from "https://modecollapse.ragesoss.com/perform-1.js";
+import { musician } from "https://modecollapse.ragesoss.com/ensemble-1.js";
+import { open } from "https://modecollapse.ragesoss.com/notes-1.js";
 
 const plan = await perform(await preset("Solventless Hop"), { seed: 1, timing: { tempo: 110 } });
 const context = new AudioContext(), synth = await open(context, { voices: plan.voices });
@@ -399,9 +399,9 @@ matters here. So for something like people, begin with `{ phase: 0.25, tempo: 0.
 The bass comes in late, the soloist waits, the chords take the wait for another tempo. What becomes of the tempo then?
 
 ```js
-import { preset } from "https://ragesoss.github.io/mode-collapse/compose-1.js";
-import { perform } from "https://ragesoss.github.io/mode-collapse/perform-1.js";
-import { ensemble } from "https://ragesoss.github.io/mode-collapse/ensemble-1.js";
+import { preset } from "https://modecollapse.ragesoss.com/compose-1.js";
+import { perform } from "https://modecollapse.ragesoss.com/perform-1.js";
+import { ensemble } from "https://modecollapse.ragesoss.com/ensemble-1.js";
 
 const plan = await perform(await preset("Solventless Hop"), { seed: 1, phrases: 8 });
 const play = (how, more) => ensemble(plan, { seed: 1, musicians: {

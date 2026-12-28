@@ -1,4 +1,5 @@
-// The built site (_site/), served as GitHub Pages serves it, and a browser with its sound off.
+// The built site (_site/), served in a folder, as GitHub Pages serves a copy of it (the public one has a domain to itself), and a browser
+// with its sound off.
 // Needs Playwright (https://playwright.dev): `npm install playwright` anywhere, and PLAYWRIGHT_NODE_PATH its node_modules;
 // or playwright-core, and CHROME_CHANNEL=chrome for the Chrome that is there already.
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert"), { execFileSync } = require("child_process");
@@ -51,7 +52,7 @@ const examples = (doc, pattern) => [...fs.readFileSync(path.join(ROOT, doc), "ut
 // That, run in a page with this site in place of the public one: "ran", or what went wrong
 const example = (page, code, url) => page.evaluate(async (code) => {
   try { await import(URL.createObjectURL(new Blob([code], { type: "text/javascript" }))); return "ran"; } catch (e) { return `FAULT ${e.stack || e}`; }
-}, code.replaceAll("https://ragesoss.github.io/mode-collapse/", url));
+}, code.replaceAll("https://modecollapse.ragesoss.com/", url));
 
 // Runs each test: a name and an async function, which has so many seconds. Says what failed and counts it
 async function run(tests, seconds = 15) {

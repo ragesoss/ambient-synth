@@ -134,7 +134,7 @@ const HOOK = () => {
     "on none of its pages was anything said, missing, or asked of another site": async () => { assert.deepEqual(said, []); assert.deepEqual(ours.missing, []); assert.deepEqual(elsewhere, []); },
     "the README's example plays, from another site": async () => {
       const readme = fs.readFileSync(path.join(__dirname, "..", "README.md"), "utf8"), example = readme.match(/```html\n([^]*?)```/)[1];
-      const other = await serve((q, r) => { r.writeHead(200, { "Content-Type": "text/html" }); r.end("<!DOCTYPE html>" + example.replace("https://ragesoss.github.io/mode-collapse/", ours.url)); });
+      const other = await serve((q, r) => { r.writeHead(200, { "Content-Type": "text/html" }); r.end("<!DOCTYPE html>" + example.replace("https://modecollapse.ragesoss.com/", ours.url)); });
       const its = await context.newPage(), faults = [];
       its.on("pageerror", (e) => faults.push(e.message)); its.on("console", (m) => faults.push(m.text()));
       await its.goto(other.origin); await its.waitForFunction(() => document.getElementById("play").onclick, null, { timeout: 9000 });
