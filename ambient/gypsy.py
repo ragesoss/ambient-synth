@@ -256,7 +256,7 @@ class HotClub(Band):
 
     def above(self, m: int, t: float) -> int:
         scale = self.scales[int(math.floor(t + EPS)) % len(self.scales)]
-        return next(x for x in range(m + 1, m + 4) if x % 12 in scale)
+        return next(x for x in range(m + 1, m + 13) if x % 12 in scale)
 
     def answers(self, pass_i: int, rng: random.Random) -> list[list]:
         """The guitar under the tune: in the second bar of a note held for almost two, an answer; along with the figure that runs,

@@ -324,7 +324,7 @@ class Quartet(Band):
             held = [Play(n.t, d, n.midi, v, bend=bend, quick=quick, late=late[i])]
             if turned and n.dur >= 6 - EPS and n.t % 32 < EPS:
                 scale = self.scales[int(n.t + 4) % len(self.scales)]
-                over = next(m for m in range(n.midi + 1, n.midi + 4) if m % 12 in scale)
+                over = next(m for m in range(n.midi + 1, n.midi + 13) if m % 12 in scale)
                 held = [replace(held[0], dur=4.0)]
                 held += [Play(n.t + 4 + j / 4, 0.25, m, v * 0.85, quick=1.0) for j, m in enumerate((n.midi, over, n.midi, n.midi - 1))]
                 held.append(Play(n.t + 5, d - 5, n.midi, v, quick=0.6))

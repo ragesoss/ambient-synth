@@ -15,7 +15,7 @@ import math
 import random
 from collections import deque
 
-from . import breaks, dub, genres, gypsy, music, samples, tango, tunes
+from . import bossa, breaks, dub, genres, gypsy, music, samples, tango, tunes
 from .dice import Throw
 from .harmony import (Harmonist, at_step, bar_steps, chord_bars, chord_scale, item_slot, loop_chord, numeral as
                       degree_numeral, played, restarts, timeline)
@@ -77,9 +77,9 @@ KITS = {
 ATTACK = {"Supersaw": 0.15}  # how fast a pad voice swells, against the usual
 
 # The patterns of the genres' bands (ambient/genres.py): each plays a sixteenth, or plans the bass's bar
-BAND_CHORDS = {"La pompe": gypsy.pompe, "Marcato": tango.marcato, "Skank": dub.skank}
-BAND_BASS = {"Swing two": gypsy.swing_bass, "Marcato": tango.marcato_bass, "Riddim": dub.riddim_bass}
-BAND_DRUMS = {"Riddim": dub.riddim}
+BAND_CHORDS = {"La pompe": gypsy.pompe, "Marcato": tango.marcato, "Skank": dub.skank, "Bossa nova": bossa.batida}
+BAND_BASS = {"Swing two": gypsy.swing_bass, "Marcato": tango.marcato_bass, "Riddim": dub.riddim_bass, "Bossa nova": bossa.surdo}
+BAND_DRUMS = {"Riddim": dub.riddim, "Bossa nova": bossa.kit}
 
 
 def lerp(a: float, b: float, x: float) -> float:

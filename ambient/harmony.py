@@ -143,8 +143,9 @@ ROOT_NAMES = {0: "I", 1: "♭II", 2: "II", 3: "♭III", 4: "III", 5: "IV", 6: "�
               10: "♭VII", 11: "VII"}
 KINDS = {"maj": ("major", False, ""), "min": ("minor", True, ""), "7": ("7", False, "7"), "m7": ("m7", True, "7"),
          "maj7": ("maj7", False, "maj7"), "dim": ("dim", True, "°"), "6": ("6", False, "6"), "m6": ("m6", True, "6"),
-         "7♭9": ("7♭9", False, "7♭9"), "m7♭5": ("m7♭5", True, "ø")}
+         "7♭9": ("7♭9", False, "7♭9"), "m7♭5": ("m7♭5", True, "ø"), "9": ("9", False, "9"), "mmaj7": ("m(maj7)", True, "maj7")}
 COLOURS = ("6", "m6", "7♭9", "m7♭5")  # kinds that evolution takes only for a chart that has one
+INNER = ("9", "mmaj7")  # and those that it takes only for a chart that has one of these two
 
 
 def any_chord(root: int, kind: str) -> str:

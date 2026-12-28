@@ -29,8 +29,9 @@ Each is one file in `tunes/`. Without it, and its preset in `ambient/presets.py`
 
 A tune can also be put in another genre, with a band that knows it: who has the lead, when to answer, when to stop.
 [Mode Collapse, gypsy jazz](https://ragesoss.github.io/ambient-synth/#mode-collapse-gypsy-jazz) is the first,
-[Mode Collapse, tango](https://ragesoss.github.io/ambient-synth/#mode-collapse-tango) the second, and
-[Mode Collapse, dub](https://ragesoss.github.io/ambient-synth/#mode-collapse-dub) the third.
+[Mode Collapse, tango](https://ragesoss.github.io/ambient-synth/#mode-collapse-tango) the second,
+[Mode Collapse, dub](https://ragesoss.github.io/ambient-synth/#mode-collapse-dub) the third, and
+[Mode Collapse, bossa nova](https://ragesoss.github.io/ambient-synth/#mode-collapse-bossa-nova) the fourth.
 [How it is made, and how to make another](genres.md).
 
 ## Single notes from your own page
@@ -149,7 +150,7 @@ step.changes;   // [{ path: "shape.notes", from: 0.83, to: 0.9, text: "Notes 0.8
 
 | `compose.` | is |
 | --- | --- |
-| `presets` | the 43 presets: `{ name, about, energy, brightness, tune, credit }` each. `tune`: it plays one of the tunes above |
+| `presets` | the 44 presets: `{ name, about, energy, brightness, tune, credit }` each. `tune`: it plays one of the tunes above |
 | `settings` | the 42 settings of a state that can be locked: `{ path, name, evolves }` each. `evolves`: Evolve can change it |
 | `version` | the version of the composer that answers |
 | `preset(name)` | a preset's state |

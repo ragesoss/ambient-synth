@@ -176,6 +176,8 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 /* the progression: its chords in a row, the one sounding lit in its root's colour */
 .prog { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; align-items: center; }
 .corner .prog { max-height: 78px; overflow: hidden; }  /* a long chart: three rows, round the chord that sounds */
+.stagebody.stacked:not(.tight) .chordname { margin: 0; }  /* in a row above the wheel two fit, and barely */
+.stagebody.stacked:not(.tight) .corner .prog { margin-top: 1px; max-height: 47px; }
 .prog .c { min-width: 28px; padding: 1px 6px; border-radius: 7px; border: 1px solid var(--line); text-align: center; font-weight: 650; font-size: 13px; }
 .prog .c.now { color: #0b0d12; border-color: transparent; }
 .prog .lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-right: 2px; }

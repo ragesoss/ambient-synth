@@ -6,9 +6,10 @@ have listened to the Hot Club of France. This page is for whoever wants to put a
 person has asked to.
 
 The synth's patterns go over any chords, a bar at a time. A genre's band knows the tune: which time through it is, who has the lead, where a
-note is long enough for someone to answer it, and where everyone stops. What all such bands share is `ambient/genres.py`. There are three:
-`ambient/gypsy.py`, which this page goes through, `ambient/tango.py`, which does some things [otherwise](#another-one-tango), and
-`ambient/dub.py`, where someone plays [the mixing desk](#a-third-dub).
+note is long enough for someone to answer it, and where everyone stops. What all such bands share is `ambient/genres.py`. There are four:
+`ambient/gypsy.py`, which this page goes through, `ambient/tango.py`, which does some things [otherwise](#another-one-tango),
+`ambient/dub.py`, where someone plays [the mixing desk](#a-third-dub), and `ambient/bossa.py`, which is mostly about
+[what to leave out](#a-fourth-bossa-nova).
 
 ## What to decide
 
@@ -29,7 +30,7 @@ And say what stays, so that the tune can still be followed. Here that is every n
 form: 32 bars are still 32 bars.
 
 A tune in three goes into four with `in_four` (`ambient/genres.py`): the first beat of each bar is twice as long, and notes that run in a figure
-run on with it. Tango and dub each have a way of their own, `into_four`.
+run on with it. Tango, dub and bossa nova each have a way of their own, `into_four`.
 
 ## A small one
 
@@ -79,7 +80,8 @@ Put it after the others in `BANDS`, in `ambient/presets.py`, and there is a pres
 - `write` gives the melody part's line and the rhythm part's (its pattern is "Second line"). `self.chord_at(t)` is the chord there,
   `self.scales[t]` its scale, and `self.pull` how much of the tune the listener wants to keep, 0 to 1.
 - A `Play` is a note: from beat `t`, `dur` beats long, `midi`, how loud (`vel`), from how many half steps away it slides in (`bend`), its
-  `vibrato` in cents, how `late` it is in seconds, and how much of a recording's slow beginning it leaves out (`quick`, 0 to 1).
+  `vibrato` in cents, how `late` it is in seconds, and how much of a recording's slow beginning it leaves out (`quick`, 0 to 1). `bend`, `vibrato`
+  and `quick` are for recordings. Of the models only the flute is told, and only the last two; any other knows which note, how long and how loud.
 - `silent(pass_i, t)` says where the band stops, and `intro` how many of the synth's bars there are before the tune. The page fades in over half a
   second, so a band that opens with a hard stroke needs something soft before it.
 - A pattern of its own for the guitar, the bass or the drums goes into `BAND_CHORDS`, `BAND_BASS` or `BAND_DRUMS` in `ambient/conductor.py`, with a
@@ -132,6 +134,28 @@ stroke. The band is an organ, a guitar, a bass and drums, and a harmonica in a m
 So that the listener knows where in the 32 bars they are, what is left of the tune is always in its own place, and never away for more than four
 bars. The chords stay. A fill leads into bar 17 and back to bar 1, and a splash is on the beat after it.
 
+## A fourth: bossa nova
+
+A bossa nova is a tune sung hardly louder than speech, to a nylon-string guitar that is the whole beat by itself. `ambient/bossa.py` has this one in
+4/4 at 132, three times through in three minutes: a flute in the singer's place; vibes; and the flute again, before the beat or behind it, until it is
+alone with the guitar. What it needed that the other three did not:
+
+- **A waltz's beats on the strokes of a stick.** Two bars of the waltz have six beats. In two bars of this the cross-stick has five strokes, three,
+  three, four, three and three eighths apart. `into_four` lays the six on those five and on the bar line between them, and a run in threes has
+  its threes where the stick falls. So the tune has the rhythm before anyone else plays.
+- **Rules about what is left out.** No kick drum. The guitar's fingers and the stick are never on 3, where the low note is hardest. The guitar's thumb
+  is still where a bass plays. The players come in one at a time: the bass in bar 9, the brush in bar 17, the stick and the vibes the second time
+  through. The tests hold the band to it.
+- **Chords that move inside.** This tune stays on a chord for four bars. In `chart` one of its notes goes down by a half step from bar to bar, and the
+  others stay: `i imaj7 i7 i6`. The last time through the vibes bring out a line of that kind, a note to a bar.
+- **A tune with less in it.** The second time the vibes have five or six of a run's twelve notes, in the same two bars: the first of each three, or every
+  other three, or its first notes slowly, one to a stroke of the stick (`LESS`). No two runs in a row have it the same way.
+- **A model that can be told how to play.** The flute is not a recording, and a model was told only which note, how long and how loud. It took an
+  eighth of a second to speak, and a note shorter than 0.7 seconds ended with a click. Now the models in `BLOWN` (`ambient/genres.py`) are told as well
+  how `quick` a note is, its `vibrato` and where the player stands. So far that is the flute.
+- **Two more kinds of chord,** a ninth, and a minor one with a major seventh. What a preset has, the page has to be able to make: `KINDS` in
+  `ambient/harmony.py` is what its chord picker offers, and `INNER` keeps Evolve from using these two where a chart has neither.
+
 ## Checking it without hearing it
 
 ```
@@ -152,10 +176,21 @@ not? Is a silence silent? Then measure the sound. What was found that way in gyp
 
 Whether it swings, or is any good, does not show there. Someone has to listen.
 
+What the tests ask of any band, so that you do not have to find it out from them:
+
+- The first time through, the lead's own line has the whole tune up to where the band stops: in order, each note on its beat or half a beat early.
+- A note's `vel` is 1.3 at most, and the lead stays on its instrument: from 55 to 88 for one that has no range of its own in `ambient/breaks.py`.
+  A part's level on the page ends at 1, so for a soft lead turn the others down.
+- The band has its lines on every scale that the page offers, those with gaps too, and nothing goes wrong with another genre's patterns.
+- Where the band is silent, no chord and no bass note begins, and none rings on for more than two beats.
+- The same dice give the same performance, and others another.
+
+And one thing that they do not ask: `self.pull` is the page's control "The tune", how much of it is kept. In a band that never looks at it, that does nothing.
+
 ## What else it touches
 
 - **An instrument that the synth does not have.** Take the nearest that it has, and say so. A harmonica stands in for the tango's bandoneon, and
-  for the melodica in dub.
+  for the melodica in dub. In bossa nova a flute stands in for the singer, and a snare drum hit very softly for the brushes.
 - **A voice that is new to a part** needs its level in `ambient/balance.json`. `/usr/bin/python3 tools/level_parts.py "Harmonica"` measures it.
 - **What is written down about all presets.** Their number is in `README.md` and in `tests/compose.cjs`. `python3 tests/test_compose.py` writes
   `tests/compose.json` again: only the new preset's two lines may change, for every other preset has to play on as it did.

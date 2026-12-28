@@ -16,7 +16,7 @@ from dataclasses import dataclass, replace
 from typing import NamedTuple
 
 from . import breaks, harmony, music, samples, tunes
-from .sounds import LEVEL, OFF, instr, trim
+from .sounds import HELD, LEVEL, OFF, instr, kind, trim
 
 EPS = 1e-6
 OWN = 6  # how many values a note can have for its instrument
@@ -173,6 +173,9 @@ class Band:
         return self.chords[int(math.floor(t + EPS)) % len(self.chords)]
 
 
+BLOWN = {"Flute": (0.12, 0.07)}  # models that can be told how to play a note, too: how slow they are to speak, and how long one takes to end, s
+
+
 def play(c, layer: str, at: float, seconds: float, midi: int, level: float, n: Play | None = None, place: float = 0.0) -> None:
     """A note of a part, played as it says: by its recording if that is in, else as any other note is. (The bass's only if it is in.)"""
     voice = c.voice(layer)
@@ -180,6 +183,11 @@ def play(c, layer: str, at: float, seconds: float, midi: int, level: float, n: P
     if name and c.bands:
         how = (n.quick, n.bend, n.vibrato) if n else (0, 0, 0)
         c.engine.note(at, samples.SAID + samples.INDEX[name], seconds, *through(desk, c.hz(midi), level, who + place, *how))
+    elif layer == "pad" and kind("pad", voice) == HELD:  # told how soon it is there and gone, as a chord that is struck is
+        c.engine.note(at, instr("pad", voice), seconds + 0.06, *through(desk, c.hz(midi), level, 0.004, 0.06, c.gen))
+    elif n and voice in BLOWN:
+        slow, ends = BLOWN[voice]
+        c.engine.note(at, instr(layer, voice), seconds + ends, *through(desk, c.hz(midi), level, who, slow * (1 - 0.8 * n.quick), n.vibrato, place))
     else:
         c.engine.note(at, instr(layer, voice), seconds, *through(desk, c.hz(midi), level, who, *([0.5 * seconds] if layer == "pad" else [])))
 

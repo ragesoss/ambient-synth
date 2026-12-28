@@ -76,6 +76,15 @@ const HOOK = () => {
       assert(ahead > 0.02, `the first note came ${-ahead} s late`);
       return `its first note ${Math.round(1000 * ahead)} ms ahead`;
     },
+    "of a long chart, the rows around the chord that sounds are in sight, also in a window that is hardly wider than tall": async () => {
+      await page.setViewportSize({ width: 1180, height: 900 });
+      await choose("Mode Collapse, bossa nova");
+      await page.waitForFunction(() => document.querySelectorAll(".toprow #cornerProg .c").length === 32, null, { timeout: 9000 });
+      const [over, more] = await page.evaluate(() => { const strip = document.getElementById("cornerProg"), end = (e) => e.getBoundingClientRect().bottom;
+        return [end(strip) - end(strip.closest(".toprow")), strip.scrollHeight - strip.clientHeight]; });
+      await page.setViewportSize({ width: 1280, height: 800 });
+      assert(over < 1 && more > 0, `${over} px too low, ${more} px to scroll`);  // (it scrolls by itself, if not all of it fits)
+    },
     "settings are kept for the next visit": async () => {
       await page.click('#keys [data-value="Ab"]'); await page.waitForTimeout(300);
       await page.reload(); await ready();

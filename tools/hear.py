@@ -35,6 +35,7 @@ from ambient import samples  # noqa: E402
 from ambient.conductor import Conductor  # noqa: E402
 from ambient.engine import Engine, orchestra  # noqa: E402
 from ambient.genres import OWN, Desk  # noqa: E402
+from ambient.sounds import instr  # noqa: E402
 from ambient.state import MOODS, merge  # noqa: E402
 
 RATE, BLOCK = 48000, 128
@@ -54,7 +55,7 @@ def played(state: dict, seconds: float, seed: int = 1) -> dict:
     samples.LOADED.update(samples.SAMPLES)
     engine = Engine()
     c = Conductor(engine, random.Random(seed))
-    now = ["pad"]
+    now = [None]  # none of these: a band's lead, which the conductor sends itself, or the atmosphere
     for name, part in SENDS.items():
         def sends(*a, _was=getattr(c, name), _part=part, **k):
             before, now[0] = now[0], _part
@@ -67,7 +68,8 @@ def played(state: dict, seconds: float, seed: int = 1) -> dict:
     plain = engine.note
 
     def note(at, *p):
-        parts.append(WHOSE[int(p[4])] if samples.SAID <= abs(p[0]) < samples.SAID + 100 else now[0])
+        lead = c.band is not None and p[0] == instr("melody", c.voice("melody"))
+        parts.append(WHOSE[int(p[4])] if samples.SAID <= abs(p[0]) < samples.SAID + 100 else now[0] or ("melody" if lead else "pad"))
         plain(at, *p)
     engine.note = note
     c.apply(state)

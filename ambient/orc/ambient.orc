@@ -539,15 +539,24 @@ instr 33 ; Kalimba: a tine with a bright click
   Send aL, aR, 0.6, 0.8, 1
 endin
 
-instr 34 ; Flute: a breathy sine with a slow vibrato
-  kE Env 0.12, max(p3 - 0.72, 0.01), 0.6
-  kVib = oscili:k(0.006, 5, giSine) * linseg:k(0, 0.4, 0, 0.6, 1)
+instr 34 ; Flute: a breathy sine with a slow vibrato. A line can say how it is played: p7 how soon a note speaks, s, p8 its vibrato, cents,
+  ; and p9 where it stands, 0 left to 1 right; then it ends when it should, and sinks a little while it is held. Else it is slow to speak and
+  ; to go, and stands anywhere
+  iUp = (p7 > 0 ? p7 : 0.12)
+  iDown = (p7 > 0 ? 0.07 : 0.6)
+  iBoth = (p7 > 0 ? p7 + 0.07 : 0.72)
+  iDeep = (p7 > 0 ? p8 * 0.000578 : 0.006)
+  iLess = (p7 > 0 ? 0.6 : 1)
+  kE Env iUp, max(p3 - iBoth, 0.01), iDown
+  kE *= expseg:k(1, 2, iLess, 1, iLess)
+  kVib = oscili:k(iDeep, 5, giSine) * linseg:k(0, 0.4, 0, 0.6, 1)
   a1 oscili 1, p4 * (1 + kVib), giSine
   a2 oscili 0.15, p4 * 2 * (1 + kVib), giSine
   aN rand 1, random:i(0, 1)
   aN butterbp aN, p4 * 2, p4
   aS = (a1 + a2 + aN * 0.4 * (0.3 + gkBright)) * kE * p5 * Lvl(p6)
-  aL, aR Place aS, random:i(0.2, 0.8)
+  iPlace random 0.2, 0.8
+  aL, aR Place aS, (p7 > 0 ? p9 : iPlace)
   Send aL, aR, 0.7, 0.8, 0.7
 endin
 
