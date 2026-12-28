@@ -143,13 +143,16 @@ opcode Send, 0, aakkk
 endop
 
 ; The level a struck instrument plays at: the melody's (p6 0), the rhythm
-; part's (1) or the chords' (2), so one instrument can serve each part.
+; part's (1), the chords' (2) or the bass's (3), so one instrument can serve
+; each part.
 opcode Lvl, k, i
   iWho xin
   if iWho == 1 then
     kL = gkPulse
   elseif iWho == 2 then
     kL = gkPad
+  elseif iWho == 3 then
+    kL = gkBass
   else
     kL = gkMel
   endif

@@ -15,7 +15,7 @@ import random
 from dataclasses import dataclass, replace
 
 from . import breaks, harmony, music
-from .genres import EPS, Band, Genre, Play, add, closed_shape, figure, in_four, strum
+from .genres import EPS, Band, Genre, Play, add, closed_shape, figure, in_four, spans, strum
 from .tunes import Tune
 
 NAME = "gypsy jazz"
@@ -27,24 +27,13 @@ BPM = 200  # a bar of four in the time that the waltz at 150 has for three
 def chart(t: Tune, bars: int) -> list[dict]:
     """A tune's chords as this music has them, a bar of four to each of its bars: the home chord and other minor ones with a sixth,
     the dominant with a seventh, and in the last bar of a chord what leads into the next."""
-    slots = music.preset_slots(t.scale)
-    minor = harmony.minorish(slots)
-    spans: list[list] = []  # [root above the key, minor?, bars]
-    for e in t.loop:
-        item, n = harmony.chord_of(e), e["beats"] * t.k / t.metre
-        root = harmony.item_slot(slots, item)
-        pcs = harmony.build("C", slots, item, 3, True, random.Random(0))
-        low = (pcs[1] - pcs[0]) % 12 == 3
-        if spans and spans[-1][:2] == [root, low]:
-            spans[-1][2] += n
-        else:
-            spans.append([root, low, n])
+    minor, its = harmony.minorish(music.preset_slots(t.scale)), spans(t)
     name = lambda root, kind: harmony.any_chord(root, "min" if kind[0] == "m" else "maj") + kind.lstrip("m")
     out = []
-    for i, (root, low, n) in enumerate(spans):
-        nxt, _, _ = spans[(i + 1) % len(spans)]
+    for i, (root, low, n) in enumerate(its):
+        nxt, _, _ = its[(i + 1) % len(its)]
         own = name(root, "m6" if low else "7" if root == 7 or (nxt - root) % 12 == 5 else "6")
-        last = i == len(spans) - 1
+        last = i == len(its) - 1
         lead = None  # what leads into the next chord, and for how many bars
         if n >= 4 and nxt != root and not last:
             if nxt == 7:

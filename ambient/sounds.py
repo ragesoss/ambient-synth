@@ -107,6 +107,7 @@ LAYERS: dict[str, dict[str, tuple]] = {
         "Banjo": (85, +13.4, "A banjo: bright, quick plucks."),
         "Mandolin": (84, +24.8, "A mandolin: paired strings, picked."),
         "Acoustic guitar": (86, +10.6, "A clean picked guitar string."),
+        "Harmonica": (88, -3.0, "Free reeds, for a band's second player: they speak at once and hold."),
     },
     # drum kits: the instrument for each part is in ambient/conductor.py, KITS
     "drums": {
@@ -149,6 +150,7 @@ PATTERNS: dict[str, dict[str, tuple[float, str]]] = {
         "Acid line": (0.0, "A busy sixteenth-note line with octave jumps and accents, new each chord: acid house."),
         "Walk-ups": (0.0, "Root on 1, fifth on 3; into each new chord, a walk up or down the scale: bluegrass and country."),
         "Swing two": (0.0, "Root and fifth in two, a quarter into each new chord; under a genre's solos, a walk in four."),
+        "Marcato": (0.0, "Tango: four short quarters, 1 and 3 leant on, with a drag into the bars that matter; now and then a syncopation."),
     },
     "chords": {
         "Held": (0.0, "The chord held for as long as it lasts (struck voices: once a bar)."),
@@ -160,6 +162,7 @@ PATTERNS: dict[str, dict[str, tuple[float, str]]] = {
         "Chop": (4.0, "Short, damped chords on beats 2 and 4: the mandolin chop of bluegrass."),
         "Boom-chick": (1.8, "A low root (and on beat 3 the fifth), then a strum on 2 and 4: country and bluegrass guitar."),
         "Travis": (1.7, "Fingerpicking: the thumb alternates root and fifth on the beats, fingers pick the chord between."),
+        "Marcato": (0.0, "Tango's guitar: the chord on 1 and 3, leant on, and on 2 and 4 a stroke on dead strings."),
         "La pompe": (0.0, "Gypsy jazz's pump: a stroke down on 1 and 3 with a quick one up just before it, a hard one on 2 and 4, damped at once."),
     },
     "pulse": {
@@ -183,7 +186,7 @@ MELODY_GROUPS = {
     "Acoustic": ["Fiddle", "Mandolin", "Banjo", "Acoustic guitar", "Nylon guitar", "Dobro", "Harmonica"],
 }
 BASS_GROUPS = {
-    "Held": ["Held", "Root–fifth", "Walk-ups", "Swing two", "Half-time"],
+    "Held": ["Held", "Root–fifth", "Walk-ups", "Swing two", "Marcato", "Half-time"],
     "Driving": ["Eighths", "Octaves", "Offbeat", "Rolling"],
     "Syncopated": ["Tresillo", "Funk", "Dub"],
     "Melodic": ["Walking", "Arpeggio", "Acid line"],
@@ -191,9 +194,12 @@ BASS_GROUPS = {
 # Which parts' patterns can be Off (no drums, no rhythm part); the others
 # go quiet by their voice
 PATTERN_OFF = {"drums", "pulse"}
-OF_BANDS = ("La pompe", "Swing two", "Second line")  # a genre's band's own (ambient/genres.py): evolution leaves them to it
+# A genre's band's own patterns, and whose they are ("": any band's); and the voices that a part has for one. Evolution leaves them to it
+# (ambient/genres.py)
+OF_BANDS = {"La pompe": "gypsy jazz", "Swing two": "gypsy jazz", "Marcato": "tango", "Second line": ""}
+FOR_BANDS = {("pulse", "Harmonica"): "tango"}
 # The level channel a struck instrument reads (p6), when it plays another part
-LEVEL = {"melody": 0, "pulse": 1, "pad": 2}
+LEVEL = {"melody": 0, "pulse": 1, "pad": 2, "bass": 3}
 
 
 def instr(layer: str, voice: str) -> int:

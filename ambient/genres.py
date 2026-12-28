@@ -14,7 +14,7 @@ import math
 import random
 from dataclasses import dataclass, replace
 
-from . import breaks, music, samples, tunes
+from . import breaks, harmony, music, samples, tunes
 from .sounds import LEVEL, OFF, instr, trim
 
 EPS = 1e-6
@@ -69,6 +69,20 @@ def stretches(notes: list[breaks.Note], bar: int) -> list[tuple[list[breaks.Note
     return [(s, r and s[-1].end - s[0].t >= bar - EPS) for s, r in out]
 
 
+def spans(t: tunes.Tune) -> list[list]:
+    """A tune's chords, each for as long as it lasts: [root above the key, whether it is minor, how many of the tune's bars]."""
+    slots, out = music.preset_slots(t.scale), []
+    for e in t.loop:
+        item, n = harmony.chord_of(e), e["beats"] * t.k / t.metre
+        root, pcs = harmony.item_slot(slots, item), harmony.build("C", slots, item, 3, True, random.Random(0))
+        low = (pcs[1] - pcs[0]) % 12 == 3
+        if out and out[-1][:2] == [root, low]:
+            out[-1][2] += n
+        else:
+            out.append([root, low, n])
+    return out
+
+
 def figure(midis: list[int]) -> int:
     """After how many notes a run begins again (its own length, if it never does)."""
     return next((k for k in range(1, len(midis)) if all(a == b for a, b in zip(midis, midis[k:]))), len(midis))
@@ -92,6 +106,7 @@ class Band:
     are): written a pass at a time, played a bar of the synth's at a time."""
 
     intro = 0  # the synth's bars before the tune begins
+    over_the_end = False  # whether these have the chords that the tune ends with (else they have its first one)
 
     def __init__(self, tune: breaks.Tune, chords: list[tuple[int, ...]], scales: list[frozenset], pull: float, seed, k: int):
         self.tune, self.chords, self.scales, self.pull, self.seed, self.k = tune, chords, scales, pull, seed, k
@@ -142,7 +157,7 @@ class Band:
 
 
 def play(c, layer: str, at: float, seconds: float, midi: int, level: float, n: Play | None = None, place: float = 0.0) -> None:
-    """A note of a part, played as it says: by its recording if that is in, else as any other note is."""
+    """A note of a part, played as it says: by its recording if that is in, else as any other note is. (The bass's only if it is in.)"""
     voice = c.voice(layer)
     name, who = samples.sampled(layer, voice), LEVEL[layer]
     if name and c.bands:

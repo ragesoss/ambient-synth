@@ -15,7 +15,7 @@ import math
 import random
 from collections import deque
 
-from . import breaks, genres, gypsy, music, samples, tunes
+from . import breaks, genres, gypsy, music, samples, tango, tunes
 from .dice import Throw
 from .harmony import (Harmonist, at_step, bar_steps, chord_bars, chord_scale, item_slot, loop_chord, numeral as
                       degree_numeral, played, restarts, timeline)
@@ -77,8 +77,8 @@ KITS = {
 ATTACK = {"Supersaw": 0.15}  # how fast a pad voice swells, against the usual
 
 # The patterns of the genres' bands (ambient/genres.py): each plays a sixteenth, or plans the bass's bar
-BAND_CHORDS = {"La pompe": gypsy.pompe}
-BAND_BASS = {"Swing two": gypsy.swing_bass}
+BAND_CHORDS = {"La pompe": gypsy.pompe, "Marcato": tango.marcato}
+BAND_BASS = {"Swing two": gypsy.swing_bass, "Marcato": tango.marcato_bass}
 
 
 def lerp(a: float, b: float, x: float) -> float:
@@ -157,7 +157,7 @@ class Conductor:
         self.bar = -1 - (self.band.intro if self.band else 0)  # bars since the start: phrases and chord changes count from here
         self.slot = 0  # chords since the start: each chord_bars long, on bar lines
         self.root_bar = 0  # the bar the sounding chord's root came in
-        self.bass_plan: dict = {}  # step in the bar -> (MIDI note, length in steps, strength)
+        self.bass_plan: dict = {}  # step in the bar -> (MIDI note, length in steps, strength; and a genres.Play, if it says how)
         self.melodist.reset()
         self.harmonist.reset()
         self.shape = self.shaped_for = None  # where the rhythm guitar's hand is, and for which chord
@@ -325,7 +325,7 @@ class Conductor:
         if h["style"] != "Loop":
             return None
         step = (self.bar + 1) * self.steps_in_bar()
-        return loop_chord(self.state["key"], self.slots(), h, at_step(h, max(0, step))[1])[0]
+        return loop_chord(self.state["key"], self.slots(), h, at_step(h, step if self.over_the_end() else max(0, step))[1])[0]
 
     def trim_of(self, layer: str) -> float:
         return trim(layer, self.voice(layer))
@@ -410,9 +410,13 @@ class Conductor:
             self.step = (self.step + 1) % self.steps_in_bar()
         self.sync_texture(now)
 
+    def over_the_end(self) -> bool:
+        """Whether this is an introduction over the chords that the tune ends with, not over its first one."""
+        return self.bar < 0 and self.band is not None and self.band.over_the_end
+
     def loop_step(self, k: int) -> int:
         """The sixteenths since the start, at step k of this bar: where a loop is."""
-        return max(0, self.bar) * self.steps_in_bar() + k
+        return (self.bar if self.over_the_end() else max(0, self.bar)) * self.steps_in_bar() + k
 
     def chart_bar(self) -> tuple[int, int] | None:
         """For a loop that is a whole number of bars: (this bar's place in it, its bars)."""
@@ -746,12 +750,15 @@ class Conductor:
         v = self.voice("bass")
         if not hit or v == OFF:
             return
-        note, length, strength = hit
+        note, length, strength, *how = hit
         self.written = length
         line = self.pattern("bass")
         dur = length * self.step_s() * BASS_SHORT.get(line, 0.92)
         amp = 0.27 * trim("bass", v) * gain("bass", line) * (0.55 + 0.45 * strength)
-        self.engine.note(t, instr("bass", v), dur + 0.05, self.hz(note), amp, 0.004, 0.05, self.gen, strength)
+        if how and self.bands and samples.sampled("bass", v):  # a genre's band says how
+            genres.play(self, "bass", t, dur + 0.05, note, amp, how[0], 0.5)
+        else:
+            self.engine.note(t, instr("bass", v), dur + 0.05, self.hz(note), amp, 0.004, 0.05, self.gen, strength)
         self.emit(t, "bass", dur=round(dur, 3), v=round(strength, 2), **self.pitch_of(note))
 
     # Chords in a rhythm

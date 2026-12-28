@@ -1,4 +1,4 @@
-"""Tunes in other genres (ambient/genres.py, ambient/gypsy.py; genres.md): what has to be so in any of them, and in this one."""
+"""Tunes in other genres (ambient/genres.py, ambient/gypsy.py, ambient/tango.py; genres.md): what has to be so in any of them, and in these."""
 
 import random
 import re
@@ -8,12 +8,12 @@ from pathlib import Path
 
 import pytest
 
-from ambient import breaks, genres, gypsy, harmony, music, samples, tunes
+from ambient import breaks, evolve, genres, gypsy, harmony, music, samples, tango, tunes
 from ambient.conductor import Conductor, bar_seconds
 from ambient.engine import Engine
 from ambient.genres import EPS
 from ambient.sounds import OF_BANDS, PATTERNS
-from ambient.state import MOODS
+from ambient.state import MOODS, merge
 
 from playing import Clock, run
 
@@ -214,3 +214,134 @@ def test_a_note_due_at_a_cut_is_in_one_piece_only(monkeypatch):
     for a, b in ((0.0, 1.0), (1.0, 2.0)):
         piece = between(did, a, b)["notes"]
         assert len(piece) == 10 and piece[0][0] == 0.0
+
+
+# tango
+
+TANGO = "Mode Collapse, tango"
+at_all = pytest.mark.parametrize("seed", range(3))
+
+
+def performed(seconds, seed=1, name=TANGO, **change):
+    """What the band sends from the first note of its introduction, recordings and all: [(s, part, s long, Hz)], and the conductor."""
+    s, clock = MOODS[name], Clock()
+    c = Conductor(clock, random.Random(seed))
+    c.apply(s)
+    c.reset()
+    run(c, clock, seconds)
+    assert c.error is None, c.error
+    first = min(n[0] for n in clock.notes)
+    part = lambda n: "bass" if n[1] // 100 == samples.BASS // 100 else ("melody", "pulse", "pad", "bass")[int(n[5])]
+    return c, sorted((n[0] - first, part(n), n[2], n[3]) for n in clock.notes)
+
+
+def test_a_tango_has_the_chords_and_the_pace_that_it_says():
+    t = tunes.ARRANGED[TANGO]
+    assert bar_seconds(t.tempo, 4) == pytest.approx(240 / 126) and t.k == 1 and t.swing == 0
+    bars = [e["chord"] for e in t.loop for _ in range(round(e["beats"] / 4))]
+    assert bars == ["i"] * 3 + ["II7♭9"] + ["V7"] * 4 + ["i"] * 3 + ["II7♭9"] + ["V7"] * 3 + ["I7"] + \
+        ["iv"] * 3 + ["V7♭9"] + ["i"] * 4 + ["iv"] * 3 + ["iiø"] + ["V7"] * 2 + ["i", "V7"]
+
+
+def test_a_waltz_s_run_is_three_three_and_two():
+    """Every bar of a run begins with the figure and has it twice; the last two notes go on with it, or lead on."""
+    m = tunes.ARRANGED[TANGO].melody
+    runs = {int(n.t // 4) for s, r in genres.stretches(m.melody, 4) if r for n in s}
+    assert sorted(runs) == [2, 3, 10, 11, 18, 19, 22, 23, 26, 27]
+    for bar in runs:
+        own = [n.midi for n in m.melody if 4 * bar <= n.t < 4 * bar + 4]
+        assert len(own) == 8 and own[:3] == own[3:6]
+        assert own[6:] == own[:2] if bar + 1 in runs else abs(own[7] - next(n.midi for n in m.melody if n.t >= 4 * bar + 4)) <= 2
+    was = tunes.TUNES["Mode Collapse"].melody  # and the long notes begin the bars that they did
+    tops = lambda t: [(int(n.t // t.bar), n.midi % 12) for n in t.melody if n.t % t.bar == 0 and n.dur >= 1]
+    assert tops(was) == tops(m)
+
+
+@at_all
+def test_somebody_has_the_tune_each_time_round(seed):
+    """The fiddle; the bandoneon, and then the fiddle on its low strings; the fiddle again, to the two strokes."""
+    band, turn = band_of(TANGO, seed), 64
+    there = lambda line, n, up: any(m.midi == n.midi + up and abs(m.t - n.t) < EPS for m in line)
+    for pass_i in range(6):
+        lead, second = band.lines(pass_i)
+        for n in band.tune.melody:
+            if band.silent(pass_i, n.t):
+                continue
+            line, up = {"fiddle": (lead, 0), "bandoneon": (second, 0) if n.t < turn else (lead, -12), "everyone": (lead, 0)}[band.who(pass_i)]
+            assert there(line, n, up), (pass_i, n)
+
+
+@pytest.mark.parametrize("key", music.KEYS)
+def test_in_every_key_the_two_of_them_stay_within_reach(key):
+    """Neither goes under the fiddle's lowest string: where a key has no room for the tune an octave lower, it is left where it is."""
+    c = Conductor(Engine(), random.Random(1))
+    c.apply(merge(MOODS[TANGO], {"key": key}))
+    for pass_i in range(3):
+        assert all(tango.LOWEST <= n.midi <= 88 for line in c.band.lines(pass_i) for n in line), pass_i
+
+
+@at_all
+def test_the_bass_and_the_guitar_have_one_rhythm(monkeypatch, seed):
+    """Whatever a bar has, both have it: they strike on the same beats."""
+    monkeypatch.setattr(samples, "LOADED", set(samples.SAMPLES))
+    c, notes = performed(4 * 32 * 60 / 126 * 3 + 12, seed)
+    beat, seen = 60 / 126, set()
+    for bar in range(-4, 95):
+        pass_i, t = divmod(4 * bar, 128) if bar >= 0 else (0, 4 * bar)
+        feel, a = c.band.feel(pass_i, t), (4 * bar + 16) * beat
+        if feel == "bordoneo" or c.band.silent(pass_i, t):
+            continue
+        struck = {part: {round(2 * (s - a) / beat) / 2 for s, p, *_ in notes if p == part and a - 0.03 < s < a + 3.6 * beat} for part in ("bass", "pad")}
+        assert struck["bass"] == struck["pad"] == {b for b, *_ in tango.FEELS[feel]}, (bar, feel, struck)
+        seen.add(feel)
+    assert seen == set(tango.FEELS) - {"bordoneo"}
+
+
+def test_a_tango_ends_with_two_strokes_and_a_bar_of_nothing(monkeypatch):
+    monkeypatch.setattr(samples, "LOADED", set(samples.SAMPLES))
+    beat = 60 / 126
+    c, notes = performed((16 + 3 * 128 + 8) * beat + 3)
+    end = (16 + 2 * 128 + 120) * beat  # the last bar but one of the third time
+    strokes = [s for s, *_ in notes if end - 0.02 < s < end + 7.9 * beat]
+    assert {round((s - end) / beat, 1) for s in strokes} == {0, 1, 3}
+    assert all(s + long < end + 4.1 * beat for s, _, long, _ in notes if s < end + 4 * beat)
+    after = end + 8 * beat
+    assert {part for s, part, *_ in notes if after - 0.02 < s < after + beat} == {"melody", "pad", "bass"}  # and round again
+
+
+def test_the_introduction_has_the_chords_that_the_tune_ends_with():
+    clock = Clock()
+    c = Conductor(clock, random.Random(1))
+    c.apply(MOODS[TANGO])
+    c.reset()
+    run(c, clock, 10)
+    chords = [e["prog"][e["pos"]] for e in c.events if e["kind"] == "chord"]
+    assert chords[:4] == ["V7", "i", "V7", "i"]
+    c.apply(MOODS["Mode Collapse, gypsy jazz"])
+    c.reset()
+    assert not c.over_the_end()
+
+
+def test_evolve_leaves_a_band_its_own():
+    """What one genre's band has is not for a preset that has no band, nor for another genre's."""
+    for name in ("Dawn", "Mode Collapse", "Mode Collapse, gypsy jazz", TANGO):
+        s, rng = MOODS[name], random.Random(3)
+        own = genres.of(tunes.playing(s))
+        met = {evolve._move("beat.chords", s, rng, 0.5)[0]["beat"]["chords"] for _ in range(300)} | {s["beat"]["chords"]}
+        voices = {evolve._layer("pulse", s, rng, 1.0)[0]["layers"]["pulse"].get("voice") for _ in range(300)} | {s["layers"]["pulse"]["voice"]}
+        assert met & set(OF_BANDS) == ({p for p in ("La pompe", "Marcato") if own and OF_BANDS[p] == own.name})
+        assert ("Harmonica" in voices) == (name == TANGO)
+
+
+def test_marcato_without_a_band(monkeypatch):
+    """Another preset can have it, in three as well: a stroke on every beat."""
+    from ambient.state import merge
+
+    for name, metre in (("Mode Collapse", 3), ("Bluegrass", 4), ("Dawn", 4)):
+        s = merge(MOODS[name], {"beat": {"bass": "Marcato", "chords": "Marcato"}, "layers": {"pad": {"voice": "Nylon guitar"}, "bass": {"voice": "Upright"}}})
+        clock = Clock()
+        c = Conductor(clock, random.Random(1))
+        c.apply(s)
+        run(c, clock, 12)
+        assert c.error is None, c.error
+        assert len({e["k"] for e in c.events if e["kind"] == "step"}) == 4 * metre and sum(e["kind"] == "stab" for e in c.events) >= 6

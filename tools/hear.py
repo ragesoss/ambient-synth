@@ -42,7 +42,7 @@ HAIR = 1e-6  # s
 # which part a note is, by what sent it; and, for a genre's band, by whose level it goes
 SENDS = {"drums": "drums", "bass_line": "bass", "chords": "pad", "chord": "pad", "pulse": "pulse", "shaped_melody": "melody",
          "melody": "melody"}
-WHOSE = ("melody", "pulse", "pad")
+WHOSE = ("melody", "pulse", "pad", "bass")
 
 
 def played(state: dict, seconds: float, seed: int = 1) -> dict:

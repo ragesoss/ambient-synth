@@ -16,7 +16,7 @@ A song is a harmony and a melody; a style is a beat and a sound; a mood is
 all four, in a key.
 """
 
-from . import genres, gypsy  # noqa: F401  (which adds its tunes)
+from . import genres, gypsy, tango  # noqa: F401  (which add their tunes)
 from .harmony import parse_chart
 from .music import preset_slots
 from .sounds import OFF
@@ -205,6 +205,8 @@ BEAT = {
     "Tresillo": ("Half-time drums, a 3+3+2 bass", _b(0.45, "Half-time", "Tresillo", "Stabs", pump=0.3)),
     "Gypsy jazz": ("No drums: a rhythm guitar that pumps, a bass in two, a second guitar that answers and takes a solo",
                    _b(0.5, bass="Swing two", chords="La pompe", pulse="Second line", swing=0.55, pump=0.0)),
+    "Tango": ("No drums: a bass and a guitar in four short quarters, leaning on 1 and 3, and a second player who sings, answers and runs",
+              _b(0.76, bass="Marcato", chords="Marcato", pulse="Second line", pump=0.0)),
 }
 
 SOUND = {
@@ -272,6 +274,9 @@ SOUND = {
     "Hot club": ("Two acoustic guitars, an upright bass and a fiddle, close together",
                  _s(("Acoustic guitar", 0.28), ("Upright", 0.42), ("Fiddle", 1.0), pulse=("Acoustic guitar", 0.8),
                     drums=("Acoustic", 0.5), space=0.22, echo=0.0, bright=0.6, motion=0.1, drive=0.0)),
+    "Tango quartet": ("A nylon-string guitar, an upright bass, a fiddle, and a harmonica in the place of a bandoneon, in a small hall",
+                      _s(("Nylon guitar", 0.4), ("Upright", 0.6), ("Fiddle", 1.0), pulse=("Harmonica", 0.8),
+                         drums=("Acoustic", 0.5), space=0.32, echo=0.0, bright=0.55, motion=0.1, drive=0.0)),
     "Trap": ("An 808, dark keys, a bell lead",
              _s(("Keys", 0.45), ("808", 0.7), ("Bell", 0.5), drums=("Electronic", 0.7),
                 space=0.4, echo=0.25, bright=0.4, drive=0.35)),

@@ -79,7 +79,9 @@
   "Banjo": -14.7,
   "Mandolin": -15.2,
   "Acoustic guitar (model)": -3.4,
-  "Acoustic guitar": -14.3
+  "Acoustic guitar": -14.3,
+  "Harmonica (model)": 8.6,
+  "Harmonica": -14.6
  },
  "drums": {
   "Hat": -1.0,

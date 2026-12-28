@@ -11,7 +11,7 @@ import random
 
 from . import genres, music, tunes
 from .presets import PARTS
-from .sounds import LABELS, LAYERS, OF_BANDS, OFF, PATTERN_OFF, PATTERNS
+from .sounds import FOR_BANDS, LABELS, LAYERS, OF_BANDS, OFF, PATTERN_OFF, PATTERNS
 
 SHAPE_NAMES = {"bright": "Brightness", "motion": "Motion", "space": "Space", "echo": "Echo", "notes": "Notes",
                "tempo": "Tempo", "height": "Height", "swing": "Swing", "pump": "Pump", "drive": "Drive"}
@@ -113,7 +113,7 @@ DRUM_ENERGY = {"Off": 0, "Pulse": 0.2, "Downtempo": 0.35, "Half-time": 0.45, "Br
                "Rock": 0.7, "Funk": 0.7, "One drop": 0.4, "Disco": 0.75, "Trap": 0.7, "Swing": 0.5, "Train": 0.55}
 BASS_LINE_ENERGY = {"Held": 0.1, "Root–fifth": 0.3, "Half-time": 0.45, "Eighths": 0.65, "Octaves": 0.7, "Offbeat": 0.6,
                     "Rolling": 0.8, "Tresillo": 0.6, "Funk": 0.75, "Dub": 0.35, "Walking": 0.5, "Arpeggio": 0.5,
-                    "Acid line": 0.9, "Walk-ups": 0.35, "Swing two": 0.45}
+                    "Acid line": 0.9, "Walk-ups": 0.35, "Swing two": 0.45, "Marcato": 0.55}
 BASS_ENERGY = {"Off": 0, "Sub": 0.05, "Fifths": 0.05, "Soft": 0.15, "Upright": 0.3, "Synth": 0.5, "Electric": 0.5,
                "808": 0.6, "Moog": 0.6, "Acid": 0.8, "Reese": 0.8}
 PULSE_ENERGY = {"Off": 0, "Heartbeat": 0.3, "Glints": 0.3, "Arp": 0.6, "Arp 16ths": 0.85, "Roll": 0.7, "Alternating roll": 0.7, "Second line": 0.6}
@@ -121,7 +121,7 @@ PAD_ENERGY = {"Off": 0, "Air": 0.1, "Choir": 0.2, "Warm": 0.25, "Strings": 0.25,
               "Piano": 0.3, "Keys": 0.4, "Brass": 0.6, "Guitar": 0.7, "Supersaw": 0.8, "Synth stab": 0.8,
               "Acoustic guitar": 0.4, "Nylon guitar": 0.3, "Mandolin": 0.5, "Banjo": 0.6}
 CHORDS_ENERGY = {"Held": 0.1, "Comp": 0.6, "Offbeat": 0.7, "Strum": 0.7, "Stabs": 0.8, "Eighths": 0.8, "Chop": 0.6,
-                 "Boom-chick": 0.55, "Travis": 0.45, "La pompe": 0.7}
+                 "Boom-chick": 0.55, "Travis": 0.45, "La pompe": 0.7, "Marcato": 0.65}
 MELODY_ENERGY = {"Off": 0.1, "Flute": 0.2, "Felt": 0.2, "Bell": 0.3, "Kalimba": 0.4, "Pluck": 0.5,
                  "Synth pluck": 0.75, "Lead": 0.8, "E. piano": 0.35, "Vibes": 0.35, "Strings": 0.3, "Chip": 0.7,
                  "Brass": 0.65, "Sync lead": 0.9, "Saw stack": 0.85, "Marimba": 0.45, "Steel drum": 0.5, "Harp": 0.3,
@@ -259,7 +259,8 @@ def _move(path: str, s: dict, rng: random.Random, size: float):
     if path.startswith("beat."):
         part = path[5:]
         now = s["beat"][part]
-        not_here = () if genres.of(tunes.playing(s)) else OF_BANDS
+        genre = genres.of(tunes.playing(s))
+        not_here = {p for p, whose in OF_BANDS.items() if genre is None or whose not in ("", genre.name)}
         choices = [p for p in list(PATTERNS[part]) + ([OFF] if part in PATTERN_OFF else []) if p != now and p not in not_here]
         v = rng.choices(choices, weights=[0.5 if p == OFF else 1.0 for p in choices])[0]
         return {"beat": {part: v}}, f"{BEAT_NAMES[part]}: {now} → {v}"
@@ -391,8 +392,8 @@ def _loop(h: dict, slots, rng: random.Random, size: float, nums):
 
 
 def _layer(layer: str, s: dict, rng: random.Random, size: float):
-    lc, name = s["layers"][layer], VOICE_NAMES[layer]
-    voices = list(LAYERS[layer])
+    lc, name, genre = s["layers"][layer], VOICE_NAMES[layer], genres.of(tunes.playing(s))
+    voices = [v for v in LAYERS[layer] if FOR_BANDS.get((layer, v)) in (None, genre and genre.name)]
     if lc["voice"] == OFF or rng.random() < 0.35 + 0.3 * size:
         # a new voice; the chords never go silent, the melody, bass and atmosphere sometimes do
         # (drums and the rhythm part go quiet by their pattern)

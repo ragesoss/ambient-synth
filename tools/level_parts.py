@@ -25,7 +25,7 @@ import notes  # noqa: E402
 from ambient import samples, score, sounds  # noqa: E402
 from ambient.engine import GAIN_DB, orchestra  # noqa: E402
 from ambient.state import DEFAULT, MOODS  # noqa: E402
-from level_notes import BLOCK, RATE, csound, powers, sound_of  # noqa: E402
+from level_notes import BLOCK, RATE, UNCHANGING, csound, powers, sound_of  # noqa: E402
 
 OUT, PHRASES = ROOT / "ambient" / "balance.json", (0, 1)
 LEAD, TAIL = 8.0, 2.0  # s: for the synth's controls to glide to where they are set; and for the reverb
@@ -93,7 +93,7 @@ def alone(single: list, seconds: float, recording: str | None) -> np.ndarray:
         block, into = divmod(round(e["start"] * RATE), BLOCK)
         side = e["gain"] * 0.5 ** 0.5
         cs.inputMessage(" ".join(map(str, ["i", 3, 0, 0.01, block + 2, v["instrument"], length, *p, into, side, side, e["brightness"],
-                                           e["motion"], max(1, e["seed"]), 0])) + "\n")
+                                           e["motion"], max(1, e["seed"]), 0, *UNCHANGING])) + "\n")
     return sound_of(cs, seconds + TAIL)[:, :2]
 
 

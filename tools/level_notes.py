@@ -26,6 +26,7 @@ from ambient import samples  # noqa: E402
 LEVELS = ROOT / "tools" / "levels.json"
 LOUD, PEAK = -14.0, -1.0  # LUFS, dBFS
 RATE, BLOCK = 48000, 128
+UNCHANGING = [0, 0, 0, 0, 0]  # the end of a note's line (web/notes.js): no curves and no vibrato; and it ends when it was meant to
 
 
 def pitches(name: str, voice: dict) -> list[float]:
@@ -71,8 +72,7 @@ def render(voice: dict, hz: float, seconds: float) -> np.ndarray:
     recording = voice.get("recording")
     cs = csound(notes.orchestra() + (notes.tables(recording) if recording else ""), recording)
     values = notes.values(voice["kind"], hz, seconds)
-    unchanging = [0, 0, 0, 0]  # no curves and no vibrato (web/curves.js, `changes`)
-    cs.inputMessage(" ".join(map(str, ["i", 3, 0, 0.01, 2, voice["instrument"], seconds, *values, 0, 0.5 ** 0.5, 0.5 ** 0.5, 0.5, 0.5, 1, 0, *unchanging])))
+    cs.inputMessage(" ".join(map(str, ["i", 3, 0, 0.01, 2, voice["instrument"], seconds, *values, 0, 0.5 ** 0.5, 0.5 ** 0.5, 0.5, 0.5, 1, 0, *UNCHANGING])))
     return sound_of(cs, seconds)[:, :2]
 
 

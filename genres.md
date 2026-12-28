@@ -6,8 +6,8 @@ have listened to the Hot Club of France. This page is for whoever wants to put a
 person has asked to.
 
 The synth's patterns go over any chords, a bar at a time. A genre's band knows the tune: which time through it is, who has the lead, where a
-note is long enough for someone to answer it, and where everyone stops. What all such bands share is `ambient/genres.py`, and
-`ambient/gypsy.py` is the one that there is.
+note is long enough for someone to answer it, and where everyone stops. What all such bands share is `ambient/genres.py`. There are two:
+`ambient/gypsy.py`, which this page goes through, and `ambient/tango.py`, which does some things [otherwise](#another-one-tango).
 
 ## What to decide
 
@@ -85,6 +85,23 @@ Import it beside `gypsy` in `ambient/presets.py`, and there is a preset "Mode Co
 
 Another tune is one more file in `tunes/`, laid out like `tunes/mode-collapse.json`, a preset for it in `ambient/presets.py`, and its name in `add`.
 
+## Another one: tango
+
+`ambient/tango.py` has the same tune in 4/4 at 126, with nobody making anything up: three times through are one tango of three minutes, and then it
+begins again. What it needed that gypsy jazz did not:
+
+- **Runs that stay in their bar.** `into_four` begins the tune's figure of three eighths again at every bar line, so that a bar of eight is three, three
+  and two, which is where this music leans. (`in_four` lets the figure run on over the bar line.)
+- **One rhythm for the bass and the guitar, bar by bar.** `Quartet.feel` says which of `FEELS` a bar has, and both patterns, `marcato` and
+  `marcato_bass`, ask it. Where there is no such band they play plain marcato.
+- **An introduction over the tune's last chords.** `intro` alone has the tune's first chord under it; with `over_the_end = True` it has those that
+  the tune ends with, on the page too.
+- **A bass that slides.** An entry of `bass_plan` can have a `Play` as its fourth item, and is then played as that says: here a slide up, just before
+  a bar that matters. (Only the recorded bass can.)
+- **A second player on a reed.** The rhythm part has a voice "Harmonica", which begins at once and holds. It is in `FOR_BANDS`, and the patterns are in
+  `OF_BANDS` (`ambient/sounds.py`), each with the genre that it is for: Evolve leaves them to that one, so nothing changes for the others.
+- **An end.** The last time through stops for good, two strokes and a bar of nothing, and `silent` says so.
+
 ## Checking it without hearing it
 
 ```
@@ -92,6 +109,8 @@ python3 tools/see.py "Mode Collapse, gypsy jazz" --bars 34                    # 
 python3 tools/hear.py "Mode Collapse, gypsy jazz" 60 out.wav --parts          # as sound, all together and each part, and how loud
 python3 -m pytest tests/test_genres.py                                        # what has to be so in any genre
 ```
+
+`hear.py` needs the Python that Csound's module is installed for: on Debian that is `/usr/bin/python3`.
 
 Read all the notes once from beginning to end. Is the tune there? Which notes are against their chord, and on a beat? Does a line leap where a hand would
 not? Is a silence silent? Then measure the sound. What was found that way in gypsy jazz:
@@ -103,7 +122,17 @@ not? Is a silence silent? Then measure the sound. What was found that way in gyp
 
 Whether it swings, or is any good, does not show there. Someone has to listen.
 
+## What else it touches
+
+- **An instrument that the synth does not have.** Take the nearest that it has, and say so. A harmonica stands in for the tango's bandoneon.
+- **A voice that is new to a part** needs its level in `ambient/balance.json`. `/usr/bin/python3 tools/level_parts.py "Harmonica"` measures it.
+- **What is written down about all presets.** Their number is in `README.md` and in `tests/compose.cjs`. `python3 tests/test_compose.py` writes
+  `tests/compose.json` again: only the new preset's two lines may change, for every other preset has to play on as it did.
+
 ## Giving it to someone to listen to
+
+`python3 tools/build.py` and `python3 -m http.server -d _site 8000`, and it is at `http://localhost:8000/#mode-collapse-tango` on your own computer. The page
+cannot jump to a bar. The sound file that `hear.py` makes has the same timing, and anyone can jump about in it: give that too.
 
 Give the link, two or three places to listen to, in seconds, and what you would like to know about them. Say what you have checked and what you could not.
 If something is wrong, change that one thing and give both to compare. The first version is a draft.

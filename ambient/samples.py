@@ -37,7 +37,7 @@ SAMPLES = {
 }
 INDEX = {name: n for n, name in enumerate(SAMPLES)}
 # How long each sample of a recording that begins slowly takes to speak, ms: to 70% of its level a quarter of a second on
-SPEAKS = {"fiddle": (110, 123, 101, 136, 89, 160, 55, 150, 104, 51, 160, 160, 109, 160)}
+SPEAKS = {"fiddle": (110, 123, 101, 136, 89, 160, 55, 150, 104, 51, 160, 160, 109, 160), "harmonica": (66, 22, 25, 29, 11, 10, 10, 21)}
 
 # where each sample is in its file (samples from its start, at 48000 a second), the keys it is for, the frequency it
 # sounds at when read as it is, its gain, and its loop, if it has one
@@ -53,7 +53,7 @@ VOICES = {
     ("melody", "Harmonica"): ("harmonica", 20.2), ("melody", "Dobro"): ("dobro", 27.4),
     ("pad", "Acoustic guitar"): ("guitar", 29.1), ("pad", "Nylon guitar"): ("nylon", 23.1),
     ("pad", "Banjo"): ("banjo", 26.8),
-    ("pulse", "Banjo"): ("banjo", 23.5), ("pulse", "Acoustic guitar"): ("guitar", 21.0),
+    ("pulse", "Banjo"): ("banjo", 23.5), ("pulse", "Acoustic guitar"): ("guitar", 21.0), ("pulse", "Harmonica"): ("harmonica", 19.0),
     ("bass", "Upright"): ("upright", 23.4),
 }
 
