@@ -15,7 +15,7 @@ import math
 import random
 from collections import deque
 
-from . import breaks, genres, gypsy, music, samples, tango, tunes
+from . import breaks, dub, genres, gypsy, music, samples, tango, tunes
 from .dice import Throw
 from .harmony import (Harmonist, at_step, bar_steps, chord_bars, chord_scale, item_slot, loop_chord, numeral as
                       degree_numeral, played, restarts, timeline)
@@ -77,8 +77,9 @@ KITS = {
 ATTACK = {"Supersaw": 0.15}  # how fast a pad voice swells, against the usual
 
 # The patterns of the genres' bands (ambient/genres.py): each plays a sixteenth, or plans the bass's bar
-BAND_CHORDS = {"La pompe": gypsy.pompe, "Marcato": tango.marcato}
-BAND_BASS = {"Swing two": gypsy.swing_bass, "Marcato": tango.marcato_bass}
+BAND_CHORDS = {"La pompe": gypsy.pompe, "Marcato": tango.marcato, "Skank": dub.skank}
+BAND_BASS = {"Swing two": gypsy.swing_bass, "Marcato": tango.marcato_bass, "Riddim": dub.riddim_bass}
+BAND_DRUMS = {"Riddim": dub.riddim}
 
 
 def lerp(a: float, b: float, x: float) -> float:
@@ -143,6 +144,7 @@ class Conductor:
         self.band: genres.Band | None = None
         self.band_for: tuple | None = None
         self.bass_seed = 0
+        self.echo_right = genres.Band.echo_right  # as the engine has it
         # what the page draws as it is heard: drum hits, notes, steps, each
         # with its score time
         self.events: deque = deque(maxlen=800)
@@ -219,6 +221,10 @@ class Conductor:
             silent = lc["voice"] == OFF or (layer in ("drums", "pulse") and B[layer] == OFF)
             e.set(layer, 0.0 if silent else lc["level"])
         self.sync_band()
+        right = (self.band or genres.Band).echo_right
+        if right != self.echo_right:
+            self.echo_right = right
+            e.set("echo_r", right)
         if top:
             self.from_the_top()
         self.sync_break()
@@ -758,7 +764,8 @@ class Conductor:
         if how and self.bands and samples.sampled("bass", v):  # a genre's band says how
             genres.play(self, "bass", t, dur + 0.05, note, amp, how[0], 0.5)
         else:
-            self.engine.note(t, instr("bass", v), dur + 0.05, self.hz(note), amp, 0.004, 0.05, self.gen, strength)
+            desk = how[0].desk if how and self.bands else None
+            self.engine.note(t, instr("bass", v), dur + 0.05, *genres.through(desk, self.hz(note), amp, 0.004, 0.05, self.gen, strength))
         self.emit(t, "bass", dur=round(dur, 3), v=round(strength, 2), **self.pitch_of(note))
 
     # Chords in a rhythm
@@ -873,9 +880,10 @@ class Conductor:
         style = self.pattern("drums")
         if style == OFF:
             return
-        kit = KITS[self.voice("drums")]
+        if style in BAND_DRUMS:
+            BAND_DRUMS[style](self, t - self.swung(k), k)
+            return
         dens = self.state["shape"]["notes"]
-        g = gain("drums", style) * trim("drums", self.voice("drums"))
         for part, pattern in DRUMS[self.metre()][style].items():
             v = hits(pattern, k)
             if not v and part == "hat" and (throw := self.throw("ghost")).chance(0.25 * dens):
@@ -883,10 +891,14 @@ class Conductor:
                 throw.settle(True)
             if not v:
                 continue
-            i, level, length, decay, pitch = kit[part]
-            v *= self.luck("level", part).uniform(0.9, 1.0)
-            self.engine.note(t, i, length, level * v * g, decay, pitch)
-            self.emit(t, "drum", part=part, v=round(v, 2), k=k)
+            self.strike(t, k, part, v * self.luck("level", part).uniform(0.9, 1.0))
+
+    def strike(self, t: float, k: int, part: str, v: float, hz: float = 0.0, desk: genres.Desk | None = None) -> None:
+        """A stroke on the kit, `v` how hard. A kick at another pitch (Hz) is a tom."""
+        i, level, length, decay, pitch = KITS[self.voice("drums")][part]
+        g = gain("drums", self.pattern("drums")) * trim("drums", self.voice("drums"))
+        self.engine.note(t, i, length, *genres.through(desk, level * v * g, decay, hz or pitch))
+        self.emit(t, "drum", part="tom" if hz else part, v=round(v, 2), k=k)
 
     def pulse(self, t: float, tp: float, k: int) -> None:
         pat = self.pattern("pulse")

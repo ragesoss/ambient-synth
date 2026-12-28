@@ -13,11 +13,26 @@ line"), as notes that say how they are played (`Play`). The rest of the band are
 import math
 import random
 from dataclasses import dataclass, replace
+from typing import NamedTuple
 
 from . import breaks, harmony, music, samples, tunes
 from .sounds import LEVEL, OFF, instr, trim
 
 EPS = 1e-6
+OWN = 6  # how many values a note can have for its instrument
+
+
+class Desk(NamedTuple):
+    """A note's own way through the mixing desk, in place of its instrument's (the opcode Desk in orc/ambient.orc)."""
+    dry: float = 1.0  # how much of it is heard as it is
+    hall: float = 0.0  # how much goes to the reverb
+    echo: float = 0.0  # and to the echo
+    cut: float = 0.0  # the frequency under which it is cut away, Hz; 0: nowhere
+
+
+def through(desk: Desk | None, *values: float) -> tuple:
+    """A note's values for the engine: its instrument's, and its way through the desk after them, if it has one of its own."""
+    return (*values, *[0] * (OWN - len(values)), *desk) if desk else values
 
 
 @dataclass(frozen=True)
@@ -32,6 +47,7 @@ class Play:
     vibrato: float = 0.0  # cents, on top of what its recording has
     late: float = 0.0  # s
     straight: bool = False  # one of three to a beat: the swing leaves it where it is
+    desk: Desk | None = None  # its own way through the mixing desk; none: its instrument's
 
     @property
     def end(self) -> float:
@@ -107,6 +123,7 @@ class Band:
 
     intro = 0  # the synth's bars before the tune begins
     over_the_end = False  # whether these have the chords that the tune ends with (else they have its first one)
+    echo_right = 1.5  # how many times as long the echo takes on the right as on the left, where that is three quarters of a beat
 
     def __init__(self, tune: breaks.Tune, chords: list[tuple[int, ...]], scales: list[frozenset], pull: float, seed, k: int):
         self.tune, self.chords, self.scales, self.pull, self.seed, self.k = tune, chords, scales, pull, seed, k
@@ -159,12 +176,12 @@ class Band:
 def play(c, layer: str, at: float, seconds: float, midi: int, level: float, n: Play | None = None, place: float = 0.0) -> None:
     """A note of a part, played as it says: by its recording if that is in, else as any other note is. (The bass's only if it is in.)"""
     voice = c.voice(layer)
-    name, who = samples.sampled(layer, voice), LEVEL[layer]
+    name, who, desk = samples.sampled(layer, voice), LEVEL[layer], n.desk if n else None
     if name and c.bands:
         how = (n.quick, n.bend, n.vibrato) if n else (0, 0, 0)
-        c.engine.note(at, samples.SAID + samples.INDEX[name], seconds, c.hz(midi), level, who + place, *how)
+        c.engine.note(at, samples.SAID + samples.INDEX[name], seconds, *through(desk, c.hz(midi), level, who + place, *how))
     else:
-        c.engine.note(at, instr(layer, voice), seconds, c.hz(midi), level, who, *([0.5 * seconds] if layer == "pad" else []))
+        c.engine.note(at, instr(layer, voice), seconds, *through(desk, c.hz(midi), level, who, *([0.5 * seconds] if layer == "pad" else [])))
 
 
 def play_line(c, layer: str, items: list[tuple], t: float, level: float, place: float, swung: float) -> None:

@@ -11,6 +11,8 @@
 ; Notes: p4 Hz, p5 level, p6 attack s, p7 release s (where used).
 ; Pad and bass notes carry p8, their chord's number: when the "gen" channel
 ; passes it, the note fades out in 2 s (a new key, tuning or voice).
+; Any note, a drum's too, can carry its own way through the mixing desk in
+; p10 to p13 (the opcode Desk).
 ; Every layer has a level channel; every control glides.
 
 sr = 48000
@@ -42,6 +44,7 @@ chn_k "motion", 1
 chn_k "space", 1
 chn_k "echo", 1
 chn_k "echo_s", 1
+chn_k "echo_r", 1
 chn_k "pad", 1
 chn_k "bass", 1
 chn_k "melody", 1
@@ -61,6 +64,7 @@ gkMotion init 0
 gkSpace init 0
 gkEcho init 0
 gkEchoS init 0.5
+gkEchoR init 1.5
 gkPad init 0
 gkBass init 0
 gkMel init 0
@@ -73,6 +77,8 @@ gkBeat init 0.75
 gkDuck init 1
 gkKick init 0
 
+chnset 1.5, "echo_r"
+
 schedule 1, 0, -1
 schedule 2, 0, -1
 schedule 98, 0, -1
@@ -80,7 +86,7 @@ schedule 99, 0, -1
 
 instr 3 ; the relay: p4 the note's instrument (negative: its held note, let go), p5 its start in score time, p6 its
   ; length, p7 up its own values. The page's messages arrive a little late and unevenly; the score's clock does not.
-  schedule p4, max(0, p5 - times:i()), p6, p7, p8, p9, p10, p11, p12
+  schedule p4, max(0, p5 - times:i()), p6, p7, p8, p9, p10, p11, p12, p13, p14, p15, p16
 endin
 
 instr 1 ; the controls, glided
@@ -92,6 +98,7 @@ instr 1 ; the controls, glided
   gkSpace lineto chnget:k("space"), 4
   gkEcho lineto chnget:k("echo"), 4
   gkEchoS lineto chnget:k("echo_s"), 6
+  gkEchoR lineto chnget:k("echo_r"), 6
   gkPad lineto chnget:k("pad"), 3
   gkBass lineto chnget:k("bass"), 3
   gkMel lineto chnget:k("melody"), 3
@@ -131,15 +138,71 @@ opcode Cut, k, i
   xout kK
 endop
 
+; A note's own way through the mixing desk, if it has one: p10 how much of it is heard as it is, p11 how much goes to the
+; reverb, p12 how much to the echo, p13 the frequency under which it is cut away, Hz. So one stroke can be thrown into
+; the echo and the next one stay dry, and a part can be thinned stroke by stroke. A note without the first three goes where its
+; instrument sends it, and one without the last keeps its bottom.
+opcode Desk, iiii, 0
+  iDry = 0
+  iWet = 0
+  iEcho = 0
+  iCut = 0
+  if pcount() > 12 then
+    iDry pindex 10
+    iWet pindex 11
+    iEcho pindex 12
+    iCut pindex 13
+  endif
+  xout iDry, iWet, iEcho, iCut
+endop
+
+; The desk's filter: what is under iHz goes, 18 dB to the octave.
+opcode Thin, aa, aai
+  aL, aR, iHz xin
+  aL butterhp aL, iHz
+  aR butterhp aR, iHz
+  xout atone:a(aL, iHz), atone:a(aR, iHz)
+endop
+
 ; Into the mix: dry, reverb send, echo send.
 opcode Send, 0, aakkk
   aL, aR, kDry, kWet, kEcho xin
+  iDry, iWet, iEcho, iCut Desk
+  if iDry + iWet + iEcho > 0 then
+    kDry = iDry
+    kWet = iWet
+    kEcho = iEcho
+  endif
+  if iCut > 0 then
+    aL, aR Thin aL, aR, iCut
+  endif
   gaDryL += aL * kDry
   gaDryR += aR * kDry
   gaWetL += aL * kWet
   gaWetR += aR * kWet
   gaEchoL += aL * kEcho
   gaEchoR += aR * kEcho
+endop
+
+; The drums' way into it: their own bus, reverb send. (To the echo only what says so itself.)
+opcode Hit, 0, aak
+  aL, aR, kWet xin
+  iDry, iWet, iEcho, iCut Desk
+  if iCut > 0 then
+    aL, aR Thin aL, aR, iCut
+  endif
+  if iDry + iWet + iEcho > 0 then
+    kWet = iWet
+    gaEchoL += aL * iEcho
+    gaEchoR += aR * iEcho
+    gaDrumL += aL * iDry
+    gaDrumR += aR * iDry
+  else
+    gaDrumL += aL
+    gaDrumR += aR
+  endif
+  gaWetL += aL * kWet
+  gaWetR += aR * kWet
 endop
 
 ; The level a struck instrument plays at: the melody's (p6 0), the rhythm
@@ -839,8 +902,7 @@ instr 61 ; Kick: a sine falling to its pitch, and a click. p5 decay s, p6 pitch 
   aC butterhp aC, 2500
   aCE expseg 1, 0.004, 0.001, max(p3 - 0.004, 0.01), 0.0001
   aK = (a1 + aC * aCE * 0.12) * p4 * gkDrums
-  gaDrumL += aK
-  gaDrumR += aK
+  Hit aK, aK, 0
   gkKick init i(gkKick) + 1
 endin
 
@@ -852,10 +914,7 @@ instr 62 ; Snare: two tones and a band of noise. p5 decay s
   aNE expseg 1, p5, 0.001, max(p3 - p5, 0.01), 0.0001
   aS = (aT1 * 0.5 + aT2 * 0.3 + aN * aNE * 0.9) * p4 * gkDrums
   aL, aR Place aS, 0.48
-  gaDrumL += aL
-  gaDrumR += aR
-  gaWetL += aL * 0.15
-  gaWetR += aR * 0.15
+  Hit aL, aR, 0.15
 endin
 
 instr 63 ; Clap: three quick bursts of noise and a short tail
@@ -865,10 +924,7 @@ instr 63 ; Clap: three quick bursts of noise and a short tail
   aE = aE * aE
   aS = aN * aE * p4 * gkDrums * 1.6
   aL, aR Place aS, 0.52
-  gaDrumL += aL
-  gaDrumR += aR
-  gaWetL += aL * 0.25
-  gaWetR += aR * 0.25
+  Hit aL, aR, 0.25
 endin
 
 instr 64 ; Hat: metallic noise, high. p5 decay s (short: closed; long: open)
@@ -880,8 +936,7 @@ instr 64 ; Hat: metallic noise, high. p5 decay s (short: closed; long: open)
   aE expseg 1, p5, 0.001, max(p3 - p5, 0.01), 0.0001
   aS = aM * aE * p4 * gkDrums * 0.7
   aL, aR Place aS, 0.62
-  gaDrumL += aL
-  gaDrumR += aR
+  Hit aL, aR, 0
 endin
 
 instr 66 ; Rim: a short high knock
@@ -891,10 +946,7 @@ instr 66 ; Rim: a short high knock
   aCE expseg 1, 0.008, 0.001, max(p3 - 0.008, 0.01), 0.0001
   aS = (a1 * 0.6 + aC * aCE * 0.8) * p4 * gkDrums
   aL, aR Place aS, 0.38
-  gaDrumL += aL
-  gaDrumR += aR
-  gaWetL += aL * 0.2
-  gaWetR += aR * 0.2
+  Hit aL, aR, 0.2
 endin
 
 ; the acoustic kit: same p-fields as the electronic one
@@ -909,10 +961,7 @@ instr 91 ; Acoustic kick: a lower, rounder body with less pitch drop, a beater c
   aT butterlp aN, 120
   aTE expseg 1, 0.05, 0.001, max(p3 - 0.05, 0.01), 0.0001
   aK = (a1 + aC * aCE * 0.25 + aT * aTE * 0.6) * p4 * gkDrums
-  gaDrumL += aK
-  gaDrumR += aK
-  gaWetL += aK * 0.08
-  gaWetR += aK * 0.08
+  Hit aK, aK, 0.08
   gkKick init i(gkKick) + 1
 endin
 
@@ -927,10 +976,7 @@ instr 92 ; Acoustic snare: the head (two tones), the wires (wide noise), a stick
   aSE expseg 1, 0.004, 0.001, max(p3 - 0.004, 0.01), 0.0001
   aS = (aT1 * 0.5 + aT2 * 0.3 + aW * aWE * 0.75 + aS1 * aSE * 0.5) * p4 * gkDrums
   aL, aR Place aS, 0.46
-  gaDrumL += aL
-  gaDrumR += aR
-  gaWetL += aL * 0.3
-  gaWetR += aR * 0.3
+  Hit aL, aR, 0.3
 endin
 
 instr 94 ; Acoustic hat: bright noise and an inharmonic metallic ring. p5 decay s
@@ -944,10 +990,7 @@ instr 94 ; Acoustic hat: bright noise and an inharmonic metallic ring. p5 decay 
   aE expseg 1, p5, 0.001, max(p3 - p5, 0.01), 0.0001
   aS = aM * aE * p4 * gkDrums * 0.8
   aL, aR Place aS, 0.66
-  gaDrumL += aL
-  gaDrumR += aR
-  gaWetL += aL * 0.2
-  gaWetR += aR * 0.2
+  Hit aL, aR, 0.2
 endin
 
 instr 96 ; Cross-stick: a woody click on the rim
@@ -958,15 +1001,12 @@ instr 96 ; Cross-stick: a woody click on the rim
   aCE expseg 1, 0.006, 0.001, max(p3 - 0.006, 0.01), 0.0001
   aS = (a1 * 0.6 + a2 * 0.3 + aC * aCE * 0.7) * p4 * gkDrums
   aL, aR Place aS, 0.4
-  gaDrumL += aL
-  gaDrumR += aR
-  gaWetL += aL * 0.25
-  gaWetR += aR * 0.25
+  Hit aL, aR, 0.25
 endin
 
 ; ---- effects and output ----
 
-instr 98 ; echo: two darkening delays, the right one longer
+instr 98 ; echo: two darkening delays, the right one longer: half as long again, or as "echo_r" says
   kT limit gkEchoS, 0.1, 1.3
   kFb = 0.2 + 0.5 * gkEcho
   aBufL delayr 2
@@ -974,7 +1014,7 @@ instr 98 ; echo: two darkening delays, the right one longer
   aTL butterlp aTL, 3500
   delayw gaEchoL + aTL * kFb
   aBufR delayr 2
-  aTR deltap3 kT * 1.5
+  aTR deltap3 min(kT * gkEchoR, 1.99)
   aTR butterlp aTR, 3000
   delayw gaEchoR + aTR * kFb
   gaDryL += aTL * gkEcho

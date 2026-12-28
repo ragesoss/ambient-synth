@@ -547,7 +547,7 @@ def test_every_voice_and_pattern_is_known_to_the_conductor_and_orchestra():
             if layer == "melody":
                 assert v in conductor.MELODY_DUR or v in conductor.MELODY_STEPS, v
     for metre in (3, 4):
-        assert set(PATTERNS["drums"]) - {"Off"} == set(conductor.DRUMS[metre]) - {"Off"}
+        assert set(PATTERNS["drums"]) - {"Off", *conductor.BAND_DRUMS} == set(conductor.DRUMS[metre]) - {"Off"}
         assert set(PATTERNS["bass"]) - {"Held", "Walking", "Acid line", "Walk-ups", *conductor.BAND_BASS} == set(conductor.BASS_LINES[metre])
         chords = set(conductor.CHORD_HITS[metre]) | {"Held", "Stabs", "Strum", "Comp", "Boom-chick", "Travis", *conductor.BAND_CHORDS}
         assert set(PATTERNS["chords"]) <= chords

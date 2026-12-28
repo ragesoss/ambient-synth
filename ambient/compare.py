@@ -140,8 +140,9 @@ class Causes:
         for i in [i for i in out if not out[i]]:
             beside = [x for x in self.beside(i) if out.get(x)]
             out[i] = beside[:1] if beside and self.same_pitch(i) else self.around(i) or [x for x in self.leads_to(i) if out.get(x)]
-        while True:  # what is left follows from the note beside it, and that from the one beside it
-            more = {i: beside[:1] for i in out if not out[i] and (beside := [x for x in self.beside(i) if out.get(x)])}
+        while True:  # what is left follows from the note beside it, and that from the one beside it; or from beats that only the other has
+            more = ({i: beside[:1] for i in out if not out[i] and (beside := [x for x in self.beside(i) if out.get(x)])}
+                    or {i: missing for i in out if not out[i] and (missing := self.missing(i))})
             if not more:
                 return out
             out |= more
@@ -225,6 +226,12 @@ class Causes:
         before = [(p.at[x], x) for p, n in found for x in self.beats if x in p.at and p.at[x] <= n["beat"] + EPS]
         # or what was done to it by hand before a branch with the same dice, that has none of it
         return [f"beat:{max(before)[1]}"] if before else chord or [f"branch:{x}" for x in self.branches if form.position(b.p["composition"], x) <= found[0][1]["beat"]][-1:]
+
+    def missing(self, i: str) -> list[str]:
+        """The last beat before a note's place that was taken out of the performance that has the note, or never put in."""
+        place = next(form.beat_of(p.place(p.notes[i]["beat"])) for p in self.both if i in p.notes)
+        before = [(p.at[x], x) for p in self.both if place in p.at for x in self.beats if x in p.at and p.at[x] <= p.at[place]]
+        return [f"beat:{max(before)[1]}"] if before else []
 
     def led(self, found: list) -> list[str]:
         """The chord that a note is over, the one before, that leads to it, or the one after, that it leads to: one that is not as it was."""

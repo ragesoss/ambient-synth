@@ -5,7 +5,8 @@
 
 import { boot, decode, fetchOk, fill, RATE, start, turn } from "./boot.js";
 
-const RELAY = 3, FRESH = 4, VALUES = 6;  // the orchestra's instruments for the page, and the values a note can carry
+const RELAY = 3, FRESH = 4;  // the orchestra's instruments for the page
+const VALUES = 10;  // that a note can carry: six for its instrument, and four for its own way through the mixing desk
 const TAIL_MS = 2500;  // after a stop, the notes already sent are let pass, silent, before the clock stops
 const READY_S = 0.06;  // how long before it sounds a first note is sent
 

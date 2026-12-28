@@ -272,9 +272,8 @@ OWN = [  # the synth's shared things, and what a note has instead
      r"  iSize, iRate Tuned p4, \2\n  aP pluck 1, iRate * \1 / iHz, iSize, giNoise[p15 % 8], 1"),
     # wgbow's vibrato goes on from wherever its last note left it: this one begins with the note
     (r"wgbow 1, p4, (.*), 5\.6, kVibA, ", r"wgbow 1, p4 * (1 - kVibA * oscili:k(1, 5.6, giSine)), \1, 5.6, 0, "),
-    (r"  gaWet[LR] \+= .*\n|  gkKick init .*\n", ""),
-    (r"gaDrumL \+= (.*)$", r"aOut = (\1) * 0.5"),
-    (r"gaDrumR \+= (.*)$", r"aOut += (\1) * 0.5"),
+    (r"  gkKick init .*\n", ""),
+    (r"Hit ([^,\n]+), ([^,\n]+), [^,\n]+$", r"aOut = (\1) * 0.5\n  aOut += (\2) * 0.5"),
     (r"Send ([^,\n]+), ([^,\n]+), [^,\n]+, [^,\n]+, [^,\n]+$", r"aOut = (\1 + \2) * 0.5"),
 ]
 ENDS = [  # how it ends goes by its real length: from a level that it keeps until then, or from one that has a shape of its own

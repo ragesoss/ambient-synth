@@ -200,6 +200,14 @@ def test_the_same_edit_of_a_bar_moves_what_comes_after():
     assert all(f"beat:{int(float(i.split(':')[1]))}" in why for i, why in found["notes"]["because"].items())
 
 
+def test_a_note_that_comes_because_a_bar_before_it_is_gone_says_so():
+    """Only the performance without the bar has the note, and only the other one has the bar's beats."""
+    p = perform(MOODS["Mode Collapse, tango"], seed=1, phrases=2)
+    found = compare(p, vary(p, interventions={"omit": "bar:12"}, propagate=True))
+    assert "pad:19.75:0" in found["notes"]["added"] and found["notes"]["because"]["pad:19.75:0"] == ["beat:15"]
+    assert all(found["notes"]["because"].values())
+
+
 def test_an_edit_of_a_voice_keeps_the_line():
     p = SOLVENTLESS
     q = edited(p, {"change": "melody", "voice": "Fiddle"})

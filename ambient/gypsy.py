@@ -373,7 +373,7 @@ def pompe(c, t: float, k: int) -> None:
     if c.band and c.band.silent(*where):
         return
     c.written = per
-    if c.band and where[1] >= 0 and abs(where[1] - c.band.stop()) < EPS:  # the last one before they stop
+    if isinstance(c.band, HotClub) and where[1] >= 0 and abs(where[1] - c.band.stop()) < EPS:  # the last one before they stop
         strum(c, t, shape, [1.0, 1.0, 1.0, 0.95], 0.004, 0.16, level * 1.15)
     elif b % 2 == 0 and not (c.metre() == 3 and b == 2):
         if beat > 0.2:
@@ -391,8 +391,8 @@ def swing_bass(c, k0: int, root: int) -> None:
     laid, per = c.laid_in(), 4 // c.laid_in()
     n = c.metre()
     rng = random.Random(f"{c.bass_seed} {c.bar}")
-    where = c.place_in_tune(0)
-    if c.band and where[1] < -4 * laid - EPS:  # the guitar begins alone
+    where, own = c.place_in_tune(0), isinstance(c.band, HotClub)
+    if own and where[1] < -4 * laid - EPS:  # the guitar begins alone
         return
     lo, hi = 28, 47
     near = lambda pc, ref: min((x for x in range(lo, hi + 1) if x % 12 == pc % 12), key=lambda x: (abs(x - ref), x))
@@ -410,8 +410,8 @@ def swing_bass(c, k0: int, root: int) -> None:
         fifth = near(now[2] if len(now) > 2 else now[0] + 7, first - 3)
         goal = near(coming[0], first)
         lead = goal + rng.choice([-1, 1, -1]) if goal != first else near(now[0] + 7, goal)
-        stop = c.band and t >= 0 and abs(t - c.band.stop()) < EPS
-        walks = c.band is not None and c.band.who(pass_i) != "tune" and t >= 32 and t >= 0
+        stop = own and t >= 0 and abs(t - c.band.stop()) < EPS
+        walks = own and c.band.who(pass_i) != "tune" and t >= 32 and t >= 0
         if stop:
             line = [(0, first, 1.0, 1.0)]
         elif walks and n == 4:

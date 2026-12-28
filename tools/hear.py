@@ -4,8 +4,9 @@
     /usr/bin/python3 tools/hear.py "Mode Collapse" 40 out.wav [--from 38.4] [--seed 1] [--parts] [--change '{"beat": {"bass": "Off"}}']
 
 It runs the page's own conductor on a clock of its own and plays what comes of it with the page's own orchestra, in Csound's
-library. Beside out.wav it writes out.json: every note that was sent, as {part, at, beats?, seconds, midi, level}. With --parts there
-is a file for each part too (out.melody.wav, ...). It prints how loud each is.
+library. Beside out.wav it writes out.json: every note that was sent, as {part, at, beats?, seconds, midi, level}, and `desk` for one
+that has its own way through the mixing desk (genres.Desk). With --parts there is a file for each part too (out.melody.wav, ...).
+It prints how loud each is.
 
 It is for whoever works on an arrangement (ambient/genres.py) and cannot, or need not, listen each time: what is too loud, what
 enters when, what rings on into a silence can all be read here. Whether it is any good cannot. Needs Csound 6 with its Python
@@ -33,9 +34,11 @@ from level_parts import loudness  # noqa: E402
 from ambient import samples  # noqa: E402
 from ambient.conductor import Conductor  # noqa: E402
 from ambient.engine import Engine, orchestra  # noqa: E402
+from ambient.genres import OWN, Desk  # noqa: E402
 from ambient.state import MOODS, merge  # noqa: E402
 
 RATE, BLOCK = 48000, 128
+VALUES = OWN + len(Desk())  # that a note carries, as in web/engine.js
 LEAD = 1.0  # s that the clock is behind the notes, as on the page
 FIRST = 0.1  # s from the start to the first bar
 HAIR = 1e-6  # s
@@ -126,7 +129,7 @@ def render(did: dict, seconds: float) -> np.ndarray:
         lines = []
         while sent < len(order) and order[sent][0] + LEAD < t + 0.5:
             at, instrument, length, *p = order[sent]
-            lines.append(" ".join(map(str, ["i", 3, 0, 0.01, instrument, f"{at + LEAD:.5f}", length, *p, *[0] * (6 - len(p))])))
+            lines.append(" ".join(map(str, ["i", 3, 0, 0.01, instrument, f"{at + LEAD:.5f}", length, *p, *[0] * (VALUES - len(p))])))
             sent += 1
         if lines:
             cs.inputMessage("\n".join(lines) + "\n")
@@ -161,6 +164,8 @@ def listed(did: dict) -> list[dict]:
         n = {"part": part, "at": round(at, 4), "seconds": round(length, 3)}
         if part != "drums" and p and p[0] > 15:
             n |= {"midi": round(69 + 12 * math.log2(p[0] / 440), 2), "level": round(p[1], 4) if len(p) > 1 else None}
+        if any(p[OWN:]):
+            n["desk"] = p[OWN:]
         out.append(n)
     return sorted(out, key=lambda n: n["at"])
 

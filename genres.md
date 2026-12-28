@@ -6,8 +6,9 @@ have listened to the Hot Club of France. This page is for whoever wants to put a
 person has asked to.
 
 The synth's patterns go over any chords, a bar at a time. A genre's band knows the tune: which time through it is, who has the lead, where a
-note is long enough for someone to answer it, and where everyone stops. What all such bands share is `ambient/genres.py`. There are two:
-`ambient/gypsy.py`, which this page goes through, and `ambient/tango.py`, which does some things [otherwise](#another-one-tango).
+note is long enough for someone to answer it, and where everyone stops. What all such bands share is `ambient/genres.py`. There are three:
+`ambient/gypsy.py`, which this page goes through, `ambient/tango.py`, which does some things [otherwise](#another-one-tango), and
+`ambient/dub.py`, where someone plays [the mixing desk](#a-third-dub).
 
 ## What to decide
 
@@ -28,7 +29,7 @@ And say what stays, so that the tune can still be followed. Here that is every n
 form: 32 bars are still 32 bars.
 
 A tune in three goes into four with `in_four` (`ambient/genres.py`): the first beat of each bar is twice as long, and notes that run in a figure
-run on with it.
+run on with it. Tango and dub each have a way of their own, `into_four`.
 
 ## A small one
 
@@ -67,7 +68,7 @@ PRESET = ("The tune in three", "Slow waltz", "Hot club", {"beat": {"pulse": "Sec
 add(Genre(NAME, "a fiddle and two guitars, slowly", arrange, Ballad, PRESET), "Mode Collapse")
 ```
 
-Import it beside `gypsy` in `ambient/presets.py`, and there is a preset "Mode Collapse, ballad" with an address of its own,
+Put it after the others in `BANDS`, in `ambient/presets.py`, and there is a preset "Mode Collapse, ballad" with an address of its own,
 `#mode-collapse-ballad`.
 
 - `arrange` gives a `Tune` (`ambient/tunes.py`). `tempo` is the page's control, 0 to 1 for 50 to 150 beats a minute. A tune that is faster is
@@ -79,9 +80,12 @@ Import it beside `gypsy` in `ambient/presets.py`, and there is a preset "Mode Co
   `self.scales[t]` its scale, and `self.pull` how much of the tune the listener wants to keep, 0 to 1.
 - A `Play` is a note: from beat `t`, `dur` beats long, `midi`, how loud (`vel`), from how many half steps away it slides in (`bend`), its
   `vibrato` in cents, how `late` it is in seconds, and how much of a recording's slow beginning it leaves out (`quick`, 0 to 1).
-- `silent(pass_i, t)` says where the band stops, and `intro` how many of the synth's bars there are before the tune.
-- A pattern of its own for the guitar or the bass goes into `BAND_CHORDS` or `BAND_BASS` in `ambient/conductor.py`, and with a few words about it into
-  `ambient/sounds.py`, as `pompe` and `swing_bass` do.
+- `silent(pass_i, t)` says where the band stops, and `intro` how many of the synth's bars there are before the tune. The page fades in over half a
+  second, so a band that opens with a hard stroke needs something soft before it.
+- A pattern of its own for the guitar, the bass or the drums goes into `BAND_CHORDS`, `BAND_BASS` or `BAND_DRUMS` in `ambient/conductor.py`, with a
+  few words about it into `ambient/sounds.py`, as `pompe` and `swing_bass` do, and with how lively it is into `ambient/evolve.py`. Anyone can pick it
+  by hand under another genre's band, or with none, so it looks whose band it is (`isinstance(c.band, HotClub)`) before it asks for what only that
+  one has.
 
 Another tune is one more file in `tunes/`, laid out like `tunes/mode-collapse.json`, a preset for it in `ambient/presets.py`, and its name in `add`.
 
@@ -101,6 +105,32 @@ begins again. What it needed that gypsy jazz did not:
 - **A second player on a reed.** The rhythm part has a voice "Harmonica", which begins at once and holds. It is in `FOR_BANDS`, and the patterns are in
   `OF_BANDS` (`ambient/sounds.py`), each with the genre that it is for: Evolve leaves them to that one, so nothing changes for the others.
 - **An end.** The last time through stops for good, two strokes and a bar of nothing, and `silent` says so.
+
+## A third: dub
+
+A dub is a version of a record that is made at the mixing desk: parts are taken out and put back at once, a stroke is thrown into the echo and
+left to repeat over the bass and the drums, a filter is turned. `ambient/dub.py` has the tune at 75, two of its bars to one of the synth's, four
+times through in three and a half minutes: the tune; the drums and the bass, with what is left of it; the bass has it; everyone, to one last
+stroke. The band is an organ, a guitar, a bass and drums, and a harmonica in a melodica's place. What it needed that the other two did not:
+
+- **A way of its own through the desk, for any note.** An instrument sends always as much of itself to the reverb and to the echo, and `space` and
+  `echo` are for all of them and take four seconds. Now a note can say it: `Play(..., desk=Desk(dry, hall, echo, cut))`, how much of it is heard as
+  it is, how much goes to the reverb and to the echo, and the frequency in Hz under which it is cut away. `Desk(0, 0, 1)` is only its echo. It
+  goes along with the note, as four more values (`Send`, `Hit` and `Desk` in `ambient/orc/ambient.orc`), so the next note is as it would have been,
+  and nothing has to be put back. A pattern gives it to the engine with `through(desk, ...)`. A note without one goes where its instrument sends it.
+- **Drums that a band plays.** The synth's drum patterns are a bar long, and the drums never went to the echo. A pattern in `BAND_DRUMS` plays
+  sixteenth by sixteenth, as the bass's and the guitar's do, with `Conductor.strike`: any of the kit, how hard, with a desk of its own, and a kick
+  at another pitch is a tom.
+- **An echo that keeps step.** On the left it comes back after three sixteenths, which is as long as the tune's figure of three notes: it goes on
+  playing the run. On the right it takes half as long again, between two sixteenths. `echo_right = 2.0` makes that twice as long, for as long as
+  this band plays.
+- **A run that leaves room.** The waltz's twelve notes stay twelve in `into_four`, one straight after another, and the two beats that are over are
+  for the echo.
+- **The desk as a table.** `MIXES` has a line for each part and a sign for every two bars of the tune: what is open, what is thrown, where the filter
+  is, where there is a fill. Whoever wants another version changes signs. A test holds the notes to it.
+
+So that the listener knows where in the 32 bars they are, what is left of the tune is always in its own place, and never away for more than four
+bars. The chords stay. A fill leads into bar 17 and back to bar 1, and a splash is on the beat after it.
 
 ## Checking it without hearing it
 
@@ -124,7 +154,8 @@ Whether it swings, or is any good, does not show there. Someone has to listen.
 
 ## What else it touches
 
-- **An instrument that the synth does not have.** Take the nearest that it has, and say so. A harmonica stands in for the tango's bandoneon.
+- **An instrument that the synth does not have.** Take the nearest that it has, and say so. A harmonica stands in for the tango's bandoneon, and
+  for the melodica in dub.
 - **A voice that is new to a part** needs its level in `ambient/balance.json`. `/usr/bin/python3 tools/level_parts.py "Harmonica"` measures it.
 - **What is written down about all presets.** Their number is in `README.md` and in `tests/compose.cjs`. `python3 tests/test_compose.py` writes
   `tests/compose.json` again: only the new preset's two lines may change, for every other preset has to play on as it did.

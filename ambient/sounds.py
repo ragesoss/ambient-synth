@@ -133,6 +133,7 @@ PATTERNS: dict[str, dict[str, tuple[float, str]]] = {
         "Trap": (-1.0, "A sparse kick, a snare on 3, hats in rolls of sixteenths."),
         "Swing": (5.5, "Jazz: a ride pattern (ding, ding-a ding), a feathered kick, ghost snare. Best with Swing up."),
         "Train": (0.0, "Country's train beat: brushed snare sixteenths, accented on the off-beats, a kick on 1 and 3."),
+        "Riddim": (0.0, "Dub's kit: kick and stick together on 2 and 4, hats all through, and fills; with a band, whatever the mixing desk lets through."),
     },
     "bass": {
         "Held": (0.0, "The chord's root, held as long as the chord."),
@@ -151,6 +152,7 @@ PATTERNS: dict[str, dict[str, tuple[float, str]]] = {
         "Walk-ups": (0.0, "Root on 1, fifth on 3; into each new chord, a walk up or down the scale: bluegrass and country."),
         "Swing two": (0.0, "Root and fifth in two, a quarter into each new chord; under a genre's solos, a walk in four."),
         "Marcato": (0.0, "Tango: four short quarters, 1 and 3 leant on, with a drag into the bars that matter; now and then a syncopation."),
+        "Riddim": (0.0, "Dub's own line, two bars long: up with the scale, a rest, and an answer from under it that leads into the next chord."),
     },
     "chords": {
         "Held": (0.0, "The chord held for as long as it lasts (struck voices: once a bar)."),
@@ -164,6 +166,7 @@ PATTERNS: dict[str, dict[str, tuple[float, str]]] = {
         "Travis": (1.7, "Fingerpicking: the thumb alternates root and fifth on the beats, fingers pick the chord between."),
         "Marcato": (0.0, "Tango's guitar: the chord on 1 and 3, leant on, and on 2 and 4 a stroke on dead strings."),
         "La pompe": (0.0, "Gypsy jazz's pump: a stroke down on 1 and 3 with a quick one up just before it, a hard one on 2 and 4, damped at once."),
+        "Skank": (0.0, "Dub's organ: short chords between the beats, and quieter ones, lower, on every sixteenth between those."),
     },
     "pulse": {
         "Arp": (0.0, "An arpeggio: the chord's notes an octave up, one per eighth note, up then down."),
@@ -188,7 +191,7 @@ MELODY_GROUPS = {
 BASS_GROUPS = {
     "Held": ["Held", "Root–fifth", "Walk-ups", "Swing two", "Marcato", "Half-time"],
     "Driving": ["Eighths", "Octaves", "Offbeat", "Rolling"],
-    "Syncopated": ["Tresillo", "Funk", "Dub"],
+    "Syncopated": ["Tresillo", "Funk", "Dub", "Riddim"],
     "Melodic": ["Walking", "Arpeggio", "Acid line"],
 }
 # Which parts' patterns can be Off (no drums, no rhythm part); the others
@@ -196,7 +199,7 @@ BASS_GROUPS = {
 PATTERN_OFF = {"drums", "pulse"}
 # A genre's band's own patterns, and whose they are ("": any band's); and the voices that a part has for one. Evolution leaves them to it
 # (ambient/genres.py)
-OF_BANDS = {"La pompe": "gypsy jazz", "Swing two": "gypsy jazz", "Marcato": "tango", "Second line": ""}
+OF_BANDS = {"La pompe": "gypsy jazz", "Swing two": "gypsy jazz", "Marcato": "tango", "Riddim": "dub", "Skank": "dub", "Second line": ""}
 FOR_BANDS = {("pulse", "Harmonica"): "tango"}
 # The level channel a struck instrument reads (p6), when it plays another part
 LEVEL = {"melody": 0, "pulse": 1, "pad": 2, "bass": 3}
