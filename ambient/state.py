@@ -12,7 +12,7 @@ import random
 
 from .harmony import MAX_LOOP, METRES, PRESETS as LOOPS, STYLES as HARMONY_STYLES, parse_chart, valid_chord
 from .melody import STYLES as MELODY_STYLES
-from .music import ET, FAMILIES, KEYS, SCALES, check_tones, default_tones, preset_slots
+from .music import ET, FAMILIES, KEYS, SCALES, check_tones, default_tones, preset_slots, slots_of
 from .presets import BY_PART, PARTS, WHOLE
 from .sounds import LAYERS, OFF, PATTERN_OFF, PATTERNS
 
@@ -84,17 +84,18 @@ def family_of(tones: dict) -> str:
     return "equal" if all(p == ET for k, ps in tones.items() if k != "0" for p in ps) else "just"
 
 
-def preset_values(part: str, name: str, family: str = "just") -> dict:
-    """A part preset's settings, path by path: every setting of the part.
-    Shared: copy before changing."""
+def preset_values(part: str, name: str, family: str | None = None) -> dict:
+    """A part preset's settings, path by path: every setting of the part, a
+    scale in this tuning or, if none is given, in its own. Shared: copy
+    before changing."""
     return _preset_values(part, name, family)
 
 
 @functools.lru_cache(maxsize=None)
-def _preset_values(part: str, name: str, family: str) -> dict:
+def _preset_values(part: str, name: str, family: str | None) -> dict:
     change = dict(BY_PART[part][name][1])
     if "scale" in change:
-        change["family"] = family
+        change["family"] = family or change.get("family", "just")
     s = merge(DEFAULT, change)
     return {path: copy.deepcopy(get_path(s, path)) for path in PARTS[part][1]}
 
@@ -134,17 +135,19 @@ class Invalid(ValueError):
 def merge(state: dict, change: dict) -> dict:
     """A copy of `state` with `change` applied, checked. Raises Invalid."""
     s = copy.deepcopy(state)
-    family = change.get("family", "just")  # for a preset: how to tune its tones
+    family = change.get("family", family_of(s["tones"]))  # how to tune the scale: as it is now, if the change does not say
     if family not in FAMILIES:
         raise Invalid(f"unknown tuning {family!r}")
     for k, v in change.items():
-        if k == "family":
+        if k == "family":  # by itself: the tones that there are, tuned that way
+            if "scale" not in change and "tones" not in change:
+                s["tones"] = default_tones(slots_of(s["tones"]), family)
             continue
         if k == "key":
             if v not in KEYS:
                 raise Invalid(f"unknown key {v!r}")
             s["key"] = v
-        elif k == "scale":  # a preset: sets the tones, at their usual just ratios or equal-tempered
+        elif k == "scale":  # sets the tones, at their usual just ratios or equal-tempered
             if v not in SCALES:
                 raise Invalid(f"unknown scale {v!r}")
             s["tones"] = default_tones(preset_slots(v), family)
@@ -275,12 +278,12 @@ def keep_locked(new: dict, old: dict) -> dict:
     return s
 
 
-def surprise(state: dict, rng: random.Random) -> dict:
+def surprise(state: dict, rng: random.Random, family: str | None = None) -> dict:
     """Something new that still sounds fine: a preset for each part, at
-    random, in a random key; now and then a part's voice swapped."""
+    random, in a random key; now and then a part's voice swapped. In this
+    tuning or, if none is given, in the harmony's own."""
     s = copy.deepcopy(state)
     s["key"] = rng.choice(KEYS)
-    family = family_of(state["tones"])
     for part, presets in BY_PART.items():
         for path, v in preset_values(part, rng.choice(list(presets)), family).items():
             set_path(s, path, v)

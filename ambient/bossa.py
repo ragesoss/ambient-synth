@@ -307,11 +307,12 @@ def batida(c, t: float, k: int) -> None:
     if way[i] != "x":
         return
     ahead = k + 2 >= c.steps_in_bar()
-    notes = held(c, tuple((c.next_bar_chord() or c.pcs) if ahead else c.chord_in_bar(k + 2)))[1:]
+    its = tuple((c.next_bar_chord() or c.pcs) if ahead else c.chord_in_bar(k + 2))
+    notes = held(c, its)[1:]
     long = 0.4 if way == BATIDA["stop"] and not ahead else 0.75 if ahead else 0.5 if "x" in way[i + 1:i + 3] else 0.65
     hard, at, c.written = (1.0 if k % 4 else 0.85) * dice.uniform(0.94, 1.04), t + dice.uniform(-0.012, 0.0), 4 * long
     for n, v in zip(notes, (0.95, 0.9, 1.0)):
-        play(c, "pad", at + dice.uniform(0, 0.003), long * c.beat(), n, level * hard * v, None, 0.4)
+        play(c, "pad", at + dice.uniform(0, 0.003), long * c.beat(), n, level * hard * v, Play(0, 0, n, over=its), 0.4)
     c.emit(t, "stab", v=round(hard, 2))
 
 
@@ -360,11 +361,12 @@ def surdo(c, k0: int, root: int) -> None:
         elif k == 6 and into < 0.1:
             note = (second, 0.42, 0.4)
         elif k == n - 2 and leads:
-            note = (low((c.next_bar_chord() or now)[0]), 0.42, 0.45)
+            now = c.next_bar_chord() or now
+            note = (low(now[0]), 0.42, 0.45)
         else:
             continue
         midi, long, hard = note
-        c.bass_plan[k] = (midi, 4 * long, hard * (c.band.loud(*where) if own else 1.0), Play(0, 0, midi))
+        c.bass_plan[k] = (midi, 4 * long, hard * (c.band.loud(*where) if own else 1.0), Play(0, 0, midi, over=tuple(now)))
 
 
 def kit(c, t: float, k: int) -> None:

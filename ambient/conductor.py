@@ -374,8 +374,14 @@ class Conductor:
     def slots(self) -> list[int]:
         return music.slots_of(self.state["tones"])
 
-    def hz(self, midi: int) -> float:
-        return music.freq(midi, self.state["key"], self.pitches)
+    def tuned(self, pcs) -> dict:
+        """Where the tones are over a chord: slot -> (label, cents). A genre's band goes by half steps, so there all twelve are somewhere."""
+        s = self.state
+        return music.resolve_pitches(s["key"], s["tones"], list(pcs), s["adaptive"], every=self.band is not None)
+
+    def hz(self, midi: int, over: tuple | None = None) -> float:
+        """A note's frequency over the chord that sounds, or over another that it belongs to."""
+        return music.freq(midi, self.state["key"], self.tuned(over) if over else self.pitches)
 
     def voice(self, layer: str) -> str:
         return self.state["layers"][layer]["voice"]
@@ -387,10 +393,10 @@ class Conductor:
         self.seq += 1
         self.events.append({"seq": self.seq, "t": round(t, 4), "kind": kind, **data})
 
-    def pitch_of(self, midi: int) -> dict:
+    def pitch_of(self, midi: int, over: tuple | None = None) -> dict:
         """Where a note is on the wheel: its slot, pitch label, cents."""
         slot = (midi - music.KEYS.index(self.state["key"])) % 12
-        label, cents = self.pitches.get(slot, (music.ET, 100.0 * slot))
+        label, cents = (self.tuned(over) if over else self.pitches).get(slot, (music.ET, 100.0 * slot))
         return {"slot": slot, "pitch": label, "at": round(cents, 2)}
 
     def scale_notes(self, lo: int, hi: int) -> list[int]:
@@ -528,10 +534,7 @@ class Conductor:
             self.root_bar = max(0, self.bar)
         self.pcs = pcs
         self.scale = chord_scale(self.slots(), [(p - key) % 12 for p in pcs])
-        if self.band is not None:  # whose instruments are made with twelve equal steps, and whose lines go by half steps
-            self.pitches = music.resolve_pitches(s["key"], music.default_tones(range(12), "equal"), pcs)
-        else:
-            self.pitches = music.resolve_pitches(s["key"], s["tones"], pcs, s["adaptive"])
+        self.pitches = self.tuned(pcs)
         pad = self.voice("pad")
         att = clamp(hold * 0.35 * ATTACK.get(pad, 1.0), 0.03, 7)
         if self.retune:
@@ -761,12 +764,13 @@ class Conductor:
         line = self.pattern("bass")
         dur = length * self.step_s() * BASS_SHORT.get(line, 0.92)
         amp = 0.27 * trim("bass", v) * gain("bass", line) * (0.55 + 0.45 * strength)
+        over = how[0].over if how else None
         if how and self.bands and samples.sampled("bass", v):  # a genre's band says how
             genres.play(self, "bass", t, dur + 0.05, note, amp, how[0], 0.5)
         else:
             desk = how[0].desk if how and self.bands else None
-            self.engine.note(t, instr("bass", v), dur + 0.05, *genres.through(desk, self.hz(note), amp, 0.004, 0.05, self.gen, strength))
-        self.emit(t, "bass", dur=round(dur, 3), v=round(strength, 2), **self.pitch_of(note))
+            self.engine.note(t, instr("bass", v), dur + 0.05, *genres.through(desk, self.hz(note, over), amp, 0.004, 0.05, self.gen, strength))
+        self.emit(t, "bass", dur=round(dur, 3), v=round(strength, 2), **self.pitch_of(note, over))
 
     # Chords in a rhythm
 

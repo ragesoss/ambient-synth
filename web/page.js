@@ -522,16 +522,15 @@ function build() {
   $("tonesLock").append(lockBtn("tones"));
   $("adaptiveLock").append(lockBtn("adaptive"));
   for (const s of options.scales) {
-    const b = chip(s.id, s.name, "", () => patch({ scale: s.id, family: shown.just ? "just" : "equal" }), "sq");
+    const b = chip(s.id, s.name, "", () => patch({ scale: s.id }), "sq");
     b.title = s.formula; $("presets").append(b);
   }
   for (const f of options.families) {
-    const b = chip(f.id, f.name, "", () => toggleShown(f.id));
+    const b = chip(f.id, f.name, "", () => patch({ family: f.id }));
     b.title = f.about; $("families").append(b);
   }
   $("adaptiveAbout").textContent = `When on, ${options.adaptive}`;
   $("adaptive").onclick = () => patch({ adaptive: !status.state.adaptive });
-  renderFamilies();
 
   buildParts();
   for (const [layer, info] of Object.entries(options.layers)) {
@@ -601,22 +600,6 @@ function build() {
   new ResizeObserver(() => { memo.wheel = memo.stage = null; if (status) renderStage(status); }).observe($("stagebody"));
 }
 
-/* ---------- which pitches the wheel offers (a view, kept in this browser) ---------- */
-const SHOWN_KEY = "ambient.shown";
-let shown = { equal: true, just: true };
-try { shown = { ...shown, ...JSON.parse(localStorage.getItem(SHOWN_KEY) || "{}") }; } catch (e) {}
-function toggleShown(f) {
-  shown[f] = !shown[f];
-  if (!shown.equal && !shown.just) shown[f] = true;  // always show one
-  try { localStorage.setItem(SHOWN_KEY, JSON.stringify(shown)); } catch (e) {}
-  renderFamilies();
-  memo.wheel = null;
-  if (status) renderStage(status);
-}
-function renderFamilies() {
-  for (const b of $("families").querySelectorAll("[data-value]")) b.classList.toggle("sel", !!shown[b.dataset.value]);
-}
-
 /* ---------- editing the scale ---------- */
 function togglePitch(slot, pitch) {
   const tones = { ...status.state.tones };
@@ -632,7 +615,7 @@ function togglePitch(slot, pitch) {
 function toggleTone(slot) {
   const tones = { ...status.state.tones };
   if (tones[slot]) delete tones[slot];
-  else tones[slot] = [shown.just ? options.palette[slot][1].pitch : "ET"];  // [0] is ET, [1] the usual ratio
+  else tones[slot] = [status.explain.scale.family === "equal" ? "ET" : options.palette[slot][1].pitch];  // [0] is ET, [1] the usual ratio
   setTones(tones);
 }
 function setTones(tones) {
@@ -665,7 +648,7 @@ const barSteps = () => 4 * status.state.harmony.metre;  // the sixteenths in a b
 function renderWheel(s, size) {
   const box = $("wheel");
   const st = s.state, sc = s.explain.scale, keyPc = KEY_PC[st.key];
-  if (!changed("wheel", [size, st.tones, st.key, sc.names, shown, st.harmony.metre])) return;
+  if (!changed("wheel", [size, st.tones, st.key, sc.names, st.harmony.metre])) return;
   const u = Math.min(1, Math.max(0.68, size / 440));  // a small wheel keeps smaller margins, and no ratios
   const c = size / 2, R = c - 84 * u;  // the equal-tempered ring; outside it the names, then the drum band
   const rad = (h) => R * (0.28 + 0.6 * (1 - simple(h)));
@@ -681,8 +664,8 @@ function renderWheel(s, size) {
     sv("path", { d: `M${x0},${y0} A${R + 6},${R + 6} 0 0 1 ${x1},${y1}`, stroke: pcol(i / 72 * 1200, 55, 70),
                  "stroke-width": 3, fill: "none", opacity: 0.35 }, svg);
   }
-  if (shown.just) for (const h of [2.58, 4.32, 6.17, 10.49]) sv("circle", { cx: c, cy: c, r: rad(h), class: "ring" }, svg);
-  if (shown.equal) sv("circle", { cx: c, cy: c, r: R, class: "ring et" }, svg);
+  for (const h of [2.58, 4.32, 6.17, 10.49]) sv("circle", { cx: c, cy: c, r: rad(h), class: "ring" }, svg);
+  sv("circle", { cx: c, cy: c, r: R, class: "ring et" }, svg);
   for (let slot = 0; slot < 12; slot++) {
     const [x2, y2] = at(slot * Math.PI / 6, R);
     sv("line", { x1: c, y1: c, x2, y2, class: "spoke" }, svg);
@@ -690,8 +673,7 @@ function renderWheel(s, size) {
   const links = sv("g", {}, svg);
   for (let slot = 1; slot < 12; slot++) {
     const chosen = st.tones[slot] || [];
-    const offered = options.palette[slot].filter((p) => shown[p.family] || chosen.includes(p.pitch));
-    const placed = offered.map((p) => p.family === "equal"
+    const placed = options.palette[slot].map((p) => p.family === "equal"
       ? { p, rr: R, d: 7, a: slot * Math.PI / 6 }
       : { p, rr: rad(p.height), d: dot(p.height), a: angle(p.at) });
     // keep a tone's just beads apart when two ratios are close (9/8, 10/9)
@@ -1701,6 +1683,7 @@ function render(s) {
   select($("keys"), st.key);
   select($("presets"), ex.scale.preset || "");
   write($("scaleTuning"), `· ${ex.scale.name} · ${ex.scale.tuning}`);
+  select($("families"), ex.scale.family || "");
   $("adaptive").classList.toggle("sel", !!st.adaptive);
   if (changed("scaleInfo", ex.scale)) {
     $("scaleInfo").innerHTML =

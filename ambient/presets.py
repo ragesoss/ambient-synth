@@ -130,9 +130,9 @@ HARMONY = {
     # the tunes whose melodies are here too (ambient/tunes.py)
     **{t.name: (f"{t.name}'s chart, one time through as it is played", _h(t.scale, "Loop", 1.0, 0.0, t.loop, plain=True, metre=t.metre))
        for t in TUNES.values()},
-    # ... and some of them in another genre (ambient/genres.py)
-    **{t.name: (f"{t.name}: its chart in that music's chords", _h(t.scale, "Loop", 1.0, 0.0, t.loop, plain=True, metre=t.metre))
-       for t in IN_GENRES.values()},
+    # ... and some of them in another genre (ambient/genres.py): in equal temperament, as its instruments are made, if nobody chooses
+    **{t.name: (f"{t.name}: its chart in that music's chords",
+                {**_h(t.scale, "Loop", 1.0, 0.0, t.loop, plain=True, metre=t.metre), "family": "equal"}) for t in IN_GENRES.values()},
 }
 
 MELODY = {

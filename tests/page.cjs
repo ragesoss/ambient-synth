@@ -85,6 +85,20 @@ const HOOK = () => {
       await page.setViewportSize({ width: 1280, height: 800 });
       assert(over < 1 && more > 0, `${over} px too low, ${more} px to scroll`);  // (it scrolls by itself, if not all of it fits)
     },
+    "the two Tuning buttons switch how the music is tuned, as it plays, and the next preset keeps it": async () => {
+      const lit = (id) => page.waitForFunction((id) => [...document.querySelectorAll("#families .sel")].map((b) => b.dataset.value).join() === id, id, { timeout: 5000 });
+      const sounds = (id) => page.waitForFunction((id) => {  // the chord, as the page says it is sounding
+        const notes = [...document.querySelectorAll("#cBL .note")].map((n) => n.innerText).filter((t) => !t.includes("1/1"));
+        return notes.length > 1 && notes.every((t) => t.includes("ET") === (id === "equal"));
+      }, id, { timeout: 9000 });
+      const press = (id) => page.click(`#families [data-value="${id}"]`);
+      await page.click('[data-tab="harmony"]');
+      await choose("Mode Collapse, gypsy jazz"); await lit("equal"); await sounds("equal");
+      await press("just"); await lit("just"); await sounds("just");
+      await choose("Mode Collapse, tango"); await page.waitForFunction(() => document.getElementById("credit").textContent.includes("tango"), null, { timeout: 5000 });
+      await lit("just"); await sounds("just");
+      await press("equal"); await lit("equal"); await sounds("equal");
+    },
     "settings are kept for the next visit": async () => {
       await page.click('#keys [data-value="Ab"]'); await page.waitForTimeout(300);
       await page.reload(); await ready();

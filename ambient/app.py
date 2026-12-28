@@ -17,7 +17,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from . import evolve, explain, music, samples, tunes
 from .engine import Engine
 from .presets import ASPECTS, CREDITS, WHOLE
-from .room import STOP_FADE_S, Room
+from .room import NOT_KEPT, STOP_FADE_S, Room
 from .state import MOODS, Invalid
 
 
@@ -49,7 +49,7 @@ class App:
         except ValueError:
             last = {}
         self.engine = Engine()
-        self.room = Room(self.engine, last.get("state"), last.get("saved"))
+        self.room = Room(self.engine, last.get("state"), last.get("saved"), last.get("tuning", NOT_KEPT))
         self.version = self.room.version  # as last kept
         self.asked: set[str] = set()  # recordings the page has been asked for
 
@@ -89,7 +89,7 @@ class App:
             out["wanted"] = {n: samples.parts(n) for n in wanted}
         if self.room.version != self.version:
             self.version = self.room.version
-            out["keep"] = {"state": self.room.state, "saved": self.room.saved}
+            out["keep"] = {"state": self.room.state, "saved": self.room.saved, "tuning": self.room.tuning}
         return json.dumps(out, ensure_ascii=False)
 
     def _answer(self, method: str, path: str, body: dict) -> dict:

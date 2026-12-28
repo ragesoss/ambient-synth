@@ -518,8 +518,9 @@ def marcato(c, t: float, k: int) -> None:
     pcs = tuple(c.band.struck(*where) if own else c.pcs)
     level = 0.11 * c.trim_of("pad") * c.pattern_gain("chords") * (c.band.loud(*where) if own else 0.95)
     if per == 4 and abs(x - c.metre() + 0.25) < EPS and drags(c, where[0], where[1]):  # into the next bar, on its low string
-        low = closed_shape(tuple(c.next_bar_chord() or pcs), c.shape)[0]
-        play(c, "pad", t, beat / 4, low, 0.75 * level, Play(0, 0, low, bend=-2), 0.4)
+        its = tuple(c.next_bar_chord() or pcs)
+        low = closed_shape(its, c.shape)[0]
+        play(c, "pad", t, beat / 4, low, 0.75 * level, Play(0, 0, low, bend=-2, over=its), 0.4)
         return
     stroke = next((s for s in FEELS[feel] if abs(s[0] - x) < EPS), None)
     strings = feel == "bordoneo" and x % 0.5 < EPS
@@ -574,7 +575,7 @@ def marcato_bass(c, k0: int, root: int) -> None:
                 short = 0.7 if feel in ("marcato", "síncopa") else 0.97
                 c.bass_plan[k] = (note, long * short * per, hard * (c.band.loud(pass_i, t) if own else 0.95))
         if per == 4 and drags(c, pass_i, t) and top + n * per - 1 >= k0:
-            c.bass_plan[top + n * per - 1] = (goal, 1.0, 0.7, Play(0, 0, goal, bend=-3))
+            c.bass_plan[top + n * per - 1] = (goal, 1.0, 0.7, Play(0, 0, goal, bend=-3, over=tuple(coming)))
         last = first
     c.bass_last = last
 

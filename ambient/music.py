@@ -234,11 +234,11 @@ def describe_scale(key: str, tones: dict) -> dict:
     preset = matching_preset(slots)
     pitches = [p for s, ps in parsed.items() if s for p in ps]
     if all(p == ET for p in pitches):
-        tuning = "equal temperament"
+        family, tuning = "equal", "equal temperament"
     elif all(p != ET for p in pitches):
-        tuning = "just intonation" + ("" if all(ps == [JUST[s]] for s, ps in parsed.items()) else ", your ratios")
+        family, tuning = "just", "just intonation" + ("" if all(ps == [JUST[s]] for s, ps in parsed.items()) else ", your ratios")
     else:
-        tuning = "mixed tuning"
+        family, tuning = None, "mixed tuning"
     if preset:
         name, about = SCALES[preset][0], SCALES[preset][2]
     else:
@@ -247,6 +247,7 @@ def describe_scale(key: str, tones: dict) -> dict:
         "preset": preset,
         "name": name,
         "tuning": tuning,
+        "family": family,  # (None: both)
         "about": about,
         "notes": " ".join(pretty(names[(root + s) % 12]) for s in slots),
         "formula": " ".join(pretty(deg[s]) for s in slots),
@@ -425,22 +426,24 @@ def _impurity(c: float, root_c: float, semis: int) -> float:
     return abs(d - cents(JUST[semis]))
 
 
-def resolve_pitches(key: str, tones: dict, pcs: list[int], adaptive: bool = False) -> dict[int, tuple[str, float]]:
+def resolve_pitches(key: str, tones: dict, pcs: list[int], adaptive: bool = False, every: bool = False) -> dict[int, tuple[str, float]]:
     """The pitch each slot plays while this chord sounds: {slot: (label,
     cents above the home note)}.
 
     Each tone plays at its chosen pitch. Where a tone has more than one,
     the chord's notes take the one purest against the chord's root (trying
     each of the root's own pitches). Adaptive: the root at its pitch, each
-    next chord note a pure interval above the one below.
+    next chord note a pure interval above the one below. Every: a tone that
+    is neither in the scale nor in the chord has a pitch in the same tuning.
     """
     parsed = parse_tones(tones)
-    out = {s: (pitch_str(ps[0]), pitch_cents(s, ps[0])) for s, ps in parsed.items()}
-    if not pcs:
-        return out
     # a note from outside the scale (a borrowed chord's): in a just scale,
     # the just ratios for its slot; in an equal-tempered one, equal temperament
     just = any(p != ET for k, ps in parsed.items() if k for p in ps)
+    rest = parse_tones(default_tones(range(12), "just" if just else "equal")) if every else {}
+    out = {s: (pitch_str(ps[0]), pitch_cents(s, ps[0])) for s, ps in (rest | parsed).items()}
+    if not pcs:
+        return out
     for pc in pcs:
         slot = (pc - KEYS.index(key)) % 12
         if slot not in parsed:
@@ -452,6 +455,7 @@ def resolve_pitches(key: str, tones: dict, pcs: list[int], adaptive: bool = Fals
     if adaptive:
         rp = roots[0]
         c, r = pitch_cents(root, rp), (None if rp == ET else rp)
+        out[root] = (pitch_str(rp), c)  # (it may be from outside the scale)
         for a, b in zip(rel, rel[1:]):
             c += cents(JUST[(b - a) % 12])
             if r is not None:

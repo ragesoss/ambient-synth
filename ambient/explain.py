@@ -8,7 +8,7 @@ expressions (ambient/orc/ambient.orc), which are noted where copied.
 import math
 import random
 
-from . import genres, harmony, music, samples, tunes
+from . import harmony, music, samples, tunes
 from .conductor import SWUNG, bar_seconds, bpm, center, melody_gap, melody_range, swing_delay
 from .harmony import chord_bars
 from .evolve import changes_at_once, interval_s, lockable, position
@@ -153,9 +153,7 @@ def _notes(state: dict) -> str:
 
 
 def _tuning(state: dict) -> dict:
-    """What the scale's own tuning does not say: a genre's band has instruments made in equal steps, whatever that is."""
-    if genres.of(tunes.playing(state)):
-        return {"tuning": "equal temperament, as this band plays"}
+    """What the scale's own tuning does not say."""
     return {"tuning": music.describe_scale(state["key"], state["tones"])["tuning"] + ", chords retuned pure"} if state["adaptive"] else {}
 
 

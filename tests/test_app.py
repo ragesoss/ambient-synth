@@ -1,11 +1,14 @@
 """The page's requests and their answers (ambient/app.py), and what the page is asked to do."""
 
 import json
+from urllib.parse import quote
 
 import pytest
 
 from ambient import samples, tunes
 from ambient.app import App
+from ambient.presets import ASPECTS, IN_GENRES
+from ambient.state import MOODS, merge
 
 
 class Page:
@@ -121,6 +124,56 @@ def test_tones_can_be_edited_one_by_one(page):
     s = page.ok("PATCH", "/api/state", scale="dorian", family="equal")
     assert s["state"]["tones"]["3"] == ["ET"] and s["explain"]["scale"]["tuning"] == "equal temperament"
     assert page.ask("PATCH", "/api/state", tones={"4": ["6/5"]})["status"] == 400
+
+
+def tuning(answer):
+    return answer["explain"]["scale"]["family"]
+
+
+def test_a_genre_opens_in_equal_temperament_and_the_rest_in_just_intonation(page):
+    for name in MOODS:
+        s = page.ok("POST", f"/api/preset/{quote(name)}")
+        assert tuning(s) == ("equal" if name in IN_GENRES else "just"), name
+        assert len(s["explain"]["preset_match"][name]) == len(ASPECTS)
+
+
+def test_the_tuning_is_switched_and_what_you_chose_stays_from_preset_to_preset(page):
+    choose = lambda name, *aspects: page.ok("POST", f"/api/preset/{quote(name)}", **({"aspects": list(aspects)} if aspects else {}))
+    genre, plain = "Mode Collapse, tango", "Dawn"
+    for one, its, other in ((genre, "equal", "just"), (plain, "just", "equal")):
+        s = choose(one)
+        its_tones = s["state"]["tones"]
+        assert tuning(s) == its
+        s = page.ok("PATCH", "/api/state", family=other)
+        assert tuning(s) == other and s["state"]["tones"].keys() == its_tones.keys()
+        assert {**s["state"], "tones": 0} == {**choose(one)["state"], "tones": 0}  # nothing else changes ...
+        for name in (genre, plain, "Mode Collapse, dub", "Mode Collapse", one):  # ... and it stays: also over one that has it anyway
+            assert tuning(choose(name)) == other, name
+        assert tuning(page.ok("PATCH", "/api/state", scale="dorian")) == other
+        assert tuning(page.ok("POST", "/api/surprise")) == other
+        choose(one)
+        s = page.ok("PATCH", "/api/state", family=its)  # back to its own: every preset has its own again
+        assert s["state"]["tones"] == its_tones
+        assert tuning(choose(genre)) == "equal" and tuning(choose(plain)) == "just"
+    choose(genre)
+    assert tuning(choose(plain, "beat", "sound")) == "equal" and tuning(choose(plain, "harmony")) == "just"
+    # a change undone is no choice
+    choose(genre)
+    page.ok("PATCH", "/api/state", family="just")
+    assert tuning(page.ok("POST", "/api/evolve/undo")) == "equal" and tuning(choose("Mode Collapse, dub")) == "equal"
+
+
+def test_the_tuning_that_you_chose_is_kept_for_the_next_visit(page):
+    page.ok("POST", "/api/preset/Dawn")
+    page.ok("PATCH", "/api/state", family="equal")
+    page.ok("POST", f"/api/preset/{quote('Mode Collapse, dub')}")
+    again = Page(json.dumps(page.keep))
+    assert tuning(again.ok("POST", "/api/preset/Dawn")) == "equal"
+    # an earlier version kept no choice. Its genres sounded in equal temperament, whatever their scale said; equal temperament elsewhere was chosen
+    dub, dawn = MOODS["Mode Collapse, dub"], MOODS["Dawn"]
+    for state, now, then in ((merge(dub, {"family": "just"}), "equal", "just"), (merge(dawn, {"family": "equal"}), "equal", "equal"), (dawn, "just", "just")):
+        earlier = Page(json.dumps({"state": state, "saved": {}}))
+        assert tuning(earlier.ok("GET", "/api/status")) == now and tuning(earlier.ok("POST", "/api/preset/Drift")) == then
 
 
 def test_events_follow_the_music(page):

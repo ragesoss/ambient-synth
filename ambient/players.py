@@ -255,9 +255,9 @@ class Players(Conductor):
 
     # What is played, written down
 
-    def hz(self, midi):
+    def hz(self, midi, over=None):
         self.midi = midi  # the note about to be sent
-        return super().hz(midi)
+        return super().hz(midi, over)
 
     def write(self, at: float, instrument: float, length: float, *p: float) -> None:
         v, part = VOICES[int(instrument)], self.part

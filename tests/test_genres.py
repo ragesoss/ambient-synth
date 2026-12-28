@@ -109,6 +109,21 @@ def test_the_band_stops_where_it_says(name, monkeypatch):
 
 
 @every_one
+@pytest.mark.parametrize("family", music.FAMILIES)
+def test_it_is_tuned_as_the_scale_is(name, family, monkeypatch):
+    """What the wheel shows is what the band plays, the notes from outside the scale too. (It used to be in equal steps whatever the scale was.)"""
+    monkeypatch.setattr(samples, "LOADED", set(samples.SAMPLES))
+    s = MOODS[name]
+    c, notes = play(merge(s, {"tones": music.default_tones(music.slots_of(s["tones"]), family)}), 60)
+    said = {(e["slot"], e["pitch"]) for e in c.events if "pitch" in e}
+    assert len(said) > 7 and all((pitch == "ET") == (family == "equal") for slot, pitch in said if slot)
+    pitched = [n for n in notes if n[1] // 100 in (samples.SAID // 100, samples.BASS // 100)]
+    offered = {round(music.pitch_cents(slot, p), 1) for slot in range(12) for p in music.offered(slot) if (p == music.ET) == (family == "equal") or not slot}
+    home = music.hz(music.KEYS.index(s["key"]))
+    assert len(pitched) > 200 and {round(1200 * math.log2(n[3] / home) % 1200, 1) % 1200 for n in pitched} <= offered
+
+
+@every_one
 def test_its_band_has_its_lines_on_any_scale(name):
     """One with gaps is no obstacle: a search for the scale's next note that ended too soon has silenced a whole time through."""
     for scale in music.SCALES:
@@ -724,6 +739,17 @@ def test_bossa_nova_in_every_key_stays_where_it_can_be_played(recorded, key):
     for part, (lo, hi) in reach.items():
         its = [n[3] for n in notes if n[1] == part]
         assert its and lo <= min(its) and max(its) <= hi, (part, min(its), max(its))
+
+
+def test_a_chord_that_comes_early_is_tuned_as_itself(recorded):
+    """Over B7 the F sharp is the B's pure fifth, 27/16. Half a beat before that chord the guitar has it already, and over Am6 an F sharp is 5/3."""
+    early, late = set(), set()
+    for seed in range(6):
+        c, notes = group(3 * 128, seed, family="just")
+        for t, part, _, midi, values in notes:
+            if part == "pad" and midi % 12 == 6 and 43.3 < t % 128 < 47:
+                (early if t % 128 < 43.8 else late).add(round(1200 * math.log2(values[0] / 440) % 1200))
+    assert early == late == {906}
 
 
 def test_a_flute_can_be_told_how_to_play():

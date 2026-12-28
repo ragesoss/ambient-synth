@@ -12,19 +12,27 @@ from collections import deque
 
 from . import evolve, explain, tunes
 from .conductor import Conductor
-from .presets import ASPECTS
+from .music import FAMILIES, default_tones, slots_of
+from .presets import ASPECTS, HARMONY
 from .state import DEFAULT, MOODS, apply_values, family_of, get_path, merge, surprise
 
 FADE_S = 10.0  # Play fades in, the sleep timer fades out
 TUNE_FADE_S = 0.5  # a tune is heard from its first note
 STOP_FADE_S = 0.3  # the Stop button: at once, without a click
+NOT_KEPT = "not kept"
 
 
 class Room:
-    def __init__(self, engine, state: dict | None = None, saved: dict | None = None):
-        """`state`, `saved`: the settings and the presets of your own from the last visit, as this room left them."""
+    def __init__(self, engine, state: dict | None = None, saved: dict | None = None, tuning: str | None = NOT_KEPT):
+        """`state`, `saved`, `tuning`: the settings, the presets of your own and the tuning that you chose, from the last visit, as
+        this room left them."""
         self.engine = engine
         self.state = _checked(state)
+        if tuning == NOT_KEPT:  # by an earlier version. A genre's band was in equal temperament there, whatever its scale said
+            if self._chosen() == "just":
+                self.state = merge(self.state, {"family": "equal"})
+            tuning = self._chosen()
+        self.tuning = tuning if tuning in FAMILIES else None  # chosen by hand, and kept from preset to preset; None: each has its own
         self.version = 0
         self.playing = False
         self.release_at: float | None = None  # monotonic: when a fade out ends
@@ -74,6 +82,8 @@ class Room:
         new = merge(self.state, change)
         self._record(self.state, new, "you")
         self._set(new)
+        if "family" in change:
+            self.tuning = self._chosen()
         return self.status()
 
     def preset(self, name: str, aspects: list[str] | None = None, saved: bool = False) -> dict:
@@ -87,8 +97,8 @@ class Room:
         else:
             source = MOODS[name]
             values = {p: get_path(source, p) for p in self._paths(aspects)}
-            if "tones" in values and family_of(self.state["tones"]) == "equal":  # keep the tuning: equal stays equal
-                values["tones"] = {k: (v if k == "0" else ["ET"]) for k, v in values["tones"].items()}
+            if "tones" in values and self.tuning not in (None, family_of(values["tones"])):  # the tuning that you chose stays
+                values["tones"] = default_tones(slots_of(values["tones"]), self.tuning)
         new = apply_values(self.state, values)
         self._record(self.state, new, "you", f"{'Yours' if saved else 'Preset'}: {name}{self._which(aspects)}")
         self._set(new)
@@ -110,7 +120,7 @@ class Room:
     def surprise(self, aspects: list[str] | None = None) -> dict:
         """Something new for these aspects (all: everything), the rest kept."""
         aspects = self._aspects(aspects)
-        fresh = surprise(self.state, self.rng)
+        fresh = surprise(self.state, self.rng, self.tuning)
         new = apply_values(self.state, {p: get_path(fresh, p) for p in self._paths(aspects)})
         self._record(self.state, new, "you", f"Surprise me{self._which(aspects)}")
         self._set(new)
@@ -145,7 +155,10 @@ class Room:
             h = self.history.pop()
             s = copy.deepcopy(h["before"])
             s["locks"], s["evolve"] = list(self.state["locks"]), dict(self.state["evolve"])
+            retuned = family_of(s["tones"]) != family_of(self.state["tones"])
             self._set(s)
+            if retuned:
+                self.tuning = self._chosen()
         return self.status()
 
     def play(self) -> dict:
@@ -178,6 +191,12 @@ class Room:
         return self.status()
 
     # Inside
+
+    def _chosen(self) -> str | None:
+        """The tuning of what there is, if its chords do not come in it by themselves (a genre's come in equal temperament, the rest in
+        just intonation): then somebody chose it."""
+        now, tune = family_of(self.state["tones"]), tunes.playing(self.state)
+        return now if now != (HARMONY[tune.name][1] if tune else {}).get("family", "just") else None
 
     def _set(self, state: dict) -> None:
         self.state = state

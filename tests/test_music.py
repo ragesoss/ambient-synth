@@ -52,6 +52,21 @@ def test_adaptive_tunes_every_chord_pure_and_keeps_roots_fixed():
     assert r[2][0] == "9/8"
 
 
+def test_adaptive_tunes_the_root_of_a_borrowed_chord_with_the_rest_of_it():
+    """D flat major in C major. (Its root used to stay in equal steps, 12 cents under the chord that was tuned from it.)"""
+    r = music.resolve_pitches("C", MAJOR, [1, 5, 8], adaptive=True)
+    root, third, fifth = (music.freq(n, "C", r) for n in (61, 65, 68))
+    assert r[1][0] == "16/15" and abs(cents(third, root) - 386.314) < 0.01 and abs(cents(fifth, root) - 701.955) < 0.01
+
+
+def test_every_tone_can_have_a_pitch_in_the_scales_own_tuning():
+    for family in music.FAMILIES:
+        tones = music.default_tones(music.slots_of(MAJOR), family)
+        assert set(music.resolve_pitches("C", tones, [0, 4, 7])) == set(music.slots_of(MAJOR))
+        r = music.resolve_pitches("C", tones, [0, 4, 7], every=True)
+        assert set(r) == set(range(12)) and all((label == "ET") == (family == "equal") for slot, (label, _) in r.items() if slot)
+
+
 def test_scales_are_spelled_one_letter_per_degree():
     def notes(key, scale):
         return music.describe_scale(key, music.default_tones(music.preset_slots(scale)))["notes"]

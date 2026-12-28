@@ -82,6 +82,8 @@ Put it after the others in `BANDS`, in `ambient/presets.py`, and there is a pres
 - A `Play` is a note: from beat `t`, `dur` beats long, `midi`, how loud (`vel`), from how many half steps away it slides in (`bend`), its
   `vibrato` in cents, how `late` it is in seconds, and how much of a recording's slow beginning it leaves out (`quick`, 0 to 1). `bend`, `vibrato`
   and `quick` are for recordings. Of the models only the flute is told, and only the last two; any other knows which note, how long and how loud.
+- The band is tuned as the scale is, in equal temperament until somebody chooses just intonation, and the wheel shows it: take every pitch from `c.hz`,
+  as `play` does. A line's note that comes before its chord is tuned as that chord has it. A stroke that does, or a bass's note, says which chord it belongs to: `over`.
 - `silent(pass_i, t)` says where the band stops, and `intro` how many of the synth's bars there are before the tune. The page fades in over half a
   second, so a band that opens with a hard stroke needs something soft before it.
 - A pattern of its own for the guitar, the bass or the drums goes into `BAND_CHORDS`, `BAND_BASS` or `BAND_DRUMS` in `ambient/conductor.py`, with a

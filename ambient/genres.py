@@ -48,6 +48,7 @@ class Play:
     late: float = 0.0  # s
     straight: bool = False  # one of three to a beat: the swing leaves it where it is
     desk: Desk | None = None  # its own way through the mixing desk; none: its instrument's
+    over: tuple | None = None  # the chord that it belongs to, if it comes before that one does: it is tuned as that has it
 
     @property
     def end(self) -> float:
@@ -164,6 +165,9 @@ class Band:
                 if t0 - EPS <= n.t < t0 + span - EPS:
                     at = step0 + (n.t - t0) * 4 / self.k
                     st = int(math.floor(at + EPS))
+                    its = self.chord_at(n.t + n.dur / 2)
+                    if its != self.chord_at(n.t) and not n.over:  # it comes before its chord does
+                        n = replace(n, over=its)
                     plan.setdefault(st, []).append((n.midi, n.dur * 4 / self.k, n.vel, at - st, None, n))
 
     def at(self, step: int) -> list[tuple]:
@@ -180,16 +184,17 @@ def play(c, layer: str, at: float, seconds: float, midi: int, level: float, n: P
     """A note of a part, played as it says: by its recording if that is in, else as any other note is. (The bass's only if it is in.)"""
     voice = c.voice(layer)
     name, who, desk = samples.sampled(layer, voice), LEVEL[layer], n.desk if n else None
+    hz = c.hz(midi, n.over if n else None)
     if name and c.bands:
         how = (n.quick, n.bend, n.vibrato) if n else (0, 0, 0)
-        c.engine.note(at, samples.SAID + samples.INDEX[name], seconds, *through(desk, c.hz(midi), level, who + place, *how))
+        c.engine.note(at, samples.SAID + samples.INDEX[name], seconds, *through(desk, hz, level, who + place, *how))
     elif layer == "pad" and kind("pad", voice) == HELD:  # told how soon it is there and gone, as a chord that is struck is
-        c.engine.note(at, instr("pad", voice), seconds + 0.06, *through(desk, c.hz(midi), level, 0.004, 0.06, c.gen))
+        c.engine.note(at, instr("pad", voice), seconds + 0.06, *through(desk, hz, level, 0.004, 0.06, c.gen))
     elif n and voice in BLOWN:
         slow, ends = BLOWN[voice]
-        c.engine.note(at, instr(layer, voice), seconds + ends, *through(desk, c.hz(midi), level, who, slow * (1 - 0.8 * n.quick), n.vibrato, place))
+        c.engine.note(at, instr(layer, voice), seconds + ends, *through(desk, hz, level, who, slow * (1 - 0.8 * n.quick), n.vibrato, place))
     else:
-        c.engine.note(at, instr(layer, voice), seconds, *through(desk, c.hz(midi), level, who, *([0.5 * seconds] if layer == "pad" else [])))
+        c.engine.note(at, instr(layer, voice), seconds, *through(desk, hz, level, who, *([0.5 * seconds] if layer == "pad" else [])))
 
 
 def play_line(c, layer: str, items: list[tuple], t: float, level: float, place: float, swung: float) -> None:
@@ -201,7 +206,7 @@ def play_line(c, layer: str, items: list[tuple], t: float, level: float, place: 
         at = t + frac * c.step_s() + n.late + (-swung if n.straight else 0.0)
         seconds = max(0.05, length * c.step_s())
         play(c, layer, at, seconds, midi, level * trim(layer, c.voice(layer)) * (0.3 + 0.7 * vel), n, place)
-        c.emit(at, "melody" if layer == "melody" else "arp", dur=round(seconds, 3), **c.pitch_of(midi))
+        c.emit(at, "melody" if layer == "melody" else "arp", dur=round(seconds, 3), **c.pitch_of(midi, n.over))
 
 
 # A guitar's chords, closed

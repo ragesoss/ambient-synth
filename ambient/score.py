@@ -151,9 +151,9 @@ class Band(Conductor):
         if self.turn_of("melody"):
             super().melody(t)
 
-    def hz(self, midi):
+    def hz(self, midi, over=None):
         self.midi = midi  # the note about to be sent
-        return super().hz(midi)
+        return super().hz(midi, over)
 
     # A loop's chords, as the conductor finds them but sooner: it asks again and again on the way
 
