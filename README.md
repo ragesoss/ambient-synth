@@ -8,8 +8,8 @@ who plays, how much happens. With Evolve on, it changes by itself. A preset has 
 page's address is a link to it. It needs no account and no server: the page is a set of files, everything runs in the
 browser, and nothing is sent anywhere.
 
-It is named after one of its [tunes](#the-tunes). Until 2026-12-28 it was called ambient-synth, and so were its addresses: in
-a link or an `import` from before then, write `mode-collapse` for `ambient-synth`.
+It is named after one of its [tunes](#the-tunes). Until 2026-12-28 it was called ambient-synth: older links, and modules imported
+from the address it had then, are forwarded.
 
 The first visit downloads about 8 MB (compressed), and each recorded instrument 0.2 to 4 MB more when a preset or you
 choose it.
@@ -128,8 +128,8 @@ Before you use it:
 - `open()` takes about half a second, and sound already playing in that context stops for 0.1 to 0.2 s of it. Open it before
   your page makes a sound, or use `render()`, which works on a thread of its own.
 - Each sounding note costs about 0.2% of a desktop computer's core, and one of `Dobro (string)` about 2%.
-- The address stays as it is: it has changed once, with the project's name. If a later version ever has to work differently, it will
-  be `notes-2.js`.
+- The address stays as it is. (It has changed once, with the project's name, and the old one still works.) If a later version ever
+  has to work differently, it will be `notes-2.js`.
 
 Those figures are from one desktop computer, in Chromium and in WebKit (Safari's engine), 2026-12-26.
 
