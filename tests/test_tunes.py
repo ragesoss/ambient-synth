@@ -17,8 +17,8 @@ from playing import play
 from test_material import SLIDES
 
 OWN = ["Cognitive Surrender", "Mode Collapse", "Perplexity Waltz", "Solventless Hop"]
-FROM_A_DOBRO = {"Big Sciota": ("Traditional, from West Virginia", "traditional"), "Down Yonder": ("Composed by L. Wolfe Gilbert, 1921", "public domain in the US"),
-                "Red Wing": ("Composed by Kerry Mills, 1907", "public domain in the US")}
+FROM_A_DOBRO = {"Big Sciota": ("Traditional, from West Virginia", "tune traditional"), "Down Yonder": ("Composed by L. Wolfe Gilbert, 1921", "tune public domain in the US"),
+                "Red Wing": ("Composed by Kerry Mills, 1907", "tune public domain in the US")}
 NAMES = sorted(["Cedar Point Reel", *OWN, *FROM_A_DOBRO])
 every_tune = pytest.mark.parametrize("name", NAMES)
 
@@ -86,9 +86,11 @@ def test_the_authors_own_tunes_say_their_licence():
 
 
 def test_what_was_transcribed_says_who_made_it_and_from_whose_playing():
+    """And under what terms each of the two is: the tune, which is not the author's to give, and the transcription, which is."""
     for name, (by, terms) in FROM_A_DOBRO.items():
         t = tunes.TUNES[name]
-        assert (t.credit, t.terms, t.terms_url) == (f"{by}; transcribed from Sage Ross's dobro playing", terms, None)
+        assert t.credit == f"{by}; transcribed from Sage Ross's dobro playing" and t.terms == f"{terms}, transcription CC0 1.0"
+        assert t.terms_url == "https://creativecommons.org/publicdomain/zero/1.0/"
         assert MOODS[name]["layers"]["melody"]["voice"] == "Dobro"
 
 

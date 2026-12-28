@@ -31,6 +31,10 @@ as written. The band around it is the synth's own.
   Ardans, [published here](https://lessonswithmarcel.com/product/cedar-point-reel-marcel-ardans-intermediate/). No licence has
   been stated for it, and this repository's does not cover it.
 
+Sage Ross's versions of Red Wing, Down Yonder and Big Sciota, as they are in `tunes/`, are
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), free for any use. Where the tune Down Yonder is still under
+copyright, that does not change it.
+
 Each is one file in `tunes/`. Without it, and its preset in `ambient/presets.py`, the tune is gone.
 
 Seven of them can be played in another genre: choose a tune in the Presets window, and under it what it is played as. There are
