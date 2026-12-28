@@ -20,7 +20,7 @@ from . import music, samples, tunes
 from .conductor import GRACE_S, Conductor, melody_gap
 from .engine import Engine
 from .harmony import timeline
-from .sounds import OFF
+from .sounds import OFF, instr
 from .voices import voices
 
 PARTS = ("melody", "pad", "bass", "pulse", "drums", "texture")  # as a state's `layers` names them
@@ -30,6 +30,7 @@ MELT = 0.5  # an atmosphere's fade into the next phrase's, s
 # A bar of the free line, by its place in the line's form (ambient/melody.py, FORMS)
 FORM = {"a": "idea", "a2": "variation", "a3": "variation", "b": "contrast", "b2": "contrast", "c": "fragment", "cad": "cadence"}
 VOICES = {v["instrument"]: {"name": name, **v} for name, v in voices().items()}  # an instrument -> what it is as a single note
+VOICES[instr("melody", "Acid")] = {**VOICES[instr("bass", "Acid")], "kind": "struck"}  # the melody's 303 is the bass's, there
 # How much louder each part's voices are in the synth, at its usual volume, than the same notes alone at the level it sends, dB
 # (tools/level_parts.py)
 BALANCE = json.loads((Path(__file__).parent / "balance.json").read_text(encoding="utf-8"))

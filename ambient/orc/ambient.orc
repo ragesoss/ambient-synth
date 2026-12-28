@@ -4,7 +4,7 @@
 ; Instrument numbers, by layer (ambient/sounds.py names them):
 ;   11-17 pad, 21-25 bass, 31-37 and 70-82 melody, 41-45 texture (held notes),
 ;   51-53 pulse, 61-66 drums, 2 sidechain, 98 echo, 99 reverb and output,
-;   3 the relay every note comes through, 4 a fresh start (ambient/engine.py), 200 up the recorded instruments
+;   19 the bass's 303 as a band has it, 3 the relay every note comes through, 4 a fresh start (ambient/engine.py), 200 up the recorded instruments
 ;   (ambient/samples.py).
 ; The drums have their own bus: not ducked, little reverb. Each kick ducks
 ; everything else (the "pump").
@@ -432,6 +432,49 @@ instr 25 ; Acid: a saw through a resonant, distorting low-pass, its cutoff swept
   aF lpf18 aS, limit(kCut, 60, 9000), 0.7 + 0.2 * p9, 0.35
   aOut = aF * kD * kE * p5 * gkBass
   Send aOut * 0.7, aOut * 0.7, 1, 0.15, 0.3
+endin
+
+instr 19 ; Acid, step by step: the saw and the filter of instr 25 as the machine that they are a model of has them, with one voice, for whoever says
+  ; how it plays each note (a Turn, in ambient/genres.py). p4 Hz, p5 level, p6 whose level (Lvl) and after the point its place, p7 how far the filter is
+  ; open, 0 to 1, p8 and when the note ends, p9 how much it is leant on. With p3 < 0 it is held for the next one with the same p1, which slides on from
+  ; it: one beginning and one sweep for both. If none comes it lets go by itself. Whoever says no more than p6 has it half open
+  iLong = abs(p3)
+  iFrom = (p7 > 0 ? p7 : 0.45)
+  iTo = (p8 > 0 ? p8 : iFrom)
+  iLean = (p7 > 0 ? p9 : 0.4)
+  kStep init 0
+  kGoal = octcps(p4)
+  kHand = iFrom + (iTo - iFrom) * min(1, kStep / iLong)
+  kHard = iLean
+  tigoto Slid
+  iWho = int(p6)
+  iPlace = (frac(p6) > 0 ? frac(p6) : 0.5)
+  kAge init 0
+  kHz = cpsoct(portk(kGoal, 0.015, octcps(p4)))
+  kTurn portk kHand, 0.015, iFrom
+  kLean portk kHard, 0.015, iLean
+  aS vco2 0.5, kHz ; (half: the filter's feedback is clipped, and with a full one there is little left of the whistle)
+Slid:
+  ; its level: there in 4 ms, sinking a little, gone in 12 ms
+  kEnds = (p3 > 0 ? iLong : iLong + 0.3)
+  kE = min(1, (kAge + 1 / kr) / 0.004) * limit((kEnds - kStep) / 0.012, 0, 1) * exp(-kAge / 6)
+  ; the filter, in octaves: where it is turned to, the sweep that every note has, and what leaning on it adds, which goes up more roundly
+  kFalls = exp(-kAge / (0.13 + (0.01 + 0.3 * kTurn) * (1 - min(1, kLean))))
+  kWow = 1.35 * (exp(-kAge / 0.16) - exp(-kAge / 0.02))
+  kUp = 4 * kTurn + 2 * (gkBright - 0.5) + 1.3 * kFalls + 1.5 * kLean * kWow
+  kCut limit 180 * sqrt(kHz / 110) * 2 ^ kUp, kHz * 1.1, 7000
+  ; over 1200 Hz it whistles less, and on a high note, which has few overtones, and strong ones
+  kRes = 0.9 - 0.14 * limit(log2(kCut / 1200), 0, 2) - 0.2 * limit(log2(kHz / 520), 0, 1.5)
+  aF lpf18 aS, kCut, kRes, 0.6 + 0.3 * kLean
+  ; a whistle close over the note itself would make a shut filter louder than an open one: 1 dB more for every octave that it is open
+  kE *= (0.72 + 0.4 * kLean * kFalls) * 2 ^ (0.17 * (kUp - 2.5)) * p5 * Lvl(iWho)
+  aL, aR Place aF * interp(kE), iPlace
+  Send aL, aR, 1, 0.15, 0.3
+  kAge += 1 / kr
+  kStep += 1 / kr
+  if kStep > kEnds then
+    turnoff
+  endif
 endin
 
 instr 26 ; Electric: a fingered bass: saw and square through a filter closing as the string decays

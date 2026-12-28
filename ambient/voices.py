@@ -45,6 +45,8 @@ def voices() -> dict[str, dict]:
     known: set[int] = set()
     for part in ("melody", "pad", "bass", "pulse", "texture"):
         for voice, (number, _, about, *_) in sounds.LAYERS[part].items():
+            if (part, voice) in sounds.FOR_BANDS:  # it plays what a band tells it; as single notes there is what it is made of
+                continue
             name = RENAMED.get((part, voice), voice)
             kind = {"bass": "bass", "texture": "texture"}.get(part) or ("held" if sounds.kind(part, voice) == sounds.HELD else "struck")
             if (part, voice) in samples.VOICES and name not in found:

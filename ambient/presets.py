@@ -16,13 +16,13 @@ A song is a harmony and a melody; a style is a beat and a sound; a mood is
 all four, in a key.
 """
 
-from . import bossa, dub, genres, gypsy, tango
+from . import acid, bossa, dub, genres, gypsy, tango
 from .harmony import parse_chart
 from .music import preset_slots
 from .sounds import OFF
 from .tunes import ARRANGED, TUNES
 
-BANDS = gypsy, tango, dub, bossa  # each has added its tunes. A new one comes last here: the presets before it keep their places
+BANDS = gypsy, tango, dub, bossa, acid  # each has added its tunes. A new one comes last here: the presets before it keep their places
 IN_GENRES = {t.name: t for band in BANDS for t in ARRANGED.values() if t.genre == band.NAME}
 
 PARTS = {
@@ -214,6 +214,8 @@ BEAT = {
                _b(0.25, "Riddim", "Riddim", "Skank", pulse="Second line", pump=0.0)),
     "Bossa nova": ("A guitar whose thumb and fingers are the beat, a bass in two, a brush and a cross-stick; a second player takes over the tune",
                    _b(0.82, "Bossa nova", "Bossa nova", "Bossa nova", pulse="Second line", pump=0.0)),
+    "Acid techno": ("Four on the floor and a 303 on one note; every eight bars something comes in or goes out",
+                    _b(0.88, "Acid techno", "Acid techno", "Acid techno", pump=0.45)),
 }
 
 SOUND = {
@@ -290,6 +292,9 @@ SOUND = {
     "Bossa nova group": ("A nylon-string guitar, a flute, vibes, an upright bass and a few drums, close and nearly dry",
                          _s(("Nylon guitar", 0.36), ("Upright", 0.5), ("Flute", 1.0), pulse=("Vibes", 0.5),
                             drums=("Acoustic", 0.6), space=0.12, echo=0.0, bright=0.4, motion=0.1, drive=0.0)),
+    "Two 303s": ("Two 303s, a drum machine, and a string machine for when they are out, with a little echo",
+                 _s(("Strings", 0.7), ("Acid", 0.38), ("Acid", 0.95), drums=("Electronic", 0.42),
+                    space=0.25, echo=0.3, bright=0.5, motion=0.3, drive=0.2)),
     "Trap": ("An 808, dark keys, a bell lead",
              _s(("Keys", 0.45), ("808", 0.7), ("Bell", 0.5), drums=("Electronic", 0.7),
                 space=0.4, echo=0.25, bright=0.4, drive=0.35)),

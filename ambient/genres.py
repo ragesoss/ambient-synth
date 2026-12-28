@@ -35,6 +35,14 @@ def through(desk: Desk | None, *values: float) -> tuple:
     return (*values, *[0] * (OWN - len(values)), *desk) if desk else values
 
 
+class Turn(NamedTuple):
+    """How a 303 plays a note, if a voice that can be told that has it (TOLD): what its knobs and its steps say."""
+    opens: float  # how far its filter is open as the note begins, 0 to 1
+    to: float  # and as it ends
+    accent: float = 0.0  # how much it leans on it, 1 for once; more if it has just done so (ambient/acid.py, `charged`)
+    held: bool = False  # it does not let go of it: the next note slides on from there, with no beginning of its own
+
+
 @dataclass(frozen=True)
 class Play:
     """A note of a band's line, in the tune's beats from the top of the pass, and how it is played."""
@@ -49,6 +57,7 @@ class Play:
     straight: bool = False  # one of three to a beat: the swing leaves it where it is
     desk: Desk | None = None  # its own way through the mixing desk; none: its instrument's
     over: tuple | None = None  # the chord that it belongs to, if it comes before that one does: it is tuned as that has it
+    turn: Turn | None = None  # how a 303 has it
 
     @property
     def end(self) -> float:
@@ -178,6 +187,7 @@ class Band:
 
 
 BLOWN = {"Flute": (0.12, 0.07)}  # models that can be told how to play a note, too: how slow they are to speak, and how long one takes to end, s
+TOLD = {"Acid": 19}  # and one that takes a Turn, by an instrument of its own: whoever does not say how gets the one that there was
 
 
 def play(c, layer: str, at: float, seconds: float, midi: int, level: float, n: Play | None = None, place: float = 0.0) -> None:
@@ -190,6 +200,9 @@ def play(c, layer: str, at: float, seconds: float, midi: int, level: float, n: P
         c.engine.note(at, samples.SAID + samples.INDEX[name], seconds, *through(desk, hz, level, who + place, *how))
     elif layer == "pad" and kind("pad", voice) == HELD:  # told how soon it is there and gone, as a chord that is struck is
         c.engine.note(at, instr("pad", voice), seconds + 0.06, *through(desk, hz, level, 0.004, 0.06, c.gen))
+    elif n and n.turn and voice in TOLD:  # a machine with one voice, for the melody and for the bass each: what is held is held on that
+        c.engine.note(at, TOLD[voice] + (who + 1) / 10, -seconds if n.turn.held else seconds,
+                      *through(desk, hz, level, who + place, max(0.01, n.turn.opens), max(0.01, n.turn.to), n.turn.accent))
     elif n and voice in BLOWN:
         slow, ends = BLOWN[voice]
         c.engine.note(at, instr(layer, voice), seconds + ends, *through(desk, hz, level, who, slow * (1 - 0.8 * n.quick), n.vibrato, place))

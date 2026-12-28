@@ -15,7 +15,7 @@ import math
 import random
 from collections import deque
 
-from . import bossa, breaks, dub, genres, gypsy, music, samples, tango, tunes
+from . import acid, bossa, breaks, dub, genres, gypsy, music, samples, tango, tunes
 from .dice import Throw
 from .harmony import (Harmonist, at_step, bar_steps, chord_bars, chord_scale, item_slot, loop_chord, numeral as
                       degree_numeral, played, restarts, timeline)
@@ -37,7 +37,7 @@ MELODY_DUR = {"Bell": (4, 7), "Pluck": (2.5, 4), "Kalimba": (2, 3.5), "Flute": (
               "Fiddle": (1, 3), "Mandolin": (0.8, 2), "Banjo": (0.6, 1.5), "Acoustic guitar": (1.5, 3),
               "Dobro": (1.5, 3.5), "Harmonica": (1, 3), "Nylon guitar": (1.5, 3)}
 MELODY_STEPS = {"Lead": (2, 6), "Synth pluck": (2, 4), "Chip": (1, 4), "Brass": (2, 6), "Sync lead": (2, 6),
-                "Saw stack": (2, 6)}  # rhythmic voices: lengths in steps
+                "Saw stack": (2, 6), "Acid": (1, 4)}  # rhythmic voices: lengths in steps
 # Shaped melody: struck and plucked voices ring at least this long, whatever the note's length
 MELODY_RING = {"Bell": 2.5, "Pluck": 1.5, "Kalimba": 1.5, "Felt": 1.8, "E. piano": 1.6, "Vibes": 2.5,
                "Marimba": 1.0, "Steel drum": 1.4, "Harp": 2.0, "Guitar": 1.6, "Synth pluck": 0.5,
@@ -77,9 +77,11 @@ KITS = {
 ATTACK = {"Supersaw": 0.15}  # how fast a pad voice swells, against the usual
 
 # The patterns of the genres' bands (ambient/genres.py): each plays a sixteenth, or plans the bass's bar
-BAND_CHORDS = {"La pompe": gypsy.pompe, "Marcato": tango.marcato, "Skank": dub.skank, "Bossa nova": bossa.batida}
-BAND_BASS = {"Swing two": gypsy.swing_bass, "Marcato": tango.marcato_bass, "Riddim": dub.riddim_bass, "Bossa nova": bossa.surdo}
-BAND_DRUMS = {"Riddim": dub.riddim, "Bossa nova": bossa.kit}
+BAND_CHORDS = {"La pompe": gypsy.pompe, "Marcato": tango.marcato, "Skank": dub.skank, "Bossa nova": bossa.batida,
+               "Acid techno": acid.drone}
+BAND_BASS = {"Swing two": gypsy.swing_bass, "Marcato": tango.marcato_bass, "Riddim": dub.riddim_bass, "Bossa nova": bossa.surdo,
+             "Acid techno": acid.line}
+BAND_DRUMS = {"Riddim": dub.riddim, "Bossa nova": bossa.kit, "Acid techno": acid.machine}
 
 
 def lerp(a: float, b: float, x: float) -> float:
@@ -765,7 +767,9 @@ class Conductor:
         dur = length * self.step_s() * BASS_SHORT.get(line, 0.92)
         amp = 0.27 * trim("bass", v) * gain("bass", line) * (0.55 + 0.45 * strength)
         over = how[0].over if how else None
-        if how and self.bands and samples.sampled("bass", v):  # a genre's band says how
+        if how and self.bands and how[0].turn and v in genres.TOLD:  # a 303, step by step: as long as it is written, to the next one if it is held
+            genres.play(self, "bass", t, length * self.step_s(), note, amp, how[0], 0.5)
+        elif how and self.bands and samples.sampled("bass", v):  # a genre's band says how
             genres.play(self, "bass", t, dur + 0.05, note, amp, how[0], 0.5)
         else:
             desk = how[0].desk if how and self.bands else None

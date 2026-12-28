@@ -14,7 +14,7 @@ from .harmony import MAX_LOOP, METRES, PRESETS as LOOPS, STYLES as HARMONY_STYLE
 from .melody import STYLES as MELODY_STYLES
 from .music import ET, FAMILIES, KEYS, SCALES, check_tones, default_tones, preset_slots, slots_of
 from .presets import BY_PART, PARTS, WHOLE
-from .sounds import LAYERS, OFF, PATTERN_OFF, PATTERNS
+from .sounds import FOR_BANDS, LAYERS, OFF, PATTERN_OFF, PATTERNS
 
 SHAPE = ["bright", "motion", "space", "echo", "notes", "tempo", "height", "swing", "pump", "drive"]
 NO_OFF = {"pulse", "drums"}  # these parts go quiet by their pattern, not their voice
@@ -289,7 +289,7 @@ def surprise(state: dict, rng: random.Random, family: str | None = None) -> dict
             set_path(s, path, v)
     for layer in ("pad", "bass", "melody"):
         if rng.random() < 0.3:
-            s["layers"][layer]["voice"] = rng.choice(list(LAYERS[layer]))
+            s["layers"][layer]["voice"] = rng.choice([v for v in LAYERS[layer] if (layer, v) not in FOR_BANDS])
     return s
 
 

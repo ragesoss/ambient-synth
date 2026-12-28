@@ -46,7 +46,8 @@ def test_single_notes_have_every_voice_of_the_synth():
     assert {v["instrument"] for v in voices.values()} <= numbers
     for part in ("pad", "bass", "melody", "pulse", "texture"):
         for voice, (number, *_) in sounds.LAYERS[part].items():
-            assert voice == "Off" or number in {v["instrument"] for v in voices.values()}, voice
+            here = {v["instrument"] for v in voices.values()}
+            assert voice == "Off" or number in here or (part, voice) in sounds.FOR_BANDS and voice in voices, voice  # (or it is what a band makes of one)
     assert all(v["about"] for v in voices.values())
 
 

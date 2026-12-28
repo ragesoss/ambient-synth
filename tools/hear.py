@@ -4,9 +4,9 @@
     /usr/bin/python3 tools/hear.py "Mode Collapse" 40 out.wav [--from 38.4] [--seed 1] [--parts] [--change '{"beat": {"bass": "Off"}}']
 
 It runs the page's own conductor on a clock of its own and plays what comes of it with the page's own orchestra, in Csound's
-library. Beside out.wav it writes out.json: every note that was sent, as {part, at, beats?, seconds, midi, level}, and `desk` for one
-that has its own way through the mixing desk (genres.Desk). With --parts there is a file for each part too (out.melody.wav, ...).
-It prints how loud each is.
+library. Beside out.wav it writes out.json: every note that was sent, as {part, at, beats?, seconds, midi, level}, `desk` for one
+that has its own way through the mixing desk (genres.Desk), and `turn` for one that a 303 is told how to play (genres.Turn). With
+--parts there is a file for each part too (out.melody.wav, ...). It prints how loud each is.
 
 It is for whoever works on an arrangement (ambient/genres.py) and cannot, or need not, listen each time: what is too loud, what
 enters when, what rings on into a silence can all be read here. Whether it is any good cannot. Needs Csound 6 with its Python
@@ -34,7 +34,7 @@ from level_parts import loudness  # noqa: E402
 from ambient import samples  # noqa: E402
 from ambient.conductor import Conductor  # noqa: E402
 from ambient.engine import Engine, orchestra  # noqa: E402
-from ambient.genres import OWN, Desk  # noqa: E402
+from ambient.genres import OWN, TOLD, Desk  # noqa: E402
 from ambient.sounds import instr  # noqa: E402
 from ambient.state import MOODS, merge  # noqa: E402
 
@@ -68,7 +68,7 @@ def played(state: dict, seconds: float, seed: int = 1) -> dict:
     plain = engine.note
 
     def note(at, *p):
-        lead = c.band is not None and p[0] == instr("melody", c.voice("melody"))
+        lead = c.band is not None and int(p[0]) == instr("melody", c.voice("melody"))
         parts.append(WHOSE[int(p[4])] if samples.SAID <= abs(p[0]) < samples.SAID + 100 else now[0] or ("melody" if lead else "pad"))
         plain(at, *p)
     engine.note = note
@@ -163,11 +163,14 @@ def listed(did: dict) -> list[dict]:
     """The notes in words: for what has a pitch, the nearest MIDI number to the frequency that it was sent with."""
     out = []
     for (at, instrument, length, *p), part in zip(did["notes"], did["parts"]):
-        n = {"part": part, "at": round(at, 4), "seconds": round(length, 3)}
+        told = int(instrument) in TOLD.values() and len(p) >= OWN  # (it has its length even if it is held)
+        n = {"part": part, "at": round(at, 4), "seconds": round(abs(length) if told else length, 3)}
         if part != "drums" and p and p[0] > 15:
             n |= {"midi": round(69 + 12 * math.log2(p[0] / 440), 2), "level": round(p[1], 4) if len(p) > 1 else None}
         if any(p[OWN:]):
             n["desk"] = p[OWN:]
+        if told:
+            n["turn"] = [*(round(x, 3) for x in p[3:OWN]), length < 0]
         out.append(n)
     return sorted(out, key=lambda n: n["at"])
 

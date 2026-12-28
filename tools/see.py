@@ -7,7 +7,8 @@ It is for reading an arrangement (genres.md) before anyone listens to it: who co
 where a line leaps, who is left when the band stops. The notes are those that are sent, each on the beat where it is written, 1.5 half
 way from the first beat to the second, without what the swing and the hand add. A note of a line that lasts a beat or more says
 how long (`3 E5:6.9`), and the notes of a chord are there where they change. A band can say how a note goes through the mixing desk
-(genres.Desk): `~` thrown into the echo, `*` into the reverb, `/2k` cut away under 2 kHz. Bars are the tune's: a tune that is laid in two has two of them in
+(genres.Desk): `~` thrown into the echo, `*` into the reverb, `/2k` cut away under 2 kHz; and how a 303 has it (genres.Turn): `!` leant on, `_` held,
+so that the next one slides from it. Bars are the tune's: a tune that is laid in two has two of them in
 one of the synth's. What comes before its first bar counts backwards from 0. Needs what tools/hear.py needs.
 """
 
@@ -42,6 +43,11 @@ def way(desk: list) -> str:
     return "~" * (d.echo >= 0.5) + "*" * (d.hall >= 0.5) + (f"/{d.cut / 1000:g}k" if d.cut >= 500 else "")
 
 
+def step(turn: list) -> str:
+    """How a 303 plays a note."""
+    return ("!" if turn[2] >= 0.5 else "") + ("_" if turn[3] else "") if turn else ""
+
+
 def drum(instrument: int, length: float, *p: float) -> str:
     """Which of the kit's a stroke is (a kick at another pitch is a tom), and how it goes through the desk."""
     name, hz = DRUMS[instrument, length]
@@ -58,7 +64,8 @@ def bars_of(state: dict, first: int, bars: int, seed: int) -> tuple[list[str], l
     names = music.spell(state["key"], music.slots_of(state["tones"]))
     chords = [music.chord_symbol(list(c), names) for c in tunes.by_beat(state, tune)[0]] if tune else []
     did = hear.played(state, start + (first - 1 + bars) * bar_s, seed)
-    notes = [(n["part"], n["at"], n["seconds"], music.note_name(round(n["midi"]), names) + way(n.get("desk", []))) for n in hear.listed(did) if "midi" in n]
+    how = lambda n: step(n.get("turn")) + way(n.get("desk", []))
+    notes = [(n["part"], n["at"], n["seconds"], music.note_name(round(n["midi"]), names) + how(n)) for n in hear.listed(did) if "midi" in n]
     notes += [("drums", n[0], 0, drum(*n[1:])) for n, part in zip(did["notes"], did["parts"]) if part == "drums"]
     strokes: dict[str, list[list]] = {}  # part -> [[at, seconds, what] of the notes that begin together]
     for part, at, seconds, what in sorted(notes, key=lambda n: n[1]):

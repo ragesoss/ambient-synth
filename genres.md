@@ -6,10 +6,10 @@ have listened to the Hot Club of France. This page is for whoever wants to put a
 person has asked to.
 
 The synth's patterns go over any chords, a bar at a time. A genre's band knows the tune: which time through it is, who has the lead, where a
-note is long enough for someone to answer it, and where everyone stops. What all such bands share is `ambient/genres.py`. There are four:
+note is long enough for someone to answer it, and where everyone stops. What all such bands share is `ambient/genres.py`. There are five:
 `ambient/gypsy.py`, which this page goes through, `ambient/tango.py`, which does some things [otherwise](#another-one-tango),
-`ambient/dub.py`, where someone plays [the mixing desk](#a-third-dub), and `ambient/bossa.py`, which is mostly about
-[what to leave out](#a-fourth-bossa-nova).
+`ambient/dub.py`, where someone plays [the mixing desk](#a-third-dub), `ambient/bossa.py`, which is mostly about
+[what to leave out](#a-fourth-bossa-nova), and `ambient/acid.py`, which does [without the chords](#a-fifth-acid-techno).
 
 ## What to decide
 
@@ -30,7 +30,7 @@ And say what stays, so that the tune can still be followed. Here that is every n
 form: 32 bars are still 32 bars.
 
 A tune in three goes into four with `in_four` (`ambient/genres.py`): the first beat of each bar is twice as long, and notes that run in a figure
-run on with it. Tango, dub and bossa nova each have a way of their own, `into_four`.
+run on with it. Tango, dub, bossa nova and acid techno each have a way of their own, `into_four`.
 
 ## A small one
 
@@ -81,7 +81,8 @@ Put it after the others in `BANDS`, in `ambient/presets.py`, and there is a pres
   `self.scales[t]` its scale, and `self.pull` how much of the tune the listener wants to keep, 0 to 1.
 - A `Play` is a note: from beat `t`, `dur` beats long, `midi`, how loud (`vel`), from how many half steps away it slides in (`bend`), its
   `vibrato` in cents, how `late` it is in seconds, and how much of a recording's slow beginning it leaves out (`quick`, 0 to 1). `bend`, `vibrato`
-  and `quick` are for recordings. Of the models only the flute is told, and only the last two; any other knows which note, how long and how loud.
+  and `quick` are for recordings. Of the models the flute is told the last two, and the 303 has [a `turn`](#a-fifth-acid-techno); any other knows
+  which note, how long and how loud.
 - The band is tuned as the scale is, in equal temperament until somebody chooses just intonation, and the wheel shows it: take every pitch from `c.hz`,
   as `play` does. A line's note that comes before its chord is tuned as that chord has it. A stroke that does, or a bass's note, says which chord it belongs to: `over`.
 - `silent(pass_i, t)` says where the band stops, and `intro` how many of the synth's bars there are before the tune. The page fades in over half a
@@ -158,6 +159,31 @@ alone with the guitar. What it needed that the other three did not:
 - **Two more kinds of chord,** a ninth, and a minor one with a major seventh. What a preset has, the page has to be able to make: `KINDS` in
   `ambient/harmony.py` is what its chord picker offers, and `INNER` keeps Evolve from using these two where a chart has neither.
 
+## A fifth: acid techno
+
+Acid techno is a drum machine and a TB-303, which was made to stand in for a bass player: it has one voice, sixteen steps and a filter that
+whistles, and goes round and round while somebody turns its knobs. `ambient/acid.py` has the tune on two of them, at 138, four times through in
+four minutes: the tune, while the drum machine fills up around it; the bass has it, inside a line of its own; the tune alone, while its filter opens
+from the first bar to the last; and everything, until little is left. What it needed that the other four did not:
+
+- **One note in the place of the chords.** This music has hardly any. The tune has nine in 32 bars, but each of them begins with a long note in the
+  tune, and that note is its root: over a bass that stays at home it is enough to tell them apart. So `chart` has one chord for 28 bars, and another
+  one only where the tune has the half step under the home note. Whether that can be done with another tune, its long notes will say.
+- **A waltz's beats as a figure over four.** Two bars of the waltz are two bars here, with two beats more. The long notes have those. A run of A B C
+  becomes sixteenths that go round ten times, three steps over a drum that counts four, and both sides of the echo keep step with it.
+- **A model that is told step by step.** The bass voice "Acid" is a 303, but it began every note anew. A note can now have a
+  `turn=Turn(opens, to, accent, held)`: how far the filter is open when it begins and when it ends, how much the machine leans on it, and whether it is
+  held, so that the next one slides on from it and has no beginning of its own. It is an instrument by itself (`instr 19`, and `TOLD` in
+  `ambient/genres.py`). A bass that is told nothing is the one that there always was.
+- **A hand on the filter for minutes.** The page's brightness is one for everybody, and is there in four seconds. `HANDS` says for every eight bars how
+  far each machine's filter is open; in between it moves in a straight line. For its first two times through the bass has hardly a new note.
+- **One thing at a time.** `MIXES` is a table like dub's, a sign to every eight bars, but what matters in it is the column before: only one part comes in or
+  goes out. The tests hold the notes to it.
+- **Two machines alike that keep out of each other's way.** While the tune holds a note the bass is busy; when it runs the bass is between the beats,
+  or runs along an octave under it.
+- **Another way to say that the tune is heard.** Here the kick is the loudest of all, and has to be. What counts is the range that the tune is in: from 200
+  to 4000 Hz it is at least 9 dB over the drums in every eight bars that have a kick, and it is the louder one in most of each kick's first 80 ms too.
+
 ## Checking it without hearing it
 
 ```
@@ -194,6 +220,9 @@ And one thing that they do not ask: `self.pull` is the page's control "The tune"
 - **An instrument that the synth does not have.** Take the nearest that it has, and say so. A harmonica stands in for the tango's bandoneon, and
   for the melodica in dub. In bossa nova a flute stands in for the singer, and a snare drum hit very softly for the brushes.
 - **A voice that is new to a part** needs its level in `ambient/balance.json`. `/usr/bin/python3 tools/level_parts.py "Harmonica"` measures it.
+- **A voice that no part had yet** needs more. Its line in `ambient/sounds.py` has a trim that makes it as loud as others of its kind, and `PHRASE` says how
+  loud a tune is on it. `MELODY_STEPS` in `ambient/conductor.py` says how long its notes are where no tune does, `ambient/evolve.py` how lively it is, and
+  `melodyFx` in `web/page.js` how it looks. If it is there for one band, `FOR_BANDS` keeps it out of what Evolve and Surprise pick.
 - **What is written down about all presets.** Their number is in `README.md` and in `tests/compose.cjs`. `python3 tests/test_compose.py` writes
   `tests/compose.json` again: only the new preset's two lines may change, for every other preset has to play on as it did.
 

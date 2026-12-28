@@ -860,9 +860,9 @@ function spawn(e, ghost = 0) {
   if (e.kind === "melody") {
     const voice = L.melody || "Bell";
     fx.push({ type: "mel", voice, dur: Math.min(4, Math.max(0.6, e.dur)) * (ghost ? 0.6 : 1), name: noteName(e), ...base,
-              from: voice === "Lead" && prevLead && !ghost ? prevLead : null });
+              from: (voice === "Lead" || voice === "Acid") && prevLead && !ghost ? prevLead : null });
     if (!ghost) {
-      if (voice === "Lead") prevLead = { x: p.x, y: p.y };
+      if (voice === "Lead" || voice === "Acid") prevLead = { x: p.x, y: p.y };
       lastNote.melody = { ...e, name: noteName(e) };
     }
   } else if (e.kind === "arp") {
@@ -1269,6 +1269,18 @@ function melodyFx(ctx, f, p, q, al, col, L) {
         glyph(ctx, "diamond", x + r * Math.sin(f.a), y - r * Math.cos(f.a), 10 - i * 2); ctx.fill();
       }
       break;
+    case "Acid": {  // a zigzag that comes from the last note, as the bass's comes from the middle
+      const from = f.from || { x: x - 30, y }, len = Math.max(1, Math.hypot(x - from.x, y - from.y)), n = 12, amp = 9 * q;
+      ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.globalAlpha = al * q;
+      ctx.beginPath(); ctx.moveTo(from.x, from.y);
+      for (let i = 1; i <= n; i++) {
+        const fr = i / n, z = (i % 2 ? 1 : -1) * amp * Math.sin(fr * Math.PI);
+        ctx.lineTo(from.x + (x - from.x) * fr - (y - from.y) / len * z, from.y + (y - from.y) * fr + (x - from.x) / len * z);
+      }
+      ctx.stroke();
+      ctx.globalAlpha = al * Math.min(1, q * 2); ctx.fillStyle = col; glyph(ctx, "square", x, y, 7 + 6 * q); ctx.fill();
+      break;
+    }
     case "Marimba": {  // a wooden bar that bounces
       const b = 6 * Math.abs(Math.sin(p * Math.PI * 3)) * q;
       ctx.fillStyle = col; ctx.globalAlpha = al * q; ctx.shadowBlur = 0;
