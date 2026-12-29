@@ -37,6 +37,7 @@ const LAYOUTS = {
 const panels = {};
 for (const p of document.querySelectorAll("#panels .panel")) panels[p.dataset.id] = p;
 const activeTab = {};
+const STUDIES = ["SF12", "Tidal", "Epicycle"], linked = new URLSearchParams(location.search).get("study");  // art to see in the wheel's place; a link like ?study=Tidal#disco opens on it
 let mode = null;
 
 function currentMode() {
@@ -50,7 +51,7 @@ function tabGroup(ids, key, bottom) {
   const head = bottom ? $("tabbar") : el("div", "tabhead");
   if (bottom) $("tabbar").classList.add("show"); else col.append(head);
   const wanted = location.hash.slice(1);  // a link like #evolve opens that tab (one like #dawn, a preset: follow())
-  if (!ids.includes(activeTab[key])) activeTab[key] = ids.includes(wanted) ? wanted : ids[0];
+  if (!ids.includes(activeTab[key])) activeTab[key] = ids.includes(wanted) ? wanted : ids.includes("stage") && STUDIES.includes(linked) ? "stage" : ids[0];
   const row = el("div", "tabrow");  // all but the tune and the genre, which have a row of their own
   for (const id of ids) {
     const b = el("button", "", esc(panels[id].dataset.title) + (id === "tune" ? `<span class="picknow"></span>` : ""));
@@ -1563,12 +1564,42 @@ function drawField(now, L, dt) {
   }
 }
 
+/* ---------- art in the wheel's place ---------- */
+// Stray Signals (stray-signals.js; the README says which version, and how to take a newer one) draws it from the notes in `queue`, by the page's own clock.
+// The wheel goes on behind it. If the art cannot be loaded there is no way to it, and if it cannot be drawn the wheel comes back
+let art = null, study = null, last = STUDIES[0];  // study: what is seen, one of STUDIES, or null, the wheel
+async function buildArt() {
+  try { art = (await import("./stray-signals.js")).installModeCollapse($("stagebody")); }
+  catch (e) { if (STUDIES.includes(linked)) toast("The art could not be loaded, so here is the wheel."); return; }
+  const bar = $("signals-bar"), by = bar.querySelector("a");  // its own controls: chips like the page's others take their place, but for the link to the artist, which it keeps right
+  bar.remove();
+  const open = chip("art", "Art", "", () => { see(last); $("underArt").querySelector(".sel")?.focus({ preventScroll: true }); });
+  open.title = "Pictures that the music draws"; $("onWheel").append(open);
+  for (const name of [null, ...STUDIES]) $("underArt").append(chip(name || "", name || "Wheel", "", () => { see(name); if (!name) open.focus({ preventScroll: true }); }));
+  $("underArt").append(by);
+  if (STUDIES.includes(linked)) see(linked);
+}
+function see(name) {
+  art.select(name);
+  study = art.study; last = study || last;
+  if (name && !study) artFailed(name);
+  for (const b of $("underArt").querySelectorAll("button")) { const on = b.dataset.value === (study || ""); b.classList.toggle("sel", on); b.setAttribute("aria-pressed", on); }
+  const asked = new URLSearchParams(location.search);  // the address says what is seen, as it says what is played
+  if (study) asked.set("study", study); else asked.delete("study");
+  history.replaceState(null, "", location.pathname + (`${asked}` && `?${asked}`) + location.hash);
+}
+const artFailed = (name) => toast(`${name} could not be drawn here, so this is the wheel again.`);
+
 /* ---------- each frame ---------- */
 let lastFrame = performance.now();
 function frame() {
   const tnow = performance.now(), dt = Math.min(0.1, (tnow - lastFrame) / 1000);
   lastFrame = tnow;
   const now = heardNow();
+  if (art) {
+    art.frame(status?.playing && clockOffset != null ? now : null, queue);  // it looks at the notes that are due, before they are taken out
+    if (art.study !== study) { const was = study; see(null); artFailed(was); }
+  }
   if (status && options) {
     while (queue.length && queue[0].t <= now) {
       const e = queue.shift();
@@ -2052,6 +2083,7 @@ status = seen() || baked.status;
 layout();
 render(status);
 follow();
+buildArt();
 requestAnimationFrame(frame);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) synth.wake(); });
 synth.loaded.then(() => { loading = false; poll(); pollEvents(); }, (e) => {

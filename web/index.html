@@ -248,13 +248,20 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 .wheel .bandlab { font-size: 10px; fill: #5d6578; }
 .sline { font-size: 12.5px; margin-top: 4px; }
 .sline .k { color: var(--muted); }
-#legendBtn { position: absolute; left: 50%; transform: translateX(-50%); bottom: 0; z-index: 3; font-size: 12px; padding: 3px 10px; min-height: 26px; }
-.stagebody.stacked #legendBtn { left: 0; bottom: 116px; transform: none; }
+.onwheel { position: absolute; left: 50%; transform: translateX(-50%); bottom: 0; z-index: 3; display: flex; gap: 6px; }
+.onwheel .chip { font-size: 12px; padding: 3px 10px; min-height: 26px; }
+.stagebody.stacked .onwheel { left: 0; right: 0; bottom: 116px; transform: none; justify-content: space-between; pointer-events: none; } .stagebody.stacked .onwheel .chip { pointer-events: auto; }
+/* art in the wheel's place (web/stray-signals.js, which hides the rest of the stage and says so with .show-art), and under it what else there is to see */
+.underart { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; display: none; justify-content: center; align-items: center; gap: 6px; }
+#stagebody.show-art > .underart#underArt { display: flex; visibility: visible; pointer-events: auto; }
+.underart .chip { font-size: 13px; padding: 5px 12px; white-space: nowrap; } .underart a { font-size: 12px; color: var(--muted); margin-left: 6px; white-space: nowrap; }
+.stagebody #signals-stage { bottom: 42px; }
+#stagebody.show-art { min-height: 260px; }  /* what is under it stays in sight on a small phone */
 /* narrower than 480 px: the progression on one line, the chord's notes on one row */
 .stagebody.tight { min-height: 412px; }
 .stagebody.tight .prog { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .stagebody.tight .prog .c { flex: none; }
-.stagebody.stacked.tight .toprow { height: 112px; } .stagebody.stacked.tight .botrow { height: 80px; } .stagebody.stacked.tight #legendBtn { bottom: 84px; }
+.stagebody.stacked.tight .toprow { height: 112px; } .stagebody.stacked.tight .botrow { height: 80px; } .stagebody.stacked.tight .onwheel { bottom: 84px; } .stagebody.tight .underart .chip { padding: 5px 10px; }
 .stagebody.tight .notes { flex-wrap: nowrap; overflow: hidden; }
 .stagebody.tight .notes .note { padding: 2px 5px; font-size: 11px; }
 #legend { position: absolute; z-index: 4; left: 50%; bottom: 32px; transform: translateX(-50%); width: min(560px, 96%);
@@ -339,7 +346,8 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
       <div class="corner bl" id="cBL"></div>
       <div class="corner br" id="cBR"><div class="cap">Time</div><div id="timeText"></div></div>
       <div class="legendside" id="legendSide"></div>
-      <button class="chip" id="legendBtn">Legend</button>
+      <div class="onwheel" id="onWheel"><button class="chip" id="legendBtn">Legend</button></div>
+      <div class="underart" id="underArt" role="group" aria-label="What to see"></div>
       <div id="legend"></div>
       <div class="wheel" id="wheel"></div>
     </div>

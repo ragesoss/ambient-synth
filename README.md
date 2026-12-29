@@ -434,6 +434,13 @@ asks the same Python, by way of `ambient/compose.py`; for a phrase, the synth pl
 (`ambient/dice.py`). Musicians who hear each other (`web/ensemble.js`, `ambient/ensemble.py`) play from such a performance, each by its own
 clock (`ambient/musician.py`), and work out what it is that they hear (`ambient/listening.py`), and which chord (`ambient/changes.py`).
 
+The art that can take the wheel's place is [Stray Signals](https://github.com/ragesoss/stray-signals)
+[0.1.0-rc.1](https://github.com/ragesoss/stray-signals/releases/tag/v0.1.0-rc.1), its files as they were released
+(the ZIP's SHA-256 is `a8326624fcf7633146f720ef6e00ade7a277bef9ee03700b8896e506bfb26e8c`): `web/stray-signals.js`, `web/stray-signals-worker.js`,
+`licences/stray-signals.txt` and `licences/stray-signals-source.zip`. For a newer version replace the four together, and build. `web/page.js` has the chips that choose what is
+seen, and gives the art the time and the notes that are due, once a frame. It makes no sound and asks for nothing from elsewhere.
+A link can open on it: [`?study=SF12#disco`](https://modecollapse.ragesoss.com/?study=SF12#disco).
+
 ```
 python3 tools/build.py                 # makes the site in _site/; needs only Python 3.10 or later
 python3 -m http.server -d _site 8000   # and serves it at http://localhost:8000
@@ -457,5 +464,5 @@ loud each part is (needs NumPy, `flac` and Csound's Python module).
 ## Licences
 
 The code is under the GNU General Public License, version 3 or later (`LICENSE`). The tunes are not: see above. The
-recordings have their own terms (`recordings/README.md`). The site also serves Csound and Pyodide, unmodified, under theirs
+recordings have their own terms (`recordings/README.md`). The site also serves Csound, Pyodide and Stray Signals, unmodified, under theirs
 (`licences/`).

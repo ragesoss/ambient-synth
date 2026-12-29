@@ -27,7 +27,7 @@ def test_every_tune_is_credited_where_people_read():
 
 def test_every_licence_text_is_listed_and_there():
     page = (ROOT / "licences" / "index.html").read_text(encoding="utf-8")
-    linked = set(re.findall(r'href="((?:csound|pyodide)/[^"]+)"', page))
+    linked = set(re.findall(r'href="([^":]+\.txt)"', page)) - {"LICENSE.txt"}  # (the program's own: the build puts it there)
     assert linked == {p.relative_to(ROOT / "licences").as_posix() for p in (ROOT / "licences").rglob("*.txt")}
 
 
