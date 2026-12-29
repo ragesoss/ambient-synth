@@ -1598,7 +1598,8 @@ async function buildArt() {
     b.title = title; $("viewChips").append(b);
   }
   for (const name of gallery.studies) $("artChips").append(chip(name, name, "", () => { if (art.study !== name) see(name); }));
-  $("mixBtn").onclick = () => { $("mix").hidden = !$("mix").hidden; press($("mixBtn"), !$("mix").hidden); };
+  const panels = [["placardBtn", "placard"], ["mixBtn", "mix"]];  // one at a time; it stays open for the next picture
+  for (const [b, its] of panels) $(b).onclick = () => { for (const [button, panel] of panels) { $(panel).hidden = panel !== its || !$(panel).hidden; press($(button), !$(panel).hidden); } };
   const its = gallery.studyInfo(linked)?.name; see(gallery.studies.includes(its) ? its : null);  // one that has another name now is still found by its old one
 }
 const press = (b, on) => { b.classList.toggle("sel", on); b.setAttribute("aria-pressed", on); };
@@ -1606,7 +1607,7 @@ function see(name) {
   art.show(name); last = name || last;
   $("stagebody").classList.toggle("show-art", !!name);
   for (const b of $("views").querySelectorAll("button")) press(b, [name || "", name && "art"].includes(b.dataset.value));
-  if (name) { $("artCredit").innerHTML = artCredit(name); buildMix(name); }
+  if (name) { $("artCredit").innerHTML = artCredit(name); buildPlacard(name); buildMix(name); }
   const asked = new URLSearchParams(location.search);  // the address says what is seen, as it says what is played
   if (name) asked.set("study", name); else asked.delete("study");
   history.replaceState(null, "", location.pathname + (`${asked}` && `?${asked}`) + location.hash);
@@ -1617,6 +1618,24 @@ function artCredit(name) {
   const theirs = credit.sourceLicense?.spdx, terms = ["BSD 2-Clause", ...(theirs && theirs !== "BSD-2-Clause" ? [theirs] : [])];
   const open = credit.sourceLicense?.status === "pending" ? ` ${esc(credit.artist)}'s own licence is still to come.` : "";
   return `<b>${esc(name)}</b> ${link(credit.href, credit.text)}; ${credit.relation === "interpretation" ? "made anew and " : ""}set in motion by ${ours}, ${link("licences/stray-signals.txt", terms.join(" and "))}.${open}`;
+}
+// Its placard: how it is made, as Stray Signals says, and how our music draws it (placards.js)
+function buildPlacard(name) {
+  const p = gallery.placardFor(name), { credit } = gallery.studyInfo(name), of = p.collection && gallery.collectionInfo(p.collection)?.placard, link = (to, text) => `<a href="${esc(to)}" target="_blank" rel="noopener">${esc(text)}</a>`;
+  const size = ({ byLanguage }) => Object.entries(byLanguage).map(([language, lines], i) => `${lines} ${i ? "" : "lines "}of ${esc(language)}`).join(" and "), { original, adaptation, shared } = p.code;
+  $("placard").innerHTML = `<h3>${esc(p.title)}</h3><p class="small">${esc(p.artist)}${p.date ? `, ${link(p.date.href, p.date.kind === "source" ? `revision of ${p.date.value}` : p.date.value)}` : ""}</p>
+    <h4>How it is made</h4><p>${esc(p.description)}</p><p class="pattern" hidden></p><p>${esc(p.response)}</p>
+    <h4>How the music draws it here</h4>${gallery.OURS[name].map((x) => `<p>${x}</p>`).join("")}
+    ${of ? `<h4>${esc(p.collection)}</h4><p>${esc(of.description)}</p>` : ""}
+    <h4>Code</h4><p class="small">${esc(p.artist)}: ${size(original)} (${original.files.map((f) => link(f.href, f.name)).join(", ")}). ${credit.relation === "interpretation" ? "Made anew" : "Adapted"} by Stray Signals: ${size(adaptation)}${shared ? ", for this and others" : ""} (${link("licences/stray-signals-source.zip", "source")}).</p>`;
+  $("placard").scrollTop = 0; patternSaid = null;
+}
+let patternSaid = null;  // the pattern that is seen, of a picture that has them: by its name, as they come and go; and all that there is to say of it, if it is chosen
+function sayPattern() {
+  const now = art.pattern, chosen = now && art.values.pattern === now, says = now && `${now} ${chosen}`;
+  if ($("placard").hidden || !now || says === patternSaid) return;
+  const its = gallery.placardFor(art.study, now), p = $("placard").querySelector(".pattern"); patternSaid = says;
+  if (its) { p.hidden = false; p.innerHTML = chosen ? `<b>${esc(now)}:</b> ${esc(its.description)}` : `The pattern now: <b>${esc(now)}</b>`; }
 }
 // Which parts of the music move it, and its own settings. The sound stays as it is
 function buildMix(name) {
@@ -1656,6 +1675,7 @@ function frame() {
       const e = queue.shift();
       if (now - e.t < 1.5) { spawn(e, e.ghost || 0); heard.push(e); }  // skip what is long past (a hidden tab)
     }
+    if (art?.study) sayPattern();
     if (art?.study) lightMix(art.frame(status.playing && clockOffset != null ? now : null, heard, { scale: Object.entries(status.state.tones).map(([slot, its]) => centsOf(+slot, its[0])), beat: 60 / (50 + 100 * status.state.shape.tempo), metre: status.state.harmony.metre }));
     const L = look();
     const g = wheelGeo;

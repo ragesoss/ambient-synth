@@ -1,4 +1,4 @@
-Stray Signals 0.4.0-swirl.1
+Stray Signals 0.4.0-swirl.4
 Original project code · BSD-2-Clause
 
 SF12 · Igor Spasić · Gȧrt
@@ -60,7 +60,7 @@ Stray Signals code · BSD-2-Clause
 Upstream · MIT
 https://git.ediblemonad.dev/art-playground-love/tree/art/circles/p6.fnl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f
 Adaptation · Stray Signals
-Canvas port of the 2,000 rays and six specular reflections with a moving source, grouped ray accents and a sequence of illuminated bounces.
+Canvas port of 2,000 rays and six specular reflections with a moving source, softer later reflections and sampled waves of light that follow their original paths as the source moves.
 
 LICENSE
 BSD 2-Clause License

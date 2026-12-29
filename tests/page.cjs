@@ -302,6 +302,16 @@ const HOOK = () => {
       assert.deepEqual(await page.evaluate(() => pictures.signals([{ kind: "step", t: 1, k: 0 }, { kind: "chord", t: 1, root: 7, dur: 2 }, { kind: "bass", t: 1, at: 0, v: 0.4, dur: 1 }, { kind: "melody", t: 1.1, at: 386, dur: 1 },
         { kind: "melody", t: 1.3, at: 386, ghost: 1 }, { kind: "drum", t: 1.2, part: "hat", v: 0.3 }]).map((s) => [s.name, s.t, s.beats ?? s.amount, s.pitch ?? null, s.source ?? null])),
       [["clock", 1, 0.25, null, null], ["chord", 1, 0.8, 700, "chord"], ["bass", 1, 0.4, 0, "bass"], ["melody", 1.1, 0.8, 386, "melody"], ["drum", 1.2, 0.3, null, "hat"]]);
+      // About has a placard for each, with a part of our own, and stays open from one to the next; the tunes that it names are there; and of a pattern that is chosen there is more to say
+      await page.click("#placardBtn"); assert.deepEqual(await page.evaluate(() => [document.getElementById("placard").hidden, document.getElementById("mix").hidden]), [false, true]);
+      for (const name of all) {
+        await page.click(`#artChips >> text=${name}`); const [title, ...parts] = await page.evaluate(() => [...document.querySelectorAll("#placard h3, #placard h4")].map((x) => x.textContent)), text = await page.innerText("#placard");
+        assert.deepEqual([title, parts.slice(0, 2), parts.at(-1)], [name, ["How it is made", "How the music draws it here"], "Code"]); assert(!/undefined|null|NaN/.test(text) && text.length > 600, `${name}: ${text}`);
+      }
+      const named = await page.evaluate(() => [...Object.values(pictures.OURS).flat().join("").matchAll(/href="#([^"]+)"/g)].map(([, x]) => x));
+      for (const its of new Set(named)) { await page.evaluate((its) => { location.hash = its; }, its); await page.waitForFunction((its) => document.title.toLowerCase().replace(/ · mode collapse$/, "").replace(/\W+/g, "-") === its, its, { timeout: 5000 }); }
+      await page.click("#artChips >> text=Entropy"); await page.click("#mixBtn"); await page.selectOption("#mix select >> nth=0", "Halo"); await page.click("#placardBtn"); await page.click("#playBtn"); await shows("Stop");
+      await page.waitForFunction(() => /^Halo: \S+/.test(document.querySelector("#placard .pattern").textContent), null, { timeout: 9000 }); await page.click("#playBtn"); await shows("Play");
       const wrong = await page.evaluate(async () => {
         const box = document.createElement("div"), failed = [], wrong = []; box.style.cssText = "position:fixed;left:0;top:0;width:400px;height:300px"; document.body.append(box);
         const art = new pictures.Art(box, (name) => failed.push(name)), small = document.createElement("canvas").getContext("2d", { willReadFrequently: true }); small.canvas.width = small.canvas.height = 96;

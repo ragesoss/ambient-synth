@@ -1,8 +1,9 @@
 // Pictures that the music moves. They are from Stray Signals (stray-signals.js; the README says which version, and how to take a newer one), which draws them and
 // knows nothing of this music: a picture takes signals, by name, and the time. Here is which of our notes is which signal, and when one is given.
 // The notes are the conductor's events (ambient/conductor.py), and the time is that of what is heard, in seconds, from its beginning.
-import { mountStudy, studies, studyInfo } from "./stray-signals.js";
-export { studies, studyInfo };
+import { mountStudy, studies, studyInfo, placardFor, collectionInfo } from "./stray-signals.js";
+export { studies, studyInfo, placardFor, collectionInfo };
+export { OURS } from "./placards.js";  // what is said there is how it is done here
 
 // The signals that are parts of the music, as listeners know them. There is one more, "clock": the beat goes on through a rest
 export const VOICES = { bass: "Bass", chord: "Chords", melody: "Melody", pluck: "Arp", drum: "Drums" };
@@ -135,6 +136,7 @@ export class Art {
     const onError = () => { if (this.study === name) this.#failed(name); };
     try { this.#view = mountStudy(this.#root, name, { onError }); } catch (e) { queueMicrotask(onError); }
   }
+  get pattern() { return this.#root.querySelector("canvas")?.dataset.pattern; }  // the one that is seen, or most of it, in a picture that has patterns
   get values() { return this.settings[this.study] ??= {}; }
   // Once a frame: the time, or null if there is no music, the events that have come due since the last, and of the music: its scale, in cents above
   // the home note, how long a beat is, and how many a bar has. Returns the signals it was given

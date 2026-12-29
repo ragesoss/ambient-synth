@@ -261,9 +261,12 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 .stagebody.show-art > :not(.look) { visibility: hidden; pointer-events: none; } .stagebody:not(.show-art) :is(.art, #artCredit, #artChips) { display: none; }
 .art { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; border-radius: 10px; background: radial-gradient(ellipse at center, #102024, #080d11 74%); }
 .art canvas { position: absolute; inset: 0; } .look .credit { margin: 0; }
-.artmix { position: absolute; top: 6px; right: 6px; left: 6px; z-index: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; } .artmix > * { pointer-events: auto; }
+.artmix { position: absolute; inset: 6px; z-index: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; } .artmix > * { pointer-events: auto; }
 .artmix .chip { font-size: 13px; padding: 5px 10px; } #mix:not([hidden]) { display: flex; flex-direction: column; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
 #mix .chips { justify-content: center; gap: 5px; } #mix label:not([hidden]) { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 13px; } #mix input { width: 110px; accent-color: var(--home); } #mix select { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px; } #mix output { min-width: 4.5ch; }
+.artmix > .chips { align-self: stretch; justify-content: space-between; pointer-events: none; } .artmix > .chips > * { pointer-events: auto; }
+#placard { align-self: flex-start; min-height: 0; max-width: 350px; overflow: auto; box-sizing: border-box; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; font-size: 13.5px; line-height: 1.5; overscroll-behavior: contain; }
+#placard h3 { font-size: 16px; margin: 0; } #placard h4 { font-size: 12px; margin: 12px 0 0; color: var(--home); } #placard p { margin: 4px 0 0; } #placard p + p { margin-top: 8px; } #placard a { color: inherit; } #placard .small { font-size: 12px; color: var(--muted); }
 .stagebody.narrow .look ~ .corner.tr { top: 0; }
 .stagebody.narrow:not(.show-art) .look { justify-content: flex-end; padding-bottom: 84px; }
 .stagebody.narrow:not(.show-art) #viewChips [data-value=""], .stagebody.narrow.show-art #viewChips [data-value="art"] { display: none; }
@@ -356,7 +359,7 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
       <canvas id="field"></canvas>
       <div class="look" id="look">
         <div class="views" id="views"><div class="chips" id="viewChips" role="group" aria-label="What to see"></div><div class="chips" id="artChips" role="group" aria-label="Which art"></div></div>
-        <div class="art" id="art"><div class="artmix"><button class="chip" id="mixBtn" title="Which parts of the music move the picture; the sound stays as it is" aria-pressed="false">Voices</button><div id="mix" role="group" aria-label="What moves the picture" hidden></div></div></div>
+        <div class="art" id="art"><div class="artmix"><div class="chips"><button class="chip" id="placardBtn" title="How the picture is made, and how the music draws it" aria-pressed="false">About</button><button class="chip" id="mixBtn" title="Which parts of the music move the picture; the sound stays as it is" aria-pressed="false">Voices</button></div><div id="placard" role="region" aria-label="About the picture" tabindex="0" hidden></div><div id="mix" role="group" aria-label="What moves the picture" hidden></div></div></div>
         <p class="credit" id="artCredit"></p>
       </div>
       <div class="corner tl" id="cTL"></div>

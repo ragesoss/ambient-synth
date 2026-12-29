@@ -1,5 +1,5 @@
 /*!
-Stray Signals 0.4.0-swirl.1
+Stray Signals 0.4.0-swirl.4
 Original project code · BSD-2-Clause
 
 SF12 · Igor Spasić · Gȧrt
@@ -61,7 +61,7 @@ Stray Signals code · BSD-2-Clause
 Upstream · MIT
 https://git.ediblemonad.dev/art-playground-love/tree/art/circles/p6.fnl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f
 Adaptation · Stray Signals
-Canvas port of the 2,000 rays and six specular reflections with a moving source, grouped ray accents and a sequence of illuminated bounces.
+Canvas port of 2,000 rays and six specular reflections with a moving source, softer later reflections and sampled waves of light that follow their original paths as the source moves.
 
 LICENSE
 BSD 2-Clause License
@@ -161,9 +161,9 @@ function envelope() {
   return (picture, name) => {
     const decay = (dt) => Math.exp(-dt / 0.4);
     light2 = picture.reset ? 0 : light2 * decay(picture.t - last);
-    for (const pulse of picture.pulses) {
-      if (pulse.name === name) {
-        light2 = Math.max(light2, pulse.amount * decay(picture.t - pulse.t));
+    for (const pulse2 of picture.pulses) {
+      if (pulse2.name === name) {
+        light2 = Math.max(light2, pulse2.amount * decay(picture.t - pulse2.t));
       }
     }
     last = picture.t;
@@ -203,7 +203,7 @@ var voices = ["bass", "melody", "chord", "pluck", "drum"];
 var life = [3.2, 2.6, 4, 1.4, 1.1];
 function collectionScore(patterns3, cycle3, reduced) {
   let start, last, clock, hits, serial, harmony, previousHarmony, change;
-  let rate, anchor, position, sign, origin, beatOffset;
+  let rate, anchor, position, sign, origin2, beatOffset;
   let selection, playlist, index, since, beatAt, from;
   return ({ t, reset, resetAt, pulses, values }) => {
     const direction2 = values?.direction === "in" ? -1 : 1;
@@ -216,7 +216,7 @@ function collectionScore(patterns3, cycle3, reduced) {
       harmony = previousHarmony = serial = 0;
       change = start;
       rate = drift;
-      anchor = position = origin = beatOffset = 0;
+      anchor = position = origin2 = beatOffset = 0;
       sign = direction2;
     }
     last = t;
@@ -287,10 +287,10 @@ function collectionScore(patterns3, cycle3, reduced) {
       anchor = distance;
       rate = drift;
     }
-    const flow2 = origin + sign * travel;
+    const flow2 = origin2 + sign * travel;
     if (sign !== direction2) {
       sign = direction2;
-      origin = flow2 - sign * travel;
+      origin2 = flow2 - sign * travel;
     }
     const amount = force.reduce((sum, f, i) => sum + length(f, phase[i]), 0);
     if (reduced) {
@@ -348,7 +348,7 @@ function reflect(path, x, y, vx, vy) {
     vy -= projection * y;
   }
 }
-function segment(light2, x, y, X, Y, alpha) {
+function segment(light2, side, x, y, X, Y, alpha, startPhase = 0, endPhase = 0) {
   const vertical = abs(X - x) < abs(Y - y);
   let u = vertical ? y : x, v = vertical ? x : y, U = vertical ? Y : X, V = vertical ? X : Y;
   if (u > U) {
@@ -357,16 +357,32 @@ function segment(light2, x, y, X, Y, alpha) {
     v = V;
     U = a;
     V = b;
+    const tmp = startPhase;
+    startPhase = endPhase;
+    endPhase = tmp;
   }
   if (U - u < 1e-3) return;
-  const slope = (V - v) / (U - u), power = alpha * sqrt2(1 + slope * slope);
-  const across = vertical ? 1 : size;
+  const slope = (V - v) / (U - u), power = Math.round(65536 * alpha * sqrt2(1 + slope * slope));
+  const across = vertical ? 1 : side, along = vertical ? side : 1;
   const start = ceil(u), end = ceil(U);
   const step3 = Math.round(slope * 65536);
   let position = Math.round((v + (start - u) * slope) * 65536);
-  for (let j = start; j < end; j++, position += step3) {
-    const k = vertical ? j * size + (position >> 16) : j + (position >> 16) * size;
-    const edge = power * ((position & 65535) / 65536);
+  const last = end * along;
+  if (startPhase !== endPhase) {
+    const rate = (endPhase - startPhase) / (U - u);
+    let phase = startPhase + (start - u) * rate;
+    for (let j = start * along; j < last; j += along, position += step3, phase += rate) {
+      const k = j + (position >> 16) * across;
+      const amount = power * glow[phase | 0] | 0;
+      const edge = amount * (position & 65535) / 65536 | 0;
+      light2[k] += amount - edge;
+      light2[k + across] += edge;
+    }
+    return;
+  }
+  for (let j = start * along; j < last; j += along, position += step3) {
+    const k = j + (position >> 16) * across;
+    const edge = power * (position & 65535) / 65536 | 0;
     light2[k] += power - edge;
     light2[k + across] += edge;
   }
@@ -394,58 +410,199 @@ function sheet() {
   }
   return opening;
 }
+function lamp({ travel, harmony, currents }) {
+  let bass = 0, melody = 0, chord = 0;
+  for (const h of currents) {
+    if (h.part === 0) {
+      const f = min2(1, h.age / 0.6);
+      bass += h.power * f * f * (3 - 2 * f);
+    }
+    if (h.part === 2) chord += h.power;
+    if (h.part === 1) melody += h.power * sin2(2 * PI2 * h.pitch + 1.4 * h.age);
+  }
+  const theta = 0.48 * travel + 0.28 * harmony + 0.085 * Math.tanh(melody) + 0.035 * Math.tanh(chord);
+  const r = 1 - 0.19 * (1 - cos2(travel * 1.7)) - 0.2 * Math.tanh(bass);
+  return { x: r * cos2(theta), y: r * sin2(theta), theta, feather: (1 - r) * 0.27 };
+}
+function transmission(u, feather) {
+  if (!feather) return 1;
+  const a = min2(1, min2(u, 1 - u) / feather);
+  return a * a * (3 - 2 * a);
+}
+var flightSpeed = 6.4;
+var tail = 1.25;
+var lifetime = (depth * 2 + tail) / flightSpeed;
+var angles = Float64Array.from({ length: rays }, (_, i) => PI2 * (0.5 + (i + 0.5) / rays));
+function reflectionScore(reduced = false) {
+  const motion = collectionScore(["Reflections"], [1], reduced);
+  let last, packets = [];
+  return (picture) => {
+    const { t, reset, resetAt, pulses, values } = picture;
+    if (reset || last == null || t < last) {
+      packets = [];
+      last = resetAt ?? t;
+      motion({ t: last, reset: true, pulses: [], values });
+    }
+    packets = packets.filter((p) => t - p.t < lifetime);
+    let first = 0;
+    if (!reduced) {
+      for (let i = 0; i < pulses.length; i++) {
+        const p = pulses[i];
+        if (p.name !== "drum" && p.name !== "pluck" || p.t > t || t - p.t >= lifetime || !(p.amount > 0))
+          continue;
+        const at2 = max2(last, p.t);
+        const state2 = motion({ t: at2, pulses: pulses.slice(first, i + 1), values });
+        first = i + 1;
+        const pitch = Number.isFinite(p.pitch) ? (p.pitch % 1200 + 1200) % 1200 / 1200 : state2.currents.at(-1)?.pitch ?? 0;
+        packets.push({
+          t: p.t,
+          amount: p.amount,
+          pluck: p.name === "pluck",
+          pitch,
+          source: lamp(state2)
+        });
+      }
+    }
+    const state = motion({ t, pulses: first ? pulses.slice(first) : pulses, values });
+    last = t;
+    return { source: lamp(state), packets, accent: reduced ? state.accent : 0 };
+  };
+}
+var half = size / 2;
+var origin = (half - 1) / 2;
+var small = radius / 2;
+function illuminate(light2, soft, source, path) {
+  const { x, y, theta, feather } = source;
+  for (let i = 0; i < rays; i++) {
+    const a = theta + angles[i];
+    const power = transmission((i + 0.5) / rays, feather);
+    reflect(path, x, y, cos2(a), sin2(a));
+    for (let k = 0; k < 2; k++) {
+      segment(
+        light2,
+        size,
+        center + path[2 * k] * radius,
+        center + path[2 * k + 1] * radius,
+        center + path[2 * k + 2] * radius,
+        center + path[2 * k + 3] * radius,
+        gain[k] * power
+      );
+    }
+    for (let k = 2; k < depth; k++) {
+      segment(
+        soft,
+        half,
+        origin + path[2 * k] * small,
+        origin + path[2 * k + 1] * small,
+        origin + path[2 * k + 2] * small,
+        origin + path[2 * k + 3] * small,
+        gain[k] * power * 0.5
+      );
+    }
+  }
+}
+var entry = 3 + 2 * (depth + 1);
+function launch({ source, pluck, pitch }, path) {
+  const { x, y, theta, feather } = source;
+  const focus = 0.09 + 0.82 * pitch;
+  const stride2 = 2;
+  const low = pluck ? max2(0, floor2((focus - 0.09) * rays)) : 0;
+  const high = pluck ? min2(rays, ceil((focus + 0.09) * rays)) : rays;
+  const paths2 = new Float32Array(ceil((high - low) / stride2) * entry);
+  let n = 0;
+  for (let i = low; i < high; i += stride2) {
+    const u = (i + 0.5) / rays;
+    const band = pluck ? max2(0, 1 - ((u - focus) / 0.09) ** 2) ** 2 : 1;
+    const a = theta + angles[i];
+    reflect(path, x, y, cos2(a), sin2(a));
+    paths2[n++] = Math.hypot(path[2] - x, path[3] - y);
+    paths2[n++] = Math.hypot(path[4] - path[2], path[5] - path[3]);
+    paths2[n++] = band * transmission(u, feather);
+    for (let j = 0; j < path.length; j++) paths2[n++] = origin + small * path[j];
+  }
+  return paths2;
+}
+var glow = Float32Array.from({ length: 513 }, (_, i) => {
+  const z = i / 512;
+  return z < 0.2 ? 0.5 - 0.5 * cos2(PI2 * z / 0.2) : 0.5 + 0.5 * cos2(PI2 * (z - 0.2) / 0.8);
+});
+function pulse(light2, paths2, packet, t) {
+  const head = (t - packet.t) * flightSpeed;
+  const width3 = packet.pluck ? tail : tail * 0.73;
+  const power = packet.amount * (packet.pluck ? 0.285 : 0.092);
+  for (let i = 0; i < paths2.length; i += entry) {
+    const length3 = paths2[i], chord = paths2[i + 1], weight = paths2[i + 2];
+    if (head - width3 > length3 + (depth - 1) * chord) continue;
+    let start = 0;
+    for (let k = 0; k < depth && start < head; k++) {
+      const distance = k ? chord : length3;
+      const end = start + distance;
+      if (end > head - width3 && distance > 1e-6) {
+        const j = i + 3 + 2 * k;
+        const x = paths2[j], y = paths2[j + 1];
+        const dx2 = (paths2[j + 2] - x) / distance, dy = (paths2[j + 3] - y) / distance;
+        const a = power * weight / (1 + 0.18 * k);
+        const lo = max2(0, head - width3 - start);
+        const hi = min2(distance, head - start);
+        const scale2 = 512 / width3;
+        segment(
+          light2,
+          half,
+          x + lo * dx2,
+          y + lo * dy,
+          x + hi * dx2,
+          y + hi * dy,
+          a,
+          (head - start - lo) * scale2,
+          (head - start - hi) * scale2
+        );
+      }
+      start = end;
+    }
+  }
+}
 function reflections(context, reduced = false) {
-  const score = collectionScore(["Reflections"], [1], reduced);
+  const score = reflectionScore(reduced);
   const image = context.createImageData(size, size);
   const pixels = new Uint32Array(image.data.buffer), opening = sheet();
-  const light2 = new Float32Array(size * size);
+  const soft = new Uint32Array(half * half), base = new Uint32Array(size * size), light2 = new Uint32Array(half * half);
   const path = new Float64Array(2 * (depth + 1));
-  const bounce = new Float64Array(depth);
+  const softEdge = new Uint32Array(half * half);
+  const launches = /* @__PURE__ */ new WeakMap();
   let previous;
   return (picture) => {
     const state = score(picture);
-    if (reduced && !picture.reset && previous === state.accent) return;
-    previous = state.accent;
-    const { travel, force, phase, harmony, currents } = state;
-    const bass = Math.min(1, Math.hypot(force[0], phase[0]));
-    const theta = 0.48 * travel + 0.28 * harmony + 0.06 * Math.tanh(phase[1]);
-    const r = 1 - 0.21 * (1 - cos2(travel * 1.7)) - 0.2 * bass;
-    const x = r * cos2(theta), y = r * sin2(theta);
-    light2.fill(0);
-    const plucks = currents.filter((h) => h.part === 3);
-    bounce.fill(0);
-    for (const h of currents) {
-      if (h.part !== 4) continue;
-      for (let k = 0; k < depth; k++) {
-        const d = k - 5 * h.age;
-        bounce[k] += h.power * min2(20, 2 ** k) * 2 / (1 + d * d * 4);
-      }
+    const { source, packets, accent } = state;
+    if (source.x !== previous?.source.x || source.y !== previous?.source.y) {
+      base.fill(0);
+      soft.fill(0);
+      illuminate(base, soft, source, path);
+    } else if (!picture.reset && !packets.length && !previous.packets.length && previous.accent === accent)
+      return;
+    previous = state;
+    light2.set(soft);
+    for (const packet of packets) {
+      if (!launches.has(packet)) launches.set(packet, launch(packet, path));
+      pulse(light2, launches.get(packet), packet, picture.t);
     }
-    for (let i = 0; i < rays; i++) {
-      const u = (i + 0.5) / rays;
-      const a = theta + PI2 * (0.5 + u);
-      reflect(path, x, y, cos2(a), sin2(a));
-      let fan = 1 + state.accent;
-      for (const h of plucks) {
-        const d = (u - 0.08 - 0.84 * h.pitch) * 26;
-        fan += h.power * 2.8 / (1 + d * d);
-      }
-      for (let k = 0; k < depth; k++) {
-        const energy = fan + bounce[k];
-        segment(
-          light2,
-          center + path[2 * k] * radius,
-          center + path[2 * k + 1] * radius,
-          center + path[2 * k + 2] * radius,
-          center + path[2 * k + 3] * radius,
-          gain[k] * energy
-        );
-      }
+    for (let i = half; i < light2.length - half; i++) {
+      softEdge[i] = (light2[i - 1] + 2 * light2[i] + light2[i + 1]) / 4;
+    }
+    for (let i = half; i < light2.length - half; i++) {
+      light2[i] = (softEdge[i - half] + 2 * softEdge[i] + softEdge[i + half]) / 4;
     }
     pixels.set(opening);
-    for (let i = size + 1; i < light2.length - size - 1; i++) {
-      const value = (light2[i] * 4 + light2[i - 1] + light2[i + 1] + light2[i - size] + light2[i + size]) / 8;
-      if (value) pixels[i] = mix(opening[i], sand, exposure[min2(8191, Math.round(value * 1024))]);
+    const strength = (1 + accent) / 64;
+    for (let y = 2; y < size - 2; y++) {
+      const row = (y >> 1) * half, other = y & 1 ? half : -half;
+      for (let x = 2; x < size - 2; x++) {
+        const i = y * size + x, j = row + (x >> 1), next = x & 1 ? 1 : -1;
+        const spread = (9 * light2[j] + 3 * (light2[j + other] + light2[j + next]) + light2[j + next + other]) / 16;
+        const edge = (base[i] * 4 + base[i - 1] + base[i + 1] + base[i - size] + base[i + size]) / 8;
+        const value = spread + edge;
+        if (value)
+          pixels[i] = mix(opening[i], sand, exposure[min2(8191, Math.round(value * strength))]);
+      }
     }
     context.putImageData(image, 0, 0);
   };
@@ -1617,7 +1774,7 @@ function chamber(seed2 = 71) {
   let tracks = [], vertices = [];
   let nextBeam = -16, nextStray = -15.8;
   let lastAccent = -Infinity, lastHit = -Infinity, load = 0, follow;
-  function launch(...args) {
+  function launch2(...args) {
     const track = flight(rnd, ...args);
     tracks.push(track);
     return track;
@@ -1631,7 +1788,7 @@ function chamber(seed2 = 71) {
           x: 512 - 534 * cos5(a) - across * sin5(a),
           y: 512 - 534 * sin5(a) + across * cos5(a)
         };
-        launch(
+        launch2(
           "stray",
           nextStray,
           source,
@@ -1645,7 +1802,7 @@ function chamber(seed2 = 71) {
         nextStray += between(1.25, 2.4);
       } else {
         const y = clamp4(556 + 90 * sin5(nextBeam * 0.27) + gaussian(rnd) * 150, 150, 914);
-        launch(
+        launch2(
           "beam",
           nextBeam,
           { x: -20, y },
@@ -1674,9 +1831,9 @@ function chamber(seed2 = 71) {
       const room = min5(1, edge / 245);
       const spacing = recent ? min5(1, hypot2(recent.x - at2.x, recent.y - at2.y) / 180) : 1;
       const preferred = track.kind === (bass ? "beam" : "heavy");
-      const entry = clamp4((at2.x - 145) / 265, 0, 1);
+      const entry2 = clamp4((at2.x - 145) / 265, 0, 1);
       const answer = track === follow && !bass && !knock && edge > 145 && t - track.start > 0.14 && t - track.start < 1.35;
-      const score = (answer ? 3.4 : 0) + 2.6 * room + 1.5 * fresh + spacing + entry * 2.15 + (preferred ? 0.93 : 0) - (track.kind === "stray" ? 0.6 : 0) + rnd() * 0.71;
+      const score = (answer ? 3.4 : 0) + 2.6 * room + 1.5 * fresh + spacing + entry2 * 2.15 + (preferred ? 0.93 : 0) - (track.kind === "stray" ? 0.6 : 0) + rnd() * 0.71;
       if (score > high) {
         high = score;
         best = { track, at: at2 };
@@ -1701,7 +1858,7 @@ function chamber(seed2 = 71) {
     const red = accent || track.red && t - lastAccent < 1.1 && !!main;
     const life2 = red ? 7.3 : 2.8 + 9 * space2;
     if (!main) {
-      launch("delta", t, at2, at2.h + hand * 0.15, 1 + pitchFraction * 1.3, hand, 380, false, 4);
+      launch2("delta", t, at2, at2.h + hand * 0.15, 1 + pitchFraction * 1.3, hand, 380, false, 4);
       vertices.push({ ...at2, t, energy: 0.23, red: false });
       return;
     }
@@ -1721,7 +1878,7 @@ function chamber(seed2 = 71) {
       energy: joint ? 1 : bass ? 0.6 + 0.4 * energy : 0.38 + 0.4 * energy
     };
     vertices.push(vertex);
-    const heavy = (heading, q) => launch(
+    const heavy = (heading, q) => launch2(
       "heavy",
       t,
       at2,
@@ -1732,7 +1889,7 @@ function chamber(seed2 = 71) {
       red,
       life2
     );
-    const curl = (heading, p, q) => launch("light", t, at2, heading, p, q, between(320, 435) + 65 * energy, red, life2);
+    const curl = (heading, p, q) => launch2("light", t, at2, heading, p, q, between(320, 435) + 65 * energy, red, life2);
     follow = heavy(angle, hand);
     if (bass && (accent || rnd() < 0.8 * space2)) heavy(at2.h - hand * between(0.35, 1.55), -hand);
     const momentum = 1.1 + (1 + pitchFraction * 3.7 + energy) * space2;
@@ -1762,8 +1919,8 @@ function chamber(seed2 = 71) {
     -1.24
   ]) {
     feed(t);
-    const pulse = { amount: t === -3.1 ? 1 : 0.68 };
-    hit(t, t === -2.1 ? null : pulse, t >= -3.1 ? pulse : null);
+    const pulse2 = { amount: t === -3.1 ? 1 : 0.68 };
+    hit(t, t === -2.1 ? null : pulse2, t >= -3.1 ? pulse2 : null);
   }
   feed(0);
   load = 0;
@@ -1897,12 +2054,12 @@ function visibleDots(dots, s) {
   return lo;
 }
 function halo(c, x, y, r, red, amount) {
-  const glow = c.createRadialGradient(x, y, 0, x, y, r);
-  glow.addColorStop(0, red ? "#ff7842" : "#ffedb8");
-  glow.addColorStop(0.23, red ? "#ff672d65" : "#ffdf9265");
-  glow.addColorStop(1, red ? "#ff602600" : "#ffdc8800");
+  const glow2 = c.createRadialGradient(x, y, 0, x, y, r);
+  glow2.addColorStop(0, red ? "#ff7842" : "#ffedb8");
+  glow2.addColorStop(0.23, red ? "#ff672d65" : "#ffdf9265");
+  glow2.addColorStop(1, red ? "#ff602600" : "#ffdc8800");
   c.globalAlpha = amount;
-  c.fillStyle = glow;
+  c.fillStyle = glow2;
   c.fillRect(x - r, y - r, 2 * r, 2 * r);
 }
 function leadingEdge(c, track, t, count2) {
@@ -1953,12 +2110,12 @@ function plate2(c, reducedMotion = false) {
   const image = c.createImageData(SIZE, SIZE);
   const cache = /* @__PURE__ */ new WeakMap();
   const low = envelope(), high = envelope();
-  let advance, origin, last, previousLevels;
+  let advance, origin2, last, previousLevels;
   return (picture) => {
     const { t, pulses, reset } = picture;
     if (!advance || reset || t < last) {
       advance = chamber();
-      origin = picture.resetAt ?? t;
+      origin2 = picture.resetAt ?? t;
     } else if (last === t && !pulses.length) return;
     last = t;
     let levels;
@@ -1967,8 +2124,8 @@ function plate2(c, reducedMotion = false) {
       if (!reset && levels.every((v, i) => v === previousLevels?.[i])) return;
       previousLevels = levels;
     }
-    const now = reducedMotion ? 0 : t - origin;
-    const hits = reducedMotion ? [] : pulses.map((p) => ({ ...p, t: p.t - origin }));
+    const now = reducedMotion ? 0 : t - origin2;
+    const hits = reducedMotion ? [] : pulses.map((p) => ({ ...p, t: p.t - origin2 }));
     const { tracks, vertices } = advance(now, hits);
     image.data.set(glass.data);
     const counts2 = tracks.map((track) => expose(cache, image.data, track, now, levels));
@@ -1992,14 +2149,14 @@ var count = 45;
 var radius2 = 348.16;
 var bell = (x) => exp2(-x * x);
 var clamp5 = (x) => min7(1, max7(0, x));
-function note(pulse, index) {
-  const { name, t, source, pitch } = pulse;
+function note(pulse2, index) {
+  const { name, t, source, pitch } = pulse2;
   const degree = Number.isFinite(pitch) ? (pitch / 1200 % 1 + 1) % 1 : index * 0.382 % 1;
-  const sustain = min7(6, max7(0, pulse.duration || 0));
+  const sustain = min7(6, max7(0, pulse2.duration || 0));
   const low = source === "kick" || source === "heart" || source === "tom";
   const high = source === "hat" || source === "ohat";
   const hold = name === "chord" && source === "chord" ? sustain : name === "bass" || name === "melody" ? min7(1.5, sustain) * 0.55 : 0;
-  const tail = { bass: 2.2, chord: 3.4, melody: 2.5, pluck: 1.4, drum: 0.72 }[name];
+  const tail2 = { bass: 2.2, chord: 3.4, melody: 2.5, pluck: 1.4, drum: 0.72 }[name];
   return {
     name,
     t,
@@ -2007,9 +2164,9 @@ function note(pulse, index) {
     low,
     high,
     hold,
-    tail,
-    amount: clamp5(pulse.amount),
-    end: t + hold + tail
+    tail: tail2,
+    amount: clamp5(pulse2.amount),
+    end: t + hold + tail2
   };
 }
 function resonator(reduced = false) {
@@ -2419,11 +2576,11 @@ function brushes() {
 function dab(pixels, brush2, x, y, r, colour) {
   if (x < 11 || y < 11 || x >= width - 12 || y >= height - 12) return speck(pixels, x, y, r, colour);
   const u = floor7(x * 4 + 0.5), v = floor7(y * 4 + 0.5);
-  const origin = (u >> 2) + (v >> 2) * width;
+  const origin2 = (u >> 2) + (v >> 2) * width;
   const { centre, rim } = brush2[max8(0, floor7(r * 2 - 0.5)) * 16 + v % 4 * 4 + u % 4];
-  for (let j = 0; j < centre.length; j++) pixels[origin + centre[j]] = colour;
+  for (let j = 0; j < centre.length; j++) pixels[origin2 + centre[j]] = colour;
   for (let j = 0; j < rim.length; j += 2) {
-    const index = origin + rim[j];
+    const index = origin2 + rim[j];
     pixels[index] = mix(pixels[index], colour, rim[j + 1]);
   }
 }
@@ -2503,7 +2660,7 @@ var { PI: PI9, sin: sin9, cos: cos9, floor: floor8, min: min9, max: max9 } = Mat
 var paperWidth = 1280;
 var height2 = 1024;
 var width2 = paperWidth;
-var half = PI9 / 2;
+var half2 = PI9 / 2;
 var paper3 = packed("#f6f1e5");
 var seam = packed("#38261b");
 var earth = [
@@ -2595,7 +2752,7 @@ function city(onStrike) {
         tryWay(
           parent.x + offset * parent.dx,
           parent.y + offset * parent.dy,
-          parent.angle + (rnd() < 0.5 ? half : -half) + tilt,
+          parent.angle + (rnd() < 0.5 ? half2 : -half2) + tilt,
           parent.id
         );
       } else {
@@ -2703,12 +2860,12 @@ function substrate(c, reduced = false) {
   const dry = new Uint32Array(pixels.length), ink3 = new Uint32Array(pixels.length);
   const born = new Float32Array(pixels.length);
   const wet = [];
-  let last, origin, coats, blank;
+  let last, origin2, coats, blank;
   const advance = city((lines, line) => {
     insert(wet, { ...line, grains: wash(lines, line) });
   });
   function fade2(t) {
-    const end = floor8((t - origin) * 60);
+    const end = floor8((t - origin2) * 60);
     for (let n = max9(coats + 1, end - 240); n <= end; n++) {
       const time = n / 60;
       for (let i = n * 109 % 241; i < ink3.length; i += 241) {
@@ -2723,7 +2880,7 @@ function substrate(c, reduced = false) {
     const dest = settled ? dry : pixels;
     const stamp = settled ? (i, colour) => {
       ink3[i] = colour;
-      born[i] = line.born - origin;
+      born[i] = line.born - origin2;
     } : null;
     const spread = settled ? 1 : 1 - (1 - age / bloom) ** 5;
     const end = floor8(line.grains.length * spread);
@@ -2735,14 +2892,14 @@ function substrate(c, reduced = false) {
     const extent = settled ? 1 : progress(age);
     stroke(dest, line, extent, line.weight, seam, 256, stamp);
     if (!settled && age < flash) {
-      const pulse = (1 - age / flash) ** 3;
+      const pulse2 = (1 - age / flash) ** 3;
       stroke(
         dest,
         line,
         extent,
-        line.weight + 24 * line.power ** 1.55 * pulse,
+        line.weight + 24 * line.power ** 1.55 * pulse2,
         parts[line.kind].light,
-        min9(256, 490 * pulse)
+        min9(256, 490 * pulse2)
       );
     }
   }
@@ -2753,7 +2910,7 @@ function substrate(c, reduced = false) {
       ink3.fill(paper3);
       born.fill(0);
       wet.length = 0;
-      origin = frame.resetAt ?? t;
+      origin2 = frame.resetAt ?? t;
       coats = 0;
       blank = false;
     }

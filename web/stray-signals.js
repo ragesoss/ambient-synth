@@ -1,5 +1,5 @@
 /*!
-Stray Signals 0.4.0-swirl.1
+Stray Signals 0.4.0-swirl.4
 Original project code · BSD-2-Clause
 
 SF12 · Igor Spasić · Gȧrt
@@ -61,7 +61,7 @@ Stray Signals code · BSD-2-Clause
 Upstream · MIT
 https://git.ediblemonad.dev/art-playground-love/tree/art/circles/p6.fnl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f
 Adaptation · Stray Signals
-Canvas port of the 2,000 rays and six specular reflections with a moving source, grouped ray accents and a sequence of illuminated bounces.
+Canvas port of 2,000 rays and six specular reflections with a moving source, softer later reflections and sampled waves of light that follow their original paths as the source moves.
 
 LICENSE
 BSD 2-Clause License
@@ -156,7 +156,7 @@ THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR I
 */
 
 // package.json
-var version = "0.4.0-swirl.1";
+var version = "0.4.0-swirl.4";
 
 // timing.js
 function envelope() {
@@ -164,9 +164,9 @@ function envelope() {
   return (picture, name) => {
     const decay = (dt) => Math.exp(-dt / 0.4);
     light2 = picture.reset ? 0 : light2 * decay(picture.t - last);
-    for (const pulse of picture.pulses) {
-      if (pulse.name === name) {
-        light2 = Math.max(light2, pulse.amount * decay(picture.t - pulse.t));
+    for (const pulse2 of picture.pulses) {
+      if (pulse2.name === name) {
+        light2 = Math.max(light2, pulse2.amount * decay(picture.t - pulse2.t));
       }
     }
     last = picture.t;
@@ -216,7 +216,7 @@ var voices = ["bass", "melody", "chord", "pluck", "drum"];
 var life = [3.2, 2.6, 4, 1.4, 1.1];
 function collectionScore(patterns3, cycle3, reduced) {
   let start, last, clock, hits, serial, harmony, previousHarmony, change;
-  let rate, anchor, position, sign, origin, beatOffset;
+  let rate, anchor, position, sign, origin2, beatOffset;
   let selection, playlist, index, since, beatAt, from;
   return ({ t, reset, resetAt, pulses, values }) => {
     const direction2 = values?.direction === "in" ? -1 : 1;
@@ -229,7 +229,7 @@ function collectionScore(patterns3, cycle3, reduced) {
       harmony = previousHarmony = serial = 0;
       change = start;
       rate = drift;
-      anchor = position = origin = beatOffset = 0;
+      anchor = position = origin2 = beatOffset = 0;
       sign = direction2;
     }
     last = t;
@@ -300,10 +300,10 @@ function collectionScore(patterns3, cycle3, reduced) {
       anchor = distance;
       rate = drift;
     }
-    const flow2 = origin + sign * travel;
+    const flow3 = origin2 + sign * travel;
     if (sign !== direction2) {
       sign = direction2;
-      origin = flow2 - sign * travel;
+      origin2 = flow3 - sign * travel;
     }
     const amount = force.reduce((sum, f, i) => sum + length(f, phase[i]), 0);
     if (reduced) {
@@ -311,14 +311,14 @@ function collectionScore(patterns3, cycle3, reduced) {
       phase.fill(0);
     }
     const next = playlist[index];
-    const source = manual ? patterns3.indexOf(manual.from) + 1 : from;
-    const progress2 = source === next ? 1 : manual ? manual.mix : source ? ease(clamp((t - since) / 4.8)) : 1;
+    const source2 = manual ? patterns3.indexOf(manual.from) + 1 : from;
+    const progress2 = source2 === next ? 1 : manual ? manual.mix : source2 ? ease(clamp((t - since) / 4.8)) : 1;
     return {
       id: next,
-      from: progress2 < 1 && source !== next ? source : 0,
+      from: progress2 < 1 && source2 !== next ? source2 : 0,
       progress: progress2,
       travel,
-      flow: flow2,
+      flow: flow3,
       waves,
       currents,
       force,
@@ -452,7 +452,7 @@ function pressure(waves) {
   }
   return band;
 }
-function trace({ line, tint }, id, { travel: u, flow: flow2, waves, harmony: h, force: a, phase: b }) {
+function trace({ line, tint }, id, { travel: u, flow: flow3, waves, harmony: h, force: a, phase: b }) {
   const band = id === 7 ? pressure(waves) : null;
   const w = sin2(u * 0.63), sway = sin2(u * 0.46), bend = 0.18 * w + 0.09 * h;
   const lobes = 0.14 * sin2(u * 0.42) + 0.25 * h;
@@ -529,7 +529,7 @@ function trace({ line, tint }, id, { travel: u, flow: flow2, waves, harmony: h, 
           const d = r - 0.067 * open * petals;
           const at2 = d * 1024, n = floor2(at2);
           const push = band[n] + (band[n + 1] - band[n]) * (at2 - n);
-          s = (d - flow2 * 0.155) * 96 + open * (fiber * 0.48 - 0.22 * cos2(y * 107) - 1.55 * push);
+          s = (d - flow3 * 0.155) * 96 + open * (fiber * 0.48 - 0.22 * cos2(y * 107) - 1.55 * push);
           shade = -0.69 * radius3 + 0.21 * abs(push);
           break;
         }
@@ -1437,6 +1437,416 @@ function flow(context, reduced = false) {
   };
 }
 
+// source-files.js
+var source_files_default = {
+  "SF12": {
+    original: [
+      ["SF12.kt", "Kotlin", 256, "https://github.com/igr/gart/blob/b1d72bb12787bf58975272a1e7d43d32d7f31dc3/arts/sf/src/sf/SF12.kt"],
+      ["RetroColors.kt", "Kotlin", 23, "https://github.com/igr/gart/blob/b1d72bb12787bf58975272a1e7d43d32d7f31dc3/gart/src/main/kotlin/dev/oblac/gart/color/RetroColors.kt"]
+    ],
+    adaptation: [
+      ["chamber.js", "JavaScript", 287],
+      ["sf12.js", "JavaScript", 237]
+    ]
+  },
+  "Glider": {
+    original: [
+      ["slips.js", "JavaScript", 14, "https://github.com/Protonk/swirl/blob/5d8e8c7cd163cd7fe1533a09995ae74bd493f072/site/slips.js"],
+      ["flight.js", "JavaScript", 32, "https://github.com/Protonk/swirl/blob/5d8e8c7cd163cd7fe1533a09995ae74bd493f072/site/glider/flight.js"],
+      ["draw.js", "JavaScript", 248, "https://github.com/Protonk/swirl/blob/5d8e8c7cd163cd7fe1533a09995ae74bd493f072/site/glider/draw.js"],
+      ["watch.js", "JavaScript", 112, "https://github.com/Protonk/swirl/blob/5d8e8c7cd163cd7fe1533a09995ae74bd493f072/site/glider/watch.js"]
+    ],
+    adaptation: [
+      ["art.js", "JavaScript", 424]
+    ]
+  },
+  "In Passing": {
+    original: [
+      ["journeys.js", "JavaScript", 93, "https://github.com/Protonk/swirl/blob/5d8e8c7cd163cd7fe1533a09995ae74bd493f072/site/journeys.js"],
+      ["sheets.js", "JavaScript", 204, "https://github.com/Protonk/swirl/blob/5d8e8c7cd163cd7fe1533a09995ae74bd493f072/site/sheets.js"],
+      ["impression.js", "JavaScript", 270, "https://github.com/Protonk/swirl/blob/5d8e8c7cd163cd7fe1533a09995ae74bd493f072/site/impression.js"],
+      ["quartet.js", "JavaScript", 294, "https://github.com/Protonk/swirl/blob/5d8e8c7cd163cd7fe1533a09995ae74bd493f072/site/quartet.js"]
+    ],
+    adaptation: [
+      ["art.js", "JavaScript", 424]
+    ]
+  },
+  "Overtone": {
+    original: [
+      ["Overtone.kt", "Kotlin", 94, "https://github.com/igr/gart/blob/b1d72bb12787bf58975272a1e7d43d32d7f31dc3/arts/retro/src/retro/overtone/Overtone.kt"],
+      ["RetroColors.kt", "Kotlin", 23, "https://github.com/igr/gart/blob/b1d72bb12787bf58975272a1e7d43d32d7f31dc3/gart/src/main/kotlin/dev/oblac/gart/color/RetroColors.kt"]
+    ],
+    adaptation: [
+      ["overtone.js", "JavaScript", 225]
+    ]
+  },
+  "Substrate": {
+    original: [
+      ["substrate_l.pde", "Processing", 273, "https://www.complexification.net/gallery/machines/substrate/appletl/substrate_l.pde"]
+    ],
+    adaptation: [
+      ["substrate.js", "JavaScript", 342]
+    ]
+  },
+  "Aestus Lagoon": {
+    original: [
+      ["Aestus.kt", "Kotlin", 321, "https://github.com/igr/gart/blob/b1d72bb12787bf58975272a1e7d43d32d7f31dc3/arts/pixelmania/src/pixelmania/aestus/Aestus.kt"]
+    ],
+    adaptation: [
+      ["lagoon.js", "JavaScript", 384]
+    ]
+  },
+  "Entropy": {
+    original: [
+      ["p1.glsl", "GLSL", 60, "https://git.ediblemonad.dev/art-playground-love/tree/art/entropy/p1.glsl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f"],
+      ["p2.glsl", "GLSL", 77, "https://git.ediblemonad.dev/art-playground-love/tree/art/entropy/p2.glsl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f"],
+      ["p3.glsl", "GLSL", 50, "https://git.ediblemonad.dev/art-playground-love/tree/art/entropy/p3.glsl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f"],
+      ["p4.glsl", "GLSL", 55, "https://git.ediblemonad.dev/art-playground-love/tree/art/entropy/p4.glsl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f"],
+      ["p5.glsl", "GLSL", 62, "https://git.ediblemonad.dev/art-playground-love/tree/art/entropy/p5.glsl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f"],
+      ["p6.glsl", "GLSL", 59, "https://git.ediblemonad.dev/art-playground-love/tree/art/entropy/p6.glsl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f"],
+      ["p7.glsl", "GLSL", 56, "https://git.ediblemonad.dev/art-playground-love/tree/art/entropy/p7.glsl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f"],
+      ["p8.glsl", "GLSL", 70, "https://git.ediblemonad.dev/art-playground-love/tree/art/entropy/p8.glsl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f"],
+      ["p9.glsl", "GLSL", 63, "https://git.ediblemonad.dev/art-playground-love/tree/art/entropy/p9.glsl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f"],
+      ["p10.glsl", "GLSL", 53, "https://git.ediblemonad.dev/art-playground-love/tree/art/entropy/p10.glsl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f"],
+      ["p9.fnl", "Fennel", 51, "https://git.ediblemonad.dev/art-playground-love/tree/art/entropy/p9.fnl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f"]
+    ],
+    adaptation: [
+      ["entropy.js", "JavaScript", 442]
+    ]
+  },
+  "Flow": {
+    original: [
+      ["flow.fnl", "Fennel", 49, "https://git.ediblemonad.dev/art-playground-love/tree/art/flow/flow.fnl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f"],
+      ["flow-config.fnl", "Fennel", 100, "https://git.ediblemonad.dev/art-playground-love/tree/art/flow/flow-config.fnl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f"],
+      ["flow-field.fnl", "Fennel", 44, "https://git.ediblemonad.dev/art-playground-love/tree/art/flow/flow-field.fnl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f"],
+      ["p3.fnl", "Fennel", 57, "https://git.ediblemonad.dev/art-playground-love/tree/art/flow/p3.fnl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f"],
+      ["p4.fnl", "Fennel", 54, "https://git.ediblemonad.dev/art-playground-love/tree/art/flow/p4.fnl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f"],
+      ["p5.fnl", "Fennel", 55, "https://git.ediblemonad.dev/art-playground-love/tree/art/flow/p5.fnl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f"],
+      ["p6.fnl", "Fennel", 47, "https://git.ediblemonad.dev/art-playground-love/tree/art/flow/p6.fnl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f"],
+      ["p7.fnl", "Fennel", 59, "https://git.ediblemonad.dev/art-playground-love/tree/art/flow/p7.fnl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f"],
+      ["p8.fnl", "Fennel", 77, "https://git.ediblemonad.dev/art-playground-love/tree/art/flow/p8.fnl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f"],
+      ["p9.fnl", "Fennel", 67, "https://git.ediblemonad.dev/art-playground-love/tree/art/flow/p9.fnl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f"],
+      ["flora.fnl", "Fennel", 116, "https://git.ediblemonad.dev/art-playground-love/tree/art/flow/flora.fnl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f"]
+    ],
+    adaptation: [
+      ["flow.js", "JavaScript", 624]
+    ]
+  },
+  "Reflections": {
+    original: [
+      ["p6.fnl", "Fennel", 70, "https://git.ediblemonad.dev/art-playground-love/tree/art/circles/p6.fnl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f"]
+    ],
+    adaptation: [
+      ["reflections.js", "JavaScript", 350]
+    ]
+  }
+};
+
+// code-credits.js
+function summary(rows3) {
+  const byLanguage = {};
+  const files = [];
+  const seen = /* @__PURE__ */ new Set();
+  let lines = 0;
+  for (const [name, language, count2, link] of rows3) {
+    const href = link ?? new URL("./source/" + name, import.meta.url).href;
+    if (seen.has(href)) continue;
+    seen.add(href);
+    files.push(Object.freeze({ name, language, lines: count2, href }));
+    byLanguage[language] = (byLanguage[language] ?? 0) + count2;
+    lines += count2;
+  }
+  return Object.freeze({
+    lines,
+    byLanguage: Object.freeze(byLanguage),
+    files: Object.freeze(files)
+  });
+}
+function codeCredit({ original, adaptation }, shared = false) {
+  return Object.freeze({
+    original: summary(original),
+    adaptation: summary(adaptation),
+    shared
+  });
+}
+function together(names) {
+  const files = names.map((name) => source_files_default[name]);
+  return codeCredit({
+    original: files.flatMap((source2) => source2.original),
+    adaptation: files.flatMap((source2) => source2.adaptation)
+  });
+}
+var series = /* @__PURE__ */ new Map([
+  ["Gȧrt", together(["SF12", "Overtone", "Aestus Lagoon"])],
+  ["Swirl", together(["Glider", "In Passing"])],
+  ["Circles", together(["Reflections"])]
+]);
+function codeFor(title, collection, href) {
+  if (series.has(title)) return series.get(title);
+  if (collection === "Flow" || collection === "Entropy") {
+    const source3 = source_files_default[collection];
+    const stem = href.split("?")[0].split("/").pop().split(".")[0];
+    const original = source3.original.filter(([name]) => name.split(".")[0] === stem);
+    return codeCredit({ original, adaptation: source3.adaptation }, true);
+  }
+  const source2 = source_files_default[title];
+  if (collection === "Gȧrt")
+    return codeCredit({
+      ...source2,
+      original: source2.original.filter(([name]) => name !== "RetroColors.kt")
+    });
+  return codeCredit(source2, collection === "Swirl");
+}
+
+// placards.js
+var source = (value, href) => Object.freeze({ value, kind: "source", href });
+var gartDate = (day, revision) => source(day, "https://github.com/igr/gart/commit/" + revision);
+var swirlDate = (day, revision) => source(day, "https://github.com/Protonk/swirl/commit/" + revision);
+var repo = "https://git.ediblemonad.dev/art-playground-love/";
+var nairDate = (day, revision) => source(day, repo + "commit/?id=" + revision);
+var sketch = (path) => repo + "tree/art/" + path + "?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f";
+function card(title, artist, collection, href, date, description, response, code = codeFor(title, collection, href)) {
+  return Object.freeze({ title, artist, collection, href, date, description, response, code });
+}
+var nair = "Akshay Nair";
+var gallery = "https://ediblemonad.dev/creative-coding/";
+var entropyDate = nairDate("2026-12-22", "3922da767876b5d9e38457237b58d1b61b241a1e");
+var earlyFlow = nairDate("2026-12-19", "a5c9f30ed1ac5f5fa26de86c475356e7ada72e21");
+var laterFlow = nairDate("2026-12-19", "a175beb6d274749134285bafec6fe1c5c89452e1");
+var substrate = "https://www.jaredstarbell.com/algorithms/substrate/";
+var groups = [
+  card(
+    "Gȧrt",
+    "Igor Spasić",
+    null,
+    "https://github.com/igr/gart/tree/b1d72bb12787bf58975272a1e7d43d32d7f31dc3",
+    gartDate("2022-01-25", "749d8ee57ec805c9646d20bb0de539840d294f3b"),
+    "Spasić’s Kotlin toolkit doubles as a collection of prints. A repeated mark makes a hidden quantity visible. The spacing of bubbles records momentum, the size of a leaf gives the order of a harmonic, and dots of colour measure depth below a wave.",
+    "The prints unfold in time. Each voice can change the rule that places the next marks."
+  ),
+  card(
+    "Swirl",
+    "Protonk",
+    null,
+    "https://github.com/Protonk/swirl",
+    swirlDate("2026-12-10", "89befe75ac4e23f4f804824131feeba711026e09"),
+    "What does a traveller need to remember? Two numbers on a slip, or the road just taken and which way to turn, are enough to run these machines. Repeating a small local rule brings distant travellers back into step.",
+    "The host can choose a set of pitches that preserves the rule. A note outside it can upset a meeting or a shared return."
+  ),
+  card(
+    "Entropy",
+    nair,
+    null,
+    gallery + "entropy",
+    entropyDate,
+    "Each point on the sheet gets a number. Following equal values reveals contours, like the lines of elevation on a map. Noise at several scales breaks the lines into fibres and flecks of ink.",
+    "Bass sends ripples through the contours and melody twists them. During a transition the two calculations blend before the ink is laid down."
+  ),
+  card(
+    "Flow",
+    nair,
+    null,
+    gallery + "flow",
+    nairDate("2026-11-08", "90fd44e4f063b712ba6cd4e4f08cca43bb823a79"),
+    "A grid of 192 × 108 arrows tells passing particles which way to accelerate. Each carries its previous velocity into the next cell, up to a speed limit. The lines on the page record those journeys.",
+    "Bass releases particles, melody stirs vortices and drum hits can fork a trail. When patterns change, the currents mix beneath particles already in flight."
+  ),
+  card(
+    "Circles",
+    nair,
+    null,
+    gallery + "circles",
+    nairDate("2026-11-17", "4eac50f0c5231072b37db1db0dabb58b5f814582"),
+    "Nair explores what a circular boundary can do. Circles can pack together, cut across one another or enclose a mirror. In the mirror, the normal at every point on the wall runs straight through the centre.",
+    "The selection here explores the mirror. Notes move the source and trace the paths of reflected light."
+  )
+];
+var groupByName = new Map(groups.map((group) => [group.title, group]));
+var pieces = {
+  SF12: [
+    gartDate("2026-08-25", "73f777650a6930bb323d18dab44033744c76d272"),
+    "A magnetic field in a bubble chamber bends a charged particle’s path. The sign of its charge sets the direction of the turn. As the particle loses momentum, the radius shrinks and the bubbles crowd into a spiral.",
+    "Attacks mark collisions. New tracks branch from old ones, crossing and gradually replacing the fading exposure."
+  ],
+  Overtone: [
+    gartDate("2026-11-20", "ace13522ccab0f615e99aa96eaf341525647d65b"),
+    "Each leaf traces the full sweep of a vibrating string. The second string has two leaves at half scale, the third has three at a third, and so on through 45 strings. Together their edges carve curves out of the white space.",
+    "The beat carries the sun around its orbit. Notes mix neighbouring modes of vibration and chords change the spacing and the refraction inside the disc."
+  ],
+  "Aestus Lagoon": [
+    gartDate("2026-12-18", "f3f903db959c6b4c195d1ce6931a1e0146bbd9f9"),
+    "A field of dots describes the sea. The colour and size of each dot depend on its depth below a smooth crest. A bright band of foam reveals the shape of a wave without an outline.",
+    "Bass lifts successive ridges, chords tilt the water and melody throws up spray. Plucks skip along a crest and percussion sends ripples apart."
+  ],
+  Glider: [
+    swirlDate("2026-12-21", "7e6e72f28f0d091f2bb2e0ba7390c497e2979b6d"),
+    "Two slips begin with 5 and 3 in opposite orders. Each replaces the smaller number with the sum. The calls go 8, 8, 13, 13. When the slips meet, both columns add to 21 and the same arrangement returns one Fibonacci step further on.",
+    "A pitch outside the chosen set can turn one slip over at the meeting. A lone traveller leaves with 39 and 29. A later intervention can restore a pair."
+  ],
+  "In Passing": [
+    swirlDate("2026-12-21", "b643d811b3b2c3142e5b856e3b0506a2de488257"),
+    "Join every pair of points in groups of three through six. Seven pencils walk the resulting roads, alternating left and right turns. Each writes for one lap and erases for the next. After 60 moves all are home but only the pencil on the five-point figure is erasing. After 120 even the ink repeats.",
+    "Notes light the ends of the pencils. A pitch outside the chosen set can shift one pencil in time and spoil the shared return."
+  ],
+  Substrate: [
+    Object.freeze({ value: "2003-06", kind: "artwork", href: substrate }),
+    "Straight cracks grow until they reach another crack or the edge of the sheet. A new crack can leave an older one at a right angle. Fine grains of pigment spread up to the next boundary, gradually dividing the page into city blocks.",
+    "Each attack starts one line. Strong strikes can break through old seams, and after forty seconds a seam disappears, opening space for the next line."
+  ],
+  Reflections: [
+    nairDate("2026-11-23", "dfdad42106639c1f18f8bc0faecd56cc78732d8d"),
+    "A point on the rim sends 2,000 rays across a circular mirror. Each reflects six times, leaving at the angle it arrived and losing light at each bounce. Neighbouring rays gather into bright curves called caustics. Every line drawn is straight.",
+    "Bass pulls the light inward. Melody and chords steer it. A pluck lights a narrow fan selected by pitch. A drum sends a broad wave. Both keep travelling along the paths set at launch."
+  ]
+};
+var entropy2 = {
+  Accretion: [
+    1,
+    "The left and right halves mirror one another. A sine wave twists the polar angle with height. Dividing by the cosine of that angle stretches the contours into long folds wherever the cosine approaches zero."
+  ],
+  Stains: [
+    2,
+    "Two families of wavy stripes cross like warp and weft. One sets the spacing of the lines, the other varies their shade. Small irregularities in both directions leave patches of darker ink."
+  ],
+  Mitosis: [
+    3,
+    "A tangent wave varies with height across a field of concentric rings. Near each point where the tangent would run to infinity, neighbouring lines pull apart and the rings split into rows."
+  ],
+  Halo: [
+    4,
+    "Distance from a point sets up a family of rings. Adding the sine of the angle around that point pushes one side in and draws the other out, gathering the rings into nested arches."
+  ],
+  Separation: [
+    5,
+    "A band between two concentric circles switches the direction of the grain. Inside the band, contours follow the horizontal coordinate. Outside they follow the vertical one. A common texture crosses both boundaries."
+  ],
+  Butterfly: [
+    6,
+    "A mirrored pair of angular fields forms the wings. The reciprocal of a cosine turns the field faster and faster across each wing, folding lines back on themselves near the outer edges."
+  ],
+  Bloom: [
+    7,
+    "Eight oscillations around a circle turn each ring into a flower. The ripples shrink towards the centre, so a layer can begin at a single point and unfold as it travels outwards.",
+    "Chords blend five or eleven lobes into the eight. Bass rides out with the layers. Reversing the current makes the centre a sink."
+  ],
+  Friction: [
+    8,
+    "A disc, a cubic curve, an exponential curve and a parabola take turns setting the contours. The first boundary that encloses a point wins. Lines change direction abruptly where control passes from one curve to the next."
+  ],
+  Echoes: [
+    9,
+    "At each point, take the smallest signed distance to the rim of any packed circle. Repeating that measurement in bands makes rings echo outwards. Two families of rings meet in a seam where their distances tie."
+  ],
+  Bubblegum: [
+    10,
+    "Multiplying two sine waves at right angles makes a regular grid. A cosine of the product of the two coordinates cuts across it in hyperbolas, stretching the cells into uneven pockets."
+  ]
+};
+var flow2 = {
+  Turbulence: [
+    "p3",
+    earlyFlow,
+    "Two currents run tangent to circles. Distance from each centre sets the initial balance. A third point tips that balance by competing with the midpoint between the first two. The two turns pull against one another and open channels between the eddies."
+  ],
+  Journey: [
+    "p4",
+    earlyFlow,
+    "A slowly varying field of simplex noise guides ribbons of four widths. A ribbon stops short of an earlier path, so each journey leaves a little clear space for the eye to follow."
+  ],
+  Prominence: [
+    "p5",
+    earlyFlow,
+    "Shifting the coordinates samples a different part of the simplex noise field. A stronger push and twice the usual speed limit gather gold and vermilion strokes into sweeping streams."
+  ],
+  Spill: [
+    "p6",
+    laterFlow,
+    "Start by pointing towards the centre. Measure the angle to a second, offset point and multiply it by rapidly varying noise. Adding that turn to the first direction breaks a radial fall into a turbulent spill."
+  ],
+  Spiral: [
+    "p7",
+    laterFlow,
+    "The starting points lie on an Archimedean spiral, whose radius grows by the same amount each turn. Perlin noise bends the inward current. A pinhead left at each starting point records the original spiral."
+  ],
+  Windblown: [
+    "p8",
+    nairDate("2026-12-20", "3b56402b9e92762207d3d6955dc976f65ed8bac2"),
+    "Above the horizon, strokes skim the sun along its tangents and drift into the surrounding air. Below, the field allows only shallow angles. The same moving particles become horizontal strokes of water."
+  ],
+  Echoes: [
+    "p9",
+    nairDate("2026-12-20", "692902e5fa4e431c17c71f6c0c8dfce75f42ea47"),
+    "Each path has companions displaced along its local tangent. Their offsets grow in square steps, 1, 4, 9, 16 and so on. Where a path bends, its copies spread into a fan of fine threads."
+  ],
+  Flōra: [
+    "flora",
+    nairDate("2026-11-09", "f77243d1ce34dbf039967aeab2ab31aa152ee765"),
+    "Vines and flowers grow from separate fields. The flower mirrors its currents across a central axis. Launching particles in different regions of that field separates stems, sepals and petals."
+  ]
+};
+function patternCard(group, title) {
+  if (group.title === "Entropy") {
+    const [number, description2, response] = entropy2[title];
+    const date2 = number === 10 ? nairDate("2026-12-22", "12ed1414d09000946b56b892003b66d0d4bde2ce") : entropyDate;
+    return card(
+      title,
+      nair,
+      group.title,
+      sketch("entropy/p" + number + ".glsl"),
+      date2,
+      description2,
+      response ?? group.response
+    );
+  }
+  const [file, date, description] = flow2[title];
+  return card(
+    title,
+    nair,
+    group.title,
+    sketch("flow/" + file + ".fnl"),
+    date,
+    description,
+    group.response
+  );
+}
+function labelsFor(name, credit, patterns3) {
+  if (patterns3) {
+    const placard2 = groupByName.get(name);
+    const entries = patterns3.map((title) => [title, patternCard(placard2, title)]);
+    return { placard: placard2, patternPlacards: Object.freeze(Object.fromEntries(entries)) };
+  }
+  const [date, description, response] = pieces[name];
+  const placard = card(
+    name,
+    groupByName.get(credit.collection)?.artist ?? credit.artist,
+    credit.collection ?? null,
+    credit.href,
+    date,
+    description,
+    response
+  );
+  return { placard };
+}
+function collectionIndex(studies2) {
+  const index = /* @__PURE__ */ new Map();
+  for (const placard of groups) {
+    const name = placard.title;
+    const pieces2 = [];
+    for (const info of studies2) {
+      if (info.placard === placard) {
+        for (const pattern of info.patterns)
+          pieces2.push(
+            Object.freeze({ study: info.name, pattern, placard: info.patternPlacards[pattern] })
+          );
+      } else if (info.placard.collection === name) {
+        pieces2.push(Object.freeze({ study: info.name, placard: info.placard }));
+      }
+    }
+    index.set(name, Object.freeze({ name, placard, pieces: Object.freeze(pieces2) }));
+  }
+  return index;
+}
+
 // swirl.js
 var Slips = (() => {
   "use strict";
@@ -1626,9 +2036,9 @@ var Drawing = class {
   release({ address, next, end, seated, dest }, open) {
     const g = this.ink, r = this.radius;
     const tip = lerp2(address, next, ease3(open * 1.45));
-    const pieces = end.map((p) => along([0, address], p, open, 0.22));
-    for (const p of pieces) this.wing(tip, p);
-    for (const p of pieces) {
+    const pieces2 = end.map((p) => along([0, address], p, open, 0.22));
+    for (const p of pieces2) this.wing(tip, p);
+    for (const p of pieces2) {
       const k = 1 - ease3(open * 1.7), side = Math.sign(p[0]);
       g.save();
       g.translate(this.x(p[0]), this.y(p[1]));
@@ -2233,11 +2643,11 @@ var Impression = (() => {
       pencils.sort((a, b) => a.nib[2] - b.nib[2]);
       for (const { trail, distance, rubbing, link, nib } of pencils) {
         if (rubbing) crumbs(c, trail, samples2, distance, pen);
-        const start = trail[0], pulse = max10(0, 1 - distance / 0.4);
+        const start = trail[0], pulse2 = max10(0, 1 - distance / 0.4);
         circle(c, start, 4.5 * pen, paper5, red, 1.25 * pen);
-        if (pulse > 0) {
-          c.globalAlpha = pulse;
-          circle(c, start, (5 + 15 * (1 - pulse)) * pen, null, red, 1.1 * pen);
+        if (pulse2 > 0) {
+          c.globalAlpha = pulse2;
+          circle(c, start, (5 + 15 * (1 - pulse2)) * pen, null, red, 1.1 * pen);
           c.globalAlpha = 1;
         }
         stroke2(c, link, 4.8 * pen, paper5, 0.6, 0.95);
@@ -2547,8 +2957,8 @@ var Quartet = class {
     const columns2 = w > 1.24 * h ? 4 : 2, rows3 = 4 / columns2;
     const gap = Math.min(h * 0.056, 50);
     const label = clamp5(Math.min(w / columns2 / 230, h / 470), 0.45, 1.11);
-    const big = clamp5(h / 670, 0.38, 1.08), small = Math.min(big, 0.7);
-    const available = h - 89 * (big + small);
+    const big = clamp5(h / 670, 0.38, 1.08), small2 = Math.min(big, 0.7);
+    const available = h - 89 * (big + small2);
     const companion = Math.min(w / 3, available * 0.23);
     const large = Math.min(w * 0.98, available - companion);
     const normal = Math.min(w / columns2, (h - gap * (rows3 - 1)) / rows3 - 89 * label);
@@ -2574,9 +2984,9 @@ var Quartet = class {
         y = start + large / 2;
       } else {
         side = companion;
-        scale2 = small;
+        scale2 = small2;
         x = w / 2 + (j++ - 1) * Math.min(w / 3, companion * 1.92);
-        y = h - start - 89 * small - companion / 2;
+        y = h - start - 89 * small2 - companion / 2;
       }
       if (side < 1) continue;
       plate3.solo = active && pencil >= 1 && pencil <= plate3.model.map.faces.length ? pencil - 1 : -1;
@@ -2670,7 +3080,7 @@ function reflect(path, x, y, vx, vy) {
     vy -= projection * y;
   }
 }
-function segment(light2, x, y, X, Y, alpha) {
+function segment(light2, side, x, y, X, Y, alpha, startPhase = 0, endPhase = 0) {
   const vertical = abs3(X - x) < abs3(Y - y);
   let u = vertical ? y : x, v = vertical ? x : y, U = vertical ? Y : X, V = vertical ? X : Y;
   if (u > U) {
@@ -2679,16 +3089,32 @@ function segment(light2, x, y, X, Y, alpha) {
     v = V;
     U = a;
     V = b;
+    const tmp = startPhase;
+    startPhase = endPhase;
+    endPhase = tmp;
   }
   if (U - u < 1e-3) return;
-  const slope = (V - v) / (U - u), power = alpha * sqrt4(1 + slope * slope);
-  const across = vertical ? 1 : size2;
+  const slope = (V - v) / (U - u), power = Math.round(65536 * alpha * sqrt4(1 + slope * slope));
+  const across = vertical ? 1 : side, along2 = vertical ? side : 1;
   const start = ceil2(u), end = ceil2(U);
   const step3 = Math.round(slope * 65536);
   let position = Math.round((v + (start - u) * slope) * 65536);
-  for (let j = start; j < end; j++, position += step3) {
-    const k = vertical ? j * size2 + (position >> 16) : j + (position >> 16) * size2;
-    const edge = power * ((position & 65535) / 65536);
+  const last = end * along2;
+  if (startPhase !== endPhase) {
+    const rate = (endPhase - startPhase) / (U - u);
+    let phase = startPhase + (start - u) * rate;
+    for (let j = start * along2; j < last; j += along2, position += step3, phase += rate) {
+      const k = j + (position >> 16) * across;
+      const amount = power * glow[phase | 0] | 0;
+      const edge = amount * (position & 65535) / 65536 | 0;
+      light2[k] += amount - edge;
+      light2[k + across] += edge;
+    }
+    return;
+  }
+  for (let j = start * along2; j < last; j += along2, position += step3) {
+    const k = j + (position >> 16) * across;
+    const edge = power * (position & 65535) / 65536 | 0;
     light2[k] += power - edge;
     light2[k + across] += edge;
   }
@@ -2716,58 +3142,199 @@ function sheet() {
   }
   return opening;
 }
+function lamp({ travel, harmony, currents }) {
+  let bass = 0, melody = 0, chord = 0;
+  for (const h of currents) {
+    if (h.part === 0) {
+      const f = min4(1, h.age / 0.6);
+      bass += h.power * f * f * (3 - 2 * f);
+    }
+    if (h.part === 2) chord += h.power;
+    if (h.part === 1) melody += h.power * sin4(2 * PI4 * h.pitch + 1.4 * h.age);
+  }
+  const theta = 0.48 * travel + 0.28 * harmony + 0.085 * Math.tanh(melody) + 0.035 * Math.tanh(chord);
+  const r = 1 - 0.19 * (1 - cos4(travel * 1.7)) - 0.2 * Math.tanh(bass);
+  return { x: r * cos4(theta), y: r * sin4(theta), theta, feather: (1 - r) * 0.27 };
+}
+function transmission(u, feather) {
+  if (!feather) return 1;
+  const a = min4(1, min4(u, 1 - u) / feather);
+  return a * a * (3 - 2 * a);
+}
+var flightSpeed = 6.4;
+var tail = 1.25;
+var lifetime = (depth * 2 + tail) / flightSpeed;
+var angles = Float64Array.from({ length: rays }, (_, i) => PI4 * (0.5 + (i + 0.5) / rays));
+function reflectionScore(reduced = false) {
+  const motion = collectionScore(["Reflections"], [1], reduced);
+  let last, packets = [];
+  return (picture) => {
+    const { t, reset, resetAt, pulses, values } = picture;
+    if (reset || last == null || t < last) {
+      packets = [];
+      last = resetAt ?? t;
+      motion({ t: last, reset: true, pulses: [], values });
+    }
+    packets = packets.filter((p) => t - p.t < lifetime);
+    let first = 0;
+    if (!reduced) {
+      for (let i = 0; i < pulses.length; i++) {
+        const p = pulses[i];
+        if (p.name !== "drum" && p.name !== "pluck" || p.t > t || t - p.t >= lifetime || !(p.amount > 0))
+          continue;
+        const at2 = max4(last, p.t);
+        const state2 = motion({ t: at2, pulses: pulses.slice(first, i + 1), values });
+        first = i + 1;
+        const pitch = Number.isFinite(p.pitch) ? (p.pitch % 1200 + 1200) % 1200 / 1200 : state2.currents.at(-1)?.pitch ?? 0;
+        packets.push({
+          t: p.t,
+          amount: p.amount,
+          pluck: p.name === "pluck",
+          pitch,
+          source: lamp(state2)
+        });
+      }
+    }
+    const state = motion({ t, pulses: first ? pulses.slice(first) : pulses, values });
+    last = t;
+    return { source: lamp(state), packets, accent: reduced ? state.accent : 0 };
+  };
+}
+var half = size2 / 2;
+var origin = (half - 1) / 2;
+var small = radius / 2;
+function illuminate(light2, soft, source2, path) {
+  const { x, y, theta, feather } = source2;
+  for (let i = 0; i < rays; i++) {
+    const a = theta + angles[i];
+    const power = transmission((i + 0.5) / rays, feather);
+    reflect(path, x, y, cos4(a), sin4(a));
+    for (let k = 0; k < 2; k++) {
+      segment(
+        light2,
+        size2,
+        center + path[2 * k] * radius,
+        center + path[2 * k + 1] * radius,
+        center + path[2 * k + 2] * radius,
+        center + path[2 * k + 3] * radius,
+        gain[k] * power
+      );
+    }
+    for (let k = 2; k < depth; k++) {
+      segment(
+        soft,
+        half,
+        origin + path[2 * k] * small,
+        origin + path[2 * k + 1] * small,
+        origin + path[2 * k + 2] * small,
+        origin + path[2 * k + 3] * small,
+        gain[k] * power * 0.5
+      );
+    }
+  }
+}
+var entry = 3 + 2 * (depth + 1);
+function launch({ source: source2, pluck, pitch }, path) {
+  const { x, y, theta, feather } = source2;
+  const focus = 0.09 + 0.82 * pitch;
+  const stride2 = 2;
+  const low = pluck ? max4(0, floor4((focus - 0.09) * rays)) : 0;
+  const high2 = pluck ? min4(rays, ceil2((focus + 0.09) * rays)) : rays;
+  const paths2 = new Float32Array(ceil2((high2 - low) / stride2) * entry);
+  let n = 0;
+  for (let i = low; i < high2; i += stride2) {
+    const u = (i + 0.5) / rays;
+    const band = pluck ? max4(0, 1 - ((u - focus) / 0.09) ** 2) ** 2 : 1;
+    const a = theta + angles[i];
+    reflect(path, x, y, cos4(a), sin4(a));
+    paths2[n++] = Math.hypot(path[2] - x, path[3] - y);
+    paths2[n++] = Math.hypot(path[4] - path[2], path[5] - path[3]);
+    paths2[n++] = band * transmission(u, feather);
+    for (let j = 0; j < path.length; j++) paths2[n++] = origin + small * path[j];
+  }
+  return paths2;
+}
+var glow = Float32Array.from({ length: 513 }, (_, i) => {
+  const z = i / 512;
+  return z < 0.2 ? 0.5 - 0.5 * cos4(PI4 * z / 0.2) : 0.5 + 0.5 * cos4(PI4 * (z - 0.2) / 0.8);
+});
+function pulse(light2, paths2, packet, t) {
+  const head = (t - packet.t) * flightSpeed;
+  const width3 = packet.pluck ? tail : tail * 0.73;
+  const power = packet.amount * (packet.pluck ? 0.285 : 0.092);
+  for (let i = 0; i < paths2.length; i += entry) {
+    const length3 = paths2[i], chord = paths2[i + 1], weight = paths2[i + 2];
+    if (head - width3 > length3 + (depth - 1) * chord) continue;
+    let start = 0;
+    for (let k = 0; k < depth && start < head; k++) {
+      const distance = k ? chord : length3;
+      const end = start + distance;
+      if (end > head - width3 && distance > 1e-6) {
+        const j = i + 3 + 2 * k;
+        const x = paths2[j], y = paths2[j + 1];
+        const dx2 = (paths2[j + 2] - x) / distance, dy = (paths2[j + 3] - y) / distance;
+        const a = power * weight / (1 + 0.18 * k);
+        const lo = max4(0, head - width3 - start);
+        const hi = min4(distance, head - start);
+        const scale2 = 512 / width3;
+        segment(
+          light2,
+          half,
+          x + lo * dx2,
+          y + lo * dy,
+          x + hi * dx2,
+          y + hi * dy,
+          a,
+          (head - start - lo) * scale2,
+          (head - start - hi) * scale2
+        );
+      }
+      start = end;
+    }
+  }
+}
 function reflections(context, reduced = false) {
-  const score = collectionScore(["Reflections"], [1], reduced);
+  const score = reflectionScore(reduced);
   const image = context.createImageData(size2, size2);
   const pixels = new Uint32Array(image.data.buffer), opening = sheet();
-  const light2 = new Float32Array(size2 * size2);
+  const soft = new Uint32Array(half * half), base = new Uint32Array(size2 * size2), light2 = new Uint32Array(half * half);
   const path = new Float64Array(2 * (depth + 1));
-  const bounce = new Float64Array(depth);
+  const softEdge = new Uint32Array(half * half);
+  const launches = /* @__PURE__ */ new WeakMap();
   let previous;
   return (picture) => {
     const state = score(picture);
-    if (reduced && !picture.reset && previous === state.accent) return;
-    previous = state.accent;
-    const { travel, force, phase, harmony, currents } = state;
-    const bass = Math.min(1, Math.hypot(force[0], phase[0]));
-    const theta = 0.48 * travel + 0.28 * harmony + 0.06 * Math.tanh(phase[1]);
-    const r = 1 - 0.21 * (1 - cos4(travel * 1.7)) - 0.2 * bass;
-    const x = r * cos4(theta), y = r * sin4(theta);
-    light2.fill(0);
-    const plucks = currents.filter((h) => h.part === 3);
-    bounce.fill(0);
-    for (const h of currents) {
-      if (h.part !== 4) continue;
-      for (let k = 0; k < depth; k++) {
-        const d = k - 5 * h.age;
-        bounce[k] += h.power * min4(20, 2 ** k) * 2 / (1 + d * d * 4);
-      }
+    const { source: source2, packets, accent } = state;
+    if (source2.x !== previous?.source.x || source2.y !== previous?.source.y) {
+      base.fill(0);
+      soft.fill(0);
+      illuminate(base, soft, source2, path);
+    } else if (!picture.reset && !packets.length && !previous.packets.length && previous.accent === accent)
+      return;
+    previous = state;
+    light2.set(soft);
+    for (const packet of packets) {
+      if (!launches.has(packet)) launches.set(packet, launch(packet, path));
+      pulse(light2, launches.get(packet), packet, picture.t);
     }
-    for (let i = 0; i < rays; i++) {
-      const u = (i + 0.5) / rays;
-      const a = theta + PI4 * (0.5 + u);
-      reflect(path, x, y, cos4(a), sin4(a));
-      let fan = 1 + state.accent;
-      for (const h of plucks) {
-        const d = (u - 0.08 - 0.84 * h.pitch) * 26;
-        fan += h.power * 2.8 / (1 + d * d);
-      }
-      for (let k = 0; k < depth; k++) {
-        const energy = fan + bounce[k];
-        segment(
-          light2,
-          center + path[2 * k] * radius,
-          center + path[2 * k + 1] * radius,
-          center + path[2 * k + 2] * radius,
-          center + path[2 * k + 3] * radius,
-          gain[k] * energy
-        );
-      }
+    for (let i = half; i < light2.length - half; i++) {
+      softEdge[i] = (light2[i - 1] + 2 * light2[i] + light2[i + 1]) / 4;
+    }
+    for (let i = half; i < light2.length - half; i++) {
+      light2[i] = (softEdge[i - half] + 2 * softEdge[i] + softEdge[i + half]) / 4;
     }
     pixels.set(opening);
-    for (let i = size2 + 1; i < light2.length - size2 - 1; i++) {
-      const value = (light2[i] * 4 + light2[i - 1] + light2[i + 1] + light2[i - size2] + light2[i + size2]) / 8;
-      if (value) pixels[i] = mix(opening[i], sand, exposure[min4(8191, Math.round(value * 1024))]);
+    const strength = (1 + accent) / 64;
+    for (let y = 2; y < size2 - 2; y++) {
+      const row = (y >> 1) * half, other = y & 1 ? half : -half;
+      for (let x = 2; x < size2 - 2; x++) {
+        const i = y * size2 + x, j = row + (x >> 1), next = x & 1 ? 1 : -1;
+        const spread = (9 * light2[j] + 3 * (light2[j + other] + light2[j + next]) + light2[j + next + other]) / 16;
+        const edge = (base[i] * 4 + base[i - 1] + base[i + 1] + base[i - size2] + base[i + size2]) / 8;
+        const value = spread + edge;
+        if (value)
+          pixels[i] = mix(opening[i], sand, exposure[min4(8191, Math.round(value * strength))]);
+      }
     }
     context.putImageData(image, 0, 0);
   };
@@ -2841,7 +3408,7 @@ function chamber(seed2 = 71) {
   let tracks = [], vertices = [];
   let nextBeam = -16, nextStray = -15.8;
   let lastAccent = -Infinity, lastHit = -Infinity, load = 0, follow;
-  function launch(...args) {
+  function launch2(...args) {
     const track = flight(rnd, ...args);
     tracks.push(track);
     return track;
@@ -2851,14 +3418,14 @@ function chamber(seed2 = 71) {
       if (nextStray < nextBeam) {
         const a = floor5(rnd() * 4) * PI5 / 2;
         const across = between(-460, 460);
-        const source = {
+        const source2 = {
           x: 512 - 534 * cos5(a) - across * sin5(a),
           y: 512 - 534 * sin5(a) + across * cos5(a)
         };
-        launch(
+        launch2(
           "stray",
           nextStray,
-          source,
+          source2,
           a + between(-0.73, 0.73),
           between(12, 45),
           sign(),
@@ -2869,7 +3436,7 @@ function chamber(seed2 = 71) {
         nextStray += between(1.25, 2.4);
       } else {
         const y = clamp6(556 + 90 * sin5(nextBeam * 0.27) + gaussian(rnd) * 150, 150, 914);
-        launch(
+        launch2(
           "beam",
           nextBeam,
           { x: -20, y },
@@ -2898,9 +3465,9 @@ function chamber(seed2 = 71) {
       const room = min5(1, edge / 245);
       const spacing = recent ? min5(1, hypot2(recent.x - at2.x, recent.y - at2.y) / 180) : 1;
       const preferred = track.kind === (bass ? "beam" : "heavy");
-      const entry = clamp6((at2.x - 145) / 265, 0, 1);
+      const entry2 = clamp6((at2.x - 145) / 265, 0, 1);
       const answer = track === follow && !bass && !knock && edge > 145 && t - track.start > 0.14 && t - track.start < 1.35;
-      const score = (answer ? 3.4 : 0) + 2.6 * room + 1.5 * fresh + spacing + entry * 2.15 + (preferred ? 0.93 : 0) - (track.kind === "stray" ? 0.6 : 0) + rnd() * 0.71;
+      const score = (answer ? 3.4 : 0) + 2.6 * room + 1.5 * fresh + spacing + entry2 * 2.15 + (preferred ? 0.93 : 0) - (track.kind === "stray" ? 0.6 : 0) + rnd() * 0.71;
       if (score > high2) {
         high2 = score;
         best = { track, at: at2 };
@@ -2910,9 +3477,9 @@ function chamber(seed2 = 71) {
   }
   function hit(t, bass, melody, knock) {
     const main = bass || melody;
-    const source = target(t, !!bass, !main);
-    if (!source) return;
-    const { track, at: at2 } = source;
+    const source2 = target(t, !!bass, !main);
+    if (!source2) return;
+    const { track, at: at2 } = source2;
     const energy = clamp6((main || knock).amount, 0, 1);
     const pitch = (melody || bass || knock).pitch;
     const pitchFraction = Number.isFinite(pitch) ? (pitch % 1200 + 1200) % 1200 / 1200 : rnd();
@@ -2925,7 +3492,7 @@ function chamber(seed2 = 71) {
     const red = accent || track.red && t - lastAccent < 1.1 && !!main;
     const life2 = red ? 7.3 : 2.8 + 9 * space2;
     if (!main) {
-      launch("delta", t, at2, at2.h + hand2 * 0.15, 1 + pitchFraction * 1.3, hand2, 380, false, 4);
+      launch2("delta", t, at2, at2.h + hand2 * 0.15, 1 + pitchFraction * 1.3, hand2, 380, false, 4);
       vertices.push({ ...at2, t, energy: 0.23, red: false });
       return;
     }
@@ -2945,7 +3512,7 @@ function chamber(seed2 = 71) {
       energy: joint ? 1 : bass ? 0.6 + 0.4 * energy : 0.38 + 0.4 * energy
     };
     vertices.push(vertex);
-    const heavy = (heading, q) => launch(
+    const heavy = (heading, q) => launch2(
       "heavy",
       t,
       at2,
@@ -2956,7 +3523,7 @@ function chamber(seed2 = 71) {
       red,
       life2
     );
-    const curl = (heading, p, q) => launch("light", t, at2, heading, p, q, between(320, 435) + 65 * energy, red, life2);
+    const curl = (heading, p, q) => launch2("light", t, at2, heading, p, q, between(320, 435) + 65 * energy, red, life2);
     follow = heavy(angle, hand2);
     if (bass && (accent || rnd() < 0.8 * space2)) heavy(at2.h - hand2 * between(0.35, 1.55), -hand2);
     const momentum = 1.1 + (1 + pitchFraction * 3.7 + energy) * space2;
@@ -2986,8 +3553,8 @@ function chamber(seed2 = 71) {
     -1.24
   ]) {
     feed(t);
-    const pulse = { amount: t === -3.1 ? 1 : 0.68 };
-    hit(t, t === -2.1 ? null : pulse, t >= -3.1 ? pulse : null);
+    const pulse2 = { amount: t === -3.1 ? 1 : 0.68 };
+    hit(t, t === -2.1 ? null : pulse2, t >= -3.1 ? pulse2 : null);
   }
   feed(0);
   load = 0;
@@ -3121,12 +3688,12 @@ function visibleDots(dots, s) {
   return lo;
 }
 function halo(c, x, y, r, red, amount) {
-  const glow = c.createRadialGradient(x, y, 0, x, y, r);
-  glow.addColorStop(0, red ? "#ff7842" : "#ffedb8");
-  glow.addColorStop(0.23, red ? "#ff672d65" : "#ffdf9265");
-  glow.addColorStop(1, red ? "#ff602600" : "#ffdc8800");
+  const glow2 = c.createRadialGradient(x, y, 0, x, y, r);
+  glow2.addColorStop(0, red ? "#ff7842" : "#ffedb8");
+  glow2.addColorStop(0.23, red ? "#ff672d65" : "#ffdf9265");
+  glow2.addColorStop(1, red ? "#ff602600" : "#ffdc8800");
   c.globalAlpha = amount;
-  c.fillStyle = glow;
+  c.fillStyle = glow2;
   c.fillRect(x - r, y - r, 2 * r, 2 * r);
 }
 function leadingEdge(c, track, t, count2) {
@@ -3177,12 +3744,12 @@ function plate2(c, reducedMotion = false) {
   const image = c.createImageData(SIZE, SIZE);
   const cache = /* @__PURE__ */ new WeakMap();
   const low = envelope(), high2 = envelope();
-  let advance, origin, last, previousLevels;
+  let advance, origin2, last, previousLevels;
   return (picture) => {
     const { t, pulses, reset } = picture;
     if (!advance || reset || t < last) {
       advance = chamber();
-      origin = picture.resetAt ?? t;
+      origin2 = picture.resetAt ?? t;
     } else if (last === t && !pulses.length) return;
     last = t;
     let levels;
@@ -3191,8 +3758,8 @@ function plate2(c, reducedMotion = false) {
       if (!reset && levels.every((v, i) => v === previousLevels?.[i])) return;
       previousLevels = levels;
     }
-    const now = reducedMotion ? 0 : t - origin;
-    const hits = reducedMotion ? [] : pulses.map((p) => ({ ...p, t: p.t - origin }));
+    const now = reducedMotion ? 0 : t - origin2;
+    const hits = reducedMotion ? [] : pulses.map((p) => ({ ...p, t: p.t - origin2 }));
     const { tracks, vertices } = advance(now, hits);
     image.data.set(glass.data);
     const counts2 = tracks.map((track) => expose(cache, image.data, track, now, levels));
@@ -3216,14 +3783,14 @@ var count = 45;
 var radius2 = 348.16;
 var bell = (x) => exp2(-x * x);
 var clamp7 = (x) => min7(1, max7(0, x));
-function note(pulse, index) {
-  const { name, t, source, pitch } = pulse;
+function note(pulse2, index) {
+  const { name, t, source: source2, pitch } = pulse2;
   const degree = Number.isFinite(pitch) ? (pitch / 1200 % 1 + 1) % 1 : index * 0.382 % 1;
-  const sustain = min7(6, max7(0, pulse.duration || 0));
-  const low = source === "kick" || source === "heart" || source === "tom";
-  const high2 = source === "hat" || source === "ohat";
-  const hold = name === "chord" && source === "chord" ? sustain : name === "bass" || name === "melody" ? min7(1.5, sustain) * 0.55 : 0;
-  const tail = { bass: 2.2, chord: 3.4, melody: 2.5, pluck: 1.4, drum: 0.72 }[name];
+  const sustain = min7(6, max7(0, pulse2.duration || 0));
+  const low = source2 === "kick" || source2 === "heart" || source2 === "tom";
+  const high2 = source2 === "hat" || source2 === "ohat";
+  const hold = name === "chord" && source2 === "chord" ? sustain : name === "bass" || name === "melody" ? min7(1.5, sustain) * 0.55 : 0;
+  const tail2 = { bass: 2.2, chord: 3.4, melody: 2.5, pluck: 1.4, drum: 0.72 }[name];
   return {
     name,
     t,
@@ -3231,9 +3798,9 @@ function note(pulse, index) {
     low,
     high: high2,
     hold,
-    tail,
-    amount: clamp7(pulse.amount),
-    end: t + hold + tail
+    tail: tail2,
+    amount: clamp7(pulse2.amount),
+    end: t + hold + tail2
   };
 }
 function resonator(reduced = false) {
@@ -3643,11 +4210,11 @@ function brushes() {
 function dab(pixels, brush2, x, y, r, colour) {
   if (x < 11 || y < 11 || x >= width - 12 || y >= height - 12) return speck(pixels, x, y, r, colour);
   const u = floor7(x * 4 + 0.5), v = floor7(y * 4 + 0.5);
-  const origin = (u >> 2) + (v >> 2) * width;
+  const origin2 = (u >> 2) + (v >> 2) * width;
   const { centre, rim } = brush2[max8(0, floor7(r * 2 - 0.5)) * 16 + v % 4 * 4 + u % 4];
-  for (let j = 0; j < centre.length; j++) pixels[origin + centre[j]] = colour;
+  for (let j = 0; j < centre.length; j++) pixels[origin2 + centre[j]] = colour;
   for (let j = 0; j < rim.length; j += 2) {
-    const index = origin + rim[j];
+    const index = origin2 + rim[j];
     pixels[index] = mix(pixels[index], colour, rim[j + 1]);
   }
 }
@@ -3727,7 +4294,7 @@ var { PI: PI9, sin: sin9, cos: cos9, floor: floor8, min: min9, max: max9 } = Mat
 var paperWidth = 1280;
 var height2 = 1024;
 var width2 = paperWidth;
-var half = PI9 / 2;
+var half2 = PI9 / 2;
 var paper4 = packed("#f6f1e5");
 var seam = packed("#38261b");
 var earth = [
@@ -3819,7 +4386,7 @@ function city(onStrike) {
         tryWay(
           parent.x + offset * parent.dx,
           parent.y + offset * parent.dy,
-          parent.angle + (rnd() < 0.5 ? half : -half) + tilt,
+          parent.angle + (rnd() < 0.5 ? half2 : -half2) + tilt,
           parent.id
         );
       } else {
@@ -3922,17 +4489,17 @@ function stroke(pixels, line, fraction, weight, colour, opacity, stamp) {
     }
   }
 }
-function substrate(c, reduced = false) {
+function substrate2(c, reduced = false) {
   const sheet2 = c.createImageData(width2, height2), pixels = new Uint32Array(sheet2.data.buffer);
   const dry = new Uint32Array(pixels.length), ink3 = new Uint32Array(pixels.length);
   const born = new Float32Array(pixels.length);
   const wet = [];
-  let last, origin, coats, blank;
+  let last, origin2, coats, blank;
   const advance = city((lines, line) => {
     insert(wet, { ...line, grains: wash(lines, line) });
   });
   function fade2(t) {
-    const end = floor8((t - origin) * 60);
+    const end = floor8((t - origin2) * 60);
     for (let n = max9(coats + 1, end - 240); n <= end; n++) {
       const time = n / 60;
       for (let i = n * 109 % 241; i < ink3.length; i += 241) {
@@ -3947,7 +4514,7 @@ function substrate(c, reduced = false) {
     const dest = settled ? dry : pixels;
     const stamp = settled ? (i, colour) => {
       ink3[i] = colour;
-      born[i] = line.born - origin;
+      born[i] = line.born - origin2;
     } : null;
     const spread = settled ? 1 : 1 - (1 - age / bloom) ** 5;
     const end = floor8(line.grains.length * spread);
@@ -3959,14 +4526,14 @@ function substrate(c, reduced = false) {
     const extent = settled ? 1 : progress(age);
     stroke(dest, line, extent, line.weight, seam, 256, stamp);
     if (!settled && age < flash) {
-      const pulse = (1 - age / flash) ** 3;
+      const pulse2 = (1 - age / flash) ** 3;
       stroke(
         dest,
         line,
         extent,
-        line.weight + 24 * line.power ** 1.55 * pulse,
+        line.weight + 24 * line.power ** 1.55 * pulse2,
         parts[line.kind].light,
-        min9(256, 490 * pulse)
+        min9(256, 490 * pulse2)
       );
     }
   }
@@ -3977,7 +4544,7 @@ function substrate(c, reduced = false) {
       ink3.fill(paper4);
       born.fill(0);
       wet.length = 0;
-      origin = frame.resetAt ?? t;
+      origin2 = frame.resetAt ?? t;
       coats = 0;
       blank = false;
     }
@@ -4005,7 +4572,7 @@ var paintings = {
   Entropy: { paint: entropy, width: sheetWidth, height: sheetHeight },
   SF12: { paint: plate2, width: 1024 },
   Overtone: { paint: overtone, width: 1024 },
-  Substrate: { paint: substrate, width: paperWidth },
+  Substrate: { paint: substrate2, width: paperWidth },
   "Aestus Lagoon": { paint: lagoon, width: 1656 }
 };
 function isDynamic(name) {
@@ -4102,6 +4669,7 @@ var gart = "https://github.com/igr/gart/blob/b1d72bb12787bf58975272a1e7d43d32d7f
 var publishedLicense = (spdx) => Object.freeze({ status: "published", spdx });
 var print = (path) => ({
   artist: "Igor Spasić · Gȧrt",
+  collection: "Gȧrt",
   href: gart + path + ".png",
   sourceLicense: publishedLicense("BSD-2-Clause")
 });
@@ -4125,6 +4693,7 @@ function register(name, inputs, credit, key, label, choices) {
     Object.freeze({
       name,
       ...choices,
+      ...labelsFor(name, credit, choices?.patterns),
       inputs: Object.freeze(inputs),
       credit: Object.freeze({
         work: name,
@@ -4199,13 +4768,23 @@ var replacements = /* @__PURE__ */ new Map([
 function studyInfo(name) {
   return catalogue.get(replacements.get(name) ?? name);
 }
+var groups2 = collectionIndex([...catalogue.values()]);
+var collections = Object.freeze([...groups2.keys()]);
+function collectionInfo(name) {
+  return groups2.get(name);
+}
+function placardFor(name, pattern) {
+  const info = studyInfo(name);
+  if (pattern === void 0) return info?.placard;
+  if (info?.patterns?.includes(pattern)) return info.patternPlacards[pattern];
+}
 var localNames = { bass: "flare", melody: "reply", pluck: "knock" };
 var legacyInputs = /* @__PURE__ */ new Set(["Glider", "In Passing", "SF12"]);
 function pictureFor(info, t, pulses, values, reset) {
   const due = [];
-  for (const pulse of pulses) {
-    if (!info.inputs.includes(pulse?.name)) continue;
-    const { name, t: at2 = t, amount = 1, beats = 1, pitch, duration: duration2, source } = pulse;
+  for (const pulse2 of pulses) {
+    if (!info.inputs.includes(pulse2?.name)) continue;
+    const { name, t: at2 = t, amount = 1, beats = 1, pitch, duration: duration2, source: source2 } = pulse2;
     if (!Number.isFinite(at2) || at2 > t) continue;
     if (name === "clock") {
       if (Number.isFinite(beats) && beats > 0) due.push({ name, t: at2, beats });
@@ -4216,7 +4795,7 @@ function pictureFor(info, t, pulses, values, reset) {
       name: legacyInputs.has(info.name) ? localNames[name] : name,
       t: at2,
       amount: Math.min(amount, 1),
-      source: typeof source === "string" ? source : name
+      source: typeof source2 === "string" ? source2 : name
     };
     if (Number.isFinite(pitch)) hit.pitch = pitch;
     if (Number.isFinite(duration2) && duration2 >= 0) hit.duration = duration2;
@@ -4317,7 +4896,10 @@ function mountStudy(root, name, {
   }
 }
 export {
+  collectionInfo,
+  collections,
   mountStudy,
+  placardFor,
   studies,
   studyInfo,
   version
