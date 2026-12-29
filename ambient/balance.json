@@ -100,7 +100,9 @@
   "Trumpet (model)": 9.0,
   "Trombone": -4.7,
   "Electric guitar (model)": -0.6,
-  "Electric guitar": -23.1
+  "Electric guitar": -23.1,
+  "Dobro (model)": -2.1,
+  "Dobro": -16.5
  },
  "drums": {
   "Hat": -1.0,

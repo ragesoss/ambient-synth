@@ -119,6 +119,7 @@ LAYERS: dict[str, dict[str, tuple]] = {
         "Clarinet": (39, -7.0, "A square wave behind a soft filter, for a band's second player."),
         "Trombone": (38, -2.5, "A saw behind a filter that opens as the lips do, for a band's third player."),
         "Electric guitar": (89, +8.3, "A plucked string through an amplifier's loudspeaker, for a band's second guitar."),
+        "Dobro": (87, +12.9, "A slide guitar: each note slides up into its pitch, for a band's second player."),
     },
     # drum kits: the instrument for each part is in ambient/conductor.py, KITS
     "drums": {
@@ -175,6 +176,7 @@ PATTERNS: dict[str, dict[str, tuple[float, str]]] = {
         "Techno punk": (0.0, "The chord's root on every eighth; with a band, along with the guitar, and now and then two notes into the next chord."),
         "New Orleans": (0.0, "In two, for a tuba: the root and the fifth, short enough to breathe, and a few steps into a new chord; with a band, in four at the end."),
         "Math rock": (0.0, "With the kick: the root, its octave and its fifth; with a band, a line of its own too, a ninth and a tenth up, and stops."),
+        "Ambient": (0.0, "One note and its fifth, held and held again, swelling and sinking; with a band, the key's own, for as long as the tune bears that."),
     },
     "chords": {
         "Held": (0.0, "The chord held for as long as it lasts (struck voices: once a bar)."),
@@ -194,6 +196,7 @@ PATTERNS: dict[str, dict[str, tuple[float, str]]] = {
         "Techno punk": (0.0, "Power chords, the root, its fifth and the octave, struck down on every eighth; with a band, muted, open, left to ring, or stopped."),
         "New Orleans": (0.0, "A banjo's: one stroke down on every beat, each let go before the next; with a band, stopped for the breaks."),
         "Math rock": (0.0, "Figures picked out of a held chord, one string at a time; with a band, in the gaps of the tune, in threes across the bars, or struck with it."),
+        "Ambient": (0.0, "Held, and never all at once: its voices come in one after another; with a band, without what would rub against the tune."),
     },
     "pulse": {
         "Arp": (0.0, "An arpeggio: the chord's notes an octave up, one per eighth note, up then down."),
@@ -216,7 +219,7 @@ MELODY_GROUPS = {
     "Acoustic": ["Fiddle", "Mandolin", "Banjo", "Acoustic guitar", "Nylon guitar", "Dobro", "Harmonica", "Trumpet", "Clarinet", "Trombone"],
 }
 BASS_GROUPS = {
-    "Held": ["Held", "Root–fifth", "Walk-ups", "Swing two", "New Orleans", "Marcato", "Half-time"],
+    "Held": ["Held", "Root–fifth", "Walk-ups", "Swing two", "New Orleans", "Marcato", "Half-time", "Ambient"],
     "Driving": ["Eighths", "Octaves", "Offbeat", "Rolling", "Techno punk"],
     "Syncopated": ["Tresillo", "Funk", "Dub", "Riddim", "Bossa nova", "Math rock"],
     "Melodic": ["Walking", "Arpeggio", "Acid line", "Acid techno"],
@@ -227,9 +230,9 @@ PATTERN_OFF = {"drums", "pulse"}
 # A genre's band's own patterns, and whose they are ("": any band's); and the voices that a part has for one. Evolution leaves them to it
 # (ambient/genres.py)
 OF_BANDS = {"La pompe": "gypsy jazz", "Swing two": "gypsy jazz", "Marcato": "tango", "Riddim": "dub", "Skank": "dub", "Bossa nova": "bossa nova",
-            "Acid techno": "acid techno", "Techno punk": "techno punk", "New Orleans": "New Orleans jazz", "Math rock": "math rock",
+            "Acid techno": "acid techno", "Techno punk": "techno punk", "New Orleans": "New Orleans jazz", "Math rock": "math rock", "Ambient": "ambient",
             "Second line": ""}
-FOR_BANDS = {("pulse", "Harmonica"): "tango", ("melody", "Acid"): "acid techno", ("pulse", "Guitar"): "techno punk",
+FOR_BANDS = {("pulse", "Harmonica"): "tango", ("pulse", "Dobro"): "ambient", ("melody", "Acid"): "acid techno", ("pulse", "Guitar"): "techno punk",
              **dict.fromkeys([("melody", "Trumpet"), ("melody", "Clarinet"), ("melody", "Trombone"), ("pulse", "Clarinet"), ("pulse", "Trombone"),
                               ("bass", "Tuba")], "New Orleans jazz"),
              **dict.fromkeys([("melody", "Electric guitar"), ("pulse", "Electric guitar"), ("pad", "Electric guitar"),

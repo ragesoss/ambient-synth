@@ -233,6 +233,7 @@ RING = Desk(0.85, 0.45, 0.5)  # who is nearly alone, into the echo
 
 
 class TwoGuitars(Band):
+    rings = True  # on six strings
     grain = 2  # a bar of 7/8 ends on a half
     ROUND = tuple(MIXES)
 

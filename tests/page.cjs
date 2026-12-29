@@ -250,9 +250,9 @@ const HOOK = () => {
       await tap("genres", "tango"); await at("#red-wing-tango"); assert.deepEqual(await lit(), ["Red Wing", "tango"]);
       await tap("tunes", "Down Yonder"); await at("#down-yonder-tango");  // the next tune stays in it
       await page.evaluate(() => { for (const [row, value] of [["tunes", "Big Sciota"], ["genres", "dub"]]) document.querySelector(`#${row} [data-value="${value}"]`).click(); });  // one straight after the other
-      await at("#big-sciota-dub"); assert.deepEqual([await lit(), await offered()], [["Big Sciota", "dub"], 9]);
+      await at("#big-sciota-dub"); assert.deepEqual([await lit(), await offered()], [["Big Sciota", "dub"], 10]);
       await tap("tunes", "Cedar Point Reel"); await at("#cedar-point-reel-dub");  // in every genre too, in the spirit of the folk process
-      assert.deepEqual([await lit(), await offered()], [["Cedar Point Reel", "dub"], 9]);
+      assert.deepEqual([await lit(), await offered()], [["Cedar Point Reel", "dub"], 10]);
       await tap("tunes", "Solventless Hop"); await at("#solventless-hop-dub");
       await tap("moods", "Dawn"); await at("#dawn"); assert.equal(await page.isVisible("#moodsPop"), false);
       await page.click("#moodsBtn"); assert.deepEqual(await lit(), ["", ""]);
@@ -275,6 +275,7 @@ const HOOK = () => {
       await tap("pickTune", "Red Wing"); await at("#red-wing-math-rock"); assert.match(await says(), /^Seven beats to the bar: four and three\. It was/); await tap("pickTune", "Big Sciota"); await at("#big-sciota-math-rock");
       await tap("pickMetre", "4"); await at("#big-sciota-in-four-math-rock"); assert.deepEqual(await lit(), ["Big Sciota", "4", "math rock"]);
       await tap("pickMetre", "7"); await at("#big-sciota-math-rock"); await tap("pickTune", "Mode Collapse"); await at("#mode-collapse-math-rock"); assert.deepEqual(await lit(), ["Mode Collapse", "5", "math rock"]);
+      await tap("pickGenre", "ambient"); await at("#mode-collapse-ambient"); assert.deepEqual([await lit(), await off()], [["Mode Collapse", "3", "ambient"], []]);  // which leaves it in its own
       await page.evaluate(() => { location.hash = "#mode-collapse-in-five"; }); await page.waitForFunction(() => document.title === "Mode Collapse in five"); assert.deepEqual(await lit(), ["Mode Collapse", "5", ""]);
       await page.evaluate(() => { location.hash = "#dawn"; }); await page.waitForFunction(() => document.title.startsWith("Dawn"));  // with no tune the music that is made up is in it
       await tap("pickMetre", "7"); await page.waitForFunction(() => document.querySelector("#pickMetre .sel").dataset.value === "7"); assert.deepEqual(await lit(), [null, "7", null]);

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from ambient import acid, bossa, breaks, dub, evolve, genres, gypsy, harmony, mathrock, metres, music, neworleans, samples, tango, technopunk, tunes, voices
+from ambient import acid, ambient, bossa, breaks, dub, evolve, genres, gypsy, harmony, mathrock, metres, music, neworleans, samples, tango, technopunk, tunes, voices
 from ambient.conductor import BAND_BASS, BAND_CHORDS, BAND_DRUMS, KITS, TRAPS, Conductor, bar_seconds
 from ambient.engine import ORC, Engine
 from ambient.genres import AMPED, EPS, JOINT, OWN, TOLD, Breath, Desk, Turn
@@ -123,7 +123,7 @@ def test_everyone_stays_on_the_instrument_and_in_the_tune(name, seed):
             assert all(lo <= n.midi <= hi for n in line), (pass_i, part)
             assert all(n.dur > 0 and 0 < n.vel <= 1.3 and 0 <= n.quick <= 1 and n.t < band.tune.beats for n in line)
             assert min((n.t for n in line), default=0) >= (0 if pass_i else -band.intro * band.k * band.tune.bar)
-            if part == "melody" and not name.endswith(", math rock"):  # one bow, one breath: a note ends where the next begins (but on six strings they ring on)
+            if part == "melody" and not band.rings:  # one bow, one breath: a note ends where the next begins
                 assert all(a.end <= b.t + 0.5 for a, b in zip(line, line[1:]) if b.t - a.t > EPS)
 
 
@@ -154,7 +154,7 @@ def test_the_band_stops_where_it_says(name, monkeypatch):
     rhythm = [n for n in clock.notes if n[1] in models or n[1] // 100 == samples.BASS // 100
               or n[1] // 100 in (samples.SAID // 100, samples.WIRED // 100) and int(n[4 + 1]) == 2
               or int(n[1]) in TOLD.values() and int(n[4 + 1]) == 3 or n[1] in AMPED.values() and int(n[4 + 1]) == 2]
-    assert len(rhythm) > 200
+    assert len(rhythm) > 200 * genres.of(t).sparse
     if silent:
         a, b = first + before + silent[0] * beat, first + before + t.melody.beats * beat - 0.1  # (the stroke up comes before the bar)
         assert not [n for n in rhythm if a + 0.02 < n[0] < b] and not [n for n in rhythm if n[0] <= a and n[0] + n[2] > a + 2 * beat]
@@ -169,10 +169,11 @@ def test_it_is_tuned_as_the_scale_is(name, family, monkeypatch):
     c, notes = play(merge(s, {"tones": music.default_tones(music.slots_of(s["tones"]), family)}), 60)
     said = {(e["slot"], e["pitch"]) for e in c.events if "pitch" in e}
     assert len(said) >= (5 if name in OTHERS else 7) and all((pitch == "ET") == (family == "equal") for slot, pitch in said if slot)
-    pitched = [n for n in notes if n[1] // 100 in (samples.SAID // 100, samples.BASS // 100, samples.WIRED // 100) or int(n[1]) in (*TOLD.values(), *AMPED.values())]
+    models = [instr(part, s["layers"][part]["voice"]) for part in ("melody", "pad", "bass")]
+    pitched = [n for n in notes if n[1] // 100 in (samples.SAID // 100, samples.BASS // 100, samples.WIRED // 100) or int(n[1]) in (*TOLD.values(), *AMPED.values(), *models)]
     offered = {round(music.pitch_cents(slot, p), 1) for slot in range(12) for p in music.offered(slot) if (p == music.ET) == (family == "equal") or not slot}
     home = music.hz(music.KEYS.index(s["key"]))
-    assert len(pitched) > 200 and {round(1200 * math.log2(n[3] / home) % 1200, 1) % 1200 for n in pitched} <= offered
+    assert len(pitched) > 200 * genres.of(tunes.playing(s)).sparse and {round(1200 * math.log2(n[3] / home) % 1200, 1) % 1200 for n in pitched} <= offered
 
 
 @every_one
@@ -282,7 +283,7 @@ def test_a_band_takes_a_tune_of_any_form(genre, seed, monkeypatch):
     monkeypatch.setitem(tunes.ARRANGED, t.name, t)
     s = preset(t, PRESETS[genre])
     c, notes = play(s, 40, seed)
-    assert tunes.playing(s) is t and len(notes) > 100 and max(at for at, *_ in notes) > 36  # (it goes on)
+    assert tunes.playing(s) is t and len(notes) > 100 * genres.GENRES[genre].sparse and max(at for at, *_ in notes) > 36  # (it goes on)
     assert followed(c.band) and is_in(own, c.band.tune)
     for pass_i in range(len(c.band.ROUND) + 1):
         for line in c.band.lines(pass_i):
@@ -766,7 +767,7 @@ def test_the_page_sends_all_the_values_that_a_note_can_have():
 
 def test_nobody_else_touches_the_desk():
     """The notes of every preset but a dub's, and those of a genre that came after it, are as long as they were, and the echo is as it was."""
-    for name in {n for n in MOODS if not n.endswith((", dub", ", acid techno", ", techno punk", ", New Orleans jazz", ", math rock"))}:
+    for name in {n for n in MOODS if not n.endswith((", dub", ", acid techno", ", techno punk", ", New Orleans jazz", ", math rock", ", ambient"))}:
         clock = Clock()
         c = Conductor(clock, random.Random(1))
         c.apply(MOODS[name])
@@ -1050,7 +1051,7 @@ def test_a_flute_can_be_told_how_to_play():
     assert flute and all(not any(n[6:]) for n in flute)
 
 
-@pytest.mark.parametrize("name", [n for n, t in tunes.ARRANGED.items() if t.genre not in ("dub", "acid techno")])  # (which has no chords for two minutes)
+@pytest.mark.parametrize("name", [n for n, t in tunes.ARRANGED.items() if t.genre not in ("dub", "acid techno", "ambient")])  # (acid techno has no chords for two minutes, and in ambient they are to swell)
 def test_a_voice_that_is_held_plays_a_band_s_chords_too(name):
     """It is told how soon it is there. It used to swell for two seconds, and so was never heard."""
     c, notes = play(merge(MOODS[name], {"layers": {"pad": {"voice": "Warm"}}}), 20)
@@ -1980,3 +1981,115 @@ def test_math_rock_without_a_band():
         count = {what: sum(n[1] == KITS["Acoustic"][what][0] for n in notes) for what in ("kick", "snare", "hat")}
         assert len({e["k"] for e in c.events if e["kind"] == "step"}) == 4 * metre and min(count["kick"], count["snare"]) > 1.5 * bars and count["hat"] > 1.7 * metre * bars
         assert sum(n[1] == genres.WIRED["Electric guitar"] for n in notes) > 1.3 * metre * bars and sum(n[1] == instr("bass", "Electric") for n in notes) > 1.5 * bars
+
+
+# ambient
+
+IN_ALL = [f"{name}, ambient" for name in ("Cedar Point Reel", "Red Wing", "Down Yonder", "Perplexity Waltz", "Mode Collapse in four", "Cedar Point Reel in five", "Red Wing in seven")]
+
+
+def duo(name, **melody):
+    c = Conductor(Engine(), random.Random(1))
+    c.apply(merge(whole(name), {"melody": melody} if melody else {}))
+    return c.band
+
+
+def pc(notes):
+    return {n.midi % 12 for n in notes}
+
+
+@pytest.mark.parametrize("name", IN_ALL)
+def test_a_tune_is_as_slow_as_it_can_be_known(name):
+    """One note in two and a half seconds is the edge; it has one a second or so, and a chord lasts long enough to float, unless that is the tune's own."""
+    t = tunes.playing(whole(name))
+    beat, notes = 60 / (50 + 100 * t.tempo), t.melody.notes
+    assert ambient.SLOWEST - EPS <= 60 / beat <= ambient.FASTEST + EPS and 0.7 < len(notes) / (t.melody.beats * beat) < 2
+    assert min(e["beats"] for e in t.loop) * beat > ambient.SHORTEST and t.melody.beats * beat / len(t.loop) > 5
+
+
+@pytest.mark.parametrize("name", IN_ALL)
+def test_what_is_lit_comes_out_of_the_shade_and_is_the_whole_of_the_second_time(name):
+    band = duo(name)
+    lead, bones = band.lines(0)[0], band.lines(1)[1]
+    lit = [n for n in lead if n.desk == ambient.LIT]
+    assert 0.2 < len(lit) / len(lead) < 0.8 and min(n.vel for n in lit) > max([1.7 * n.vel for n in lead if n.desk == ambient.SHADE[0]] + [n.vel for n in lead if n.desk == ambient.HALF[0]])
+    assert [(n.t, n.midi % 12) for n in bones] == [(n.t, n.midi % 12) for n in lit] == [(n.t, n.midi % 12) for n in band.light]
+
+
+@pytest.mark.parametrize("name", IN_ALL)
+def test_the_bed_gives_way_to_the_tune_and_never_stops(name):
+    """No voice of the chords is a half step from a lit note that begins over it; and one of them is always there, from one time through to the next."""
+    band, beats = duo(name), 0
+    for pass_i in range(5):
+        its = [n for notes in band.strokes("chords", pass_i).values() for n in notes]
+        lit = [n for line in band.lines(pass_i) for n in line if n.t >= 0 and n.desk in (ambient.LIT, ambient.AWAY)]
+        fades = band.beat * 1e-3
+        for n in lit:
+            under = [x for x in its if x.t <= n.t < x.end - x.swell[1] / band.beat - fades]
+            assert not ambient.rubs(n.midi, pc(under)), (pass_i, n)
+        for x in range(band.tune.beats):
+            assert any(n.t <= x < n.end for n in its), (pass_i, x)
+            beats += 1
+    assert beats == 5 * band.tune.beats
+
+
+@pytest.mark.parametrize("name", IN_ALL)
+def test_three_loops_do_not_meet_in_the_same_way_again(name):
+    """They are counted from the beginning of the music, so another round has them otherwise; and whatever meets, no two of their notes are a half step apart."""
+    band = duo(name)
+    first, again = ([[(round(n.t), n.midi) for n in line] for line in band.lines(p)] for p in (2, 6))
+    assert first != again and not any(ambient.rubs(x, band.calm()) for x in band.calm())
+    for p in (2, 6):
+        there = [(n.t, n.midi) for line in band.lines(p) for n in line]
+        views = [tuple(sorted((t - a, midi) for t, midi in there if a <= t < a + max(ambient.LOOPS))) for a in range(0, band.tune.beats - max(ambient.LOOPS), band.tune.bar)]
+        assert len(set(views)) == len(views) > 10  # from every bar line on, for as long as the longest of them
+
+
+def test_the_two_players_change_about():
+    """Whoever had the tune has its bones in the next round, and what it had is the other one's."""
+    band = duo("Cedar Point Reel, ambient")
+    many = [[len(line) for line in band.lines(p)] for p in range(8)]
+    assert [a > b for a, b in many[:2]] == [True, False] and [a > b for a, b in many[4:6]] == [False, True]
+
+
+def test_the_listener_says_how_much_of_the_tune_and_of_its_shade_there_is():
+    names = lambda pull: {name for p in range(4) for name, *_ in duo("Red Wing, ambient", pull=pull).stages(p)}
+    assert names(1.0) == {"tune", "bones"} and names(0.6) == set(ambient.Duo.ROUND) and names(0.1) == {"bones", "apart", "far"}
+    shade = lambda x, p: [n.vel for n in duo("Red Wing, ambient", density=x).lines(p)[p // 4] if n.desk != ambient.LIT]
+    assert sum(shade(0.0, 0)) < 0.1 * sum(shade(0.5, 0)) < 0.1 * sum(shade(1.0, 0)) and not shade(0.0, 4)
+
+
+def test_a_long_tune_has_a_round_of_two():
+    t = genres.arranged(genres.GENRES["ambient"], genres.replace(genres.twice(tunes.TUNES["Cedar Point Reel"]), name="Long"))
+    band = ambient.Duo(t.melody, *tunes.by_beat(preset(t, "Red Wing, ambient"), t, 1), 0.75, 1, 1)
+    assert [[name for name, *_ in band.stages(p)] for p in range(3)] == [["tune"], ["bones", "apart", "far"], ["tune"]]
+
+
+def test_evolve_does_not_make_it_quick():
+    """It goes as far as the genre says, also when only one pattern is left of it; with the others as far as it did."""
+    for state, lo, hi in ((MOODS["Red Wing, ambient"], 0.05, 0.22), (merge(MOODS["Dawn"], {"beat": {"bass": "Ambient"}}), 0.05, 0.22), (MOODS["Red Wing, tango"], 0.05, 0.95)):
+        rng, s, tempi = random.Random(1), merge(state, {"locks": [k for k in evolve.weights() if k != "shape.tempo"]}), []
+        for _ in range(200):
+            s = evolve.step(s, rng, 0.8)[0]
+            tempi.append(s["shape"]["tempo"])
+        assert lo <= min(tempi) and max(tempi) <= hi and max(tempi) - min(tempi) > 0.6 * (hi - lo)
+
+
+def test_a_held_voice_can_come_and_go_slowly():
+    """That is told by the note (Play.swell); and a setting that is changed in the middle of a chord does not leave a hole until the next."""
+    c, notes = play(MOODS["Red Wing, ambient"], 30)
+    bed = [n for n in notes if n[1] in (instr("pad", "Warm"), instr("bass", "Fifths"))]
+    assert len(bed) > 8 and all(n[5] > 0.5 and n[6] > 0.5 for n in bed)
+    assert all(n[5] + n[6] < n[2] for n in play(merge(MOODS["Red Wing, ambient"], {"shape": {"tempo": 1.0}}), 30)[1] if n[1] in (instr("pad", "Warm"), instr("bass", "Fifths")))  # however fast
+    before = len(notes)
+    c.apply(merge(c.state, {"layers": {"pad": {"voice": "Glass"}}}))
+    run(c, c.engine, 3)
+    assert [n for n in notes[before:] if n[1] == instr("pad", "Glass")]
+
+
+def test_ambient_without_a_band():
+    """Another preset can have it, in any metre: each chord is held, and its voices come in one after another."""
+    for metre in (3, 4, 5, 7):
+        c, notes = play(merge(MOODS["Dawn"], {"beat": {"bass": "Ambient", "chords": "Ambient"}, "harmony": {"metre": metre}, "layers": {"pad": {"voice": "Warm"}, "bass": {"voice": "Fifths"}}}), 60)
+        pads, lows = ([n for n in notes if n[1] == instr(*which)] for which in (("pad", "Warm"), ("bass", "Fifths")))
+        assert len(pads) >= 6 and len(lows) >= 2 and all(n[5] > 0.1 for n in pads + lows) and len({n[0] for n in pads}) > len(lows)

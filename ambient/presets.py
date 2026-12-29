@@ -16,11 +16,11 @@ A song is a harmony and a melody; a style is a beat and a sound; a mood is
 all four, in a key.
 """
 
-from . import acid, bossa, dub, genres, gypsy, mathrock, neworleans, tango, technopunk
+from . import acid, ambient, bossa, dub, genres, gypsy, mathrock, neworleans, tango, technopunk
 from .sounds import OFF
 from .tunes import ARRANGED, TUNES
 
-BANDS = gypsy, tango, dub, bossa, acid, technopunk, neworleans, mathrock  # each has added its tunes. A new one comes last here: the presets before it keep their places
+BANDS = gypsy, tango, dub, bossa, acid, technopunk, neworleans, mathrock, ambient  # each has added its tunes. A new one comes last here: the presets before it keep their places
 FIRST = "Mode Collapse"  # the tune that comes first on the page: every genre was made with it
 IN_GENRES = {t.name: t for band in BANDS for t in ARRANGED.values() if t.genre == band.NAME}
 
@@ -135,6 +135,8 @@ MELODY = {
     "The tune in three": ("A waltz's own melody, decorated and played with, a little further from it each time round",
                           _m("Tune", 0.45, 0.3, phrase=0.55, variation=0.6, range=0.45, leaps=0.4, syncopation=0.1,
                              pickups=0.6, pull=0.75)),
+    "The tune at rest": ("The tune's own melody, for a band that takes it slowly; over other chords, a few long notes",
+                         _m("Tune", 0.2, 0.45, phrase=0.8, variation=0.4, range=0.5, leaps=0.35, syncopation=0.05, pickups=0.3, pull=0.75)),
     "Sparse": ("Scattered notes, few", _m(notes=0.2)),
     "Scattered": ("Scattered notes, wandering", _m(notes=0.35)),
     "Song": ("Phrases that ask and answer, mid-range",
@@ -197,6 +199,8 @@ BEAT = {
                     _b(0.3, "New Orleans", "New Orleans", "New Orleans", pulse="Second line", swing=0.9, pump=0.0)),
     "Math rock": ("Straight and busy, for odd bars: a kick and a bass that go where the tune leans, and a second guitar in its gaps",
                   _b(1.0, "Math rock", "Math rock", "Math rock", pulse="Second line", pump=0.0)),
+    "Ambient": ("No beat: a held note and its fifth, soft voices over them that come one after another, and a second player who has the tune by turns",
+                _b(0.05, bass="Ambient", chords="Ambient", pulse="Second line", pump=0.0)),
 }
 
 SOUND = {
@@ -285,6 +289,9 @@ SOUND = {
     "Math rock band": ("Two clean electric guitars on either side, an electric bass and a drum kit, in a room, with an echo for when they are nearly alone",
                        _s(("Electric guitar", 0.36), ("Electric", 0.46), ("Electric guitar", 1.0), pulse=("Electric guitar", 0.55), drums=("Jazz kit", 0.42),
                           space=0.18, echo=0.25, bright=0.55, motion=0.0, drive=0.0)),
+    "Felt and dobro": ("A felt piano, a dobro, a warm pad, a low fifth and a little wind, in a room that rings for a long time",
+                       _s(("Warm", 0.5), ("Fifths", 0.4), ("Felt", 1.0), ("Wind", 0.1), pulse=("Dobro", 0.7), drums=("Acoustic", 0.4),
+                          space=0.9, echo=0.15, bright=0.3, motion=0.4, drive=0.0)),
     "Trap": ("An 808, dark keys, a bell lead",
              _s(("Keys", 0.45), ("808", 0.7), ("Bell", 0.5), drums=("Electronic", 0.7),
                 space=0.4, echo=0.25, bright=0.4, drive=0.35)),
