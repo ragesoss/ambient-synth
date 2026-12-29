@@ -33,7 +33,7 @@ export class Swirl {
   constructor(source, slow = false) {
     this.#slow = slow; const [wide, high] = [WIDE, HIGH].map((x) => (slow ? x / 3 : x)), canvas = this.canvas = Object.assign(document.createElement("canvas"), { width: wide, height: high }), gl = this.#gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false }); this.#source = source;
     if (!gl) throw new Error("no WebGL 2");
-    canvas.style.cssText = `${source.style.cssText};position:absolute;inset:0;pointer-events:none`;
+    canvas.style.pointerEvents = "none";  // the page's style puts each canvas of a picture in the same place, turned or not. How large: see frame()
     const made = (kind, text) => { const its = gl.createShader(kind); gl.shaderSource(its, text); gl.compileShader(its); return its; };
     const program = (text) => { const its = gl.createProgram(); gl.attachShader(its, made(gl.VERTEX_SHADER, VERTEX)); gl.attachShader(its, made(gl.FRAGMENT_SHADER, text)); gl.linkProgram(its); if (!gl.getProgramParameter(its, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(its)); return { its, at: (name) => gl.getUniformLocation(its, name) }; };
     this.#stir = program(STIR); this.#show = program(SHOW);
@@ -46,6 +46,7 @@ export class Swirl {
   // Once a frame: how long since the last, in seconds, the signals that came in it, how far it may go, 1 as a rule, and whether the source is another than it was
   frame(passed, given, drift = 1, renewed = true) {
     const gl = this.#gl; if (gl.isContextLost()) throw new Error("the graphics card is gone");
+    const { width, height, objectFit } = this.#source.style, mine = this.canvas.style; if (mine.width !== width || mine.height !== height || mine.objectFit !== objectFit) Object.assign(mine, { width, height, objectFit });  // the window can become larger or smaller at any time
     this.#new ||= renewed; if (this.#slow) { this.#owed += passed; this.#kept.push(...given); if (this.#skip = !this.#skip) return; passed = this.#owed; given = this.#kept; this.#owed = 0; this.#kept = []; }
     passed = Math.min(passed, 0.1); this.#level *= Math.exp(-passed / SPENT); this.#sounds = Math.max(0, this.#sounds - passed);
     for (const { name, amount = 1, pitch, source, duration = 0 } of given) {

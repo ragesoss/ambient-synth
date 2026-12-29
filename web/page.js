@@ -1720,10 +1720,10 @@ function tendGround(t) {  // each frame: what is beside a picture that is not as
 }
 function tendFill(t) {  // each frame
   const on = whole() && status.playing, box = $("art"), c = whole() && box.querySelector("canvas"), phone = onPhone();
-  if (c) {  // two of them take the shape of the screen by themselves. A phone that is held upright is filled, and what is at the sides of a picture is cut off; on its side it shows all of it, or nearly
+  if (c) {  // two of them take the shape of the screen by themselves. A phone that is held upright is filled, and what is at the sides of a picture is cut off; on its side it shows all of it, or nearly, unless it is one that is stirred, which has nothing in it to be cut off
     box.classList.toggle("turned", !phone && UPRIGHT.matches && c.width > 1.15 * c.height);
     box.classList.toggle("long", phone && UPRIGHT.matches && gallery.LONG.has(art.study));
-    box.classList.toggle("spread", phone && (UPRIGHT.matches || Math.abs(Math.log(c.width / c.height * innerHeight / innerWidth)) < 0.36));
+    box.classList.toggle("spread", phone && (UPRIGHT.matches || art.stirred || Math.abs(Math.log(c.width / c.height * innerHeight / innerWidth)) < 0.36));
   }
   if (on && t > quietAt && (phone ? !sheet : $("mix").hidden) && !(phone ? $("phone") : box).querySelector("button:focus-visible")) hush(true);
   if (on !== lit) { lit = on; lamp?.then((l) => l?.release()); lamp = on ? navigator.wakeLock?.request("screen").catch(() => null) : null; }
