@@ -364,6 +364,8 @@ const HOOK = () => {
       assert.equal(await forTonic(), ""); await page.selectOption("#mix select >> nth=0", { label: "In random order" }); assert.equal(await forTonic(), null); await page.selectOption("#mix select >> nth=0", { label: "One for each chord" }); await page.selectOption("#mix select >> nth=1", "Stains");
       await pick(page, "Flow"); assert.deepEqual([...await choice(), await forTonic()], ["Echoes", "40", null]);  // and keeps them
       await pick(page, "Entropy"); assert.equal(await forTonic(), "Stains");
+      await pick(page, "Spectrogram"); const whose = () => page.evaluate(() => [document.querySelector("#mix select").value, document.querySelector("#mix .whose").hidden, new URLSearchParams(location.search).get("color")]);  // the voices have their colours, unless it goes by loudness; and that is in the link
+      assert.deepEqual(await whose(), ["voice", false, null]); await page.selectOption("#mix select", "loudness"); await page.waitForFunction(() => location.search.includes("color=loudness")); assert.deepEqual(await whose(), ["loudness", true, "loudness"]); await page.selectOption("#mix select", "voice");
       assert.deepEqual(await page.evaluate(() => pictures.signals([{ kind: "step", t: 1, k: 0 }, { kind: "chord", t: 1, root: 7, dur: 2 }, { kind: "bass", t: 1, at: 0, v: 0.4, dur: 1 }, { kind: "melody", t: 1.1, at: 386, dur: 1 },
         { kind: "melody", t: 1.3, at: 386, ghost: 1 }, { kind: "drum", t: 1.2, part: "hat", v: 0.3 }]).map((s) => [s.name, s.t, s.beats ?? s.amount, s.pitch ?? null, s.source ?? null])),
       [["clock", 1, 0.25, null, null], ["chord", 1, 0.8, 700, "chord"], ["bass", 1, 0.4, 0, "bass"], ["melody", 1.1, 0.8, 386, "melody"], ["drum", 1.2, 0.3, null, "hat"]]);
@@ -425,6 +427,47 @@ const HOOK = () => {
         return wrong;
       });
       assert.deepEqual(wrong, []);
+    },
+    "it is found whose a sound is at each pitch; an echo and a reverb's tail stay with who sounded there last": async () => {
+      await page.goto("about:blank"); await page.goto(ours.url); const wrong = await page.evaluate(async () => {
+        const { Spectrum, PARTS, COLUMNS, FINE, HOP, LOW } = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/spectrum.js`, document.baseURI)), RATE = 48000, wrong = [];
+        const tone = (midi, amount, from = 0, to = 9) => (t) => (t >= from && t < to ? amount * Math.sin(2 * Math.PI * 440 * 2 ** ((midi - 69) / 12) * t) : 0), its = new Spectrum(RATE), at = (midi) => PARTS.map((_, p) => its.shares[p * COLUMNS + Math.round((midi - LOW) * FINE)]);
+        // the bass and the chords on neighbouring notes; the melody and the rhythm part on one, the first 6 dB louder; a drum all over, softly; and a note of the melody that is only an echo from 1 s on, until the chords have that note, from 2 s
+        const by = { bass: [tone(40, 0.2)], pad: [tone(45, 0.05), tone(88, 0.1, 2)], melody: [tone(69, 0.2), tone(88, 0.1, 0, 1)], pulse: [tone(69, 0.1)], drums: [() => 0.002 * (Math.random() - 0.5)] }, echo = tone(88, 0.03, 1, 2);
+        const is = (when, midi, part, share) => { const got = at(midi); if (Math.abs(got[PARTS.indexOf(part)] - share) > 0.1 || Math.abs(got.reduce((x, y) => x + y) - 1) > 0.01) wrong.push(`${when}: at ${midi} the ${part} has not ${share} of ${got.map((x) => x.toFixed(2))}`); };
+        if (at(69).some((x) => x)) wrong.push("it is somebody's before anybody has played");
+        for (let i = 0; i < 140; i++) {
+          const parts = new Float32Array(PARTS.length / 2 * HOP), sound = Float32Array.from({ length: HOP }, (_, n) => echo((i * HOP + n) / RATE)); PARTS.forEach((part, p) => { for (let n = 0; n < HOP; n++) for (const f of by[part] ?? []) { const x = f((i * HOP + n) / RATE); if (n % 2 === p % 2) parts[(p >> 1) * HOP + n] += x; sound[n] += x; } });  // two to a channel, sample by sample
+          const t = its.add(sound, i * HOP / RATE, parts); if (i === 40) { is("with all", 40, "bass", 1); is("with all", 45, "pad", 1); is("with all", 69, "melody", 0.8); is("with all", 69, "pulse", 0.2); is("with all", 88, "melody", 1); is("with all", 110, "drums", 1); }
+          if (Math.abs(t - 1.8) < 0.011) is("in the echo", 88, "melody", 1); if (Math.abs(t - 2.1) < 0.011) is("after it", 88, "pad", 1);
+        }
+        return wrong;
+      });
+      assert.deepEqual(wrong, []);
+    },
+    "the parts come by themselves beside the music, while a picture asks for them, and no other way; the music is the same with them and without, and stays in stereo": async () => {
+      await page.goto("about:blank"); await page.route("**/synth.orc", async (r) => { const its = await r.fetch(); await r.fulfill({ response: its, body: (await its.text()).replace("\nseed 0\n", "\nseed 1\n") }); }); await page.goto(ours.url + "about.html");  // (which has no engine of its own)
+      const [without, given, { PARTS, COUNT }] = await page.evaluate(async () => {
+        const { app, csound, recordings } = JSON.parse(new DOMParser().parseFromString(await (await fetch("./")).text(), "text/html").getElementById("baked").textContent).paths, url = (x) => new URL(x, document.baseURI).href, { Engine } = await import(url(`${app}/engine.js`)), { PARTS, HOP } = await import(url(`${app}/spectrum.js`)), COUNT = 6;
+        const KEEP = `registerProcessor("keep", class extends AudioWorkletProcessor { process([its]) { this.port.postMessage([its.length, (its[0] ?? []).slice(), (its[1] ?? []).slice()]); return true; } })`;
+        // One note after another, half a second each: a bell, an arpeggio's, a chord, a bass, the wind and a kick
+        const notes = [[31, 0.4, 440, 0.2, 0], [52, 0.3, 660, 0.2, 0], [11, 0.4, 330, 0.2, 0.05, 0.05, 0], [22, 0.4, 82, 0.2, 0.01, 0.05, 0, 0.5], [41, 0.4, 0, 0.5, 0.05, 0.05], [61, 0.3, 0.8, 0.2, 50]].map(([n, long, ...p], i) => [0.2 + i / 2, n, long, ...p]);
+        const play = async (asks) => {
+          const context = new OfflineAudioContext(2, 48000 * 3.4, 48000), kept = [], parts = []; context.resume = async () => {};
+          const engine = new Engine({ csound: url(csound), guard: url(`${app}/guard.js`), orchestra: url(`${app}/synth.orc`), recordings: url(recordings) }); await engine.load(context); await context.audioWorklet.addModule(URL.createObjectURL(new Blob([KEEP], { type: "text/javascript" })));
+          const keep = new AudioWorkletNode(context, "keep"); keep.port.onmessage = ({ data }) => kept.push(data); engine.guard.connect(keep).connect(context.destination);
+          if (asks) { const { port1, port2 } = new MessageChannel(); port1.onmessage = ({ data }) => parts.push(data); engine.tap(port2); }
+          engine.offset = engine.behind = 0; await engine.apply({ set: { volume: 0.8, fade: 1, fade_s: 0.05, pad: 1, bass: 1, melody: 1, texture: 1, pulse: 1, drums: 1, echo: 0, space: 0.2, bright: 0.5 }, notes }); await engine.cs.getScoreTime(); await new Promise((r) => setTimeout(r, 100));
+          await context.startRendering(); for (let n = -1; n !== kept.length + parts.length; await new Promise((r) => setTimeout(r, 200))) n = kept.length + parts.length;
+          const loud = notes.map(([at]) => { const most = Array(COUNT).fill(0); for (const { at: from, parts: its } of parts) if (from >= at && from < at + 0.2) its.forEach((x, i) => { const p = 2 * Math.floor(i / HOP) + i % 2; most[p] = Math.max(most[p], Math.abs(x)); }); return most; });
+          return { channels: [...new Set(kept.map(([n]) => n))], sides: [1, 2].map((s) => kept.flatMap((x) => [...x[s]])), rows: parts.length, loud };
+        };
+        const [a, b] = [await play(false), await play(true)], same = a.sides.every((x, s) => x.length === b.sides[s].length && x.every((y, i) => y === b.sides[s][i])), its = ({ channels, sides: [l, r], rows, loud }) => ({ channels, rows, loud, most: l.reduce((x, y) => Math.max(x, Math.abs(y)), 0), wide: l.some((x, i) => x !== r[i]) });
+        return [{ ...its(a), same }, its(b), { PARTS, COUNT }];
+      });
+      await page.unroute("**/synth.orc"); assert.equal(PARTS.length, COUNT); assert.deepEqual([without.channels, given.channels, without.rows, without.same, without.wide], [[2], [2], 0, true, true]); assert.ok(without.most > 0.02 && given.rows > 100, JSON.stringify([without, given]));
+      given.loud.forEach((most, i) => { assert.ok(most[i] > 0.001, `the ${PARTS[i]} is not on its own: ${most}`); });
+      given.loud.forEach((most, i) => most.forEach((x, p) => { if (p > i) assert.equal(x, 0, `the ${PARTS[p]} sounds with the ${PARTS[i]}: ${most}`); }));
     },
     "Spectrogram draws the sound, each pitch in its place, when it is heard and not before; and it stands still when that has rung out": async () => {
       await page.goto("about:blank"); await page.goto(ours.url); await lab();
@@ -676,7 +719,7 @@ const HOOK = () => {
       await drag(300, 300, 210, 330, 550); assert.equal(await its(), "Spectrogram"); await phone.waitForFunction(() => location.search === "?turn=-30&tilt=10");
       const { rms, bad } = await phone.evaluate(() => listen(0.6)); assert(rms > -45 && bad === 0, `${rms} dB`);
       await drag(300, 300, 150, 310, 0); assert.equal(await its(), "SF12"); await drag(150, 300, 300, 310, 0); assert.equal(await its(), "Spectrogram"); await phone.waitForFunction(() => location.search === "?turn=-30&tilt=10");  // as it was before that swipe
-      await phone.tap("#artBtn"); await phone.tap('#artTabs [value="about"]'); assert.deepEqual(await phone.evaluate(() => [...document.querySelectorAll("#mix label")].map((l) => l.firstChild.textContent.trim())), ["Height", "Soft sounds", "Time"]); assert.equal(await phone.locator("#mix button").count(), 0);  // no part of the music can be kept from it
+      await phone.tap("#artBtn"); await phone.tap('#artTabs [value="about"]'); assert.deepEqual(await phone.evaluate(() => [...document.querySelectorAll("#mix label")].map((l) => l.firstChild.textContent.trim())), ["Colour", "Height", "Soft sounds", "Time"]); assert.equal(await phone.locator("#mix button").count(), 0);  // no part of the music can be kept from it
       await context.close();
     },
     "where Spectrogram cannot be drawn, or not any more, there is the wheel": async () => {

@@ -8,6 +8,7 @@ import { boot, decode, fetchOk, fill, RATE, start, turn } from "./boot.js";
 const RELAY = 3, FRESH = 4;  // the orchestra's instruments for the page
 const VALUES = 15;  // that a note can carry: six for its instrument, four for its own way through the mixing desk, and five for how a horn is blown
 const TAIL_MS = 2500;  // after a stop, the notes already sent are let pass, silent, before the clock stops
+const CHANNELS = 5;  // that the orchestra has: left, right, and in three more six parts by themselves, which only a picture is given (guard.js)
 const READY_S = 0.06;  // how long before it sounds a first note is sent
 
 export class Engine {
@@ -31,9 +32,10 @@ export class Engine {
   async prepare() {
     const [orchestra] = await Promise.all([
       fetchOk(this.urls.orchestra).then((r) => r.text()), this.context.audioWorklet?.addModule(this.urls.guard)]);
-    const { cs, node } = await boot(this.context, this.urls.csound, orchestra, 2);
+    const { cs, node } = await boot(this.context, this.urls.csound, orchestra, CHANNELS);
     this.cs = cs;
-    this.guard = new AudioWorkletNode(this.context, "guard", { outputChannelCount: [2] });
+    this.guard = new AudioWorkletNode(this.context, "guard", {
+      channelCount: CHANNELS, channelCountMode: "explicit", channelInterpretation: "discrete", outputChannelCount: [2] });
     this.guard.port.onmessage = ({ data }) => {
       if (data.bad) this.onFault("the sound went wrong and was silenced: Stop and Play start it again");
       if (this.offset != null) this.onTime(data.time - this.offset);
@@ -67,10 +69,11 @@ export class Engine {
   // Seconds from computing a sound to hearing it
   latency() { return this.offset == null ? 0 : this.context.outputLatency || this.context.baseLatency || 0; }
 
-  // A MessagePort that is sent all that goes to the speakers, as it is made, for a picture of it (guard.js); or null, and then nothing is
+  // A MessagePort that is sent all that goes to the speakers, as it is made, for a picture of it, and each part by itself (guard.js); or null, and then nothing is, and
+  // the orchestra does not keep the parts apart
   tap(port) {
     const its = this.tapped = {};
-    this.loaded.then(() => { if (this.tapped === its) this.guard.port.postMessage({ tap: port }, port ? [port] : []); }, () => {});
+    this.loaded.then(() => { if (this.tapped === its) { this.cs.setControlChannel("apart", port ? 1 : 0); this.guard.port.postMessage({ tap: port }, port ? [port] : []); } }, () => {});
   }
 
   // What the conductor sent: {start, set: {channel: value}, notes: [[at, instrument, length, ...values]], stop}, in

@@ -1802,7 +1802,7 @@ function sayPattern() {
 }
 // Which parts of the music move it, and its own settings. The sound stays as it is
 function buildMix(name) {
-  const { inputs, controls, patterns } = gallery.studyInfo(name), voices = el("div", "chips"), heard = !inputs.length;  // heard: it is drawn from the sound, all of it, and no part can be kept from it
+  const { inputs, controls, patterns, choices = [] } = gallery.studyInfo(name), voices = el("div", "chips"), heard = !inputs.length;  // heard: it is drawn from the sound, all of it, and no part can be kept from it
   Object.assign($("mixBtn"), { textContent: heard ? "View" : "Voices", title: `${heard ? "How the sound is drawn" : "Which parts of the music move the picture"}; the sound stays as it is` });
   $("mix").setAttribute("aria-label", heard ? "How the sound is drawn" : "What moves the picture"); $("mix").dataset.says = heard ? "How it is drawn" : "Voices: what moves it";
   for (const v of Object.keys(gallery.VOICES).filter((v) => inputs.includes(v) && (gallery.LEADS[name] ?? [v]).includes(v))) {
@@ -1817,6 +1817,10 @@ function buildMix(name) {
     its.onchange = () => { (art.values.tonics ??= {})[KEY_PC[status.state.key]] = its.value || undefined; };
     all.value = art.values.pattern ?? ""; all.onchange = () => { if (all.value) art.values.pattern = all.value; else delete art.values.pattern; home.hidden = !gallery.LED.has(name) || all.value !== ""; };
     all.onchange(); $("mix").append(row, home); sayTonic();
+  }
+  for (const { key, label, options, legend, colors } of choices) {
+    const row = el("label", "", `${esc(label)} <select></select>`), all = row.lastChild, names = Object.keys(options), whose = el("div", "whose", Object.entries(legend).map(([its, name]) => `<span style="color:rgb(${colors[its].map((x) => Math.round(255 * x))})">${esc(name)}</span>`).join(" "));
+    all.append(...names.map((x) => new Option(options[x], x))); all.value = art.values[key] ?? names[0]; all.onchange = () => { if (all.value === names[0]) delete art.values[key]; else art.values[key] = all.value; whose.hidden = all.value === names.at(-1); }; all.onchange(); $("mix").append(row, whose);
   }
   for (const { key, label, min, max, initial } of controls.filter((c) => c.label)) {  // (one without is set on the picture itself)
     const row = el("label", "", `${esc(label)} <input type="range" min="${100 * min}" max="${100 * max}"> <output></output>`), [range, says] = row.children;

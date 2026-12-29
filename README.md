@@ -453,7 +453,9 @@ controls, gives it the scale and the beat, and has the credit under each picture
 
 Spectrogram is our own, after [Chrome Music Lab's](https://musiclab.chromeexperiments.com/Spectrogram/), with none of its code, and it is drawn from the sound and not from the notes. The guard (`web/guard.js`), the last that
 the sound goes through, sends what the speakers get to the page, 1024 samples at a time, while the picture is seen; nothing is connected anew, so what is heard stays as it is. `web/spectrum.js` works out how loud each pitch is
-in it, 47 times a second, and `web/spectrogram.js` draws that when it is heard, or some 30 ms later: about as long as it takes to see what is in it, the browser takes to bring it to the speakers. Another picture of our own goes beside it: a module with
+in it, 47 times a second, and `web/spectrogram.js` draws that when it is heard, or some 30 ms later: about as long as it takes to see what is in it, the browser takes to bring it to the speakers. And it is known whose each pitch is: the melody's, the rhythm part's, the chords', the bass's, the atmosphere's or the drums'.
+The orchestra has a channel for each beside the two that are heard, and while the picture is seen (the channel "apart") `Send` and `Hit` in `ambient/orc/ambient.orc` put there what they send to the mix; a new instrument with a number of its own has to be in `giWhose` there.
+The guard keeps those from the speakers. `Spectrum` has how much of each pitch's power is whose (`shares`), and the picture's shader asks for it with `whose(part, row, column)`. What is thrown into the echo, and the reverb's tail, stays with who sounded there last. Another picture of our own goes beside it: a module with
 its `INFO` and a `mount`, in the list `OWN` in `web/art.js`.
 
 ### Links
@@ -471,6 +473,7 @@ the wheel; and what is different from the preset. `ambient/link.py` makes that a
 | `pattern=Halo`, `tonic=Halo` | in Entropy and Flow, the pattern that stays (or `shuffled`: in random order); in Entropy, the tonic's |
 | `drift=60` | a picture's own controls, in percent: `breadth`, `drift`, `lens`, `pigment` or `swell`; and in Entropy `response`, how far the music takes it from how it is at rest, and `melodyDepth` |
 | `turn=-20`, `tilt=30`, `height=60`, `soft=80`, `span=200` | in Spectrogram, how far it is turned, in percent of a right angle, and its controls |
+| `color=loudest` or `loudness` | in Spectrogram, one line for all the voices, in the colour of the loudest or by how loud it is |
 | `set=q1Yq…` | everything else, packed |
 
 What is not known here is left out, and the rest is as it says. The volume and the locks are not in it, and whoever opens a link keeps their own; what they have locked stays as it is.

@@ -4,14 +4,17 @@
 // speakers (guard.js), a row of numbers for each 21 ms of it (spectrum.js), and draws it when it is heard.
 //
 // It has a time of its own, in seconds, that stands still while there is nothing to show. Each row has its place in that for good; what moves is the time that is seen in front
-import { clear, COLUMNS, FINE, FLOOR, HOP, LOW, Spectrum } from "./spectrum.js";
+import { clear, COLUMNS, FINE, FLOOR, HOP, LOW, PARTS, Spectrum } from "./spectrum.js";
 
 const LAB = "https://github.com/googlecreativelab/chrome-music-lab/tree/e54bb414908da2b6286a6ad6431a5fcf8b68dc3f/spectrogram", THEIRS = [["visualizer.js", "javascripts/3D", 469], ["sonogram-vertex.shader", "bin/shaders", 73], ["sonogram-fragment.shader", "bin/shaders", 41]];
+// Each part's colour, in the order of PARTS
+const COLORS = { melody: [1, 0.72, 0.14], pulse: [0.05, 0.86, 0.95], pad: [0.5, 0.3, 1], bass: [1, 0.12, 0.5], texture: [0.16, 0.5, 1], drums: [0.82, 0.88, 1] };
 // As studyInfo() of the collection gives it. `inputs`: none of the notes. A control with no label is set on the picture itself, and is in its link
 export const INFO = {
   name: "Spectrogram", inputs: [],
   controls: [{ key: "height", label: "Height", min: 0, max: 1.5, initial: 1 }, { key: "soft", label: "Soft sounds", min: 0, max: 1, initial: 0.5 }, { key: "span", label: "Time", min: 0.5, max: 2.5, initial: 1 },
     { key: "turn", min: -2, max: 2, initial: 0 }, { key: "tilt", min: -1, max: 1, initial: 0 }],  // these two in right angles
+  choices: [{ key: "color", label: "Colour", options: { voice: "A line for each voice", loudest: "By the loudest voice", loudness: "By how loud it is" }, legend: { melody: "Melody", pulse: "Rhythm part", pad: "Chords", bass: "Bass", texture: "Atmosphere", drums: "Drums" }, colors: COLORS }],  // the first, if none is chosen; and whose which colour is, but for the last
   credit: { work: "Spectrogram", relation: "interpretation", text: "After Chrome Music Lab’s Spectrogram", artist: "Chrome Music Lab", by: "Jeramy Morrill, Boris Smus and Use All Five", href: "https://musiclab.chromeexperiments.com/Spectrogram/", implementation: "Mode Collapse", source: "https://github.com/ragesoss/mode-collapse/blob/main/web/spectrogram.js", sourceLicense: { status: "published", spdx: "Apache-2.0" } },
   placard: {
     title: "Spectrogram", artist: "Chrome Music Lab", collection: null, href: "https://musiclab.chromeexperiments.com/Spectrogram/", date: { value: "2016", kind: "artwork", href: "https://developers.googleblog.com/en/introducing-chrome-music-lab/" },
@@ -27,7 +30,7 @@ const TILT = 2;  // dB an octave: so much are the higher ones raised, as in near
 const RANGE = [66, 30], OVER = 2;  // dB, from the highest to the ground, by "Soft sounds"; and how much room there is over the loudest
 const TALLEST = [-18, -56], SINKS = 1.5;  // dB: what the loudest is taken to be at first, and at least; and by how much in a second that goes down while there is nothing as loud. So soft music has its mountains too
 const SILENT = -75, RINGS = [36, 20], REST = 0.3;  // dB; how far under the loudest the sound has to go after a stop to have rung out, and to come again to be seen; and seconds of nothing between what was seen and what comes after it, if some of the sound was missed
-const SILENCE = new Float32Array(COLUMNS).fill(FLOOR);
+const SILENCE = new Float32Array(COLUMNS).fill(FLOOR), NOBODY = new Float32Array(PARTS.length * COLUMNS);
 
 // How it is looked at, by its shape: [as wide as twice its height, or wider; as high as twice its width]. Between them it is in between
 const VIEW = { deep: [10, 31], seconds: [8, 16], tilt: [28, 47], turn: [-9, -3] }, SHAPES = [2, 0.5], ANGLE = 20;  // degrees, but for `deep`, that is as WIDE
@@ -36,23 +39,32 @@ const viewOf = (shape) => { const x = Math.min(1, Math.max(0, Math.log(SHAPES[0]
 
 const GROUND = [8, 13, 17].map((x) => x / 255);
 const SHARED = `#version 300 es
-precision highp float; precision highp int; precision highp sampler2D;
-uniform float now, seconds, deep, top, range, high, metre; uniform int sweep;
+precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DArray;
+uniform float now, seconds, deep, top, range, high, metre; uniform int sweep, voices;
 `;
 const VERTEX = `${SHARED}
-uniform sampler2D cells, rows; uniform mat4 view; uniform int head, last, front, near, step_, fine, around, strips, behind; uniform float part;
-out float level, pitched, back, bar, when, column, foot; flat out float key, root;
+uniform sampler2D cells, rows; uniform sampler2DArray parts; uniform mat4 view; uniform int head, last, front, near, step_, fine, around, strips, behind, crew; uniform float part;
+out float level, pitched, back, bar, when, column, foot; flat out float key, root; out vec3 hue; out float all; flat out int lead;
 const int COLUMNS = ${COLUMNS};
 vec2 cell(int row, int c) { return texelFetch(cells, ivec2(clamp(c, 0, COLUMNS - 1), row & ${ROWS - 1}), 0).rg; }
+// voices: how many of the parts have a line of their own, and crew: which, three bits for each; or 1: then a line is for all of them together
+// Whose that is: 0 the melody, 1 the rhythm part, 2 the chords, 3 the bass, 4 the atmosphere, 5 the drums, as PARTS has them. How much of its power is that part's, 0 to 1: they make 1 together, or 0 where nobody has
+// played yet. So a part is as loud there as cell(row, c).r + 10 log10 of this, in dB
+float whose(int part, int row, int c) { float x = texelFetch(parts, ivec3(clamp(c, 0, COLUMNS - 1), row & ${ROWS - 1}, part >> 2), 0)[part & 3]; return x * x; }
+const vec3 HUES[6] = vec3[6](${PARTS.map((x) => `vec3(${COLORS[x].map((y) => y.toFixed(3))})`).join()});
+vec3 mixed(int row, int c) { vec3 sum = vec3(0.0); float all = 1e-5; for (int p = 0; p < 6; p++) { float w = whose(p, row, c); w *= w; sum += w * HUES[p]; all += w; } return all > 1e-3 ? sum / all : vec3(0.55, 0.75, 1.0); }  // whoever is loudest there has most of it; and if it is not known whose it is, it is pale
 vec4 told(int row) { return texelFetch(rows, ivec2(row & ${ROWS - 1}, 0), 0); }  // when it is; its bar; its key, and the root of its chord; how much of it there is
+float alone(int part, int row, int c) { return 10.0 * log(max(1e-6, whose(part, row, c))) / log(10.0); }  // how much softer that part is there than all of them together, in dB
 float loud(float db, int c) { return clamp((db + ${TILT}.0 * (float(c) / ${12 * FINE}.0 - 3.0) - top) / range + 1.0, 0.0, 1.15); }
 float up(float db, int c) { return high * pow(loud(db, c), 1.7); }
 void main() {
-  int c = min((gl_VertexID >> 1) * fine, COLUMNS - 1), side = gl_VertexID & 1, i = (behind == 1 ? strips - 1 - gl_InstanceID : gl_InstanceID) + side - 1 + sweep, row = head;
+  int c = min((gl_VertexID >> 1) * fine, COLUMNS - 1), side = gl_VertexID & 1, one = gl_InstanceID / voices, who = (crew >> 3 * (gl_InstanceID % voices)) & 7, i = (behind == 1 ? strips - 1 - one : one) + side - 1 + sweep, row = head;
   bool edge = sweep == 0 && (front == 1 || i < 0);  // the edge in front is now, which is between two rows
   if (front == 0 && !edge) row = sweep == 1 ? head - (head % around - (around - 1 - i) + around) % around : head - head % step_ - (i < near ? i * step_ : near * step_ + (i - near) * 2 * step_);
-  vec2 its = cell(row, c); vec4 of = told(row); float y = up(its.r, c) * of.a, at = of.r;
-  if (edge) { vec4 more = told(min(head + 1, last)); vec2 next = cell(min(head + 1, last), c); its = mix(its, next, part); y = mix(y, up(next.r, c) * more.a, part); of.g = mix(of.g, more.g, part); at = now; }
+  vec2 its = cell(row, c); vec4 of = told(row); all = loud(its.r, c) * of.a; lead = int(gl_InstanceID % voices == 0);
+  if (voices > 1) { its.r += alone(who, row, c); hue = HUES[who]; } else hue = mixed(row, c);
+  float y = up(its.r, c) * of.a, at = of.r;
+  if (edge) { vec4 more = told(min(head + 1, last)); vec2 next = cell(min(head + 1, last), c); if (voices > 1) next.r += alone(who, min(head + 1, last), c); its = mix(its, next, part); y = mix(y, up(next.r, c) * more.a, part); of.g = mix(of.g, more.g, part); at = now; }
   level = loud(its.r, c) * of.a; pitched = its.g; key = floor(of.b); root = fract(of.b) * 16.0 / 12.0; bar = of.g; when = at; column = float(c); foot = 0.0; back = (now - at) / seconds;
   if (sweep == 1) {  // it stands still, and the new rows go over the old ones, from the back to the front, again and again
     float old = 1.0 - smoothstep(0.94, 0.985, float(head - row) / float(around)); y *= old; level *= old; back = 1.0 - float(row % around) / float(around - 1);
@@ -62,7 +74,8 @@ void main() {
   gl_Position = view * vec4((column / float(COLUMNS - 1) - 0.5) * ${WIDE}.0, y, 0.01 * foot - back * deep, 1.0);
 }`;
 const FRAGMENT = `${SHARED}
-in float level, pitched, back, bar, when, column, foot; flat in float key, root; out vec4 color;
+in float level, pitched, back, bar, when, column, foot; flat in float key, root; in vec3 hue; in float all; flat in int lead; out vec4 color;
+uniform int loudness;
 uniform float moving;
 vec3 hsl(float h, float s, float l) { vec3 k = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); return l + s * (k - 0.5) * (1.0 - abs(2.0 * l - 1.0)); }
 float line(float x, float wide) { return 1.0 - smoothstep(wide * 0.4, wide * 1.5, abs(fract(x + 0.5) - 0.5)); }
@@ -72,15 +85,16 @@ float drawn(float x, float wide, float glow) { float g = max(fwidth(x), 1e-6), d
 vec3 warmth(float v) { return mix(mix(mix(vec3(0.16, 0.04, 0.34), vec3(0.02, 0.32, 0.62), smoothstep(0.1, 0.38, v)), vec3(0.05, 0.85, 0.55), smoothstep(0.35, 0.62, v)), vec3(1.0, 0.86, 0.25), smoothstep(0.6, 0.95, v)); }
 void main() {
   float v = clamp(level, 0.0, 1.0), far = 1.0 - smoothstep(0.35, 1.0, back), seen = smoothstep(0.03, 0.3, v);
-  vec3 c = warmth(v); c = mix(vec3(dot(c, vec3(0.333))), c, 0.55 + 0.45 * pitched);  // what has no pitch, a drum or a pick, is paler
+  vec3 c = loudness == 1 ? warmth(v) : mix(hue * mix(vec3(0.16, 0.12, 0.3), vec3(1.0), smoothstep(0.08, 0.55, v)), vec3(1.0), 0.4 * smoothstep(0.7, 1.1, v));  // whose it is; what is soft goes into the dark, and what is loud is nearly white
+  c = mix(vec3(dot(c, vec3(0.333))), c, 0.7 + 0.3 * pitched);  // what has no pitch, a drum or a pick, is paler
   // What sounds on each sixteenth note, and more of it on the beat and on the first of the bar. Music without bars has a line for each 0.15 s
   float timed = step(1e-7, fwidth(bar)), sixteenth = drawn(mix(when / 0.15, bar * metre * 4.0, timed), 0.9, 0.10), beat = drawn(bar * metre, 1.1, 0.12) * timed, whole = drawn(bar, 1.4, 0.16) * timed;
   float light = max(max(0.9 * sixteenth, 1.15 * beat), 1.3 * whole);
   light = max(light, mix(0.75, 0.07, smoothstep(0.0, 1.2, high)) * smoothstep(0.1, 0.9, v));  // and between them nearly nothing; but a flat map is filled in
   vec3 its = mix(c, vec3(1.0), 0.16 * whole) * light * seen;
-  its += vec3(0.10, 0.13, 0.34) * (1.0 - seen) * max(0.8 * whole, drawn((${LOW}.0 + column / ${FINE}.0 - key) / 12.0, 1.0, 0.1));  // the ground, where it is quiet: each bar, and the home note in each octave
+  if (lead == 1) its += vec3(0.10, 0.13, 0.34) * (1.0 - smoothstep(0.03, 0.3, all)) * max(0.8 * whole, drawn((${LOW}.0 + column / ${FINE}.0 - key) / 12.0, 1.0, 0.1));  // the ground, where it is quiet: each bar, and the home note in each octave
   if (foot > 0.0) its = c * 1.3 * seen * exp(-26.0 * foot);  // the edge in front, now
-  color = vec4(its * far, 0.4 * seen * far * (1.0 - foot));  // what is behind it is seen through it, a little darker
+  color = vec4(its * far, (1.0 - pow(0.6, 1.0 / float(voices))) * seen * far * (1.0 - foot));  // what is behind it is seen through it, a little darker
 }`;
 const UNDER = [`#version 300 es
 void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }`, `#version 300 es
@@ -107,27 +121,28 @@ function viewed(shape, turn, tilt, deep, high, usual) {
   return times([f / shape, 0, 0, 0, 0, f, 0, 0, 0, 0, (end + near) / (near - end), -1, 0, 0, 2 * end * near / (near - end), 0], times([ct, su * st, -cu * st, 0, 0, cu, su, 0, st, -su * ct, cu * ct, 0, -x, -y, -far, 1], [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, deep / 2, 1]));
 }
 
-// What there is to see before any music: a phrase that nobody plays, worked out from the notes of four chords and their overtones, the I, the IV, the V and the I again, `age` seconds ago. Into `levels`
+// What there is to see before any music: a phrase that nobody plays, worked out from the notes of four chords and their overtones, the I, the IV, the V and the I again, `age` seconds ago. Into `levels`, and into `shares`, whose it is
 const ROOTS = [0, 7, 5, 0], BAR = 2.4, PARTIALS = 14;  // the last one first
-function phrase(age, third, key, levels) {
-  levels.fill(FLOOR);
-  const strike = (began, midi, loud, dies) => {
+function phrase(age, third, key, levels, shares) {
+  levels.fill(FLOOR); shares.fill(0); const [melody, rhythm, bass] = ["melody", "pulse", "bass"].map((x) => PARTS.indexOf(x)), by = new Uint8Array(COLUMNS);
+  const strike = (who, began, midi, loud, dies) => {
     const since = began - age; if (since < 0 || since > 4 * dies) return;
     for (let n = 1; n <= PARTIALS; n++) {
       const at = midi + 12 * Math.log2(n), its = loud - 13 * Math.log10(n) - 5 * Math.abs(Math.sin(n * midi)) - 8.7 * since / dies * (0.8 + 0.12 * n), wide = Math.max(0.55, 0.55 + (50 - at) / 20);
-      for (let c = Math.max(0, Math.ceil((at - LOW - 4 * wide) * FINE)); c <= Math.min(COLUMNS - 1, (at - LOW + 4 * wide) * FINE); c++) levels[c] = Math.max(levels[c], its - 5 * ((c / FINE + LOW - at) / wide) ** 2);
+      for (let c = Math.max(0, Math.ceil((at - LOW - 4 * wide) * FINE)); c <= Math.min(COLUMNS - 1, (at - LOW + 4 * wide) * FINE); c++) { const x = its - 5 * ((c / FINE + LOW - at) / wide) ** 2; if (x > levels[c]) { levels[c] = x; by[c] = who; } }
     }
   };
   for (let ago = Math.max(0, Math.floor(age / BAR) - 1), end = ago + 3; ago < end; ago++) {
     const root = ROOTS[ago % 4], from = (ago + 1) * BAR, low = 36 + (key + root) % 12, chord = [0, 7, 12, 12 + third(root), 19, 24, 19, 12 + third(root)];
-    strike(from, low, -20, 1.1); strike(from - BAR / 2, low + 7 - 12 * (low > 43), -24, 0.9); chord.forEach((n, i) => strike(from - i * BAR / 8, low + 12 + n, -26 - 3 * (i % 2), 0.5));
-    strike(from - BAR / 4, low + 36 + 7 * (ago % 2), -25, 0.8); strike(from - BAR * 5 / 8, low + 36 + third(root), -27, 0.7);
+    strike(bass, from, low, -20, 1.1); strike(bass, from - BAR / 2, low + 7 - 12 * (low > 43), -24, 0.9); chord.forEach((n, i) => strike(rhythm, from - i * BAR / 8, low + 12 + n, -26 - 3 * (i % 2), 0.5));
+    strike(melody, from - BAR / 4, low + 36 + 7 * (ago % 2), -25, 0.8); strike(melody, from - BAR * 5 / 8, low + 36 + third(root), -27, 0.7);
   }
+  for (let c = 0; c < COLUMNS; c++) if (levels[c] > FLOOR) shares[by[c] * COLUMNS + c] = 1;
 }
 
 class Surface {  // what is on the graphics card: the rows, and how they are drawn
   count = 0; at = new Float64Array(ROWS); bar = new Float64Array(ROWS); chord = new Float64Array(ROWS); much = new Float32Array(ROWS);  // count: how many rows there have been; and of the last ones, what told() has
-  #gl; #program; #under; #frame = null; #where = {}; #cells = new Float32Array(2 * COLUMNS); #clear = new Float32Array(COLUMNS); #told = new Float32Array(4);
+  #gl; #program; #under; #frame = null; #where = {}; #cells = new Float32Array(2 * COLUMNS); #clear = new Float32Array(COLUMNS); #parts = new Uint8Array(2 * 4 * COLUMNS); #told = new Float32Array(4); #there = PARTS.map(() => -Infinity);  // the last row that each part was in
   constructor(canvas) {
     const gl = this.#gl = canvas.getContext("webgl2", { antialias: false, depth: false, powerPreference: "low-power" }); if (!gl) throw new Error("There is no WebGL here");
     const made = (...texts) => {
@@ -139,7 +154,9 @@ class Surface {  // what is on the graphics card: the rows, and how they are dra
     [[gl.RG16F, COLUMNS, ROWS], [gl.RGBA32F, ROWS, 1]].forEach(([format, w, h], i) => {
       gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texStorage2D(gl.TEXTURE_2D, 1, format, w, h); for (const x of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, x, gl.NEAREST);
     });
-    gl.uniform1i(this.#where.cells, 0); gl.uniform1i(this.#where.rows, 1); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE_MINUS_DST_ALPHA, gl.ONE); gl.clearColor(0, 0, 0, 0);  // from the front to the back: each only where it is still to be seen
+    // The square root of each part's share, so that one 48 dB under the others is still there. Four parts to a layer, and in the second two places are free
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D_ARRAY, gl.createTexture()); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, COLUMNS, ROWS, 2); for (const x of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, x, gl.NEAREST);
+    gl.uniform1i(this.#where.cells, 0); gl.uniform1i(this.#where.rows, 1); gl.uniform1i(this.#where.parts, 2); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE_MINUS_DST_ALPHA, gl.ONE); gl.clearColor(0, 0, 0, 0);  // from the front to the back: each only where it is still to be seen
   }
   // Whether there is no graphics card, and the processor has to do it all, which is some ten times as slow
   get weak() { const gl = this.#gl, its = gl.getExtension("WEBGL_debug_renderer_info"); return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(gl.getParameter(its ? its.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); }
@@ -152,9 +169,12 @@ class Surface {  // what is on the graphics card: the rows, and how they are dra
     this.#frame = { of, to, kept }; return to;
   }
   get last() { return this.count ? this.at[(this.count - 1) % ROWS] : 0; }
-  add(at, levels, bar, chord, much = 1) {
+  add(at, levels, shares, bar, chord, much = 1) {
     const gl = this.#gl, its = this.#cells, pitched = clear(levels, this.#clear), row = this.count++ % ROWS; for (let c = 0; c < COLUMNS; c++) { its[2 * c] = levels[c]; its[2 * c + 1] = pitched[c]; }
     gl.activeTexture(gl.TEXTURE0); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, row, COLUMNS, 1, gl.RG, gl.FLOAT, its);
+    for (let p = 0; p < PARTS.length; p++) for (let c = 0, i = p * COLUMNS; c < COLUMNS; c += 2) if (shares[i + c] > 0.05 && levels[c] > SILENT) { this.#there[p] = this.count; break; }
+    const parts = this.#parts; for (let p = 0, i = 0; p < PARTS.length; p++) for (let c = 0, to = 4 * COLUMNS * (p >> 2) + (p & 3); c < COLUMNS; c++, to += 4) parts[to] = 255 * Math.sqrt(shares[i++]) + 0.5;
+    gl.activeTexture(gl.TEXTURE2); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, row, 0, COLUMNS, 1, 2, gl.RGBA, gl.UNSIGNED_BYTE, parts);
     this.at[row] = at; this.tell(this.count - 1, bar, chord, much);
   }
   tell(i, bar, chord, much = this.much[i % ROWS]) {
@@ -163,16 +183,16 @@ class Surface {  // what is on the graphics card: the rows, and how they are dra
   }
   // The rows that are not before `at`, the last first
   *since(at) { for (let i = this.count - 1; i >= Math.max(0, this.count - ROWS) && this.at[i % ROWS] >= at; i--) yield i; }
-  // coarse: 0 to 2, how much is left out, for a slow computer
-  draw({ now, seconds, deep, top, range, high, metre, matrix, behind, width, height, sweep, coarse }) {
-    const gl = this.#gl, { count, at } = this, where = this.#where, last = count - 1, around = Math.min(ROWS - 8, Math.ceil(seconds / A_ROW)); let head = last; if (!sweep) while (head > 0 && last - head < ROWS / 2 && at[head % ROWS] > now) head--;
+  // coarse: 0 to 2, how much is left out, for a slow computer: with some, the parts have one line together. A map that is flat has that too
+  draw({ now, seconds, deep, top, range, high, metre, matrix, behind, width, height, sweep, coarse, color }) {
+    const gl = this.#gl, { count, at } = this, crew = color === "voice" && !coarse && high ? PARTS.map((_, p) => p).filter((p) => count - this.#there[p] <= seconds / A_ROW + 8) : [], voices = Math.max(1, crew.length), where = this.#where, last = count - 1, around = Math.min(ROWS - 8, Math.ceil(seconds / A_ROW)); let head = last; if (!sweep) while (head > 0 && last - head < ROWS / 2 && at[head % ROWS] > now) head--;
     // Rows are left out where they are too close to be told apart, twice as many far away as near. They have to be the same ones each time, or the surface would tremble as it goes
     const step = sweep ? 1 : Math.max(1, Math.round(around / 480)) * (coarse > 0 ? 2 : 1), all = Math.floor(Math.min(head, around) / step), near = sweep ? ROWS : 2 * Math.ceil(all / 5) + Math.floor(head / step) % 2;
     const strips = Math.max(0, sweep ? Math.min(last, around - 1) : Math.min(all, near) + Math.floor(Math.max(0, all - near) / 2)), fine = coarse > 1 ? 2 : 1, [a, b] = [at[head % ROWS], at[(head + 1) % ROWS]];
     const into = this.#into(width, height, coarse > 1 ? 0 : 4); gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.viewport(0, 0, width, height); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(this.#program); gl.uniformMatrix4fv(where.view, false, matrix);
     for (const [k, v] of Object.entries({ now, seconds, deep, top, range, high, metre, part: head < last ? Math.min(1, Math.max(0, (now - a) / (b - a))) : 0 })) gl.uniform1f(where[k], v);
-    for (const [k, v] of Object.entries({ head, last, near, step_: step, fine, around, strips, behind: +behind, sweep: +sweep })) gl.uniform1i(where[k], v);
-    const strip = 2 * ((COLUMNS - 1) / fine + 1), part = (front, many) => { gl.uniform1i(where.front, front); if (many) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, strip, many); }; if (!behind) part(1, 1); part(0, strips); if (behind) part(1, 1);
+    for (const [k, v] of Object.entries({ head, last, near, step_: step, fine, around, strips, behind: +behind, sweep: +sweep, voices, crew: crew.length ? crew.reduce((all, p, i) => all | p << 3 * i, 0) : 0, loudness: +(color === "loudness") })) gl.uniform1i(where[k], v);
+    const strip = 2 * ((COLUMNS - 1) / fine + 1), part = (front, many) => { gl.uniform1i(where.front, front); if (many) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, strip, many * voices); }; if (!behind) part(1, 1); part(0, strips); if (behind) part(1, 1);
     gl.useProgram(this.#under); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, into); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
   }
@@ -187,7 +207,7 @@ const between = (x, a, b) => Math.min(b, Math.max(a, x));
 // root: the element that it fills. sound: the engine (engine.js); without it this stays at rest. still: whoever looks has asked for less motion. Then nothing goes by: see `sweep`
 export function mount(root, { onError = console.error, sound = null, still = false } = {}) {
   const canvas = document.createElement("canvas"), surface = new Surface(canvas), spectrum = new Spectrum(sound?.context?.sampleRate ?? 48000), over = new AbortController(), on = (what, does, of = canvas) => of.addEventListener(what, does, { signal: over.signal });
-  Object.assign(canvas, { tabIndex: 0, className: "turns" }); canvas.setAttribute("role", "img"); canvas.setAttribute("aria-label", "The sound of the last seconds as a mountain range: low pitches at the left, what sounds now in front, what is loud is high. The arrow keys turn it");
+  Object.assign(canvas, { tabIndex: 0, className: "turns" }); canvas.setAttribute("role", "img"); canvas.setAttribute("aria-label", "The sound of the last seconds in lines like mountains, a colour for each voice: low pitches at the left, what sounds now in front, what is loud is high. The arrow keys turn it");
   canvas.style.cssText = "display:block;width:100%;height:100%"; root.append(canvas);
   let values = {}, music = { key: 0, beat: 0.5, metre: 4, scale: [] }, playing = false, flat = null, begun = false, gone = false, resting = null, drawn = null, coarse = surface.weak ? 2 : 0, slow = { sum: 0, many: 0, was: null, tried: surface.weak, gaps: null };
   // flat: whether there was music already in the first frame, so that nothing is seen of what was before; null until then. begun: whether it has had any of the sound. resting: for what the picture at rest was made
@@ -200,23 +220,23 @@ export function mount(root, { onError = console.error, sound = null, still = fal
     return { shape, deep: view.deep, seconds: view.seconds * span, turn: view.turn + 90 * turn, tilt: between(view.tilt + 90 * tilt, ...TILTS), high: Math.max(0.001, HIGH * height), range: RANGE[0] + (RANGE[1] - RANGE[0]) * (1 - soft) };
   }
   function rest() {  // before it has any sound: the phrase, or nothing if the music goes on already
-    const levels = new Float32Array(COLUMNS).fill(FLOOR), many = Math.min(ROWS - 8, Math.ceil(look().seconds / A_ROW)) + !still, third = (root) => (music.scale.some((x) => Math.abs(((x - 100 * root) % 1200 + 1200) % 1200 - 400) < 45) || !music.scale.length ? 4 : 3);
+    const levels = new Float32Array(COLUMNS).fill(FLOOR), shares = new Float32Array(NOBODY), many = Math.min(ROWS - 8, Math.ceil(look().seconds / A_ROW)) + !still, third = (root) => (music.scale.some((x) => Math.abs(((x - 100 * root) % 1200 + 1200) % 1200 - 400) < 45) || !music.scale.length ? 4 : 3);
     surface.count = 0; front = 0;
-    for (let i = many - 1; i >= 0; i--) { const age = i * A_ROW, ago = Math.floor(age / BAR); if (!flat) phrase(age, third, music.key, levels); surface.add(-age, levels, flat ? -0.5 : -age / BAR, flat ? chord() : music.key + ROOTS[ago % 4] / 16); }
+    for (let i = many - 1; i >= 0; i--) { const age = i * A_ROW, ago = Math.floor(age / BAR); if (!flat) phrase(age, third, music.key, levels, shares); surface.add(-age, levels, shares, flat ? -0.5 : -age / BAR, flat ? chord() : music.key + ROOTS[ago % 4] / 16); }
   }
 
   // The sound, as it is made: a little before it is heard. Each time it is a row
-  function heard({ at, sound: its }) {
+  function heard({ at, sound: its, parts }) {
     if (gone || flat == null) return;
-    tick(); const when = spectrum.add(its, at), { levels } = spectrum; let most = FLOOR; for (let c = 0; c < COLUMNS; c++) most = Math.max(most, levels[c] + TILT * (c / FINE / 12 - 3));
+    tick(); const when = spectrum.add(its, at, parts, coarse > 0), { levels, shares } = spectrum; let most = FLOOR; for (let c = 0; c < COLUMNS; c++) most = Math.max(most, levels[c] + TILT * (c / FINE / 12 - 3));
     if (!playing && most < top - RINGS[came < 0 ? 1 : 0]) { came = -1; return; }  // it has rung out: here it stands still
     begun = true;
     if (came < 0 || when - came > 1.5 * A_ROW) {  // it goes on from where it stands; and if some was missed, as nobody was looking, there is a gap
-      if (came >= 0 || missed) { const from = surface.last; for (let t = A_ROW; t < REST; t += A_ROW) surface.add(from + t, SILENCE, barsAt(from), chord(), 0); front = surface.last; }
+      if (came >= 0 || missed) { const from = surface.last; for (let t = A_ROW; t < REST; t += A_ROW) surface.add(from + t, SILENCE, shares, barsAt(from), chord(), 0); front = surface.last; }
       shift = Math.max(front - (clock + page()), surface.last + A_ROW - when); late = Math.max(0, clock + page() + shift - front); bar = { at: 0, bars: Math.ceil(barsAt(front)) + 0.5, long: 0 }; missed = null;
     }
     came = when; top = most > top ? top + (most - top) * 0.3 : most > SILENT ? Math.max(TALLEST[1], most, top - SINKS * A_ROW) : top;
-    surface.add(when + shift, levels, barsAt(when + shift), chord());
+    surface.add(when + shift, levels, shares, barsAt(when + shift), chord());
   }
   function tick() {  // what is heard now, by the sound's clock. That goes in steps, and the picture must not
     if (!sound?.context) return;
@@ -272,10 +292,10 @@ export function mount(root, { onError = console.error, sound = null, still = fal
         for (const i of surface.since(at)) surface.tell(i, barsAt(surface.at[i % ROWS]), chord());
       }
       if (came >= 0) { const due = clock + page() + shift; late = between(Math.max(late - CATCHES * Math.min(0.1, page() - (drawn?.t ?? 0)), due - surface.last), 0, WAITS); front = between(due - late, front, surface.last); }
-      const v = look(), t = page(), says = [front, still && surface.count, top, v.seconds, v.turn, v.tilt, v.high, v.range, wide, tall].join(); if (says === drawn?.says || t - drawn?.t < FRAME[coarse]) return;
+      const v = look(), t = page(), color = values.color ?? "voice", says = [color, front, still && surface.count, top, v.seconds, v.turn, v.tilt, v.high, v.range, wide, tall].join(); if (says === drawn?.says || t - drawn?.t < FRAME[coarse]) return;
       if (drawn && playing && sound && !still && t - drawn.t < 0.5) { slow.sum += t - drawn.t; slow.many++; if (slow.sum > WATCHES) tryLess(slow.sum / slow.many); }
       const at = `${v.shape} ${v.turn} ${v.tilt} ${v.deep} ${v.high}`, matrix = drawn?.at === at ? drawn.matrix : viewed(v.shape, v.turn, v.tilt, v.deep, v.high, fitted(v.shape, viewOf(v.shape).turn, viewOf(v.shape).tilt, v.deep, v.high).far); drawn = { says, t, at, matrix };
-      surface.draw({ ...v, metre: music.metre, behind: Math.cos(v.turn * Math.PI / 180) < 0, now: still ? surface.last : front, top: top + OVER, matrix, width: wide, height: tall, sweep: still, coarse }); if (!canvas.dataset.ready) canvas.dataset.ready = "true";
+      surface.draw({ ...v, metre: music.metre, behind: Math.cos(v.turn * Math.PI / 180) < 0, now: still ? surface.last : front, top: top + OVER, matrix, width: wide, height: tall, sweep: still, coarse, color }); if (!canvas.dataset.ready) canvas.dataset.ready = "true";
     } catch (e) { fail(e); }
   }
   function dispose() { if (!gone) { gone = true; listen(false); over.abort(); canvas.remove(); surface.dispose(); } }

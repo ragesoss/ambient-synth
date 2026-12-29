@@ -56,6 +56,25 @@ def test_the_orchestras_say_when_they_are_ready():
         assert code.count('chnset 1, "ready"') == 1
 
 
+def test_the_orchestra_knows_whose_each_instrument_is():
+    """For a picture that tells the parts apart: the opcode Send looks it up by the instrument's number (giWhose), and it has to be the part whose level the instrument follows."""
+    code, parts = orchestra(), re.findall(r'"(\w+)"', re.search(r"PARTS = \[(.*?)\]", (ROOT / "web" / "spectrum.js").read_text(encoding="utf-8"))[1])
+    assert parts == ["melody", "pulse", "pad", "bass", "texture", "drums"]
+    channels = re.search(r"CHANNELS = (\d+)", (ROOT / "web" / "engine.js").read_text(encoding="utf-8"))[1]
+    assert f"\nnchnls = {channels} " in code and int(channels) == 2 + len(parts) / 2
+    steps = [int(x) for x in re.search(r"giWhose ftgen 0, 0, -1000, -17, (.*)", code)[1].split(",")]
+    whose = lambda n: [part for at, part in zip(steps[::2], steps[1::2]) if at <= n][-1]
+    levels, checked = {"Mel": 0, "Pulse": 1, "Pad": 2, "Bass": 3, "Tex": 4}, 0
+    for numbers, body in re.findall(r"^instr ([\d, ]+).*?\n(.*?)^endin", code, re.M | re.S):
+        if not re.search(r"^ +Send ", body, re.M):
+            continue
+        follows = {-1} if "Lvl(" in body else {levels[x] for x in re.findall(r"\bgk(Mel|Pulse|Pad|Bass|Tex)\b", body)}
+        for n in map(int, numbers.split(",")):
+            assert {whose(n)} == ({n - 7} if n in (7, 8, 9) else follows), n  # (an electric guitar's amplifier: one for each part that has one)
+            checked += 1
+    assert checked > 90
+
+
 def test_the_art_takes_every_kind_of_note():
     """Each kind of event that the conductor sends the page is one of the art's signals (web/art.js), but for the beat, which has its own."""
     sent = set(re.findall(r'self\.emit\([^"]*"(\w+)"', (ROOT / "ambient" / "conductor.py").read_text(encoding="utf-8")))
