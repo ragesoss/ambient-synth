@@ -5,6 +5,18 @@ import { mountStudy, studies, studyInfo, placardFor, collectionInfo } from "./st
 export { studies, studyInfo, placardFor, collectionInfo };
 export { OURS } from "./placards.js";  // what is said there is how it is done here
 
+// Most pictures are drawn by a worker, from a file beside this one, that Stray Signals asks for whenever one is begun. But a page may be open for days, and when there is
+// a newer version of the site the files of this one are gone. So the file is fetched now, and each worker is made from what the page has kept
+const FILE = new URL("./stray-signals-worker.js", import.meta.url).href;
+let kept = null;  // its address, within the page
+fetch(FILE).then(async (r) => { if (r.ok) kept = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: "text/javascript" })); }).catch(() => {});
+function mount(...given) {
+  const { Worker } = globalThis;
+  if (!kept || !Worker) return mountStudy(...given);
+  globalThis.Worker = class extends Worker { constructor(url, how) { super(String(url) === FILE ? kept : url, how); } };
+  try { return mountStudy(...given); } finally { globalThis.Worker = Worker; }
+}
+
 // The signals that are parts of the music, as listeners know them. There is one more, "clock": the beat goes on through a rest
 export const VOICES = { bass: "Bass", chord: "Chords", melody: "Melody", pluck: "Arp", drum: "Drums" };
 
@@ -139,7 +151,7 @@ export class Art {
     this.#view = this.#last = null; this.study = name;
     if (!name) return;
     const onError = () => { if (this.study === name) this.#failed(name); };
-    try { this.#view = mountStudy(this.#root, name, { onError }); } catch (e) { queueMicrotask(onError); }
+    try { this.#view = mount(this.#root, name, { onError }); } catch (e) { queueMicrotask(onError); }
   }
   get pattern() { return this.#root.querySelector("canvas")?.dataset.pattern; }  // the one that is seen, or most of it, in a picture that has patterns
   get values() { return this.settings[this.study] ??= {}; }

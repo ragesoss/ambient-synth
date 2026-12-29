@@ -51,6 +51,19 @@ const HOOK = () => {
   const [WHEEL, ART] = [{ art: null, link: null, wheel: true }, (name) => ({ art: name, link: name, wheel: false })];
   // The art, small; and how far two of those are apart, 0 to 255
   const look = (page) => page.evaluate(() => { const c = document.createElement("canvas"); c.width = c.height = 96; const d = c.getContext("2d"); d.drawImage(document.querySelector("#art canvas"), 0, 0, 96, 96); return [...d.getImageData(0, 0, 96, 96).data]; });
+  // window.lab(): a picture by itself, over the page, to be given what it is given; and window.pictures, that is art.js
+  const lab = () => page.evaluate(async () => {
+    window.pictures = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/art.js`, location.href));
+    window.lab = () => {
+        const box = document.createElement("div"), failed = [], wrong = []; box.style.cssText = "position:fixed;left:0;top:0;width:400px;height:300px"; document.body.append(box);
+        const art = new pictures.Art(box, (name) => failed.push(name)), small = document.createElement("canvas").getContext("2d", { willReadFrequently: true }); small.canvas.width = small.canvas.height = 96;
+        const look = () => { small.clearRect(0, 0, 96, 96); small.drawImage(box.querySelector("canvas"), 0, 0, 96, 96); return small.getImageData(0, 0, 96, 96).data.join(); };
+        const until = async (what, is) => { for (const end = performance.now() + 4000; !is(); await new Promise((r) => setTimeout(r, 30))) if (performance.now() > end) { wrong.push(what); return; } };
+        const EVENTS = ["bass", "bassheld", "melody", "stab", "arp", "glint"].map((kind, i) => ({ kind, t: 1, at: 200 * i, dur: 0.5 })).concat({ kind: "chord", t: 1, root: 0, dur: 2 }, { kind: "drum", t: 1, part: "kick", v: 0.9 });
+        const names = (given) => [...new Set(given.map((s) => s.name))].sort().join();
+        return { box, failed, wrong, art, small, look, until, EVENTS, names };
+    };
+  });
   const apart = (a, b) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length;
   const tap = (row, value) => page.click(`#${row} [data-value="${value}"]`);
   const choose = async (tune, genre = "") => { await page.click('[data-tab="tune"]'); await tap("pickTune", tune); await tap("pickGenre", genre); };  // one straight after the other
@@ -282,7 +295,7 @@ const HOOK = () => {
       assert.equal(await page.evaluate(() => location.search + location.hash), "#disco");
       await page.click("#playBtn"); await shows("Play");
     },
-    "each picture says whose it is; the notes move it, but for the parts that are kept from it; and it is not begun again when the clock is put right": async () => {
+    "each picture says whose it is, and has its own settings": async () => {
       await page.goto(ours.url + "?study=Substrate#disco"); await ready(); await page.waitForSelector("#art canvas");
       const all = await page.evaluate(async () => { window.pictures = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/art.js`, location.href)); return pictures.studies; });
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#artChips button")].map((b) => b.textContent)), all);
@@ -302,13 +315,11 @@ const HOOK = () => {
       assert.deepEqual(await page.evaluate(() => pictures.signals([{ kind: "step", t: 1, k: 0 }, { kind: "chord", t: 1, root: 7, dur: 2 }, { kind: "bass", t: 1, at: 0, v: 0.4, dur: 1 }, { kind: "melody", t: 1.1, at: 386, dur: 1 },
         { kind: "melody", t: 1.3, at: 386, ghost: 1 }, { kind: "drum", t: 1.2, part: "hat", v: 0.3 }]).map((s) => [s.name, s.t, s.beats ?? s.amount, s.pitch ?? null, s.source ?? null])),
       [["clock", 1, 0.25, null, null], ["chord", 1, 0.8, 700, "chord"], ["bass", 1, 0.4, 0, "bass"], ["melody", 1.1, 0.8, 386, "melody"], ["drum", 1.2, 0.3, null, "hat"]]);
+    },
+    "the notes move each picture, but for the parts that are kept from it; and it is not begun again when the clock is put right": async () => {
+      await page.goto("about:blank"); await page.goto(ours.url + "#disco"); await ready(); await lab();
       const wrong = await page.evaluate(async () => {
-        const box = document.createElement("div"), failed = [], wrong = []; box.style.cssText = "position:fixed;left:0;top:0;width:400px;height:300px"; document.body.append(box);
-        const art = new pictures.Art(box, (name) => failed.push(name)), small = document.createElement("canvas").getContext("2d", { willReadFrequently: true }); small.canvas.width = small.canvas.height = 96;
-        const look = () => { small.clearRect(0, 0, 96, 96); small.drawImage(box.querySelector("canvas"), 0, 0, 96, 96); return small.getImageData(0, 0, 96, 96).data.join(); };
-        const until = async (what, is) => { for (const end = performance.now() + 4000; !is(); await new Promise((r) => setTimeout(r, 30))) if (performance.now() > end) { wrong.push(what); return; } };
-        const EVENTS = ["bass", "bassheld", "melody", "stab", "arp", "glint"].map((kind, i) => ({ kind, t: 1, at: 200 * i, dur: 0.5 })).concat({ kind: "chord", t: 1, root: 0, dur: 2 }, { kind: "drum", t: 1, part: "kick", v: 0.9 });
-        const names = (given) => [...new Set(given.map((s) => s.name))].sort().join();
+        const { box, failed, wrong, art, small, look, until, EVENTS, names } = lab();
         for (const name of pictures.studies) {
           art.show(name); art.frame(0, []); await until(`${name} is not drawn`, () => { const [, , , alpha] = small.drawImage(box.querySelector("canvas"), 0, 0, 96, 96) ?? small.getImageData(48, 48, 1, 1).data; return alpha; });
           await new Promise((r) => setTimeout(r, 100)); const rest = look();
@@ -323,6 +334,15 @@ const HOOK = () => {
           const of = (t, k) => art.frame(t, [...EVENTS, { kind: "step", k }].map((e) => ({ ...e, t }))), beat = of(11, 4), off = of(11.2, 5), strong = (given) => given.find((s) => s.name === "melody").amount;
           if (!parts.split(",").every((p) => names(beat).includes(p)) || (name === "Substrate" && names(beat) !== parts) || `${strong(beat)},${strong(off)}` !== strengths) wrong.push(`${name} is given ${names(beat)}, ${strong(beat)} on the beat and ${strong(off)} off it`);
         }
+        art.muted.add("drum"); if (names(art.frame(12, EVENTS.map((e) => ({ ...e, t: 12 })))) !== "bass,chord,melody,pluck") wrong.push("a part that is kept from it is not");
+        box.remove(); return [...wrong, ...failed];
+      });
+      assert.deepEqual(wrong, []);
+    },
+    "Glider goes with the beat, and Entropy with the chords": async () => {
+      await page.goto("about:blank"); await page.goto(ours.url + "#disco"); await ready(); await lab();
+      const wrong = await page.evaluate(async () => {
+        const { box, failed, wrong, art, small, look, until, EVENTS, names } = lab();
         // Glider's moves are laid on the beat, two beats each here, and arrive 50 ms after it. Every fourth is a meeting, of two moves; a note from outside turns the next, and then there are none until another such note
         const pace = new pictures.Pace("Glider"), at = [], long = { 1.74: 0 }; let was = 0;
         for (let i = 0; i <= 26 * 64; i++) { const now = 0.1 + i / 128, t = pace.time(now, i % 64 ? [] : [{ kind: "step", k: 4 * (i / 64 % 4), t: now }], 0.5, 4); if (i === 64 * 10 + 1 || i === 64 * 20 + 1) pace.its.outside = true; if (t < was) wrong.push("time goes back"); was = t; if (i % 128 === 7) at.push(+(t - 0.0047 * 1.18).toFixed(2)); }
@@ -349,7 +369,6 @@ const HOOK = () => {
         for (let i = 1; i < 4; i++) { art.frame(10 * i, [chord(10 * i, i % 2 ? "IV" : "I", 4)]); art.frame(10 * i + 5, []); await until(`Entropy's change ${i} is not to ${order[i]}`, () => box.querySelector("canvas").dataset.pattern === order[i]); }
         Math.random = random;
         delete art.values.pattern; art.values.tonic = "Halo"; art.show("Entropy"); art.frame(0, [chord(0, "I", 4)]); art.frame(2, []); await until("the tonic has not the pattern that is chosen for it", () => box.querySelector("canvas").dataset.pattern === "Halo");
-        art.muted.add("drum"); if (names(art.frame(12, EVENTS.map((e) => ({ ...e, t: 12 })))) !== "bass,chord,melody,pluck") wrong.push("a part that is kept from it is not");
         box.remove(); return [...wrong, ...failed];
       });
       assert.deepEqual(wrong, []);
@@ -363,8 +382,9 @@ const HOOK = () => {
         await page.click(`#artChips >> text=${name}`); const [title, ...parts] = await page.evaluate(() => [...document.querySelectorAll("#placard h3, #placard h4")].map((x) => x.textContent)), text = await page.innerText("#placard");
         assert.deepEqual([title, parts.slice(0, 2), parts.at(-1)], [name, ["How it is made", "How the music draws it here"], "Code"]); assert(!/undefined|null|NaN/.test(text) && text.length > 600, `${name}: ${text}`);
       }
-      const named = await page.evaluate(() => [...Object.values(pictures.OURS).flat().join("").matchAll(/href="#([^"]+)"/g)].map(([, x]) => x));
-      for (const its of new Set(named)) { await page.evaluate((its) => { location.hash = its; }, its); await page.waitForFunction((its) => document.title.toLowerCase().replace(/ · mode collapse$/, "").replace(/\W+/g, "-") === its, its, { timeout: 5000 }); }
+      const [named, there] = await page.evaluate(async () => [[...Object.values(pictures.OURS).flat().join("").matchAll(/href="#([^"]+)"/g)].map(([, x]) => x),
+        (await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/presets.js`, location.href))).presets.map((p) => p.name.toLowerCase().replace(/\W+/g, "-"))]);
+      assert(named.length > 3); assert.deepEqual(named.filter((x) => !there.includes(x)), []);
       await page.click("#artChips >> text=Entropy"); await page.click("#mixBtn"); await page.selectOption("#mix select >> nth=0", "Halo"); await page.click("#placardBtn"); await page.click("#playBtn"); await shows("Stop");
       await page.waitForFunction(() => /^Halo: \S+/.test(document.querySelector("#placard .pattern").textContent), null, { timeout: 9000 }); await page.click("#playBtn"); await shows("Play");
     },
@@ -391,6 +411,12 @@ const HOOK = () => {
         if (there) { await its.click("#viewChips >> text=Art"); await its.waitForSelector("#art canvas[data-ready]"); assert.equal((await seen(its)).art, "SF12"); }  // and it can be tried again
         await its.context().close();
       }
+    },
+    "a page that is open when there is a newer version, and its files are gone, still has its art": async () => {
+      const its = watch(await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage()), kept = its.waitForResponse(/stray-signals-worker/);
+      await its.goto(ours.url + "#disco"); await its.waitForFunction(() => document.getElementById("status").textContent === "stopped"); await (await kept).finished(); await its.waitForTimeout(200);
+      ours.cut = /./; for (const name of ["SF12", "Entropy"]) { await its.click(name === "SF12" ? "#viewChips >> text=Art" : `#artChips >> text=${name}`); await its.waitForSelector("#art canvas[data-ready]"); assert.equal((await seen(its)).art, name); }
+      ours.cut = null; await its.context().close();
     },
     "every link within the site leads somewhere": async () => {
       const found = [];
