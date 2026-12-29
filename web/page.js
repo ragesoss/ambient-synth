@@ -118,7 +118,9 @@ const patch = (change) => send("PATCH", "/api/state", change);
 const TITLE = document.title;
 const hashOf = (name) => "#" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 let following = null;  // what a link asks for, until it is set
+let address = null;  // the one that was followed or written last. Another is a link that has just been opened: follow() hears of it in a moment
 async function follow() {
+  address = location.hash;
   following = [...options.presets.map((p) => p.id), ...Object.keys(PICKED)].find((name) => hashOf(name) === location.hash);
   if (following) {
     seenHistory = null;  // what the link sets is no news to mark on the tabs
@@ -127,12 +129,13 @@ async function follow() {
   following = null;
 }
 function renderAddress(s) {
-  if (loading || following) return;
+  if (loading || following || location.hash !== address) return;
   const yours = s.own.some((t) => t.id === (PICKED[s.explain.tune?.name] || [])[0]);  // which has no link: it is nowhere else
   const name = s.explain.tune?.all ? !yours && s.explain.tune.name : options.presets.find((p) => s.explain.preset_match[p.id].length === options.aspects.length)?.id;
   const hash = name ? hashOf(name) : "";
   // cleared once something is changed: the page opened again here would set the preset over it
   if (location.hash !== hash) history.replaceState(null, "", hash || location.pathname + location.search);
+  address = location.hash;
   document.title = !name ? TITLE : name.startsWith(TITLE) ? name : `${name} · ${TITLE}`;  // (some presets have the name that it has)
 }
 window.addEventListener("hashchange", follow);

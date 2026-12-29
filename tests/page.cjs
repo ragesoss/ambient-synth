@@ -189,6 +189,21 @@ const HOOK = () => {
       assert(new Set([...links, ...tabs]).size === links.length + new Set(tabs).size && links.every((l) => /^[a-z0-9-]+$/.test(l)));
       return `${links.length} presets`;
     },
+    "a link that is opened while the page waits for an answer is followed all the same": async () => {
+      for (const [hash, name] of [["#cedar-point-reel-tango", "Cedar Point Reel, tango"], ["#night-drive", "Night drive"]]) {
+        await page.evaluate((hash) => {  // the next time it asks how things stand, the answer is there before the link is heard of
+          const post = Worker.prototype.postMessage;
+          Worker.prototype.postMessage = function (m, ...a) {
+            post.call(this, m, ...a);
+            if (!JSON.stringify(m).includes("/api/status")) return;
+            Worker.prototype.postMessage = post;
+            const began = performance.now(); while (performance.now() - began < 300);
+            location.hash = hash;
+          };
+        }, hash);
+        await page.waitForFunction((n) => document.title === `${n} · Mode Collapse`, name, { timeout: 5000 }); await at(hash);
+      }
+    },
     "in the Presets window too a tune is chosen, and then a genre for it": async () => {
       const lit = () => page.evaluate(() => ["tunes", "genres"].map((row) => [...document.querySelectorAll(`#${row} .sel`)].map((b) => b.dataset.value).join()));
       const offered = () => page.evaluate(() => [...document.querySelectorAll("#genres .chip:not(:disabled)")].length);
