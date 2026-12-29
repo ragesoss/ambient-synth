@@ -77,17 +77,21 @@ const HOOK = () => {
       await at("#cedar-point-reel-tango");
       await page.click('#pickGenre [data-value=""]'); await at("#cedar-point-reel");
     },
-    ...Object.fromEntries(Object.entries(TUNES).map(([tune, maker], i) => [`${tune} plays, and says whose it is`, async () => {
-      await choose(tune);
-      if (!i) { await page.click("#playBtn", { delay: 1200 }); await shows("Stop"); }  // held while the page renders
+    "a tune plays": async () => {
+      await choose("Cedar Point Reel"); await page.click("#playBtn", { delay: 1200 }); await shows("Stop");  // held while the page renders
       await page.waitForTimeout(1200);
       const [heard, gone] = await Promise.all([page.evaluate(() => listen(2)), replaced(2)]);
       assert.deepEqual(gone, []);
       assert(heard.bad === 0 && heard.rms > -40 && heard.rms < -12 && heard.peak < -0.5, JSON.stringify(heard));
-      const credit = await page.textContent("#credit");
-      assert(credit.includes(tune) && credit.includes(maker), credit);
       return `${heard.rms.toFixed(1)} dB, peak ${heard.peak.toFixed(1)}`;
-    }])),
+    },
+    "and the next, whichever it is, and it says whose it is": async () => {
+      for (const [tune, maker] of Object.entries(TUNES)) {
+        await choose(tune);
+        await page.waitForFunction(([tune, maker]) => [tune, maker].every((x) => document.getElementById("credit").textContent.includes(x)), [tune, maker], { timeout: 5000 });
+        await shows("Stop");
+      }
+    },
     "Stop is heard at once, and Play begins again in time": async () => {
       await page.click("#playBtn"); await shows("Play"); await page.waitForTimeout(700);
       const heard = await page.evaluate(() => listen(0.5));

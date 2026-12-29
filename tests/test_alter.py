@@ -12,6 +12,7 @@ from ambient import breaks, compose, material, tunes
 from ambient.alter import COSTS, MELODY, PROPERTIES, alter, likeness
 from ambient.perform import perform
 from ambient.state import MOODS, Invalid
+from turns import a_few
 
 OWN = {name: compose.tune(MOODS[name]) for name in tunes.TUNES}
 REEL, WALTZ = OWN["Cedar Point Reel"], OWN["Perplexity Waltz"]
@@ -45,7 +46,7 @@ def test_with_nothing_asked_it_is_the_tune(name):
     assert set(shares(SUNG[name], o).values()) <= {1, None} and shares(SUNG[name], o)["pitches"] == 1
 
 
-@pytest.mark.parametrize("name", SUNG)
+@a_few("name", SUNG, 3)
 def test_each_property_by_itself_and_what_is_kept(name):
     """Each one disturbed, while each other one is kept: that is, or it says why not."""
     t, done = material.inspect(SUNG[name]), 0
@@ -61,7 +62,7 @@ def test_each_property_by_itself_and_what_is_kept(name):
     assert done > 30
 
 
-@pytest.mark.parametrize("name", ["Cedar Point Reel", "Cognitive Surrender", "Perplexity Waltz"])
+@a_few("name", ["Cedar Point Reel", "Cognitive Surrender", "Perplexity Waltz"], 1)
 def test_the_dose_is_the_share_that_is_otherwise(name):
     """Or as near to it as can be, as those that play the same again change together. And a larger one has the places of a smaller one,
     and some more."""
@@ -172,7 +173,7 @@ def test_it_says_what_it_is():
 
 # How much of it there is in what is played
 
-@pytest.mark.parametrize("name", SUNG)
+@a_few("name", SUNG, 4)
 def test_as_written_all_of_it_is_there(name):
     """In whichever key, on whichever instrument, every time through, and however much of it is played."""
     t = SUNG[name]
@@ -185,7 +186,7 @@ def test_as_written_all_of_it_is_there(name):
                                                    sum(n["beat"] < material.inspect(t)["phrases"][1]["beat"] for n in lead(t)))
 
 
-@pytest.mark.parametrize("name", SUNG)
+@a_few("name", SUNG, 4)
 def test_an_altered_tune_is_as_like_when_it_is_played(name):
     """As it is written, in another key and on another instrument: though not one of its notes says any more how much higher that is."""
     for options in ({"contour": 0.5, "intervals": 1, "strong": 1, "arrivals": 1, "keep": ["rhythm"]}, {"rhythm": 1, "intervals": 1, "strong": 1, "arrivals": 1, "keep": ["contour"]}):

@@ -12,6 +12,7 @@ from ambient import changes, form
 from ambient.ensemble import ensemble, musician
 from ambient.perform import compare, perform, trace, vary
 from ambient.state import MOODS, Invalid
+from turns import a_few
 
 TUNE = perform(STRINGS, seed=1, phrases=4, tune=SLIDES)  # over A for 16 beats, from beat 28 on
 MINOR = vary(TUNE, interventions={"change": "chord:28", "to": "Bm"}, propagate=True)
@@ -41,7 +42,7 @@ def test_it_goes_along_with_another_chord():
         assert not did(ensemble(TUNE, seed=1, musicians={"pad": {"plan": MINOR}, "bass": deaf}), "goes along"), "only if it is to, and with whom it is to"
 
 
-@pytest.mark.parametrize("name", PLANS)
+@a_few("name", PLANS, 2)
 def test_nobody_hears_another_chord_where_there_is_none(name):
     plan = PLANS[name]
     how = {"phase": 0.3, "tempo": 0.1, "beyond": 0.5, "chords": 0.5}
@@ -213,7 +214,7 @@ HUMAN = {"steady": 0.3, "unsteady": 0.01, "hears": {"latency": 0.02, "jitter": 0
 KEEPS_TIME, ROUND = {"phase": 0.4, "tempo": 0.2, "beyond": 0.6}, {"melody": {"most": 6, "after": 0.3, "at": "phrase", "meanwhile": "bar"}}
 
 
-@pytest.mark.parametrize("name", ["melody", "pad", "bass"])
+@a_few("name", ["melody", "pad", "bass"], 1)
 @pytest.mark.parametrize("varies", [False, True])
 def test_in_any_steps_it_is_the_same(name, varies):
     """With all of that, and when it is to play something else on the way as well."""

@@ -20,10 +20,11 @@ from ambient import calls, compose, evolve, music, score, tunes  # noqa: E402
 from ambient.engine import Engine  # noqa: E402
 from ambient.room import Room  # noqa: E402
 from ambient.state import MOODS, get_path, set_path  # noqa: E402
+from turns import a_few, turn  # noqa: E402
 
 KEPT = ROOT / "tests" / "compose.json"
 KEEP_THE_TUNE = ["volume", "harmony.style", "harmony.loop", "melody.style"]
-every_preset = pytest.mark.parametrize("name", MOODS)
+every_preset = a_few("name", MOODS, 16)
 
 
 def ask(name, *given, **options):
@@ -140,7 +141,7 @@ def test_it_heads_for_its_target():
     def away(place, target):
         return ((place["energy"] - target["energy"]) ** 2 + (place["brightness"] - target["brightness"]) ** 2) ** 0.5
     ends = []
-    for i, name in enumerate(MOODS):
+    for i, name in enumerate(turn("its target", MOODS, 16)):
         s, target = ask("preset", name), at(0.7, 0.3) if i % 2 else at(0.3, 0.7)
         ends.append(away(walk(s, [{"seed": k, "target": target, "pull": 1} for k in range(40)])[-1]["position"], target))
     assert sorted(ends)[len(ends) // 2] < 0.02 and max(ends) < 0.3

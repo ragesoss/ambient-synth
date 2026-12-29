@@ -12,6 +12,7 @@ from ambient.genres import EPS
 from ambient.state import MOODS, whole
 
 from playing import play
+from turns import a_few
 
 REACH = {"Fiddle": (55, 93), "Acoustic guitar": (40, 85), "Vibes": (53, 89), "Harmonica": (52, 88), "Guitar": (40, 88)}  # (the others: breaks.IDIOMS, or ANY)
 
@@ -24,7 +25,7 @@ def own():
 
 
 def in_a_genre(f):
-    return pytest.mark.parametrize("genre", genres.GENRES)(pytest.mark.parametrize("name", shapes.SHAPES)(f))
+    return pytest.mark.parametrize("genre", genres.GENRES)(a_few("name", shapes.SHAPES, 3)(f))
 
 
 @in_a_genre

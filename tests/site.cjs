@@ -46,6 +46,18 @@ app = App()
 print(json.dumps([json.loads(app.answer(json.dumps(c))) for c in json.load(sys.stdin)]))`],
 { cwd: ROOT, input: JSON.stringify(calls), maxBuffer: 1e9 }));
 
+// About so many of a list, evenly spread; all of them if EVERY is set (tests/turns.py). What is the same in Python and here for some presets is so for the others
+const few = (all, count) => all.filter((_, i) => process.env.EVERY || i % Math.max(1, Math.floor(all.length / count)) === 0);
+
+// A test for each, [name, what it does], three of them at a time: each is waited for in its turn
+function together(tests) {
+  const begun = [];
+  return Object.fromEntries(tests.map(([name], k) => [name, async () => {
+    for (let j = k; j < Math.min(k + 3, tests.length); j++) (begun[j] ||= tests[j][1]()).catch(() => {});  // (it fails when it is waited for)
+    await begun[k];
+  }]));
+}
+
 // The code that a document shows, if a pattern is in it
 const examples = (doc, pattern) => [...fs.readFileSync(path.join(ROOT, doc), "utf8").matchAll(/```js\n([^]*?)```/g)].map(([, code]) => code).filter((code) => pattern.test(code));
 
@@ -65,4 +77,4 @@ async function run(tests, seconds = 15) {
   return failed;
 }
 
-module.exports = { serve, site, browser, here, examples, example, run, assert };
+module.exports = { serve, site, browser, here, few, together, examples, example, run, assert };

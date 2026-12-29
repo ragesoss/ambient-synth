@@ -1,6 +1,6 @@
 // The composer (web/compose.js), as another site's page would use it:  node tests/compose.cjs [chromium|webkit]
 // What it answers in the browser is compared with what Python answers here.
-const path = require("path"), { serve, site, browser, here, examples, example, run, assert } = require("./site.cjs");
+const path = require("path"), { serve, site, browser, here, few, together, examples, example, run, assert } = require("./site.cjs");
 
 (async () => {
   const which = process.argv[2] || "chromium", ours = await site(), b = await browser(which);
@@ -35,13 +35,15 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
       return `${(took / 1000).toFixed(1)} s`;
     },
     "every answer is the one Python gives here": async () => {
-      const [steps, took, phrases, long] = await page.evaluate(async () => {
-        for (const p of compose.presets) {
+      const its = few(await page.evaluate(() => compose.presets.map((p) => p.name)), 14);
+      const [steps, took, phrases, long] = await page.evaluate(async (its) => {
+        const presets = compose.presets.filter((p) => its.includes(p.name));
+        for (const p of presets) {
           const state = await ask("preset", p.name), { energy, brightness } = await ask("position", state), tune = await ask("tune", state);
           if (energy !== p.energy || brightness !== p.brightness || !!tune !== p.tune) throw new Error(p.name);
         }
         let steps = 0; const t = performance.now();
-        for (const [k, { name }] of compose.presets.entries()) {
+        for (const [k, { name }] of presets.entries()) {
           let state = await compose.preset(name);
           for (let i = 0; i < 12; i++, steps++) {
             const options = [{}, { size: i / 11, changes: 1 + i % 8 }, { target: { energy: i / 11, brightness: 1 - i / 11 }, pull: 1, locks: ["key", "tones"] }][(i + k) % 3];
@@ -50,13 +52,13 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
         }
         const took = performance.now() - t, t1 = performance.now(), parts = ["melody", "pad", "bass", "pulse", "drums", "texture"];
         let phrases = 0;
-        for (const [k, p] of compose.presets.entries()) {
+        for (const [k, p] of presets.entries()) {
           const state = await compose.preset(p.name);
           for (const options of [{ index: k % 5, recordings: k % 2 === 0, parts }, ...(p.tune ? [0, 0.35, 0.7, 1] : []).map((fidelity, i) => ({ index: 3 * i, fidelity, density: 1 - fidelity }))]) {
             await ask("phrase", state, { seed: p.name, ...options }); phrases++;
           }
         }
-        return [steps, took, phrases, performance.now() - t1]; });
+        return [steps, took, phrases, performance.now() - t1]; }, its);
       const tape = await page.evaluate(() => tape), native = here(tape.map(([name, given, options]) => [name, given, options]));
       tape.forEach(([name, , options, answer], i) => assert.deepStrictEqual({ answer }, native[i], `${name} ${JSON.stringify(options)}`));
       return `${tape.length} of them, ${(took / steps).toFixed(1)} ms a step of Evolve, ${(long / phrases).toFixed(0)} ms a phrase`;
@@ -105,7 +107,7 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
       said.splice(before);  // the browser says what it could not fetch
       await fresh.close();
     },
-    ...Object.fromEntries(examples("README.md", /compose/).filter((code) => !/(perform|ensemble)-1\.js/.test(code)).map((code, i) => [`the README's example ${i + 1} runs`, async () => {
+    ...together(examples("README.md", /compose/).filter((code) => !/(perform|ensemble)-1\.js/.test(code)).map((code, i) => [`the README's example ${i + 1} runs`, async () => {
       const its = await open(await b.newContext()), from = `import * as compose from "https://modecollapse.ragesoss.com/compose-1.js";\n`;
       const r = await example(its, code.includes("import ") ? code : from + code, ours.url);
       await its.close();
@@ -115,7 +117,7 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
       assert.deepEqual(said, []); assert.deepEqual(ours.missing, []);
       assert.deepEqual(asked.filter((u) => ![ours.origin, other.origin, "blob:"].some((o) => u.startsWith(o))), []);
     },
-  }, 90);  // (every preset is asked about, and there are more with each genre)
+  }, 40);
   await b.close(); ours.close(); other.close();
   console.log(`${which}: ${failed ? `${failed} failed` : "all passed"}`);
   process.exit(failed ? 1 : 0);

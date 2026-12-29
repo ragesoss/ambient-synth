@@ -16,6 +16,7 @@ from test_perform import SOLVENTLESS, TUNES, but, changed, edited, named, some, 
 from ambient.perform import compare, perform, trace, vary  # noqa: E402
 from ambient.state import MOODS, Invalid  # noqa: E402
 from ambient.timing import Time  # noqa: E402
+from turns import a_few  # noqa: E402
 
 HOP = MOODS["Solventless Hop"]
 BEAT_S = 0.375  # of Solventless Hop
@@ -253,7 +254,7 @@ def ways(rng, n, parts):
     return {**{k: clock[k] for k in rng.sample(list(clock), rng.randint(0, 3))}, "musicians": who}
 
 
-@pytest.mark.parametrize("which", range(4))
+@a_few("which", range(4), 1)
 def test_every_chain_with_a_timing_holds_together(which):
     done = collections.Counter()
     for i in range(which, 60, 4):

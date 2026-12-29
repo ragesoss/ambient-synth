@@ -1,6 +1,6 @@
 // Musicians who hear each other (web/ensemble.js), as another site's page would use them:  node tests/ensemble.cjs [chromium|webkit]
 // What they do in the browser is compared with what they do in Python here.
-const path = require("path"), { serve, site, browser, here, examples, example, run, assert } = require("./site.cjs");
+const path = require("path"), { serve, site, browser, here, together, examples, example, run, assert } = require("./site.cjs");
 
 (async () => {
   const which = process.argv[2] || "chromium", ours = await site(), b = await browser(which);
@@ -147,7 +147,7 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
       assert.equal(r[0].length, words.length); r[0].forEach((e, i) => { assert.match(e, /^Error: /); assert.match(e, words[i]); });
       assert(r[1] > 2); assert.equal(r[2], 1);
     },
-    ...Object.fromEntries(examples("ensemble.md", /ensemble-1\.js/).map((code, i) => [`ensemble.md: example ${i + 1} runs`, async () => {
+    ...together(examples("ensemble.md", /ensemble-1\.js/).map((code, i) => [`ensemble.md: example ${i + 1} runs`, async () => {
       const its = await open(), r = await example(its, code, ours.url);
       await its.close();
       assert.equal(r, "ran");

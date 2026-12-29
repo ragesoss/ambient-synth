@@ -15,12 +15,13 @@ from ambient.state import DEFAULT, MOODS, merge
 
 from playing import play
 from test_material import SLIDES
+from turns import a_few
 
 OWN = ["Cognitive Surrender", "Mode Collapse", "Perplexity Waltz", "Solventless Hop"]
 FROM_A_DOBRO = {"Big Sciota": ("Traditional, from West Virginia", "tune traditional"), "Down Yonder": ("Composed by L. Wolfe Gilbert, 1921", "tune public domain in the US"),
                 "Red Wing": ("Composed by Kerry Mills, 1907", "tune public domain in the US")}
 NAMES = sorted(["Cedar Point Reel", *OWN, *FROM_A_DOBRO])
-every_tune = pytest.mark.parametrize("name", NAMES)
+every_tune = a_few("name", NAMES, 4)
 
 
 def state_of(name, **melody):

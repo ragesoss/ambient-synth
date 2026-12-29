@@ -18,6 +18,7 @@ from ambient import curves  # noqa: E402
 from ambient.perform import compare, perform, trace, vary  # noqa: E402
 from ambient.state import MOODS, Invalid, merge  # noqa: E402
 from ambient.strings import OPEN  # noqa: E402
+from turns import a_few  # noqa: E402
 
 DOBRO = OPEN["Dobro"]
 
@@ -351,7 +352,7 @@ def test_in_another_form_and_after_a_branch():
     assert not any("string" in n for n in voice["notes"]) and named(voice["notes"])["melody:2"]["articulation"]["level"] == -6
 
 
-@pytest.mark.parametrize("seed", range(4))
+@a_few("seed", range(4), 1)
 def test_everything_in_any_order(seed):
     rng, until = random.Random(seed), time.monotonic() + 2
     points = lambda low, high: sorted([rng.uniform(0, 1), rng.uniform(low, high)] for _ in range(rng.randint(1, 4)))

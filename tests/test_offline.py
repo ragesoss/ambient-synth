@@ -24,9 +24,10 @@ from ambient.offline import line, play, render, voices  # noqa: E402
 from ambient.perform import compare, perform, vary  # noqa: E402
 from ambient.state import MOODS, Invalid, merge  # noqa: E402
 from ambient.voices import EVEN, fades, swell  # noqa: E402
+from turns import a_few  # noqa: E402
 
 
-@pytest.mark.parametrize("name", ["Solventless Hop", "Cognitive Surrender", "Techno"])
+@a_few("name", ["Solventless Hop", "Cognitive Surrender", "Techno"], 1)
 def test_only_the_samples_that_it_says_are_different(name):
     one = perform(MOODS[name], seed=1, phrases=1)
     sound = render(one, stems=True)

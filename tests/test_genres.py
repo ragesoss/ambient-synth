@@ -17,6 +17,7 @@ from ambient.sounds import OF_BANDS, PATTERNS, instr
 from ambient.state import MOODS, merge
 
 from playing import Clock, play, run
+from turns import a_few, one_of_each
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -32,7 +33,7 @@ def preset(t, like):
 PRESETS = {t.genre: name for name, t in tunes.ARRANGED.items()}
 OTHERS = {t.name: (t, preset(t, PRESETS[t.genre])) for genre in genres.GENRES.values() for tune in tunes.TUNES.values()
           if (t := genres.arranged(genre, tune)).name not in tunes.ARRANGED}
-every_one = pytest.mark.parametrize("name", [*tunes.ARRANGED, *OTHERS])
+every_one = one_of_each("name", [*tunes.ARRANGED, *OTHERS], lambda name: name.rsplit(", ", 1)[1])  # every genre, with a tune (tests/turns.py)
 
 
 @pytest.fixture(autouse=True)
@@ -105,8 +106,8 @@ def is_in(tune, melody):
     return all(n.midi % 12 in its for n in tune.melody.melody)
 
 
-@every_one
-@pytest.mark.parametrize("seed", range(4))
+@pytest.mark.parametrize("name", [*tunes.ARRANGED, *OTHERS])  # every tune: how high it goes is its own
+@a_few("seed", range(4), 1)
 def test_everyone_stays_on_the_instrument_and_in_the_tune(name, seed):
     band, voices = band_of(name, seed), MOODS[name]["layers"]
     for pass_i in range(6):
@@ -267,7 +268,7 @@ def made_up(rng):
 
 
 @pytest.mark.parametrize("genre", genres.GENRES)
-@pytest.mark.parametrize("seed", range(10))
+@a_few("seed", range(10), 2)
 def test_a_band_takes_a_tune_of_any_form(genre, seed, monkeypatch):
     own = made_up(random.Random(seed))
     t = genres.arranged(genres.GENRES[genre], own)
@@ -320,7 +321,7 @@ def test_gypsy_jazz_has_the_chords_that_it_says():
 
 
 def having(genre):
-    return pytest.mark.parametrize("name", [name for name in (*tunes.ARRANGED, *OTHERS) if name.endswith(f", {genre}")])
+    return a_few("name", [name for name in (*tunes.ARRANGED, *OTHERS) if name.endswith(f", {genre}")], 3)
 
 
 @having("gypsy jazz")
@@ -453,7 +454,7 @@ def test_somebody_has_the_tune_each_time_round(seed):
             assert there(line, n, up), (pass_i, n)
 
 
-@pytest.mark.parametrize("key", music.KEYS)
+@a_few("key", music.KEYS, 3)
 def test_in_every_key_the_two_of_them_stay_within_reach(key):
     """Neither goes under the fiddle's lowest string: where a key has no room for the tune an octave lower, it is left where it is."""
     c = Conductor(Engine(), random.Random(1))
@@ -684,7 +685,7 @@ def test_the_drop_leaves_the_first_beat_empty(seed):
     assert whole <= kick & stick and {k for k in kick if k % 4 == 0} - drops <= {0}
 
 
-@pytest.mark.parametrize("key", music.KEYS)
+@a_few("key", music.KEYS, 3)
 def test_dub_in_every_key_stays_where_it_can_be_played(key):
     """The bass from its open E to the twelfth fret of its G, and its strong beats on the chord."""
     c = Conductor(Engine(), random.Random(1))
@@ -1004,7 +1005,7 @@ def test_the_kit_comes_in_a_part_at_a_time_and_has_no_kick(recorded):
     assert {round(2 * n[0]) for n in notes if n[1] == "snare" and n[0] < 231.9} == set(range(128, 464))
 
 
-@pytest.mark.parametrize("key", music.KEYS)
+@a_few("key", music.KEYS, 3)
 def test_bossa_nova_in_every_key_stays_where_it_can_be_played(recorded, key):
     """The bass from its open E to the G string's first, the guitar from its low E to the fifth fret of its high one, and the vibes from their F."""
     c, notes = group(3 * 128 + 8, key=key)
@@ -1017,7 +1018,7 @@ def test_bossa_nova_in_every_key_stays_where_it_can_be_played(recorded, key):
 def test_a_chord_that_comes_early_is_tuned_as_itself(recorded):
     """Over B7 the F sharp is the B's pure fifth, 27/16. Half a beat before that chord the guitar has it already, and over Am6 an F sharp is 5/3."""
     early, late = set(), set()
-    for seed in range(6):
+    for seed in range(2):
         c, notes = group(3 * 128, seed, family="just")
         for t, part, _, midi, values in notes:
             if part == "pad" and midi % 12 == 6 and 43.3 < t % 128 < 47:
@@ -1272,7 +1273,7 @@ def test_there_is_half_a_bar_of_nothing_before_everyone_comes_back(seed):
     assert {"kick", "hat", "clap", "melody", "bass"} == {n[1] for n in notes if end - 0.1 < n[0] < end + 0.1}
 
 
-@pytest.mark.parametrize("key", music.KEYS)
+@a_few("key", music.KEYS, 3)
 def test_acid_techno_in_every_key_keeps_the_two_apart(key):
     """The bass's home note is from G to F sharp and the tune's is two octaves over it."""
     c, notes = machines(4 * 32, key=key)

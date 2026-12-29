@@ -18,6 +18,7 @@ from ambient.offline import play, render  # noqa: E402
 from ambient.offline.stream import SAME, Stream  # noqa: E402
 from ambient.perform import perform, vary  # noqa: E402
 from ambient.state import MOODS, Invalid  # noqa: E402
+from turns import a_few  # noqa: E402
 
 BY_HAND = {"hammer": 0.5, "ring": 2, "vibrato": 0.2, "slideIn": {"leaves": [-0.1, 0.05]}}
 PLANS = {
@@ -51,7 +52,7 @@ def same(a, b):
     return a.shape == b.shape and np.abs(a - b).max() <= SAME
 
 
-@pytest.mark.parametrize("name", PLANS)
+@a_few("name", PLANS, 2)
 def test_what_is_heard_step_by_step_is_the_sound_of_the_whole(name):
     """Though somebody waits, follows, and has notes held for longer or cut; and what was read never becomes another (that would be refused)."""
     plan, plays = PLANS[name]

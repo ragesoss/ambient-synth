@@ -266,7 +266,7 @@ which is at about 177, the [D-beat](https://en.wikipedia.org/wiki/D-beat) and [g
 ```
 python3 tools/see.py "Mode Collapse, gypsy jazz" --bars 34                    # every part's notes, a line to a bar
 python3 tools/hear.py "Mode Collapse, gypsy jazz" 60 out.wav --parts          # as sound, all together and each part, and how loud
-python3 -m pytest tests/test_genres.py                                        # what has to be so in any genre
+EVERY=1 python3 -m pytest -n 6 tests/test_genres.py tests/test_brought.py      # what has to be so in any genre, with every tune (without EVERY: with some)
 ```
 
 `hear.py` needs the Python that Csound's module is installed for: on Debian that is `/usr/bin/python3`.

@@ -11,10 +11,11 @@ from ambient.presets import CREDITS
 from ambient.sounds import LAYERS, instr
 from ambient.state import MOODS
 from playing import play
+from turns import a_few
 
 BAND = list(score.PARTS)
 VOICES = {v["name"]: v for v in score.VOICES.values()}
-every_tune = pytest.mark.parametrize("name", tunes.TUNES)
+every_tune = a_few("name", tunes.TUNES, 3)
 
 
 def joined(state, count, **options):

@@ -12,6 +12,7 @@ from test_perform import SOLVENTLESS, TUNES, but, changed, edited, named, some, 
 from ambient import moves
 from ambient.perform import compare, perform, vary
 from ambient.state import MOODS, Invalid
+from turns import a_few
 
 ON_A_TUNE = {"Slides": moves.MOVES["melody"][:9], "Mode Collapse": [x for x in moves.MOVES["melody"][:9] if x != "lick"],
              "Solventless Hop": [x for x in moves.MOVES["melody"][:9] if x not in ("lick", "octave")]}  # the last two of all are for a line of their own
@@ -27,7 +28,7 @@ def lead(name, m, seed=1, **more):
     return perform(state, seed=seed, parts=["melody"], moves=m, **{"fidelity": 1, **its, **more})
 
 
-@pytest.mark.parametrize("name, move", [(name, move) for name, own in ON_A_TUNE.items() for move in own])
+@a_few("name, move", [(name, move) for name, own in ON_A_TUNE.items() for move in own], 12)
 def test_a_move_by_itself(name, move):
     written = lead(name, None)
     assert made(written) == {} and [n["id"] for n in written["notes"]] == [n["id"] for n in written["composition"]["melody"]]
@@ -79,7 +80,7 @@ def test_kinds_of_a_move():
     assert made(lead("Slides", {"fill": {"roll": 1}}, musicians={"melody": "Fiddle"})) == {}  # it has no roll
 
 
-@pytest.mark.parametrize("name", TUNES)
+@a_few("name", TUNES, 3)
 def test_as_an_intervention_it_is_the_same(name):
     m = {"fill": 0.6, "ornament": {"slide-in": 0.3}, "approach": 1, "walk-up": 0}
     p, there = perform(MOODS[name], seed=5), perform(MOODS[name], seed=5, moves=m)
@@ -134,7 +135,7 @@ def test_what_was_done_by_hand_stays():
     assert changed(p, q) == changed(SOLVENTLESS, edited(SOLVENTLESS, {"moves": {"approach": 1}}))
 
 
-@pytest.mark.parametrize("which", range(3))
+@a_few("which", range(3), 1)
 def test_whatever_is_done_after_it(which):
     done = 0
     for i, name in enumerate([*TUNES, "Country", GRACE, CROOKED]):

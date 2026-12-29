@@ -17,6 +17,7 @@ from ambient.samples import RING_S  # noqa: E402
 from ambient.score import VOICES  # noqa: E402
 from ambient.sounds import LAYERS  # noqa: E402
 from ambient.state import MOODS, Invalid  # noqa: E402
+from turns import a_few, turn  # noqa: E402
 
 # the tunes as they were written, and one of them in every genre
 TUNES = [name for name, s in MOODS.items() if (t := tunes.playing(s)) and s["melody"]["style"] == "Tune" and (not t.genre or t.of == "Mode Collapse")]
@@ -77,7 +78,7 @@ def test_the_same_call_has_the_same_performance():
 
 
 @pytest.mark.parametrize("recordings", [True, False])
-@pytest.mark.parametrize("which", range(4))
+@a_few("which", range(4), 1)
 def test_every_preset_is_played(which, recordings):
     for name in list(MOODS)[which::4]:
         p = perform(MOODS[name], seed=name, phrases=3, recordings=recordings)
@@ -86,7 +87,7 @@ def test_every_preset_is_played(which, recordings):
         assert p["voices"] == [v for v in KNOWN if "recording" in KNOWN[v] and v in {e["voice"] for e in p["events"]}] and (recordings or not p["voices"])
 
 
-@pytest.mark.parametrize("name", TUNES)
+@a_few("name", TUNES, 4)
 def test_at_fidelity_1_the_tune_is_played_as_written(name):
     p = perform(MOODS[name], seed=1, fidelity=1)
     c, line = p["composition"], [n for n in p["notes"] if n["part"] == "melody"]
@@ -223,12 +224,12 @@ def test_an_edit_of_a_voice_keeps_the_line():
 
 # Decisions
 
-@pytest.mark.parametrize("which", range(4))
+@a_few("which", range(4), 1)
 def test_every_kind_of_decision_can_come_out_otherwise(which):
     """Only its own notes are different; what is as it was stays so; and back again it is the same."""
     rng, met = random.Random(which), collections.Counter()
     for name in [*TUNES, "Bluegrass", "Techno", "Jazz club", "Song", "Deep", "Lo-fi"][which::4]:
-        for k in ({}, {"fidelity": 0.5, "density": 0.3}, {"fidelity": 0.6, "density": 0.8}) if name in TUNES else ({},):
+        for k in turn(name, ({}, {"fidelity": 0.5, "density": 0.3}, {"fidelity": 0.6, "density": 0.8}), 2) if name in TUNES else ({},):
             p = perform(MOODS[name], seed=which, phrases=2, **k)
             a, kinds = named(p["notes"]), collections.defaultdict(list)
             for d in p["decisions"]:
@@ -293,7 +294,7 @@ def test_a_decision_says_what_it_did():
 def test_the_players_answer_a_note():
     """What hangs on it is played otherwise, and all that does not is as it was."""
     met = 0
-    for name in TUNES:
+    for name in turn("a note", TUNES, 4):
         p = perform(MOODS[name], seed=4, fidelity=0.5)
         for note in p["composition"]["melody"][3::59]:
             x = {"change": note["id"], "midi": note["midi"] + 2}
@@ -326,7 +327,7 @@ def test_an_edit_by_hand_survives_what_the_players_answer_elsewhere():
     assert len(changed(edited(p, {"decide": "melody:32:free", "as": True}, propagate=True), q)) == 2
 
 
-@pytest.mark.parametrize("name", ["Solventless Hop", "Red Wing", "Dawn", "Song", "Bluegrass"])
+@a_few("name", ["Solventless Hop", "Red Wing", "Dawn", "Song", "Bluegrass"], 2)
 def test_a_branch_keeps_the_opening(name):
     p = perform(MOODS[name], seed=1)
     at = len(p["composition"]["beats"]) // 2
@@ -359,7 +360,7 @@ def some(rng, p):
         lambda: {"branch": rng.randint(1, n - 1), "seed": rng.randint(1, 9)}, lambda: {"change": part, "voice": rng.choice([v for v in LAYERS[part] if v != "Off"])}])()
 
 
-@pytest.mark.parametrize("which", range(4))
+@a_few("which", range(4), 1)
 def test_every_chain_of_interventions_holds_together(which):
     """Whatever is done after whatever else: a whole performance, the same if it is done at once, and none of it unexplained."""
     done = collections.Counter()
@@ -493,7 +494,7 @@ def test_what_performances_md_says():
     assert parts(edited(grass, {"change": "chord:8", "to": "E7"})) == {"pad", "bass", "pulse"} and parts(edited(grass, {"change": "chord:8", "to": "E7"}, propagate=True)) == {"melody", "pad", "bass", "pulse"}
 
 
-@pytest.mark.parametrize("name", TUNES)
+@a_few("name", TUNES, 4)
 def test_a_phrase_can_land_elsewhere_or_be_led_to_otherwise(name):
     p = perform(MOODS[name], seed=6)
     notes = named(p["notes"])

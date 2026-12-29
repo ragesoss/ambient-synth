@@ -1,6 +1,6 @@
 // Performances to compare (web/perform.js), as another site's page would use them:  node tests/perform.cjs [chromium|webkit]
 // What is answered in the browser is compared with what Python answers here, and what is said to differ with the samples.
-const path = require("path"), { serve, site, browser, here, examples, example, run, assert } = require("./site.cjs");
+const path = require("path"), { serve, site, browser, here, few, together, examples, example, run, assert } = require("./site.cjs");
 
 (async () => {
   const which = process.argv[2] || "chromium", ours = await site(), b = await browser(which);
@@ -22,7 +22,7 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
 
   // What the documents show, each in a page of its own
   const shown = ["README.md", "performances.md", "tunes.md"].flatMap((doc) => examples(doc, /(perform|tunes)-1\.js/).map((code, i) => [doc, i, code]));
-  const ran = [], runs = async (code) => { const its = await open(), r = await example(its, code, ours.url).catch((e) => `FAULT ${e.message}`); await its.close(); return r; };
+  const runs = async (code) => { const its = await open(), r = await example(its, code, ours.url).catch((e) => `FAULT ${e.message}`); await its.close(); return r; };
 
   const failed = await run({
     "nothing more than the code is fetched before the first call": async () => {
@@ -32,13 +32,14 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
       assert(same && /^[0-9a-f]{12}$/.test(composer) && /^[0-9a-f]{12}$/.test(renderer) && composer !== renderer);
     },
     "every answer is the one Python gives here": async () => {
-      const [tape, took, n] = await page.evaluate(async () => {
+      const its = few(await page.evaluate(() => C.presets.map((p) => p.name)), 14);
+      const [tape, took, n] = await page.evaluate(async (its) => {
         const tape = [], took = {};
         const ask = async (name, given, options) => {
           const t = performance.now(), answer = await (name === "perform" || name === "vary" ? P[name](given[0], options) : P[name](...given));
           (took[name] ||= []).push(performance.now() - t); tape.push([[name, given, options || {}], JSON.stringify(answer)]); return answer;
         };
-        for (const [k, { name }] of C.presets.entries()) {
+        for (const [k, name] of its.entries()) {
           const timing = [undefined, { tempo: [[0, 90], [4, 90.123456789]], phrases: { slowing: 0.2 }, musicians: { all: { drift: 0.02, jitter: 0.01, touch: 2, hesitate: 0.05, miss: 0.05 } } }, undefined,
             { rubato: 0.05, seed: k, pauses: [{ before: 3, seconds: 1 / 3 }], musicians: { all: { behind: [[0, 0.01], [7, 0.1 / 3]], pace: [[0, 1], [8, 0.95]], swell: 3 } } }][k % 4];
           const articulation = [undefined, { vibrato: { depth: [0.1, 1 / 3], least: 0.2 }, slide: { leaves: [-0.2, -0.1], path: "early" }, hammer: 0.2, off: 7 }][+(k % 5 < 2)];
@@ -49,7 +50,7 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
           const q = await ask("vary", [p], { interventions: [kinds[k % kinds.length], [{ insert: { beats: 2 }, at: 2 }, { change: "chord:0", to: "G7" }][k % 2]], propagate: k % 3 === 0 });
           await ask("compare", [p, q]); await ask("trace", [q, k % 2 ? null : q.notes[0].id]);
         }
-        return [JSON.stringify(tape), Object.entries(took).map(([k, x]) => `${k} ${(x.reduce((a, y) => a + y) / x.length).toFixed(0)} ms`).join(", "), tape.length]; });
+        return [JSON.stringify(tape), Object.entries(took).map(([k, x]) => `${k} ${(x.reduce((a, y) => a + y) / x.length).toFixed(0)} ms`).join(", "), tape.length]; }, its);
       const calls = JSON.parse(tape), native = here(calls.map(([call]) => call));
       calls.forEach(([call, answer], i) => { if (answer !== JSON.stringify(native[i].answer)) assert.deepStrictEqual({ answer: JSON.parse(answer) }, native[i], JSON.stringify(call).slice(0, 80)); });
       return `${n} of them: ${took}`;
@@ -126,7 +127,7 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
       return r.map(([what, , , samples, notes]) => `${what} ${notes} notes ${samples} samples`).join(", ");
     },
     "what the hands do is heard from where it says": async () => {
-      const r = await page.evaluate(async () => {
+      const r = await page.evaluate(async (every) => {
         const out = [], all = { vibrato: 0.2, slide: { leaves: -0.15 } }, line = await C.preset("Big Sciota");
         line.melody.style = "Phrases";  // made up over its chords, with more slides in it than the tune has
         for (const [by, recordings, voices] of [["recorded", true, {}], ["model", false, {}], ["strings", true, { Dobro: "Dobro (string)" }]]) {
@@ -136,12 +137,13 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
             bent: [{ change: long.id, off: [[0.3, 0], [0.4, 30]] }, at + 0.3], damped: [{ change: long.id, rings: 0.6 }, at + 0.6], shaken: [{ change: long.id, vibrato: 0.4 }, at + 0.15], "all otherwise": [{ articulation: { vibrato: null, damp: 0.1 } }, null],
             ...(by === "strings" ? { picked: [{ change: long.id, pick: 0.4 }, at] } : {}) };
           for (const [what, [interventions, from]] of Object.entries(kinds)) {
+            if (!every && !{ recorded: ["path", "louder", "bent", "all otherwise"], model: ["path"], strings: ["picked"] }[by].includes(what)) continue;
             const two = await P.vary(p, { interventions }), { sound, first } = await P.compare(p, two, { voices }), heard = P.differing(its, await P.render(two, { duration: its.duration, voices }));
             const stray = heard.sound.filter(([x, y]) => !sound.some(([u, v]) => x >= u - 3e-5 && y <= v + 0.003));
             out.push([`${what} ${by}`, stray, heard.first / 48000 - first.start, heard.samples, from === null ? 0 : first.start - from]);
           }
         }
-        return out; });
+        return out; }, !!process.env.EVERY);
       // (a vibrato grows from nothing, and the model's string takes its pitch in small steps: that is when it can be heard a little later)
       for (const [what, stray, late, samples, off] of r) assert(!stray.length && late > -3e-5 && late < 0.05 && samples > 500 && Math.abs(off) < 0.004, `${what}: ${JSON.stringify([stray, late, samples, off])}`);
       return `${r.length} of them, at most ${Math.max(...r.map((x) => 1000 * x[2])).toFixed(0)} ms after it says`;
@@ -168,15 +170,12 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
       const words = [/needs a seed/, /unknown key 'H'/, /there is no note melody:8\.1 in this performance: near it are/, /needs interventions/, /a performance is an object/, /a performance is an object/, /there is no melody:999/];
       r.forEach((e, i) => { assert.match(e, /^Error: /); assert.match(e, words[i]); });
     },
-    ...Object.fromEntries(shown.map(([doc, i], k) => [`${doc}: example ${i + 1} runs`, async () => {
-      for (let j = k; j < Math.min(k + 3, shown.length); j++) ran[j] ||= runs(shown[j][2]);  // it, and the next two meanwhile
-      assert.equal(await ran[k], "ran");
-    }])),
+    ...together(shown.map(([doc, i, code]) => [`${doc}: example ${i + 1} runs`, async () => assert.equal(await runs(code), "ran")])),
     "nothing was said, missing, or asked of another site": async () => {
       assert.deepEqual(said, []); assert.deepEqual(ours.missing, []);
       assert.deepEqual(asked.filter((u) => ![ours.origin, other.origin, "blob:"].some((o) => u.startsWith(o))), []);
     },
-  }, 90);  // (all presets, played and answered here as well)
+  }, 40);
   await b.close(); ours.close(); other.close();
   console.log(`${which}: ${failed ? `${failed} failed` : "all passed"}`);
   process.exit(failed ? 1 : 0);

@@ -16,6 +16,7 @@ from ambient.musician import Plan
 from ambient.perform import compare, perform, trace, vary
 from ambient.state import MOODS, Invalid
 from ambient.voices import EVEN, fades
+from turns import a_few
 
 HOP = perform(MOODS["Solventless Hop"], seed=1, phrases=3)
 BEAT = 0.375
@@ -279,7 +280,7 @@ def as_it_was(a, b, until):
 
 
 @pytest.mark.parametrize("name", ["melody", "pad", "bass"])
-@pytest.mark.parametrize("which", ["Solventless Hop", "by hand, in no even time", "a bow"])
+@a_few("which", ["Solventless Hop", "by hand, in no even time", "a bow"], 1)
 def test_one_by_one_and_in_any_steps_it_is_the_same(name, which):
     """In steps of any length, from snapshot to snapshot, and what it says of a moment that is over never changes."""
     plan, parts = PLANS[which], ("melody", "pad", "bass")

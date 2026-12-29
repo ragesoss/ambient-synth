@@ -11,6 +11,7 @@ from test_perform import but, changed, named, some, whole
 from ambient import calls, compose, form, material, music, tunes
 from ambient.perform import compare, perform, trace, vary
 from ambient.state import MOODS, Invalid
+from turns import a_few
 
 BAND = MOODS["Cognitive Surrender"]
 GRACE = {  # in three, with a pickup
@@ -61,7 +62,7 @@ def line(p, *keys):
 
 # What is brought is what is played
 
-@pytest.mark.parametrize("name", tunes.TUNES)
+@a_few("name", tunes.TUNES, 3)
 @pytest.mark.parametrize("options", [{}, {"fidelity": 0.4, "density": 0.3, "phrases": 11}, {"fidelity": 1, "seed": "x"}])
 def test_the_synths_own_tunes_can_be_brought(name, options):
     """All that is played is the same, and once through what `inspect` makes of it."""
@@ -243,7 +244,7 @@ def test_the_state_says_what_is_played():
 
 # What is done with it afterwards
 
-@pytest.mark.parametrize("name", ALL)
+@a_few("name", ALL, 2)
 def test_it_can_be_edited_as_any_other(name):
     """Whatever is done after whatever else: a whole performance, the same if it is done at once, and explained."""
     done = 0

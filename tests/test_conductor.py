@@ -11,6 +11,7 @@ from ambient import explain, harmony, tunes
 from ambient.state import DEFAULT, MOODS, Invalid, merge, surprise
 
 from playing import Clock, run
+from turns import turn
 
 
 def test_moods_and_surprises_are_valid():
@@ -177,7 +178,7 @@ def test_evolution_can_change_several_settings_at_once():
 
 def test_evolution_cannot_break_the_conductor():
     from ambient import evolve
-    for seed in range(25):
+    for seed in turn("evolution", range(25), 6):
         rng = random.Random(seed)
         clock = Clock()
         c = Conductor(clock, random.Random(seed))
