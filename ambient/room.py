@@ -68,7 +68,7 @@ class Room:
                             for h in list(self.history)[-10:]][::-1],
                 "trail": [h["pos"] for h in list(self.history)[-24:]],
             },
-            "own": [{"id": name, "beats": tunes.TUNES[name].metre, "in": {"": name, **{g: f"{name}, {g}" for g in genres.GENRES}}, **t["says"]} for name, t in tunes.OWN.items()],
+            "own": [{"id": name, "beats": metres.by_genre(tunes.TUNES[name]), "in": {"": name, **{g: f"{name}, {g}" for g in genres.GENRES}}, **t["says"]} for name, t in tunes.OWN.items()],
             "saved": [{"name": k, "parts": v["parts"]} for k, v in self.saved.items()],
             "explain": explain.describe(self.state, self.conductor if self.engine.running else None,
                                         self.engine.time()),

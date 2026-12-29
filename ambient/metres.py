@@ -79,9 +79,38 @@ def price(way: tuple[float, ...], notes: list[breaks.Note], changes: tuple[float
 # A whole tune
 
 def can(t: tunes.Tune, metre: int | None, genre: str | None = None) -> bool:
-    """Whether a tune can be put in another metre: any one can, in a genre if that has it, unless whoever made it has not said that it may be changed."""
+    """Whether a tune can be put in another metre than it goes in by itself: any one can, in a genre if that has it, unless whoever made it has not said that
+    it may be changed."""
     from .genres import GENRES
-    return metre in CYCLES and metre != t.metre and bool(t.name in tunes.OWN or t.terms or t.open) and (genre is None or metre in GENRES[genre].metres)
+    return (metre in CYCLES and bool(t.name in tunes.OWN or t.terms or t.open) and (genre is None or metre in GENRES[genre].metres)
+            and metre != goes(t, genre))
+
+
+def goes(t: tunes.Tune, genre: str | None = None) -> int:
+    """The metre that a tune is in if nobody chooses one: its own, or in a genre the one that its band takes for it."""
+    from .genres import GENRES
+    if genre is None or not GENRES[genre].bars:
+        return t.metre
+    if (t.name, genre) not in tunes.GOES:
+        tunes.GOES[t.name, genre] = round(sum(GENRES[genre].bars(t, None)))
+    return tunes.GOES[t.name, genre]
+
+
+def by_genre(t: tunes.Tune) -> dict[str, int]:
+    """The metre that a tune goes in if nobody chooses one, in each genre ("": as it was written)."""
+    from .genres import GENRES
+    return {g or "": goes(t, g) for g in (None, *GENRES)}
+
+
+def for_band(t: tunes.Tune, genre, metre: int | None = None) -> tunes.Tune:
+    """A tune in the bars that a genre's band wants for it (`Genre.bars`), in the metre that somebody chose if there is one: then that is in its name."""
+    cycle = tuple(genre.bars(t, metre)) if genre.bars else CYCLES[metre or t.metre]
+    its = round(sum(cycle))
+    if its not in genre.metres or metre not in (None, its):
+        raise ValueError(f"{genre.name} has {cycle} for {t.name}, and was asked for {metre or genre.metres}")
+    if cycle != (t.metre,):
+        t = put(t, its, cycle)
+    return replace(t, name=f"{t.of} in {WORDS[its]}" if metre else t.of, put=metre)
 
 
 def recast(tune: breaks.Tune, cycle: tuple[float, ...], changes: tuple[float, ...] = ()):

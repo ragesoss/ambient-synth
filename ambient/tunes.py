@@ -71,6 +71,7 @@ def _read(path: Path) -> Tune:
 TUNES = {t.name: t for t in map(_read, sorted(FOLDER.glob("*.json")))}
 ARRANGED: dict[str, Tune] = {}  # the same in other genres (ambient/genres.py puts them here)
 PUT: dict[str, Tune] = {}  # and in other metres, as they were written or in a genre: each made when it is first wanted (`named`)
+GOES: dict[tuple[str, str], int] = {}  # (tune, genre) -> the metre that its band takes for it (metres.goes)
 OWN: dict[str, dict] = {}  # those that somebody has brought (ambient/musicxml.py), as they are kept. They are in TUNES too
 
 
@@ -88,10 +89,10 @@ def named(name) -> Tune | None:
             if its in OWN and genre:
                 genres.put(genres.GENRES[genre], TUNES[its])
         elif own in TUNES and metres.can(TUNES[own], metre, genre):
-            if its not in PUT:
-                PUT[its] = metres.put(TUNES[own], metre)
             if genre:
-                genres.put(genres.GENRES[genre], PUT[its])
+                genres.put(genres.GENRES[genre], TUNES[own], metre)
+            else:
+                PUT[its] = metres.put(TUNES[own], metre)
     return TUNES.get(name) or ARRANGED.get(name) or PUT.get(name)
 
 
@@ -103,7 +104,7 @@ def in_metre(t: Tune | None, metre: int) -> Tune | None:
     its = TUNES[t.of]
     if t.genre and metre not in genres.GENRES[t.genre].metres:
         return None
-    word = "" if metre == its.metre else f" in {metres.WORDS.get(metre)}"
+    word = "" if metre == metres.goes(its, t.genre) else f" in {metres.WORDS.get(metre)}"
     return named(f"{t.of}{word}" + (f", {t.genre}" if t.genre else ""))
 
 
@@ -117,6 +118,8 @@ def bring(t: Tune, says: dict) -> None:
 def forget(name: str) -> None:
     if name in OWN:
         del OWN[name], TUNES[name]
+        for key in [key for key in GOES if key[0] == name]:
+            del GOES[key]
         for made in (ARRANGED, PUT):
             for n in [n for n, t in made.items() if t.of == name]:
                 del made[n]

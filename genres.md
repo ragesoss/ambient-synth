@@ -39,6 +39,9 @@ techno punk it stays in three.
 which of them its band can play: `Genre(..., metres=(3, 4))`. Then `arrange` gets the tune in that metre, with its chart in it, and the page offers it. A genre that says
 nothing has one metre of its own for everything. `metres.recast(melody, cycle, changes)` takes bars of any lengths, over and over, of whole beats and halves: `(3.5, 3.5)` makes two bars
 of four into two of 7/8, which are one bar of seven here. It gives the melody, and a function that says where each beat of the old one is now.
+A band need not wait to be asked: with `Genre(..., bars=f)`, `f(tune, metre)` says which bars it wants for a tune, `(3.5, 3.5)` or `(5,)`, and the tune is in them before `arrange` gets
+it. `metre` is what the listener chose, and the bars have to add up to it; `None` is nobody chose, and then it is the band's to say. Then "Red Wing" in that genre is in seven, say, and
+"Red Wing in four" in it is another.
 In five a bar leans on its first beat and its fourth, in seven on its first and its fifth (`breaks.strong_beats`, `patterns.GROUPS`). The synth's own patterns have
 all four metres; a pattern that a band brings has to have them as well, for anyone can pick it.
 

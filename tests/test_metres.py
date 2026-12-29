@@ -132,6 +132,22 @@ def test_the_composition_library_has_them():
     assert "Kerry Mills" in compose.phrase(state, seed="a")["credit"]["text"]
 
 
+def test_a_band_that_takes_a_metre_of_its_own(monkeypatch):
+    """It says which bars it wants for a tune. Any other metre that it has can be chosen, the tune's own too, and then that is in the name."""
+    for made in (tunes.ARRANGED, tunes.PUT, tunes.GOES):
+        monkeypatch.setattr(tunes, next(n for n in ("ARRANGED", "PUT", "GOES") if getattr(tunes, n) is made), dict(made))
+    monkeypatch.setitem(genres.GENRES, "odd", None)
+    arrange = lambda t: tunes.replace(t, name=f"{t.name}, odd", genre="odd")
+    genres.add(genres.Genre("odd", "", arrange, genres.Band, (), metres=(3, 4, 5, 7), bars=lambda t, m: (3.5, 3.5) if m in (None, 7) else metres.CYCLES[m]))
+    t = tunes.named("Red Wing, odd")
+    assert (t.name, t.of, t.metre, t.put, metres.goes(tunes.TUNES["Red Wing"], "odd")) == ("Red Wing, odd", "Red Wing", 7, None, 7) and t in tunes.ARRANGED.values()
+    assert {n.t % 7 for n in t.melody.melody} >= {0, 3.5}
+    assert tunes.named("Red Wing in seven, odd") is None and tunes.named("Red Wing in four") is None  # each has one name
+    four = tunes.named("Red Wing in four, odd")
+    assert (four.of, four.metre, four.put) == ("Red Wing", 4, 4) and four.melody.notes == tunes.TUNES["Red Wing"].melody.notes and "Red Wing in four" not in tunes.PUT
+    assert tunes.in_metre(t, 4) is four and tunes.in_metre(four, 7) is t and tunes.in_metre(four, 3).name == "Red Wing in three, odd"
+
+
 def test_names():
     assert tunes.named("Red Wing in four") is None and tunes.named("Red Wing in six") is None and tunes.named("Red Wing in five, tango") is None
     assert tunes.named("Nothing in five") is None and whole("Red Wing in five, techno punk") is None

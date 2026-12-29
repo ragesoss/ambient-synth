@@ -226,10 +226,10 @@ function renderMelodyShape(s) {
 
 /* ---------- the tune and the genre ---------- */
 const GENRES = [{ id: "", name: "As written", about: "the tune as it was written, with a string band", metres: options.metres.map((m) => m.id) }, ...options.genres.map((g) => ({ ...g, name: g.id[0].toUpperCase() + g.id.slice(1) }))];
-const PICKED = {};  // a tune's name, or its name in a genre or in another metre or in both -> [the tune, its genre, the metre if it is not its own]
-// What a tune is called in a genre and in a metre (0: its own). A band that has not got the metre plays it as it plays everything
+const PICKED = {};  // a tune's name, or its name in a genre or in another metre or in both -> [the tune, its genre, the metre if it is not the one it goes in by itself]
+// What a tune is called in a genre and in a metre (0: the one that it goes in by itself: its own, or what the band takes for it). A band that has not got the metre plays it as it plays everything
 const nameOf = (t, genre, metre) => {
-  const m = metre !== t.beats && GENRES.find((g) => g.id === genre).metres.includes(metre) && options.metres.find((x) => x.id === metre);
+  const m = metre !== t.beats[genre] && GENRES.find((g) => g.id === genre).metres.includes(metre) && options.metres.find((x) => x.id === metre);
   return m ? `${t.id} in ${m.word}${genre && `, ${genre}`}` : t.in[genre];
 };
 const known = (t) => { for (const g of GENRES) for (const m of [...g.metres, 0]) { const name = nameOf(t, g.id, m); if (name) PICKED[name] = [t.id, g.id, name === t.in[g.id] ? 0 : m]; } };
@@ -320,7 +320,7 @@ function renderPick(s) {
   if (!changed("pick", [tune, genre, now.id])) return;
   select($("pickMetre"), String(now.id));
   for (const b of $("pickMetre").children) b.disabled = !!tune && !its.metres.includes(+b.dataset.value) && +b.dataset.value !== now.id;
-  const own = tune && tuneOf(tune).beats, few = tune && its.metres.length < options.metres.length;
+  const own = tune && tuneOf(tune).beats[""], few = tune && its.metres.length < options.metres.length;
   write($("pickMetreAbout"), `${now.about[0].toUpperCase()}${now.about.slice(1)}.${tune && own !== now.id ? ` It was written in ${named(own)}.` : ""}`
     + (few ? ` So far, ${its.id} goes in ${its.metres.map(named).join(" or ") || now.name} only.` : ""));
   select($("pickTune"), tune); select($("pickGenre"), genre);
