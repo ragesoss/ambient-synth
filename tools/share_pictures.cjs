@@ -2,6 +2,10 @@
 //
 //     python3 tools/build.py && node tools/share_pictures.cjs [name...]
 //
+// And of each a small one, web/share/small/*.jpg, 176 by 192: the middle of it, to choose it by on a phone. To make those again from the pictures there are, without taking any:
+//
+//     node tools/share_pictures.cjs --small [name...]
+//
 // They are kept, as they take a browser and are different each time: look at them before they go in. Playwright is found as the tests find it (tests/site.cjs), and there is no sound.
 const fs = require("fs"), path = require("path"), { site, browser } = require("../tests/site.cjs");
 const W = 1200, H = 630, TO = path.join(__dirname, "..", "web", "share"), slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
@@ -15,7 +19,7 @@ const TAKES = {
   Fractals: ["red-wing", 9, "#00231f", "pattern=Candle+flame"], Systems: ["mode-collapse-dub", 9, , "pattern=Electronics"],
 };
 (async () => {
-  const only = process.argv.slice(2), ours = await site(), b = await browser("chromium"), all = Object.entries(TAKES).filter(([name]) => !only.length || only.includes(name));
+  const args = process.argv.slice(2), only = args.filter((x) => x !== "--small"), ours = await site(), b = await browser("chromium"), all = Object.entries(TAKES).filter(([name]) => !only.length || only.includes(name));
   const take = async ([name, [tune, seconds, beside, more]]) => {
     const page = await (await b.newContext({ viewport: name === "Wheel" ? { width: 1700, height: 800 } : { width: W, height: 1500 } })).newPage(), art = name !== "Wheel"; page.setDefaultTimeout(40000);
     await page.goto(`${ours.url}${art ? `?study=${encodeURIComponent(name)}${more ? `&${more}` : ""}` : ""}#${tune}`);
@@ -31,6 +35,11 @@ const TAKES = {
     const file = path.join(TO, `${slug(name)}.jpg`); await page.screenshot({ path: file, type: "jpeg", quality: 82, clip: { x: left, y: top, width: W, height: H } });
     await page.context().close(); console.log(`${name}: ${Math.round(fs.statSync(file).size / 1024)} KB`);
   };
-  for (let i = 0; i < all.length; i += 3) await Promise.all(all.slice(i, i + 3).map(take));  // three at a time
+  if (!args.includes("--small")) for (let i = 0; i < all.length; i += 3) await Promise.all(all.slice(i, i + 3).map(take));  // three at a time
+  const page = await b.newPage({ viewport: { width: 176, height: 192 } }); fs.mkdirSync(path.join(TO, "small"), { recursive: true });
+  for (const [name] of all) {
+    await page.setContent(`<style>body { margin: 0; } img { display: block; width: 176px; height: 192px; object-fit: cover; }</style><img src="data:image/jpeg;base64,${fs.readFileSync(path.join(TO, `${slug(name)}.jpg`)).toString("base64")}">`);
+    await page.evaluate(() => document.querySelector("img").decode()); await page.screenshot({ path: path.join(TO, "small", `${slug(name)}.jpg`), type: "jpeg", quality: 72 });
+  }
   await b.close(); ours.close();
 })().catch((e) => { console.error(e.message); process.exit(1); });

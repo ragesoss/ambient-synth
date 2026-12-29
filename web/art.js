@@ -49,6 +49,8 @@ export function signals(events, chord = null, each = false) {
 
 // When the music stops a picture goes back to how it was, to rest; but one that is drawn a line at a time stays, to be looked at, until there is music again
 const STAYS = new Set(["Substrate", "Harmonium"]);
+// On a phone that is held upright a picture is cut at its sides, to fill it. These are drawn long instead, with all of their width: they are made of upright threads, and each note has its own
+export const LONG = new Set(["Licium Waves"]);
 // The only parts that are given to a picture. Substrate is drawn by the melody: a line for every note, so that a fast passage is seen to be one. A line is the stronger if
 // its note is on the beat. Licium Waves has a thread for every pitch, two octaves down and more than two up: so each note that is heard has its own, those of a chord too,
 // and the drums, that have no pitch, have none. Harmonium goes without the arpeggio, which would fill the sheet within seconds, and hide what the bass and the melody draw

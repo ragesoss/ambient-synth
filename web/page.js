@@ -33,66 +33,80 @@ const centsOf = (slot, pitch) => {
 const LAYOUTS = {
   wide: { cols: "1fr minmax(330px, 390px)", items: [{ stack: ["stage"] }, { tabs: ["tune", "harmony", "melody", "beat", "sound", "flow"] }] },
   tall: { cols: "1fr", items: [{ stack: ["stage", { tabs: ["tune", "harmony", "melody", "beat", "sound", "flow"] }], grow: [1.25, 1] }] },
-  narrow: { cols: "1fr", items: [{ tabs: ["tune", "stage", "harmony", "melody", "beat", "sound", "flow"], bottom: true }] },
+  narrow: { cols: "1fr", items: [{ stack: ["stage"] }], sheet: ["tune", "harmony", "melody", "beat", "sound", "flow"] },
 };
 const panels = {};
 for (const p of document.querySelectorAll("#panels .panel[data-id]")) panels[p.dataset.id] = p;
 const activeTab = {};
 const linked = opened.get("study");  // art to see in the wheel's place: a link like ?study=Tidal#disco opens on it
 let mode = null;
+const SIDEWAYS = matchMedia("(orientation: landscape) and (max-height: 500px) and (pointer: coarse)"), UPRIGHT = matchMedia("(orientation: portrait)");
+const BAR = [...$("bar").children], over = document.querySelector(".fillbar"), onPhone = () => mode === "narrow";  // over: what is over a picture that fills the screen
 
 function currentMode() {
   const w = window.innerWidth, h = window.innerHeight;
-  if (w < 680) return "narrow";
+  if (w < 680 || SIDEWAYS.matches) return "narrow";  // a phone, held either way
   return w >= 1000 || w > h * 1.15 ? "wide" : "tall";
 }
 
-function tabGroup(ids, key, bottom) {
-  const col = el("div", "tabcol");
-  const head = bottom ? $("tabbar") : el("div", "tabhead");
-  if (bottom) $("tabbar").classList.add("show"); else col.append(head);
+function tabGroup(ids, key) {
+  const col = el("div", "tabcol"), head = el("div", "tabhead"), row = el("div", "tabrow");
   const wanted = location.hash.slice(1);  // a link like #evolve opens that tab (one like #dawn, a preset: follow())
-  if (!ids.includes(activeTab[key])) activeTab[key] = ids.includes(wanted) ? wanted : ids.includes("stage") && linked ? "stage" : ids[0];
-  const row = el("div", "tabrow"), first = bottom ? el("div", "tabrow tabfirst") : head;  // all but the tune and the genre, which have a row of their own; on a phone the wheel and the art are in it too
+  if (!ids.includes(activeTab[key])) activeTab[key] = ids.includes(wanted) ? wanted : ids[0];
   for (const id of ids) {
-    const b = el("button", "", `<span>${esc(panels[id].dataset.title)}</span>` + (id === "tune" ? `<span class="picknow"></span>` : bottom && id === "stage" ? `<span class="tabsay">the notes</span>` : ""));
-    b.onclick = () => { activeTab[key] = id; clearTab(id); if (!bottom) foldPlacard(true); else if (id === "stage" && art?.study) see(null); showTabs(); };
+    const b = el("button", "", `<span>${esc(panels[id].dataset.title)}</span>` + (id === "tune" ? `<span class="picknow"></span>` : ""));
+    b.onclick = () => { activeTab[key] = id; clearTab(id); if (!onPhone()) foldPlacard(true); showTabs(); };
     b.dataset.tab = id; b.dataset.group = key;
-    (id === "tune" || bottom && id === "stage" ? first : row).append(b);
+    (id === "tune" ? head : row).append(b);  // the tune and the genre have a row of their own
     panels[id].style.flex = "";
     col.append(panels[id]);
   }
-  if (bottom) {
-    const b = el("button", "", `<span>Art</span><span class="tabsay"></span>`); b.id = "artTab"; b.hidden = true;  // until there is some
-    b.onclick = () => { activeTab[key] = "stage"; clearTab("stage"); if (!art.study) see(last); showTabs(); };
-    first.append(b); head.append(first);
-  }
-  head.append(row);
+  head.append(row); col.prepend(head);
   return col;
 }
 
 function layout() {
   const m = currentMode();
   if (m === mode) return;
-  mode = m; $("app").classList.toggle("phone", m === "narrow");
-  const main = $("layout"), bar = $("tabbar");
+  if (filled) fill(false);
+  mode = m; const main = $("layout"), phone = onPhone();
+  $("app").classList.toggle("phone", phone); $("phone").hidden = !phone;
   $("panels").append(...Object.values(panels), $("placardBox"), $("controlsBtn"));
-  main.innerHTML = ""; bar.innerHTML = ""; bar.classList.remove("show");
+  main.innerHTML = ""; $("musicSheet").querySelector(".tabcol")?.remove();
   main.style.gridTemplateColumns = LAYOUTS[m].cols;
   LAYOUTS[m].items.forEach((c, i) => {
-    if (c.tabs) { main.append(tabGroup(c.tabs, `${m}-${i}`, c.bottom)); return; }
+    if (c.tabs) { main.append(tabGroup(c.tabs, `${m}-${i}`)); return; }
     const col = el("div", "col");
     c.stack.forEach((item, j) => {
-      const node = typeof item === "string" ? panels[item] : tabGroup(item.tabs, `${m}-${i}-${j}`, false);
+      const node = typeof item === "string" ? panels[item] : tabGroup(item.tabs, `${m}-${i}-${j}`);
       node.style.flex = `${(c.grow || [])[j] || 1} 1 0`;
       if (typeof item === "string") node.hidden = false;
       col.append(node);
     });
     main.append(col);
   });
+  // On a phone what is seen has all of the page. What a computer has in the bar, beside it and over it is in two sheets there, one for the music and one for the pictures
+  if (phone) {
+    $("musicSheet").append(tabGroup(LAYOUTS[m].sheet, m)); $("sheetRow").append($("evoStrip"), $("moodsBtn"), $("sleep"), $("volume").parentElement); $("phoneTop").append($("shareBtn"), document.querySelector("a.about"));
+    panels.harmony.querySelector(".parthead").after($("keys")); $("pickTuneAbout").before($("credit"));
+  } else { $("bar").append(...BAR); panels.stage.prepend($("keys"), $("credit")); }
+  if (phone) $("phone").append(over); else if ($("art")) { $("art").append(over); $("art").style.background = ""; }
+  if (art) placeViews();
+  openSheet(phone && LAYOUTS[m].sheet.includes(location.hash.slice(1)) ? "music" : null);
   placePlacard();
   showTabs();
   if (status) renderPick(status);
+}
+let filled = false, quietAt = 0, sheet = null;  // filled: fill(). sheet: "music" or "art", if one is open over what is seen
+function openSheet(which) {
+  sheet = which; $("sheet").hidden = !which; $("app").classList.toggle("sheeted", !!which);
+  for (const id of ["music", "art"]) { $(`${id}Sheet`).hidden = id !== which; const b = over.querySelector(`#${id}Btn`); b.classList.toggle("sel", id === which); b.setAttribute("aria-expanded", id === which); }
+  if (which === "music") showTabs(); else markPicture();
+  stir();
+}
+function placeViews() {  // the list of the pictures, and what moves the one that is seen
+  if (onPhone()) $("artSheet").append($("views"), $("mix")); else { $("look").prepend($("views")); $("mixBtn").after($("mix")); }
+  $("mix").hidden = !onPhone(); press($("mixBtn"), false); markPicture();
 }
 
 function showTabs() {
@@ -101,18 +115,16 @@ function showTabs() {
     b.classList.toggle("sel", on);
     panels[b.dataset.tab].hidden = !on;
   }
-  markArtTab();
+  markPicture();
   memo.wheel = memo.stage = null;
   if (status) renderStage(status);
 }
-function markArtTab() {  // on a phone the wheel and the art are two tabs, of one panel
-  const chosen = $("artChips")?.querySelector(".sel")?.getBoundingClientRect();
-  if (chosen) for (const row of [$("views"), $("artChips")]) { const r = row.getBoundingClientRect(); row.scrollLeft += chosen.left + chosen.width / 2 - r.left - r.width / 2; }  // where the pictures are in one row, that scrolls, on a phone or a tablet
-  const its = $("artTab"), on = !panels.stage.hidden; if (!its) return;
-  its.hidden = !art; its.lastChild.textContent = last ?? ""; its.classList.toggle("sel", on && !!art?.study);
-  $("tabbar").querySelector('[data-tab="stage"]').classList.toggle("sel", on && !art?.study);
+function markPicture() {  // the one that is chosen is in sight, where they are in one row that scrolls
+  const chosen = ($("artChips")?.querySelector(".sel") ?? $("viewChips")?.querySelector(".sel"))?.getBoundingClientRect();
+  if (chosen) for (const row of [$("views"), $("artChips")]) { const r = row.getBoundingClientRect(); row.scrollLeft += chosen.left + chosen.width / 2 - r.left - r.width / 2; }
 }
-window.addEventListener("resize", () => { layout(); memo.wheel = memo.stage = null; if (status) renderStage(status); });
+const reshaped = () => { layout(); memo.wheel = memo.stage = null; if (status) renderStage(status); };
+window.addEventListener("resize", reshaped); SIDEWAYS.addEventListener("change", reshaped);  // Safari tells of the new size before it knows which way up the phone is
 
 /* ---------- the synth ---------- */
 let loading = true, starting = false;
@@ -134,6 +146,8 @@ const patch = (change) => send("PATCH", "/api/state", change);
 /* ---------- the address: a link to what is set, always, and to the picture that is seen (link.js) ---------- */
 const TITLE = document.title;
 const hashOf = (name) => `#${slug(name)}`;
+// A phone opens on a picture: on the one that was seen last, or on this one. And with this tune, if nothing was played there before
+const FIRST = "Licium Waves", FIRST_TUNE = "Perplexity Waltz";
 let following = null;  // what a link asks for, until it is set
 let address = null;  // the one that was followed or written last. Another is a link that has just been opened: follow() hears of it in a moment
 let picture = linked, looked = false, late = null;
@@ -142,15 +156,17 @@ async function follow(first) {
   address = location.hash;
   const its = first === true ? openedWith : {}, more = Object.keys(its).length > 0;
   following = [...options.presets.map((p) => p.id), ...Object.keys(PICKED)].find((name) => hashOf(name) === location.hash) ?? (more ? "" : null);
+  if (first === true && following == null && !address && !linked && synth.fresh && onPhone()) following = FIRST_TUNE;
   if (following != null) {
+    renderPick(status);
     seenHistory = null;  // what the link sets is no news to mark on the tabs
     const asIs = `/api/preset/${encodeURIComponent(following)}`;
     try {
       const s = more ? await api("POST", "/api/link", { preset: following || null, settings: its }) : await api("POST", asIs);
-      render(s); if (s.lost) toast("Some of what this link sets is not known here, and was left out.");
+      seenHistory = null; render(s); if (s.lost) toast("Some of what this link sets is not known here, and was left out.");
     } catch (e) { toast(e.message); }
   }
-  following = null;
+  following = null; renderPick(status);
 }
 function linkTo(s) {  // null: there is none to a score of your own
   const info = looked && picture && gallery?.studyInfo(picture);
@@ -352,11 +368,18 @@ function renderOwn(s) {
   const parts = $("pickOwn").querySelector("select");
   if (parts) parts.onchange = () => bring(scores[t.id], { part: parseInt(parts.value), instead: t.id });
 }
+function sayNow(s, metre) {  // on a phone, over the picture: what plays, or will when it is loaded
+  const [tune, genre, put] = PICKED[following || s.explain.harmony.tune] || [];
+  const now = over.querySelector("#nowBtn");
+  write(now.firstChild, tune || following || s.link?.preset || "Made up as it goes");
+  write(now.lastChild, !tune ? "Choose a tune" : [(genre || !put) && GENRES.find((g) => g.id === genre).name, !following && (put || !genre) && metre.name].filter(Boolean).join(" · "));
+}
 function renderPick(s) {
   renderOwn(s);
   const [tune, genre, put] = PICKED[s.explain.harmony.tune] || [], its = GENRES.find((g) => g.id === genre);
   const now = options.metres.find((m) => m.id === s.state.harmony.metre), named = (id) => options.metres.find((m) => m.id === id).name;
   for (const e of document.querySelectorAll(".picknow")) write(e, tune ? [tune, put && now.name, (genre || !put) && its.name].filter(Boolean).join(" · ") : "");
+  sayNow(s, now);
   if (!changed("pick", [tune, genre, now.id])) return;
   select($("pickMetre"), String(now.id));
   for (const b of $("pickMetre").children) b.disabled = !!tune && !its.metres.includes(+b.dataset.value) && +b.dataset.value !== now.id;
@@ -676,7 +699,11 @@ function renderCredit(s) {
 
 function build() {
   bindRange($("volume"), "volume", (x) => patch({ volume: x }));
-  $("playBtn").onclick = playOrStop;
+  $("playBtn").onclick = playOrStop; $("fillPlay").onclick = () => $("playBtn").click();
+  for (const id of ["music", "art"]) $(`${id}Btn`).onclick = () => openSheet(sheet === id ? null : id);
+  $("nowBtn").onclick = () => { openSheet("music"); $("musicSheet").querySelector('[data-tab="tune"]').click(); };
+  { let from = null; const shut = $("sheetClose"); shut.onclick = () => openSheet(null); shut.onpointerdown = (e) => { from = e.clientY; }; shut.onpointerup = (e) => { if (e.clientY - from > 24) openSheet(null); }; }  // a tap on it, or it is drawn down
+  over.addEventListener("click", stir);
   $("sleep").onchange = () => send("POST", "/api/sleep", { minutes: parseFloat($("sleep").value) });
 
   for (const a of options.aspects) {
@@ -1624,10 +1651,12 @@ function drawField(now, L, dt) {
 // art.js has the pictures, and gives them the notes. The wheel goes on behind them. If they cannot be loaded there is no way to them, and if one cannot be drawn
 // the wheel comes back
 let art = null, gallery, last;  // gallery: art.js; last: the picture seen last
+const LAST_KEY = "ambient.picture";
+function kept() { try { const name = localStorage.getItem(LAST_KEY); return gallery.studies.includes(name) ? name : null; } catch (e) { return null; } }
 async function buildArt() {
   try { gallery = await import("./art.js"); }
-  catch (e) { looked = true; $("look").remove(); if (linked) toast("The art could not be loaded, so here is the wheel."); return; }
-  last = gallery.studies[0];
+  catch (e) { looked = true; $("look").remove(); $("app").classList.remove("waiting"); if (linked) toast("The art could not be loaded, so here is the wheel."); return; }
+  last = onPhone() ? kept() ?? FIRST : gallery.studies[0];
   art = new gallery.Art($("art"), (name) => { see(null); toast(`${name} could not be drawn here, so this is the wheel again.`); });
   for (const [id, label, title] of [["", "Wheel", "The notes, by what they are to the home note"], ["art", "Art", "Pictures that the music draws"]]) {
     const b = chip(id, label, "", () => {
@@ -1637,75 +1666,94 @@ async function buildArt() {
     b.title = title; $("viewChips").append(b);
   }
   for (const name of gallery.studies) $("artChips").append(chip(name, name, "", () => { if (art.study !== name) see(name); }));
+  for (const b of $("views").querySelectorAll("button")) b.style.setProperty("--pic", `url("${new URL(`share/small/${slug(b.textContent)}.jpg`, document.baseURI).href}")`);  // (they are loaded where they are shown)
+  $("app").classList.add("arts");
   $("mixBtn").onclick = () => { $("mix").hidden = !$("mix").hidden; press($("mixBtn"), !$("mix").hidden); };
-  buildFill(); $("placardBtn").onclick = () => foldPlacard(!folded);
+  buildFill(); placeViews(); $("placardBtn").onclick = () => foldPlacard(!folded);
   $("controlsBtn").onclick = () => { foldPlacard(true); $("placardBtn").focus({ preventScroll: true }); };
   const info = gallery.studyInfo(gallery.INSTEAD[linked] ?? linked), its = gallery.studies.includes(info?.name) ? info.name : null;  // one that has another name now is still found by its old one
   if (its) { setAsOpened(art, info, gallery.LED.has(its) ? [gallery.SHUFFLED] : []); followed.then(() => { setTonic(art, info, KEY_PC[status.state.key]); sayTonic(); }); }
-  looked = true; see(its);
+  looked = true; see(its ?? (onPhone() && !linked ? last : null)); $("app").classList.remove("waiting");
 }
 const press = (b, on) => { b.classList.toggle("sel", on); b.setAttribute("aria-pressed", on); };
 function see(name) {
   // The wheel keeps its beat while hidden. Don't leave the old trail frozen on it.
   if (name && !art.study && wheelGeo?.trail) wheelGeo.trail.clearRect(0, 0, wheelGeo.size, wheelGeo.size);
-  if (!name) fill(false);
-  art.show(name); last = name || last;
+  if (!name) { fill(false); stir(); }
+  art.show(name); last = name || last; groundAt = 0;
+  if (name && onPhone()) try { localStorage.setItem(LAST_KEY, name); } catch (e) {}
   $("stagebody").classList.toggle("show-art", !!name);
   for (const b of $("views").querySelectorAll("button")) press(b, [name || "", name && "art"].includes(b.dataset.value));
+  $("fillCredit").innerHTML = "";
   if (name) { $("artCredit").innerHTML = $("fillCredit").innerHTML = artCredit(name); buildPlacard(name); buildMix(name); }
-  placePlacard(); markArtTab();
+  $("phone").classList.toggle("plain", !name); placePlacard(); markPicture();
   picture = name; renderAddress(status);
 }
 // Whose it is, as the collection says: a picture that is adapted from the artist's own code, or made anew after the artist's
-// A picture over the whole screen, on a phone or a tablet: with a tap on it, or by turning the phone while it is seen. Then a tap shows and hides what there is to press, a
-// swipe goes to the next picture, and one down goes back. The screen stays lit while it plays
-const SIDEWAYS = matchMedia("(orientation: landscape) and (max-height: 500px) and (pointer: coarse)"), UPRIGHT = matchMedia("(orientation: portrait)");
-let filled = false, byTurning = false, barless = false, quietAt = 0, lit = false, lamp;  // barless: without the browser's own bars too
-function fill(yes, turning = false) {
-  if (yes === filled || yes && !art?.study) return;
-  const box = $("art"), whole = document.documentElement;
-  filled = yes; byTurning = turning;
+// A picture over the whole screen. On a phone that is how it is seen, always (whole()); on a tablet with a tap on it, and a swipe down goes back. A tap shows and hides what there is
+// to press, and a swipe goes to the next picture. The screen stays lit while it plays
+let barless = false, lit = false, lamp;  // barless: without the browser's own bars too
+const whole = () => filled || onPhone() && !!art?.study;
+function fill(yes) {
+  if (yes === filled || yes && (!art?.study || onPhone())) return;
+  const box = $("art");
+  filled = yes;
   if (yes) document.body.append(box); else $("artCredit").before(box);  // out of all that would cut it off
-  $("app").inert = yes; box.classList.toggle("filled", yes); box.classList.remove("turned", "quiet");
+  $("app").inert = yes; box.classList.toggle("filled", yes); box.classList.remove("turned"); hush(false);
   if (yes) { box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "The picture, over the whole screen"); } else { box.removeAttribute("role"); box.removeAttribute("aria-label"); }
   if (!$("mix").hidden) $("mixBtn").click();
   $(yes ? "fillOut" : "fillBtn").focus({ preventScroll: true }); stir();
-  if (yes && !turning && document.fullscreenEnabled) whole.requestFullscreen({ navigationUI: "hide" }).then(() => { if (!filled) document.exitFullscreen(); }, () => {});  // the browser's own bars, where it lets them go (not on an iPhone)
+  if (yes && document.fullscreenEnabled) document.documentElement.requestFullscreen({ navigationUI: "hide" }).then(() => { if (!filled) document.exitFullscreen(); }, () => {});  // the browser's own bars, where it lets them go (not on an iPhone)
   if (!yes) { barless = false; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
 }
-function stir() { $("art").classList.remove("quiet"); quietAt = performance.now() + 3500; }
-function step(by) { const all = gallery.studies; see(all[(all.indexOf(art.study) + by + all.length) % all.length]); stir(); }
+function hush(yes) { for (const e of [$("art"), $("phone")]) e?.classList.toggle("quiet", yes); }
+function stir() { hush(false); quietAt = performance.now() + 3500; }
+function step(by) { const all = gallery.studies, at = all.indexOf(art.study); see(at < 0 ? all.at(by > 0 ? 0 : -1) : all[(at + by + all.length) % all.length]); stir(); }
+let groundAt = 0;
+function matchGround(c, box) {  // what is beside a picture that is not as wide as a phone on its side: the picture's own colour, at its edge
+  if (box.classList.contains("spread")) return;
+  try {
+    const g = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d"); g.drawImage(c, 1, c.height / 2, 2, 2, 0, 0, 1, 1);
+    const [r, green, b, there] = g.getImageData(0, 0, 1, 1).data; if (there === 255) box.style.background = `rgb(${r}, ${green}, ${b})`;
+  } catch (e) {}
+}
 function tendFill(t) {  // each frame
-  const on = filled && status.playing, box = $("art"), c = filled && box.querySelector("canvas");
-  if (c) box.classList.toggle("turned", UPRIGHT.matches && c.width > 1.15 * c.height);  // two of them take the shape of the screen by themselves
-  if (on && t > quietAt && $("mix").hidden && !box.querySelector("button:focus-visible")) box.classList.add("quiet");
+  const on = whole() && status.playing, box = $("art"), c = whole() && box.querySelector("canvas"), phone = onPhone();
+  if (c) {  // two of them take the shape of the screen by themselves. A phone that is held upright is filled, and what is at the sides of a picture is cut off; on its side it shows all of it, or nearly
+    box.classList.toggle("turned", !phone && UPRIGHT.matches && c.width > 1.15 * c.height);
+    box.classList.toggle("long", phone && UPRIGHT.matches && gallery.LONG.has(art.study));
+    box.classList.toggle("spread", phone && (UPRIGHT.matches || Math.abs(Math.log(c.width / c.height * innerHeight / innerWidth)) < 0.36));
+  }
+  if (c && phone && t > groundAt) { groundAt = t + 2000; matchGround(c, box); }
+  if (on && t > quietAt && (phone ? !sheet : $("mix").hidden) && !(phone ? $("phone") : box).querySelector("button:focus-visible")) hush(true);
   if (on !== lit) { lit = on; lamp?.then((l) => l?.release()); lamp = on ? navigator.wakeLock?.request("screen").catch(() => null) : null; }
 }
 document.addEventListener("visibilitychange", () => { lit = false; });  // it goes out with the page
 document.addEventListener("fullscreenchange", () => {
   if (document.fullscreenElement) barless = filled; else if (barless) fill(false);  // the phone's own way back; ours is told of late, when the picture may be there again
 });
-SIDEWAYS.addEventListener("change", () => { if (!SIDEWAYS.matches) { if (byTurning) fill(false); } else if (activeTab["narrow-0"] === "stage") fill(true, true); });
 document.addEventListener("keydown", (e) => {
-  if (!filled) return;
+  if (sheet && e.key === "Escape") { const b = $(`${sheet}Btn`); openSheet(null); b.focus({ preventScroll: true }); return; }
+  if (!whole()) return;
   if (e.key === "Escape") fill(false); else if (/^Arrow(Left|Right)$/.test(e.key) && !e.target.closest("input, select")) step(e.key === "ArrowLeft" ? -1 : 1); else stir();
 });
 function buildFill() {
   const box = $("art"), pressed = (e) => e.target.closest("button, a, #mix"); let from = null, swiped = false;
-  box.addEventListener("pointerdown", (e) => { swiped = false; from = filled && e.isPrimary && !pressed(e) ? [e.clientX, e.clientY] : null; });
+  box.addEventListener("pointerdown", (e) => { swiped = false; from = whole() && e.isPrimary && !pressed(e) ? [e.clientX, e.clientY] : null; });
   box.addEventListener("pointercancel", () => { from = null; });
   box.addEventListener("pointerup", (e) => {
     if (!from) return;
     const dx = e.clientX - from[0], dy = e.clientY - from[1]; from = null; swiped = Math.hypot(dx, dy) > 14;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) step(dx < 0 ? 1 : -1); else if (dy > 90 && dy > 1.5 * Math.abs(dx)) fill(false);
+    if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) step(dx < 0 ? 1 : -1); else if (dy > 90 && dy > 1.5 * Math.abs(dx)) { if (sheet) openSheet(null); else fill(false); }
   });
   box.addEventListener("click", (e) => {
     if (pressed(e)) { if (filled) stir(); return; }
     if (swiped) return;
+    if (onPhone()) { if (sheet) openSheet(null); else if (status.playing && !$("phone").classList.contains("quiet")) hush(true); else stir(); return; }
     if (!filled) { if ($("fillBtn").offsetParent) fill(true); } else if (!$("mix").hidden) $("mixBtn").click(); else if (box.classList.contains("quiet")) stir(); else box.classList.add("quiet");
   });
-  $("fillBtn").onclick = () => fill(true); $("fillOut").onclick = () => fill(false); $("fillPlay").onclick = () => $("playBtn").click();
-  for (const b of box.querySelectorAll("[data-step]")) b.onclick = () => step(+b.dataset.step);
+  $("fillBtn").onclick = () => fill(true); $("fillOut").onclick = () => fill(false);
+  for (const b of over.querySelectorAll("[data-step]")) b.onclick = () => step(+b.dataset.step);
 }
 
 function artCredit(name) {
@@ -1713,12 +1761,12 @@ function artCredit(name) {
   const theirs = credit.sourceLicense?.spdx, terms = ["BSD 2-Clause", ...(theirs && theirs !== "BSD-2-Clause" ? [theirs] : [])];
   return `<b>${esc(name)}</b> ${link(credit.href, credit.text)}; ${credit.relation === "interpretation" ? "made anew and " : ""}set in motion by ${ours}, ${link("licences/stray-signals.txt", terms.join(" and "))}.`;
 }
-// Its placard has the place of the controls beside it, while there is a picture, until it is folded; where there is nothing beside it, on a phone, it is under it
+// Its placard has the place of the controls beside it, while there is a picture, until it is folded; on a phone it is in the sheet with the pictures
 let folded = false;
 function foldPlacard(yes) { folded = yes; placePlacard(); }
 function placePlacard() {
-  const box = $("placardBox"), bar = $("controlsBtn"), on = !!art?.study, side = document.querySelector(".tabhead")?.parentElement;
-  if (side) { if (side.firstChild !== box) side.prepend(box); if (side.lastChild !== bar) side.append(bar); } else if (box.parentElement !== panels.stage) panels.stage.append(box);
+  const box = $("placardBox"), bar = $("controlsBtn"), on = !!art?.study, side = onPhone() ? null : document.querySelector(".tabhead").parentElement;
+  if (side) { if (side.firstChild !== box) side.prepend(box); if (side.lastChild !== bar) side.append(bar); } else $("artSheet").append(box);
   box.hidden = !on; bar.hidden = !on || folded || !side; side?.classList.toggle("folded", on && !folded);
   $("placard").hidden = folded; $("placardBtn").setAttribute("aria-expanded", !folded);
 }
@@ -1769,7 +1817,7 @@ function sayTonic() {  // the pattern belongs to the chord, as it sounds: so eac
   home.firstChild.textContent = `Tonic, ${tonicKey.replace("b", "♭").replace("#", "♯")}`; home.lastChild.value = art.values.tonics?.[KEY_PC[tonicKey]] ?? "";
 }
 function lightMix(given) {  // a part's chip lights when it moves the picture
-  if (!$("mix").hidden) for (const v of new Set(given.map((s) => s.name))) $("mix").querySelector(`[data-value="${v}"]`)?.animate([{ boxShadow: "0 0 0 3px var(--home)" }, { boxShadow: "0 0 0 3px transparent" }], 350);
+  if ($("mix").offsetParent) for (const v of new Set(given.map((s) => s.name))) $("mix").querySelector(`[data-value="${v}"]`)?.animate([{ boxShadow: "0 0 0 3px var(--home)" }, { boxShadow: "0 0 0 3px transparent" }], 350);
 }
 
 /* ---------- each frame ---------- */
@@ -1994,7 +2042,7 @@ function renderStage(s) {
   }
   size = Math.max(220, Math.floor(size));
   const gutter = side ? (W - size) / 2 : 0;
-  const roomy = gutter >= 140;
+  const roomy = gutter >= 140 && H >= 400;
   $("legendSide").classList.toggle("show", roomy);
   $("legendSide").style.maxWidth = `${gutter - 8}px`;
   $("legendBtn").style.display = roomy ? "none" : "";
@@ -2035,7 +2083,7 @@ function render(s) {
   write($("playBtn"), s.playing ? "Stop" : starting ? "Starting…" : "Play");
   $("playBtn").classList.toggle("on", s.playing);
   $("playBtn").disabled = starting;
-  const over = $("fillPlay"); if (over) { over.disabled = starting; write(over, $("playBtn").textContent); }  // (there is none without the art)
+  const play = over.querySelector("#fillPlay"); play.disabled = starting; play.classList.toggle("on", s.playing); write(play, $("playBtn").textContent);
   let text = s.playing ? "playing" : loading ? "loading…" : s.fading ? "fading out" : "stopped";
   if (s.sleep_s != null) text += ` · sleep in ${Math.ceil(s.sleep_s / 60)} min`;
   write($("status"), text);

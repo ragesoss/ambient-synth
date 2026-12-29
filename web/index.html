@@ -66,8 +66,8 @@ button, input, select { font: inherit; color: inherit; touch-action: manipulatio
 .evo-flash { animation: evoflash 2.8s ease-out; border-radius: 10px; }
 @keyframes evoflash { 0%, 20% { box-shadow: 0 0 0 2px hsl(150 70% 55%), 0 0 18px hsl(150 70% 55% / .6); background-color: hsl(150 60% 30% / .25); }
   100% { box-shadow: 0 0 0 2px transparent, 0 0 0 transparent; background-color: transparent; } }
-.tabhead button.evo-pending, #tabbar button.evo-pending { position: relative; border-color: hsl(150 70% 55%); color: hsl(150 70% 70%); }
-.tabhead button[data-badge]::after, #tabbar button[data-badge]::after { content: attr(data-badge); position: absolute; top: -6px; right: -4px;
+.tabhead button.evo-pending { position: relative; border-color: hsl(150 70% 55%); color: hsl(150 70% 70%); }
+.tabhead button[data-badge]::after { content: attr(data-badge); position: absolute; top: -6px; right: -4px;
   background: hsl(150 70% 45%); color: #06110b; font-size: 10.5px; font-weight: 700; border-radius: 999px; padding: 1px 5px; }
 @media (max-width: 679px) { #evoLog .evochip:not(:first-child) { display: none; } }
 .compass { position: relative; width: 100%; max-width: 330px; aspect-ratio: 1; margin: 6px auto 4px; touch-action: none; cursor: crosshair; }
@@ -118,37 +118,17 @@ details.more[open] summary::before { content: "▾ "; }
 .tabcol { display: flex; flex-direction: column; min-height: 0; min-width: 0; flex: 1 1 0; }
 .tabhead { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
 .tabrow { display: flex; gap: 6px; }
-#tabbar .tabrow { gap: 4px; }
-.tabhead button, #tabbar button {
+.tabhead button {
   flex: 1; border: 1px solid var(--line); background: var(--chip); border-radius: 10px;
   padding: 8px 6px; font-weight: 600; cursor: pointer; color: var(--muted);
 }
 /* the tune and the genre go across, over the others, and say what is chosen */
-.tabhead [data-tab="tune"], #tabbar [data-tab="tune"] { flex: none; display: flex; justify-content: space-between; gap: 12px; padding: 9px 14px; }
+.tabhead [data-tab="tune"] { flex: none; display: flex; justify-content: space-between; gap: 12px; padding: 9px 14px; }
 .picknow { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--home); }
 .sel > .picknow { color: inherit; }
-.tabhead button.sel, #tabbar button.sel { background: var(--chip-on); border-color: var(--chip-on); color: var(--chip-on-text); }
+.tabhead button.sel { background: var(--chip-on); border-color: var(--chip-on); color: var(--chip-on-text); }
 .tabcol > .panel { flex: 1 1 0; }
-#tabbar { display: none; flex-direction: column; gap: 4px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg2); }
-#tabbar.show { display: flex; }
-/* on a phone the tune, the wheel and the art are first, each with what it shows now */
-#tabbar .tabfirst button:not([hidden]) { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 6px; } #tabbar .tabfirst button:not(.sel) { color: var(--text); }
-#tabbar .tabfirst button > * { max-width: 100%; } #tabbar .tabfirst :is(.picknow, .tabsay) { font-size: 11.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tabsay { color: var(--home); } .sel > .tabsay { color: inherit; }
 @media (max-width: 899px) { #bar .title, .vol .label, #volume-value, #status { display: none; } }
-@media (max-width: 679px) {
-  /* a phone: the bar in two rows (play, volume, presets; then evolution, sleep and the link) */
-  #bar { gap: 8px; padding: 6px 10px; flex-wrap: wrap; row-gap: 6px; }
-  .vol .v { display: none; }
-  #playBtn { padding: 0 16px; height: 36px; }
-  .vol { flex: 1 1 80px; min-width: 70px; }
-  #moodsBtn, #shareBtn { height: 34px; padding: 0 12px; }
-  #evoStrip { order: 5; flex: 1 1 130px; min-width: 0; }
-  #shareBtn { order: 7; font-size: 13px; }
-  #sleep { order: 6; max-width: 104px; padding: 4px 2px; font-size: 13px; margin-left: auto; }
-  #evoStrip + #sleep, #sleep { flex: none; }
-  #tabbar button { font-size: 12.5px; padding: 9px 2px; }
-}
-
 /* content */
 h2 { font-size: 16px; margin: 0 0 2px; font-weight: 650; }
 h3 { font-size: 14px; margin: 0; font-weight: 650; }
@@ -291,17 +271,43 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 .stage > .placardbox:not([hidden]) { flex: 0 0 42px; margin: 8px 0 0; } .stage > .placardbox:has(> [aria-expanded="true"]) { flex-basis: 96px; }  /* its text goes on below, to scroll to */
 #placard { flex: 1 1 auto; font-size: 14.5px; line-height: 1.55; } .stage > .placardbox #placard { flex: none; overflow: visible; margin-bottom: 12px; }
 #placard h4 { font-size: 13px; margin: 16px 0 0; color: var(--home); } #placard p { margin: 4px 0 0; } #placard p + p { margin-top: 9px; } #placard a { color: inherit; } #placard .small { font-size: 12.5px; color: var(--muted); }
-.stagebody.narrow .look ~ .corner.tr { top: 0; }
-.stagebody.narrow:not(.show-art) .look { justify-content: flex-end; padding-bottom: 84px; }
-.stagebody.narrow:not(.show-art) #viewChips [data-value=""], .stagebody.narrow.show-art #viewChips [data-value="art"] { display: none; }
-.stagebody.narrow.show-art .views { order: 1; align-self: stretch; flex-flow: row wrap; justify-content: center; gap: 4px; } .stagebody.narrow.show-art .views .chips { display: contents; }
-.stagebody.narrow.show-art .views .chip { font-size: 13px; padding: 5px 9px; } .stagebody.narrow #mix .chip { padding: 5px 7px; }
-#stagebody.show-art { min-height: 300px; }  /* what is under it stays in sight on a small phone */
-/* on a phone the wheel and the art have tabs of their own; and a picture is first in its panel, from edge to edge, with the others in one row under it */
-#app.phone #viewChips { display: none; } #app.phone .stage:has(> .show-art) > .stagebody { order: -1; margin: -10px -12px 10px; }
-#app.phone .show-art .art { border-radius: 15px 15px 0 0; } #app.phone .show-art #artCredit { order: 2; padding: 0 12px; }
-#app.phone .stagebody.show-art .views { order: 1; align-self: stretch; flex-flow: row nowrap; justify-content: flex-start; gap: 5px; overflow-x: auto; scrollbar-width: none; padding: 0 28px 0 12px; mask-image: linear-gradient(to left, transparent, #000 28px); -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); }
-#app.phone .stagebody.show-art .views .chips { display: contents; } #app.phone .stagebody.show-art .views .chip { flex: none; min-height: 38px; font-size: 13.5px; padding: 5px 12px; }
+/* a phone: what is seen is the whole of the page, cut to its shape, and over it is what there is to press, that goes while it plays. The music's controls, and the pictures, each come up
+   over the lower half, or the right one if the phone is on its side; and what is seen goes on in the other, moved to the middle of that */
+#app.phone { display: block; position: relative; overflow: hidden; padding: 0; --row: calc(84px + env(safe-area-inset-bottom)); --sheet: 54vh; --sheet: 54dvh; } #app.phone > #bar, #app.phone.waiting #layout { display: none; }
+#app.phone #layout { position: absolute; inset: 0; padding: 0; transition: transform .3s; } #app.phone #layout > .col { position: absolute; inset: 0; }
+#app.phone .stage { position: absolute; inset: calc(48px + env(safe-area-inset-top)) 0 calc(var(--row) + 50px); border: 0; border-radius: 0; background: none; } #app.phone .stage:has(> .show-art) { inset: 0; padding: 0; overflow: hidden; }
+#app.phone .stagebody { margin: 0; } #app.phone .stagebody.show-art { min-height: 0; } #app.phone .art { border-radius: 0; touch-action: pinch-zoom; user-select: none; -webkit-user-select: none; }
+#app.phone .art canvas { width: 100% !important; height: 100% !important; } #app.phone .art.spread canvas { object-fit: cover !important; } #app.phone .art.long canvas { object-fit: fill !important; } #app.phone :is(#artCredit, #fillBtn, .artmix) { display: none; }
+#phone { position: absolute; inset: 0; z-index: 5; pointer-events: none; } #phone > * { pointer-events: auto; }
+#phoneTop, #phone .fillbar { transition: opacity .35s, visibility .35s; } #phone.quiet :is(#phoneTop, .fillbar) { opacity: 0; visibility: hidden; }
+#phoneTop { position: absolute; inset: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 22px calc(16px + env(safe-area-inset-left)); background: linear-gradient(rgb(8 13 17 / .78), rgb(8 13 17 / .5) 60%, transparent); pointer-events: none; }
+#phoneTop > * { pointer-events: auto; } #phoneTop b { margin-right: auto; letter-spacing: .02em; font-weight: 650; } #phoneTop :is(button, a) { display: flex; align-items: center; height: 36px; padding: 0 12px; font-size: 14px; color: var(--text); background: rgb(30 35 49 / .72); border: 1px solid var(--line); border-radius: 999px; text-decoration: none; cursor: pointer; }
+.phoneonly { display: none; } #phone .phoneonly { display: flex; }
+#phone .fillbar { gap: 6px; padding: 52px 12px calc(8px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgb(8 13 17 / .72) 64px, rgb(8 13 17 / .9)); pointer-events: none; } #phone .fillbar > * { pointer-events: auto; }
+#phone.plain .fillbar { padding-top: 0; background: none; } #phone.plain #fillCredit { display: none; }
+#nowBtn { flex-direction: column; align-items: center; gap: 1px; max-width: 100%; border: 0; background: none; padding: 4px 16px; cursor: pointer; } #nowBtn > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #nowBtn b { font-size: 21px; font-weight: 650; } #nowBtn span { color: var(--home); font-size: 14px; }
+#phone #fillCredit { font-size: 12px; line-height: 1.3; color: #c9cedb; } #fillRow { justify-content: center; } #phone #fillRow { display: grid; grid-template-columns: 1fr 44px 76px 44px 1fr; align-items: center; gap: 4px; width: 100%; max-width: 440px; height: 76px; }
+#phone #fillRow .chip { min-width: 0; border: 0; background: none; padding: 0; min-height: 48px; border-radius: 14px; } #phone #fillRow [data-step] { font-size: 30px; line-height: 1; } #fillRow .phoneonly { flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 13px; font-weight: 600; } #fillRow .phoneonly svg { width: 22px; height: 22px; } #phone #fillRow .phoneonly.sel { color: var(--home); }
+#phone #fillRow #fillPlay { width: 72px; height: 72px; justify-self: center; border-radius: 50%; background: var(--play); color: #1a1205; font-size: 0; display: grid; place-content: center; box-shadow: 0 0 26px hsl(38 92% 58% / .45); } #phone #fillRow #fillPlay.on { width: 60px; height: 60px; background: rgb(30 35 49 / .85); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
+#phone #fillRow #fillPlay::before { content: ""; width: 26px; height: 28px; margin-left: 6px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); } #phone #fillRow #fillPlay.on::before { width: 20px; height: 20px; margin: 0; clip-path: inset(0 round 3px); }
+#phone #fillRow #fillPlay:disabled::before { width: 28px; height: 28px; margin: 0; background: none; clip-path: none; border: 3px solid; border-right-color: transparent; border-radius: 50%; animation: turn 1s linear infinite; } @keyframes turn { to { transform: rotate(1turn); } }
+#app:not(.arts) :is(#artBtn, #fillRow [data-step]) { visibility: hidden; }
+#sheet { position: absolute; left: 0; right: 0; bottom: var(--row); height: var(--sheet); background: var(--bg2); border-top: 1px solid var(--line); border-radius: 18px 18px 0 0; overflow: hidden; display: flex; flex-direction: column; animation: rise .25s; } @keyframes rise { from { transform: translateY(40px); opacity: 0; } }
+#sheetClose { flex: none; height: 22px; border: 0; background: none; padding: 0; cursor: pointer; touch-action: none; } #sheetClose::before { content: ""; display: block; width: 42px; height: 4px; margin: 0 auto; border-radius: 9px; background: #4a5268; }
+#musicSheet { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 0 12px; } #musicSheet .tabhead { gap: 4px; } #musicSheet .tabhead .tabrow { gap: 4px; } #musicSheet [data-tab="tune"] > :first-child { flex: none; } #musicSheet .tabrow button { font-size: 13px; padding: 8px 2px; } #musicSheet .panel { border: 0; border-radius: 0; background: none; padding: 4px 2px 20px; }
+#sheetRow { flex: none; display: flex; align-items: center; gap: 8px; } #sheetRow #evoStrip { flex: none; min-width: 0; } #sheetRow #evoLog, #sheetRow .vol .v { display: none; } #sheetRow .vol { min-width: 60px; } #sheetRow #sleep { max-width: 98px; font-size: 13px; padding: 7px 4px; } #sheetRow :is(#evolveBtn, #moodsBtn) { padding: 0 12px; }
+#artSheet { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 0 20px; } #artSheet > :not(.views) { margin: 12px 14px 0; } #artSheet .fold { width: 100%; }
+#artSheet .views { flex-flow: row nowrap; justify-content: flex-start; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 14px; } #artSheet .views .chips { display: contents; } #artSheet #viewChips [data-value="art"] { display: none; }
+#artSheet .views .chip { flex: none; width: 88px; border-radius: 12px; padding: 4px 3px 6px; font-size: 11.5px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; } #artSheet .views .chip::before { content: ""; display: block; height: 96px; margin-bottom: 5px; border-radius: 9px; background: #0b0d12 var(--pic) center / cover; }
+#artSheet #mix { background: none; border: 0; padding: 0; } #artSheet #mix::before { content: "What moves it"; font-size: 12.5px; color: var(--muted); text-align: center; }
+#app.phone.sheeted :is(#nowBtn, #fillCredit) { display: none; } #app.phone.sheeted .fillbar { padding-top: 0; background: var(--bg2); } #app.phone.sheeted #layout { transform: translateY(calc((var(--sheet) + var(--row)) / -2)); }
+#musicSheet #keys { grid-template-columns: repeat(7, 1fr); justify-items: stretch; margin: 6px 0 10px; } #musicSheet #keys .lock { justify-self: center; } #musicSheet [data-id="tune"]:not([hidden]) { display: flex; flex-direction: column; } #musicSheet [data-id="tune"] > .sect:has(#pickMetre) { order: 1; } #musicSheet .picks { margin-bottom: 4px; } #musicSheet .credit { text-align: left; margin: 0 0 8px; }
+@media (orientation: landscape) {
+  #app.phone { --side: calc(min(400px, 48vw) + env(safe-area-inset-right)); --row: calc(70px + env(safe-area-inset-bottom)); } #app.phone .stage:not(:has(> .show-art)) { inset: 46px 0 var(--row); padding: 0 12px; } #phone.plain #nowBtn { display: none; } #app.phone .stagebody { min-height: 0; }
+  #sheet { left: auto; top: 0; bottom: 0; height: auto; width: var(--side); padding: 0 env(safe-area-inset-right) 0 0; border: 0; border-left: 1px solid var(--line); border-radius: 18px 0 0 18px; }
+  #app.phone.sheeted #layout { transform: translateX(calc(var(--side) / -2)); } #app.phone.sheeted :is(#phoneTop, .fillbar) { right: var(--side); } #app.phone.sheeted .fillbar { padding-top: 40px; background: linear-gradient(transparent, rgb(8 13 17 / .88) 36px); }
+  #phone .fillbar { gap: 2px; } #phone #fillRow { height: 62px; } #phone #fillRow #fillPlay { width: 60px; height: 60px; } #phone #fillRow #fillPlay.on { width: 52px; height: 52px; } #nowBtn { flex-direction: row; align-items: baseline; gap: 10px; }
+}
 /* narrower than 480 px: the progression on one line, the chord's notes on one row */
 .stagebody.tight { min-height: 412px; }
 .stagebody.tight .prog { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
@@ -353,11 +359,11 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 .pitchlist .p small { color: var(--muted); }
 
 #toast { position: fixed; left: 50%; bottom: calc(70px + env(safe-area-inset-bottom)); transform: translateX(-50%); max-width: min(560px, 92vw); background: var(--card); border: 1px solid var(--warn); color: var(--warn); border-radius: 12px; padding: 10px 14px; font-size: 14px; display: none; z-index: 10; white-space: pre-wrap; box-shadow: 0 4px 18px rgba(0,0,0,.5); }
-#toast.show { display: block; }
+#toast.show { display: block; } #app.phone ~ #toast { bottom: auto; top: calc(60px + env(safe-area-inset-top)); }
 </style>
 </head>
 <body>
-<div id="app">
+<div id="app" class="waiting">
   <header id="bar">
     <span class="title">Mode Collapse</span>
     <button id="playBtn">Play</button>
@@ -377,7 +383,10 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
     <a class="about" href="about.html" title="What this is, whose tunes these are, and the code">About</a>
   </header>
   <main id="layout"></main>
-  <nav id="tabbar"></nav>
+  <div id="phone" class="plain" hidden>
+    <header id="phoneTop"><b>Mode Collapse</b></header>
+    <section id="sheet" hidden><button id="sheetClose" aria-label="Back to the picture"></button><div id="musicSheet" role="region" aria-label="The music"><div id="sheetRow"></div></div><div id="artSheet" role="region" aria-label="The picture"></div></section>
+  </div>
 </div>
 <div id="toast"></div>
 
@@ -394,7 +403,7 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
         <div class="art" id="art"><div class="artmix"><button class="chip" id="mixBtn" title="Which parts of the music move the picture; the sound stays as it is" aria-pressed="false">Voices</button><div id="mix" role="group" aria-label="What moves the picture" hidden></div></div>
           <button class="chip" id="fillBtn" title="Fill the screen" aria-label="Fill the screen with the picture"><svg viewBox="0 0 16 16" width="17" height="17" aria-hidden="true"><path d="M9.5 2H14v4.5M6.5 14H2V9.5M14 2 9.5 6.5M2 14l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
           <button class="chip fillonly" id="fillOut" title="Back to the page" aria-label="Back to the page">✕</button>
-          <div class="fillbar fillonly"><p class="credit" id="fillCredit"></p><div class="chips"><button class="chip" data-step="-1" aria-label="The picture before">‹</button><button class="chip" id="fillPlay">Play</button><button class="chip" data-step="1" aria-label="The next picture">›</button></div></div></div>
+          <div class="fillbar fillonly"><button class="phoneonly" id="nowBtn" title="The tune and the genre"><b></b><span></span></button><p class="credit" id="fillCredit"></p><div class="chips" id="fillRow"><button class="chip phoneonly" id="musicBtn" aria-expanded="false" aria-controls="sheet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="6.5" cy="18" r="2.7" fill="currentColor"/><circle cx="17.5" cy="16" r="2.7" fill="currentColor"/></svg>Music</button><button class="chip" data-step="-1" aria-label="The picture before">‹</button><button class="chip" id="fillPlay">Play</button><button class="chip" data-step="1" aria-label="The next picture">›</button><button class="chip phoneonly" id="artBtn" aria-expanded="false" aria-controls="sheet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m4 17 5-6 4 4.5 3-3 4 4.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Art</button></div></div></div>
         <p class="credit" id="artCredit"></p>
       </div>
       <div class="corner tl" id="cTL"></div>
@@ -440,7 +449,7 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
     <div class="parthead"><h2>Harmony</h2><span id="partlock-harmony"></span></div>
     <p class="what">The scale and the chords: a preset sets the scale, the progression and how the chords are made; not the key.</p>
     <div class="hrow sect"><h3>Scale <span class="what" id="scaleTuning"></span></h3><span id="tonesLock"></span></div>
-    <p class="what">The notes everything is made of. A preset fills the wheel; then add or remove pitches on it. The key is above the wheel.</p>
+    <p class="what">The notes everything is made of. A preset fills the wheel; then add or remove pitches on it. The key is chosen apart.</p>
     <div class="chips" id="presets"></div>
     <div class="sect" id="progSect">
       <div class="hrow"><h3>Progression</h3><span id="progStyleLock"></span></div>
@@ -459,7 +468,7 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
         <p class="what" style="margin:10px 0 4px">Common progressions, in this scale</p>
         <div class="chips" id="loopPresets"></div>
         <details class="sect more"><summary><h3 style="display:inline; font-size:13px">Paste a chart</h3></summary>
-          <p class="what">Letter names, bar by bar, in the key above the wheel: <span class="mono">| C / | F G | Am / |</span>.
+          <p class="what">Letter names, bar by bar, in the key that is chosen: <span class="mono">| C / | F G | Am / |</span>.
             Two chords in a bar share it; <span class="mono">/</span> carries the chord on; a bass note after a slash is left out.</p>
           <textarea id="chartText" rows="5" style="width:100%; background:var(--chip); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px; font:13px/1.4 ui-monospace, monospace"></textarea>
           <div class="chips" style="margin-top:6px"><button class="chip" id="chartUse">Use this chart</button></div>

@@ -13,6 +13,7 @@ export class Synth {
     const url = (path) => new URL(path, document.baseURI).href;
     this.onFault = onFault;
     this.calls = new Map();
+    this.fresh = kept() === undefined;  // nothing was played in this browser before
     this.last = 0;
     this.engine = new Engine({ csound: url(paths.csound), guard: here("guard.js"), orchestra: here("synth.orc"),
                                recordings: url(paths.recordings) }, { onTime: () => this.tick(), onFault });

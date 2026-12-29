@@ -91,9 +91,10 @@ def shared(presets: list[dict]) -> int:
     """A page for each preset and each picture, and for each of the two alone: what is shared of it is its preview, as those who make one do not run the page
     or see what is after a #. Whoever opens it is led to the page, with whatever else the link says."""
     views = json.loads((ROOT / "web" / "share" / "views.json").read_text(encoding="utf-8"))
-    (SITE / "share").mkdir()
+    (SITE / "share" / "small").mkdir(parents=True)
     for view in views:
-        shutil.copy(ROOT / "web" / "share" / f"{slug(view)}.jpg", SITE / "share")
+        for size in (".", "small"):  # (the small ones are to choose by, on a phone)
+            shutil.copy(ROOT / "web" / "share" / size / f"{slug(view)}.jpg", SITE / "share" / size)
     taken = {p.name for p in SITE.iterdir()}
     names = [slug(p["id"]) for p in presets] + [slug(v) for view, its in views.items() for v in (view, *its.get("was", ()))]
     assert len(set(names)) == len(names) and not taken & set(names), "two pages with one address"
