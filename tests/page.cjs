@@ -247,13 +247,15 @@ const HOOK = () => {
       await page.click("#playBtn"); await shows("Stop"); await page.waitForTimeout(1500);
       assert(apart(plate, await look(page)) > 0.5, "SF12 is as it was before the music");
       const heard = page.evaluate(() => listen(3));
-      for (const name of ["Tidal", "Epicycle", "SF12"]) {
-        await page.click(`#underArt >> text=${name}`); assert.deepEqual(await seen(page), { art: name, chip: name, wheel: false, bar: 0 }); assert.equal(await page.evaluate(() => location.search + location.hash), `?study=${name}#disco`);
+      const all = await page.evaluate(async () => (await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/stray-signals.js`, location.href))).studies);
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#artChips button")].map((b) => b.textContent)), ["Wheel", ...all]);
+      for (const name of [...all.slice(1), all[0]]) {
+        await page.click(`#artChips >> text=${name}`); assert.match(await page.innerText("#artCredit"), new RegExp(`^${name}\\s+(After a print by Igor Spasić, from Gȧrt; set in motion|An original study) by Stray Signals, BSD 2-Clause\\.$`)); assert.deepEqual(await seen(page), { art: name, chip: name, wheel: false, bar: 0 }); assert.equal(await page.evaluate(() => location.search + location.hash), `?study=${name}#disco`);
         await page.waitForTimeout(400); const before = await look(page); await page.waitForTimeout(300); assert(apart(before, await look(page)) > 0.05, `${name} stands still`);
       }
       const { rms, bad } = await heard; assert(rms > -40 && bad === 0, `${rms} dB`); assert.equal(await page.evaluate(() => begun), 1);
       await page.click("#playBtn"); await shows("Play"); await page.waitForTimeout(300); assert(apart(plate, await look(page)) < 0.02, "Stop leaves tracks on the plate");
-      await page.click("#playBtn"); await shows("Stop"); await page.click("#underArt >> text=Wheel"); assert.deepEqual(await seen(page), { art: null, chip: "", wheel: true, bar: 0 });
+      await page.click("#playBtn"); await shows("Stop"); await page.click("#artChips >> text=Wheel"); assert.deepEqual(await seen(page), { art: null, chip: "", wheel: true, bar: 0 });
       assert.equal(await page.evaluate(() => location.search + location.hash), "#disco");
       await page.click("#playBtn"); await shows("Play");
     },

@@ -435,11 +435,11 @@ asks the same Python, by way of `ambient/compose.py`; for a phrase, the synth pl
 clock (`ambient/musician.py`), and work out what it is that they hear (`ambient/listening.py`), and which chord (`ambient/changes.py`).
 
 The art that can take the wheel's place is [Stray Signals](https://github.com/ragesoss/stray-signals)
-[0.1.0-rc.1](https://github.com/ragesoss/stray-signals/releases/tag/v0.1.0-rc.1), its files as they were released
-(the ZIP's SHA-256 is `a8326624fcf7633146f720ef6e00ade7a277bef9ee03700b8896e506bfb26e8c`): `web/stray-signals.js`, `web/stray-signals-worker.js`,
+[0.1.0](https://github.com/ragesoss/stray-signals/releases/tag/v0.1.0), its files as they were released
+(the ZIP's SHA-256 is `431149e474e5ebe01be2c7f0f5e5e9823d206b3b528c2cff5c5e653b99b852c4`): `web/stray-signals.js`, `web/stray-signals-worker.js`,
 `licences/stray-signals.txt` and `licences/stray-signals-source.zip`. For a newer version replace the four together, and build. `web/page.js` has the chips that choose what is
-seen, and gives the art the time and the notes that are due, once a frame. It makes no sound and asks for nothing from elsewhere.
-A link can open on it: [`?study=SF12#disco`](https://modecollapse.ragesoss.com/?study=SF12#disco).
+seen, and says whose it is under it (`ART`: a new one needs its line there, and one in `web/about.html`), and gives the art the time and the notes that are due, once a frame. It makes no sound and asks for nothing from elsewhere.
+In Overtone, Voices says which players move the strings, and how much the sun bends them; the sound stays as it is. A link can open on the art: [`?study=SF12#disco`](https://modecollapse.ragesoss.com/?study=SF12#disco).
 
 ```
 python3 tools/build.py                 # makes the site in _site/; needs only Python 3.10 or later

@@ -1,5 +1,5 @@
 /*!
-Stray Signals 0.1.0-rc.1
+Stray Signals 0.1.0
 Original project code · BSD-2-Clause
 Host patch · Mode Collapse (GPL-3.0-or-later)
 https://github.com/ragesoss/mode-collapse/tree/acfe7bf0f9795465ee7cb68f090021366aad0f55
@@ -17,6 +17,13 @@ Stray Signals code · BSD-2-Clause
 
 Epicycle · Stray Signals
 Stray Signals code · BSD-2-Clause
+
+Overtone · Igor Spasić · Gȧrt
+Stray Signals code · BSD-2-Clause
+Upstream · BSD-2-Clause
+https://github.com/igr/gart/blob/b1d72bb12787bf58975272a1e7d43d32d7f31dc3/arts/retro/src/retro/overtone/Overtone.kt
+Adaptation · Stray Signals
+Canvas port with five visual voices, a sun that orbits every 24 beats and adjustable refraction. The 45 harmonic strings return to their resting positions on Stop.
 
 LICENSE
 BSD 2-Clause License
@@ -418,14 +425,14 @@ function expose(cache, data, track, t, levels) {
   const r = (red ? 240 : 222) + lift * 70;
   const g = (red ? 96 : 213) + lift * 190;
   const b = (red ? 49 : 175) + lift * 160;
-  const count = visibleDots(track.dots, distance);
-  for (let j = 0; j < offsets[count]; j++) {
+  const count2 = visibleDots(track.dots, distance);
+  for (let j = 0; j < offsets[count2]; j++) {
     const i = pixels[j], a = coverage[j] * ink;
     data[i] += (r - data[i]) * a;
     data[i + 1] += (g - data[i + 1]) * a;
     data[i + 2] += (b - data[i + 2]) * a;
   }
-  return count;
+  return count2;
 }
 function visibleDots(dots, s) {
   let lo = 0, hi = dots.length;
@@ -445,7 +452,7 @@ function halo(c, x, y, r, red, amount) {
   c.fillStyle = glow;
   c.fillRect(x - r, y - r, 2 * r, 2 * r);
 }
-function leadingEdge(c, track, t, count) {
+function leadingEdge(c, track, t, count2) {
   if (t >= track.end || track.kind === "stray") return;
   const { x, y } = positionAt(track, t);
   const strength = track.kind === "beam" ? 0.54 : track.kind === "delta" ? 0.46 : 1;
@@ -456,7 +463,7 @@ function leadingEdge(c, track, t, count) {
   const dots = track.dots;
   c.globalAlpha = 0.86 * strength;
   c.beginPath();
-  for (let i = count - 1; i >= 0 && dots[i].s > s - 48; i--) {
+  for (let i = count2 - 1; i >= 0 && dots[i].s > s - 48; i--) {
     const d = dots[i];
     dot(c, d.x, d.y, d.r * (hot ? 1.8 : 1.5) * (1 - (s - d.s) / 70));
   }
@@ -526,10 +533,222 @@ function plate(c, reducedMotion = false) {
   };
 }
 
+// overtone.js
+var { sin: sin3, cos: cos3, exp, PI: PI3, abs: abs2, tanh, min: min3, max: max3 } = Math;
+var count = 45;
+var radius = 348.16;
+var bell = (x) => exp(-x * x);
+var clamp2 = (x) => min3(1, max3(0, x));
+function beatClock() {
+  let last, beats = 0, period;
+  const coast = (seconds) => Math.min(seconds, 2) / period;
+  return (now, ticks) => {
+    for (const tick of ticks) {
+      if (tick.t > now || tick.t <= last) continue;
+      if (last != null) {
+        const dt = tick.t - last;
+        const measured = dt / tick.beats;
+        if (period && measured > 1.4) {
+          beats += coast(dt);
+        } else {
+          beats += period && abs2(measured - period) > 0.02 ? coast(dt) : tick.beats;
+          period = measured;
+        }
+      }
+      last = tick.t;
+    }
+    return beats + (period ? coast(max3(0, now - last)) : 0);
+  };
+}
+function note(pulse, index) {
+  const { name, t, source, pitch } = pulse;
+  const degree = Number.isFinite(pitch) ? (pitch / 1200 % 1 + 1) % 1 : index * 0.382 % 1;
+  const sustain = min3(6, max3(0, pulse.duration || 0));
+  const low = source === "kick" || source === "heart" || source === "tom";
+  const high = source === "hat" || source === "ohat";
+  const hold = name === "chord" && source === "chord" ? sustain : name === "bass" || name === "melody" ? min3(1.5, sustain) * 0.55 : 0;
+  const tail = { bass: 2.2, chord: 3.4, melody: 2.5, pluck: 1.4, drum: 0.72 }[name];
+  return {
+    name,
+    t,
+    degree,
+    low,
+    high,
+    hold,
+    tail,
+    amount: clamp2(pulse.amount),
+    end: t + hold + tail
+  };
+}
+function resonator(reduced = false) {
+  let clock, last, history, serial;
+  return ({ t, pulses, reset, values }) => {
+    if (!clock || reset || t < last) {
+      clock = beatClock();
+      history = [];
+      serial = {};
+    }
+    last = t;
+    const beat = clock(
+      t,
+      pulses.filter((p) => p.name === "clock")
+    );
+    for (const p of pulses) {
+      if (p.name === "clock" || p.t > t || !(p.amount > 0)) continue;
+      serial[p.name] = (serial[p.name] || 0) + 1;
+      history.push(note(p, serial[p.name]));
+    }
+    history = history.filter((p) => t < p.end);
+    const strings = Array.from({ length: count }, () => ({ mix: 0, shift: 0, pressure: 0 }));
+    const strikes = [];
+    let chord = 0, swell = 0;
+    for (const hit of history) {
+      const age = t - hit.t;
+      const fade = clamp2((age - hit.hold) / hit.tail);
+      const rise = 1 - (hit.name === "drum" ? 0.4 : 0.87) * exp(-age * 36);
+      const power = hit.amount * rise * (1 - fade) ** 2;
+      const { name, degree } = hit;
+      if (name === "drum") {
+        strikes.push({
+          y: hit.low ? 0.84 - age * 1.6 : 0.13 + age * 1.52,
+          width: hit.high ? 0.038 : 0.09,
+          high: hit.high,
+          power
+        });
+        continue;
+      }
+      if (name === "chord") {
+        chord += power * (1 - exp(-3 * age)) * cos3(2 * PI3 * degree);
+      }
+      if (name === "bass") swell += power;
+      for (let i = 0; i < count; i++) {
+        const k = i + 1, s = strings[i];
+        if (name === "bass") {
+          if (k > 7) break;
+          const pull = power * bell(i / 2.2);
+          s.mix += 2.4 * pull * cos3(5.8 * age - 0.56 * i + degree * 1.5);
+          s.pressure += pull;
+        } else if (name === "melody") {
+          const pull = power * bell((k - 3 - 7 * degree - 3 * age) / 2.6);
+          s.shift += pull * 1.75 * cos3(4 * age - 0.48 * k);
+          s.mix += pull * sin3(4 * age - 0.48 * k);
+          s.pressure += pull;
+        } else if (name === "pluck") {
+          const pull = power * bell((k - 10 - 8 * degree - 36 * age) / 4.4);
+          s.shift += pull * 2.5;
+          s.pressure += pull * 2;
+        } else if (name === "chord") {
+          const pull = power * bell((k - 10) / 9);
+          s.shift += 0.62 * pull * sin3(0.6 * k - 2 * PI3 * degree - 1.7 * age);
+          s.pressure += pull * 0.5;
+        }
+      }
+    }
+    const theta = beat * 2 * PI3 / 24;
+    const lens = reduced ? 0 : min3(1.5, max3(0, values?.lens ?? 1));
+    const sun = {
+      x: 512 + (reduced ? 0 : 110 * sin3(theta)),
+      y: 573.44 - (reduced ? 0 : 78 * (1 - cos3(theta)) + 5 * sin3(2 * PI3 * beat)),
+      strength: min3(
+        0.96,
+        max3(
+          -0.68,
+          lens * (clamp2(beat / 2) * (0.24 + 0.19 * sin3(2 * theta)) + 0.54 * tanh(chord) + 0.12 * tanh(swell))
+        )
+      )
+    };
+    const exponent = 1 + 0.14 * lens * tanh(chord);
+    let room = 0;
+    for (const [i, s] of strings.entries()) {
+      s.width = (i + 1) ** -exponent;
+      room += s.width;
+      s.mix = reduced ? 0 : 0.89 * tanh(s.mix);
+      s.shift = reduced ? 0 : 0.85 * tanh(s.shift);
+      s.pressure = tanh(s.pressure);
+    }
+    let x = 40;
+    for (const s of strings) {
+      s.width *= 944 / room;
+      s.x = x + s.width / 2;
+      x += s.width;
+    }
+    return { strings, sun, strikes, reduced, active: history.length > 0, beat };
+  };
+}
+function magnification(sun, dx, dy) {
+  const f = max3(0, 1 - (dx * dx + dy * dy) / (radius * radius));
+  return 1 + sun.strength * f * f;
+}
+function overtone(ctx, reduced = false) {
+  const advance = resonator(reduced);
+  const back = new Float64Array((count * 12 + 1) * 2);
+  let previous;
+  return (frame) => {
+    const scene = advance(frame);
+    if (!frame.reset && !scene.active && previous && !previous.active && scene.beat === previous.beat && scene.sun.strength === previous.sun.strength)
+      return;
+    previous = scene;
+    paint(ctx, scene, back);
+  };
+}
+function paint(c, { strings, sun, strikes, reduced }, back) {
+  c.fillStyle = "#cac4a2";
+  c.fillRect(0, 0, 1024, 1024);
+  const colour = c.createRadialGradient(sun.x, sun.y, 0, sun.x, sun.y, radius);
+  colour.addColorStop(0, "#ca4d23");
+  colour.addColorStop(0.999, "#ca4d23");
+  colour.addColorStop(1, "#33332d");
+  c.fillStyle = colour;
+  c.beginPath();
+  for (let i = 0; i < count; i++) {
+    const { x, width, mix, shift, pressure } = strings[i];
+    const k = i + 1;
+    const n = k * max3(12, Math.ceil(90 / k));
+    if (reduced) {
+      c.beginPath();
+      c.globalAlpha = 1 - 0.16 * tanh(pressure + strikes.reduce((sum, s) => sum + s.power * (s.high ? k / count : 1), 0));
+    }
+    for (let j = 0; j <= n; j++) {
+      const u = j / n, angle = PI3 * u;
+      const y = 40 + 944 * u;
+      const phase = k * angle + shift * PI3 * sin3(angle);
+      const mode = (1 - abs2(mix)) * sin3(phase) + mix * sin3(phase + angle);
+      let cut = 0;
+      if (!reduced)
+        for (const strike of strikes) {
+          const d = (u - strike.y) / strike.width;
+          if (abs2(d) < 2.8) cut += strike.power * bell(d) * (strike.high ? k / count : 1);
+        }
+      const r = width * 0.46 * mode * (1 - (reduced ? 0 : 0.13 * pressure + 0.66 * tanh(cut)));
+      const dx = x - sun.x, dy = y - sun.y;
+      const right = magnification(sun, dx + r, dy);
+      const left = magnification(sun, dx - r, dy);
+      const px = sun.x + (dx + r) * right, py = sun.y + dy * right;
+      if (j === 0) c.moveTo(px, py);
+      else c.lineTo(px, py);
+      back[2 * j] = sun.x + (dx - r) * left;
+      back[2 * j + 1] = sun.y + dy * left;
+    }
+    for (let j = n - 1; j >= 0; j--) c.lineTo(back[2 * j], back[2 * j + 1]);
+    c.closePath();
+    if (reduced) c.fill();
+  }
+  if (!reduced) c.fill();
+  c.globalAlpha = 1;
+}
+
+// surface.js
+function renderDynamic(context, name, reducedMotion) {
+  if (name === "Overtone") return overtone(context, reducedMotion);
+  if (name === "SF12") return plate(context, reducedMotion);
+  throw Error("Unknown study " + name);
+}
+
 // stray-signals-worker.js
 var render;
 self.onmessage = ({ data }) => {
-  if (data.canvas) render = plate(data.canvas.getContext("2d"), data.reducedMotion);
+  if (data.canvas)
+    render = renderDynamic(data.canvas.getContext("2d"), data.name, data.reducedMotion);
   else {
     render(data);
     self.postMessage("ready");

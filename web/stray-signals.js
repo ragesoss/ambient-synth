@@ -1,5 +1,5 @@
 /*!
-Stray Signals 0.1.0-rc.1
+Stray Signals 0.1.0
 Original project code · BSD-2-Clause
 Host patch · Mode Collapse (GPL-3.0-or-later)
 https://github.com/ragesoss/mode-collapse/tree/acfe7bf0f9795465ee7cb68f090021366aad0f55
@@ -17,6 +17,13 @@ Stray Signals code · BSD-2-Clause
 
 Epicycle · Stray Signals
 Stray Signals code · BSD-2-Clause
+
+Overtone · Igor Spasić · Gȧrt
+Stray Signals code · BSD-2-Clause
+Upstream · BSD-2-Clause
+https://github.com/igr/gart/blob/b1d72bb12787bf58975272a1e7d43d32d7f31dc3/arts/retro/src/retro/overtone/Overtone.kt
+Adaptation · Stray Signals
+Canvas port with five visual voices, a sun that orbits every 24 beats and adjustable refraction. The 45 harmonic strings return to their resting positions on Stop.
 
 LICENSE
 BSD 2-Clause License
@@ -74,7 +81,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
 // package.json
-var version = "0.1.0-rc.1";
+var version = "0.1.0";
 
 // signals.js
 function synth(events) {
@@ -149,8 +156,8 @@ function drawVoice(ctx, curve, w, h, time, side, power) {
   const pos = (side ? 0.69 : 0.31) + 0.14 * sin(time * 0.45 + side);
   const [u, v] = curve(pos, 0, time, side);
   const x = u * w, y = v * h;
-  const radius = scale * (0.075 + power * 0.1);
-  const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
+  const radius2 = scale * (0.075 + power * 0.1);
+  const glow = ctx.createRadialGradient(x, y, 0, x, y, radius2);
   for (const [p, alpha] of [
     [0, 1],
     [0.09, 0.65],
@@ -160,7 +167,7 @@ function drawVoice(ctx, curve, w, h, time, side, power) {
     glow.addColorStop(p, "rgba(" + color + "," + alpha + ")");
   }
   ctx.fillStyle = glow;
-  ctx.fillRect(x - radius, y - radius, 2 * radius, 2 * radius);
+  ctx.fillRect(x - radius2, y - radius2, 2 * radius2, 2 * radius2);
   ctx.fillStyle = "white";
   ctx.beginPath();
   ctx.arc(x, y, 3 + scale * (3e-3 + power * 8e-3), 0, 2 * PI);
@@ -540,14 +547,14 @@ function expose(cache, data, track, t, levels) {
   const r = (red ? 240 : 222) + lift * 70;
   const g = (red ? 96 : 213) + lift * 190;
   const b = (red ? 49 : 175) + lift * 160;
-  const count = visibleDots(track.dots, distance);
-  for (let j = 0; j < offsets[count]; j++) {
+  const count2 = visibleDots(track.dots, distance);
+  for (let j = 0; j < offsets[count2]; j++) {
     const i = pixels[j], a = coverage[j] * ink;
     data[i] += (r - data[i]) * a;
     data[i + 1] += (g - data[i + 1]) * a;
     data[i + 2] += (b - data[i + 2]) * a;
   }
-  return count;
+  return count2;
 }
 function visibleDots(dots, s) {
   let lo = 0, hi = dots.length;
@@ -567,7 +574,7 @@ function halo(c, x, y, r, red, amount) {
   c.fillStyle = glow;
   c.fillRect(x - r, y - r, 2 * r, 2 * r);
 }
-function leadingEdge(c, track, t, count) {
+function leadingEdge(c, track, t, count2) {
   if (t >= track.end || track.kind === "stray") return;
   const { x, y } = positionAt(track, t);
   const strength = track.kind === "beam" ? 0.54 : track.kind === "delta" ? 0.46 : 1;
@@ -578,7 +585,7 @@ function leadingEdge(c, track, t, count) {
   const dots = track.dots;
   c.globalAlpha = 0.86 * strength;
   c.beginPath();
-  for (let i = count - 1; i >= 0 && dots[i].s > s - 48; i--) {
+  for (let i = count2 - 1; i >= 0 && dots[i].s > s - 48; i--) {
     const d = dots[i];
     dot(c, d.x, d.y, d.r * (hot ? 1.8 : 1.5) * (1 - (s - d.s) / 70));
   }
@@ -648,14 +655,223 @@ function plate(c, reducedMotion = false) {
   };
 }
 
+// overtone.js
+var { sin: sin4, cos: cos4, exp, PI: PI4, abs: abs2, tanh, min: min3, max: max3 } = Math;
+var count = 45;
+var radius = 348.16;
+var bell = (x) => exp(-x * x);
+var clamp2 = (x) => min3(1, max3(0, x));
+function beatClock() {
+  let last, beats = 0, period;
+  const coast = (seconds) => Math.min(seconds, 2) / period;
+  return (now, ticks) => {
+    for (const tick of ticks) {
+      if (tick.t > now || tick.t <= last) continue;
+      if (last != null) {
+        const dt = tick.t - last;
+        const measured = dt / tick.beats;
+        if (period && measured > 1.4) {
+          beats += coast(dt);
+        } else {
+          beats += period && abs2(measured - period) > 0.02 ? coast(dt) : tick.beats;
+          period = measured;
+        }
+      }
+      last = tick.t;
+    }
+    return beats + (period ? coast(max3(0, now - last)) : 0);
+  };
+}
+function note(pulse, index) {
+  const { name, t, source, pitch } = pulse;
+  const degree = Number.isFinite(pitch) ? (pitch / 1200 % 1 + 1) % 1 : index * 0.382 % 1;
+  const sustain = min3(6, max3(0, pulse.duration || 0));
+  const low = source === "kick" || source === "heart" || source === "tom";
+  const high = source === "hat" || source === "ohat";
+  const hold = name === "chord" && source === "chord" ? sustain : name === "bass" || name === "melody" ? min3(1.5, sustain) * 0.55 : 0;
+  const tail = { bass: 2.2, chord: 3.4, melody: 2.5, pluck: 1.4, drum: 0.72 }[name];
+  return {
+    name,
+    t,
+    degree,
+    low,
+    high,
+    hold,
+    tail,
+    amount: clamp2(pulse.amount),
+    end: t + hold + tail
+  };
+}
+function resonator(reduced = false) {
+  let clock, last, history, serial;
+  return ({ t, pulses, reset, values }) => {
+    if (!clock || reset || t < last) {
+      clock = beatClock();
+      history = [];
+      serial = {};
+    }
+    last = t;
+    const beat = clock(
+      t,
+      pulses.filter((p) => p.name === "clock")
+    );
+    for (const p of pulses) {
+      if (p.name === "clock" || p.t > t || !(p.amount > 0)) continue;
+      serial[p.name] = (serial[p.name] || 0) + 1;
+      history.push(note(p, serial[p.name]));
+    }
+    history = history.filter((p) => t < p.end);
+    const strings = Array.from({ length: count }, () => ({ mix: 0, shift: 0, pressure: 0 }));
+    const strikes = [];
+    let chord = 0, swell = 0;
+    for (const hit of history) {
+      const age = t - hit.t;
+      const fade = clamp2((age - hit.hold) / hit.tail);
+      const rise = 1 - (hit.name === "drum" ? 0.4 : 0.87) * exp(-age * 36);
+      const power = hit.amount * rise * (1 - fade) ** 2;
+      const { name, degree } = hit;
+      if (name === "drum") {
+        strikes.push({
+          y: hit.low ? 0.84 - age * 1.6 : 0.13 + age * 1.52,
+          width: hit.high ? 0.038 : 0.09,
+          high: hit.high,
+          power
+        });
+        continue;
+      }
+      if (name === "chord") {
+        chord += power * (1 - exp(-3 * age)) * cos4(2 * PI4 * degree);
+      }
+      if (name === "bass") swell += power;
+      for (let i = 0; i < count; i++) {
+        const k = i + 1, s = strings[i];
+        if (name === "bass") {
+          if (k > 7) break;
+          const pull = power * bell(i / 2.2);
+          s.mix += 2.4 * pull * cos4(5.8 * age - 0.56 * i + degree * 1.5);
+          s.pressure += pull;
+        } else if (name === "melody") {
+          const pull = power * bell((k - 3 - 7 * degree - 3 * age) / 2.6);
+          s.shift += pull * 1.75 * cos4(4 * age - 0.48 * k);
+          s.mix += pull * sin4(4 * age - 0.48 * k);
+          s.pressure += pull;
+        } else if (name === "pluck") {
+          const pull = power * bell((k - 10 - 8 * degree - 36 * age) / 4.4);
+          s.shift += pull * 2.5;
+          s.pressure += pull * 2;
+        } else if (name === "chord") {
+          const pull = power * bell((k - 10) / 9);
+          s.shift += 0.62 * pull * sin4(0.6 * k - 2 * PI4 * degree - 1.7 * age);
+          s.pressure += pull * 0.5;
+        }
+      }
+    }
+    const theta = beat * 2 * PI4 / 24;
+    const lens = reduced ? 0 : min3(1.5, max3(0, values?.lens ?? 1));
+    const sun = {
+      x: 512 + (reduced ? 0 : 110 * sin4(theta)),
+      y: 573.44 - (reduced ? 0 : 78 * (1 - cos4(theta)) + 5 * sin4(2 * PI4 * beat)),
+      strength: min3(
+        0.96,
+        max3(
+          -0.68,
+          lens * (clamp2(beat / 2) * (0.24 + 0.19 * sin4(2 * theta)) + 0.54 * tanh(chord) + 0.12 * tanh(swell))
+        )
+      )
+    };
+    const exponent = 1 + 0.14 * lens * tanh(chord);
+    let room = 0;
+    for (const [i, s] of strings.entries()) {
+      s.width = (i + 1) ** -exponent;
+      room += s.width;
+      s.mix = reduced ? 0 : 0.89 * tanh(s.mix);
+      s.shift = reduced ? 0 : 0.85 * tanh(s.shift);
+      s.pressure = tanh(s.pressure);
+    }
+    let x = 40;
+    for (const s of strings) {
+      s.width *= 944 / room;
+      s.x = x + s.width / 2;
+      x += s.width;
+    }
+    return { strings, sun, strikes, reduced, active: history.length > 0, beat };
+  };
+}
+function magnification(sun, dx, dy) {
+  const f = max3(0, 1 - (dx * dx + dy * dy) / (radius * radius));
+  return 1 + sun.strength * f * f;
+}
+function overtone(ctx, reduced = false) {
+  const advance = resonator(reduced);
+  const back = new Float64Array((count * 12 + 1) * 2);
+  let previous;
+  return (frame) => {
+    const scene = advance(frame);
+    if (!frame.reset && !scene.active && previous && !previous.active && scene.beat === previous.beat && scene.sun.strength === previous.sun.strength)
+      return;
+    previous = scene;
+    paint(ctx, scene, back);
+  };
+}
+function paint(c, { strings, sun, strikes, reduced }, back) {
+  c.fillStyle = "#cac4a2";
+  c.fillRect(0, 0, 1024, 1024);
+  const colour = c.createRadialGradient(sun.x, sun.y, 0, sun.x, sun.y, radius);
+  colour.addColorStop(0, "#ca4d23");
+  colour.addColorStop(0.999, "#ca4d23");
+  colour.addColorStop(1, "#33332d");
+  c.fillStyle = colour;
+  c.beginPath();
+  for (let i = 0; i < count; i++) {
+    const { x, width, mix, shift, pressure } = strings[i];
+    const k = i + 1;
+    const n = k * max3(12, Math.ceil(90 / k));
+    if (reduced) {
+      c.beginPath();
+      c.globalAlpha = 1 - 0.16 * tanh(pressure + strikes.reduce((sum, s) => sum + s.power * (s.high ? k / count : 1), 0));
+    }
+    for (let j = 0; j <= n; j++) {
+      const u = j / n, angle = PI4 * u;
+      const y = 40 + 944 * u;
+      const phase = k * angle + shift * PI4 * sin4(angle);
+      const mode = (1 - abs2(mix)) * sin4(phase) + mix * sin4(phase + angle);
+      let cut = 0;
+      if (!reduced)
+        for (const strike of strikes) {
+          const d = (u - strike.y) / strike.width;
+          if (abs2(d) < 2.8) cut += strike.power * bell(d) * (strike.high ? k / count : 1);
+        }
+      const r = width * 0.46 * mode * (1 - (reduced ? 0 : 0.13 * pressure + 0.66 * tanh(cut)));
+      const dx = x - sun.x, dy = y - sun.y;
+      const right = magnification(sun, dx + r, dy);
+      const left = magnification(sun, dx - r, dy);
+      const px = sun.x + (dx + r) * right, py = sun.y + dy * right;
+      if (j === 0) c.moveTo(px, py);
+      else c.lineTo(px, py);
+      back[2 * j] = sun.x + (dx - r) * left;
+      back[2 * j + 1] = sun.y + dy * left;
+    }
+    for (let j = n - 1; j >= 0; j--) c.lineTo(back[2 * j], back[2 * j + 1]);
+    c.closePath();
+    if (reduced) c.fill();
+  }
+  if (!reduced) c.fill();
+  c.globalAlpha = 1;
+}
+
 // surface.js
-function mountPlate(root, reducedMotion, fail) {
+function renderDynamic(context, name, reducedMotion) {
+  if (name === "Overtone") return overtone(context, reducedMotion);
+  if (name === "SF12") return plate(context, reducedMotion);
+  throw Error("Unknown study " + name);
+}
+function mountDynamic(root, name, reducedMotion, fail) {
   return mountSurface(
     root,
-    "SF12",
+    name,
     reducedMotion,
     fail,
-    (context) => plate(context, reducedMotion),
+    renderDynamic,
     new URL("./stray-signals-worker.js", import.meta.url)
   );
 }
@@ -684,7 +900,7 @@ function mountSurface(root, name, reducedMotion, fail, renderPrint, workerURL, w
     }
     worker.onmessageerror = worker.onerror = fail;
     render = (frame) => {
-      if (busy) pending = name === "SF12" ? combinePictures(pending, frame) : frame;
+      if (busy) pending = Array.isArray(frame.pulses) ? combinePictures(pending, frame) : frame;
       else {
         busy = true;
         worker.postMessage(frame);
@@ -722,6 +938,138 @@ function mountSurface(root, name, reducedMotion, fail, renderPrint, workerURL, w
   };
 }
 
+// voices.js
+var parts = {
+  bass: "Bass",
+  chord: "Chords",
+  melody: "Melody",
+  pluck: "Arp",
+  drum: "Drums"
+};
+var modeParts = {
+  bass: "bass",
+  bassheld: "bass",
+  chord: "chord",
+  stab: "chord",
+  melody: "melody",
+  arp: "pluck",
+  glint: "pluck",
+  drum: "drum"
+};
+function modeVoices(events) {
+  const pulses = [];
+  for (const e of events) {
+    if (e.ghost) continue;
+    if (e.kind === "step") {
+      pulses.push({ name: "clock", t: e.t, beats: 0.25 });
+      continue;
+    }
+    if (!Object.hasOwn(modeParts, e.kind) || e.v === 0) continue;
+    pulses.push({
+      name: modeParts[e.kind],
+      t: e.t,
+      amount: e.v ?? 0.8,
+      pitch: e.kind === "chord" ? e.root * 100 : e.at,
+      duration: e.dur,
+      source: e.kind === "drum" ? e.part : e.kind
+    });
+  }
+  return pulses;
+}
+
+// voice-controls.js
+function withVoices(work, reduced, settings, bar, surface) {
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "chip";
+  toggle.textContent = "Voices";
+  toggle.setAttribute("aria-expanded", "false");
+  toggle.setAttribute("aria-controls", "signals-voices");
+  const panel = document.createElement("div");
+  panel.id = "signals-voices";
+  panel.setAttribute("role", "group");
+  panel.setAttribute("aria-label", "Visual voices only");
+  panel.style.cssText = "display:none;gap:5px;align-items:center;flex-wrap:wrap;margin:6px 0 0;font-size:12px";
+  const buttons = {};
+  for (const [name, label] of Object.entries(parts)) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "chip";
+    button.textContent = label;
+    button.title = "Show " + label.toLowerCase() + " in the drawing. Audio stays on.";
+    const update = () => {
+      const on = !settings.muted.has(name);
+      button.setAttribute("aria-pressed", String(on));
+      button.classList.toggle("sel", on);
+    };
+    button.onclick = () => {
+      if (settings.muted.has(name)) settings.muted.delete(name);
+      else settings.muted.add(name);
+      update();
+    };
+    update();
+    panel.append(button);
+    buttons[name] = button;
+  }
+  const lens = document.createElement("label");
+  lens.style.cssText = "display:flex;gap:6px;align-items:center";
+  lens.innerHTML = 'Refraction <input aria-label="Refraction" type="range" min="0" max="150" style="width:92px"> <output></output>';
+  const slider = lens.querySelector("input");
+  const value = lens.querySelector("output");
+  slider.value = settings.lens;
+  value.textContent = slider.value + "%";
+  slider.oninput = () => {
+    settings.lens = slider.valueAsNumber;
+    value.textContent = settings.lens + "%";
+  };
+  if (!reduced) panel.append(lens);
+  toggle.onclick = () => {
+    settings.open = !settings.open;
+    reveal();
+  };
+  function reveal() {
+    panel.style.display = settings.open ? "flex" : "none";
+    toggle.setAttribute("aria-expanded", String(settings.open));
+    toggle.classList.toggle("sel", settings.open);
+  }
+  reveal();
+  let overlay;
+  if (bar.isConnected) {
+    bar.querySelector("select").after(toggle);
+    bar.after(panel);
+  } else {
+    overlay = document.createElement("div");
+    overlay.className = "signals-mixer";
+    overlay.append(toggle, panel);
+    surface.append(overlay);
+  }
+  const until = {};
+  return {
+    ...work,
+    draw(frame) {
+      const pulses = frame.pulses.filter((p) => !settings.muted.has(p.name));
+      if (settings.open && !reduced) {
+        if (frame.reset) for (const name in until) delete until[name];
+        for (const p of pulses) until[p.name] = p.t + 0.14;
+        for (const [name, button] of Object.entries(buttons)) {
+          const active = frame.t < until[name];
+          if (active !== button.classList.contains("ss-hit")) {
+            button.classList.toggle("ss-hit", active);
+            button.style.boxShadow = active ? "inset 0 -3px #c7572a" : "";
+          }
+        }
+      }
+      work.draw({ ...frame, pulses, values: { lens: settings.lens / 100 } });
+    },
+    dispose() {
+      overlay?.remove();
+      panel.remove();
+      toggle.remove();
+      work.dispose();
+    }
+  };
+}
+
 // stray-signals.js
 function chamberPulses(events) {
   const pulses = [];
@@ -732,6 +1080,7 @@ function chamberPulses(events) {
   return pulses;
 }
 function modeFrames(name) {
+  const mapEvents = name === "Overtone" ? modeVoices : name === "SF12" ? chamberPulses : null;
   const mapping = twoLights("melody");
   const seen = /* @__PURE__ */ new Map();
   let previous;
@@ -755,23 +1104,21 @@ function modeFrames(name) {
       }
       due.push(e);
     }
-    return name === "SF12" ? { t: now, reset, state: "running", pulses: chamberPulses(due), values: {} } : mapping.map({ t: now, reset, state: "running", cues: synth(due) });
+    const running = { t: now, reset, state: "running" };
+    if (mapEvents) return { ...running, pulses: mapEvents(due), values: {} };
+    return mapping.map({ ...running, cues: synth(due) });
   };
 }
-var studies = Object.freeze(["SF12", "Tidal", "Epicycle"]);
-var sf12 = "https://github.com/igr/gart/blob/b1d72bb12787bf58975272a1e7d43d32d7f31dc3/arts/sf/sf12.png";
+var studies = Object.freeze(["SF12", "Tidal", "Epicycle", "Overtone"]);
+var gart = "https://github.com/igr/gart/blob/b1d72bb12787bf58975272a1e7d43d32d7f31dc3/arts/";
+var originals = { SF12: gart + "sf/sf12.png", Overtone: gart + "retro/overtone.png" };
 var installed = /* @__PURE__ */ new WeakMap();
 function installModeCollapse(stage, { initialStudy } = {}) {
-  return installSwitcher(
-    stage,
-    initialStudy,
-    studies,
-    (name) => name === "SF12" ? sf12 : null,
-    (root, name, reduced, fail) => mountPlate(root, reduced, fail)
-  );
+  return installSwitcher(stage, initialStudy, studies, (name) => originals[name], mountDynamic);
 }
 function installSwitcher(stage, initialStudy, names, original, mountPrint) {
   if (installed.has(stage)) return installed.get(stage);
+  const mixer = { open: false, muted: /* @__PURE__ */ new Set(), lens: 100 };
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const observer = new ResizeObserver(resize);
   const toolbar = document.createElement("div");
@@ -805,6 +1152,12 @@ function installSwitcher(stage, initialStudy, names, original, mountPrint) {
     #signals-stage canvas {width:100%;height:100%;object-fit:contain;display:block}
     #signals-stage:has(canvas:not([data-ready])).print::after {
       content:"Drawing…";position:absolute;top:48%;left:44%;color:#eee}
+    #signals-stage .signals-mixer {position:absolute;top:6px;right:6px;max-width:calc(100% - 12px);text-align:right}
+    .signals-mixer #signals-voices {background:var(--panel,#131820); padding:8px; border-radius:10px;
+      max-width:340px; box-shadow:0 4px 14px #0004;justify-content:center}
+    .signals-mixer .chip {font-size:12px;padding:5px 9px}
+    #signals-voices input {accent-color:#ee9063}
+    #signals-voices output {min-width:4ch;font-variant-numeric:tabular-nums}
     #stagebody.show-art > :not(#signals-stage) {visibility:hidden;pointer-events:none}
   `;
   document.head.append(styles);
@@ -849,6 +1202,7 @@ function installSwitcher(stage, initialStudy, names, original, mountPrint) {
     if (print) credit.href = print;
     try {
       work = print ? mountPrint(surface, name, motion.matches, failed) : study(name).mount(surface, { reducedMotion: motion.matches });
+      if (name === "Overtone") work = withVoices(work, motion.matches, mixer, toolbar, surface);
       next = modeFrames(name);
       picture = next(null);
       resize();
