@@ -17,7 +17,7 @@ const TAKES = {
   Substrate: ["red-wing-gypsy-jazz", 34], "Aestus Lagoon": ["cedar-point-reel", 9], Entropy: ["red-wing", 9], Harmonium: ["red-wing", 14], Flow: ["mode-collapse", 12], Reflections: ["dawn", 10, "#001621"],
   Harmongraph: ["perplexity-waltz", 9, , "pattern=HD"], "Licium Waves": ["perplexity-waltz", 9], "Pale Circles": ["down-yonder-new-orleans-jazz", 9], Rugae: ["red-wing", 9], Awaking: ["perplexity-waltz", 10],
   Orb2: ["mode-collapse-dub", 9, "#33332d"], "Rects Over": ["red-wing", 9], Autobiography: ["mode-collapse-dub", 9, "#eae7df"],
-  Soundings: ["red-wing", 20.3, FITS], "Autumn leaves composite": ["red-wing", 5],
+  Soundings: ["red-wing", 20.3, FITS], "Autumn leaves composite": ["red-wing", 12],
   Constraints: ["mode-collapse", 14, , "pattern=p7"], Kaleidoblot: ["red-wing", 9, , "pattern=p2"],
   Fractals: ["red-wing", 9, "#00231f", "pattern=Candle+flame"], Systems: ["mode-collapse-dub", 9, , "pattern=Electronics"],
 };

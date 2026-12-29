@@ -1675,7 +1675,7 @@ async function buildArt() {
   $("controlsBtn").onclick = () => { openSide("controls"); $("placardBtn").focus({ preventScroll: true }); };
   for (const b of $("artTabs").children) b.onclick = () => { pane = b.value; placeSide(); };
   const info = gallery.studyInfo(gallery.INSTEAD[linked] ?? linked), its = gallery.studies.includes(info?.name) ? info.name : null;  // one that has another name now is still found by its old one
-  if (its) { setAsOpened(art, info, gallery.LED.has(its) ? [gallery.SHUFFLED] : []); followed.then(() => { setTonic(art, info, KEY_PC[status.state.key]); sayTonic(); }); }
+  if (its) { setAsOpened(art, info, gallery.waysOf(its).map(([way]) => way)); followed.then(() => { setTonic(art, info, KEY_PC[status.state.key]); sayTonic(); }); }
   looked = true; see(its ?? (onPhone() && !linked ? last : null)); $("app").classList.remove("waiting");
 }
 const press = (b, on) => { b.classList.toggle("sel", on); b.setAttribute("aria-pressed", on); };
@@ -1788,6 +1788,7 @@ let patternSaid = null;  // the pattern that is seen, of a picture that has them
 function sayPattern() {
   const isle = !$("placard").hidden && art.island;
   if (isle) { const says = `${isle.name}: ${isle.phase}`; if (says !== patternSaid) { const p = $("placard").querySelector(".pattern"); patternSaid = says; p.hidden = false; p.innerHTML = `The island now: <b>${esc(isle.name)}</b> · ${esc(isle.phase)}`; } return; }
+  if (art.stirred) { if (patternSaid) $("placard").querySelector(".pattern").hidden = true; patternSaid = null; return; }
   const now = art.pattern, chosen = now && art.values.pattern === now; if ($("placard").hidden || !now) return;
   const all = art.blend.map(({ pattern, weight }) => [pattern, 5 * Math.round(20 * weight)]).filter(([, some]) => some).sort((a, b) => b[1] - a[1]), says = `${all.join()} ${now} ${chosen}`;  // how much there is of each, to the nearest 5%
   if (says === patternSaid) return;
@@ -1804,7 +1805,7 @@ function buildMix(name) {
   $("mix").replaceChildren(voices);
   if (patterns) {  // it goes from one to the next with the music, unless one is chosen
     const row = el("label", "", "Pattern <select></select>"), all = row.lastChild;
-    all.append(...(gallery.LED.has(name) ? [new Option(gallery.byChord(name), ""), new Option("In random order", gallery.SHUFFLED)] : [new Option("One after another", "")]), ...patterns.map((p) => new Option(p, p)));
+    all.append(...gallery.waysOf(name).map(([its, says]) => new Option(says, its)), ...patterns.map((p) => new Option(p, p)));
     const home = el("label", "", "<span></span> <select></select>"), its = home.lastChild; home.id = "tonicMix"; its.append(new Option("Random each time", ""), ...patterns.map((p) => new Option(p, p)));  // with a pattern for each chord, that of the tonic can be chosen
     its.onchange = () => { (art.values.tonics ??= {})[KEY_PC[status.state.key]] = its.value || undefined; };
     all.value = art.values.pattern ?? ""; all.onchange = () => { if (all.value) art.values.pattern = all.value; else delete art.values.pattern; home.hidden = !gallery.LED.has(name) || all.value !== ""; };

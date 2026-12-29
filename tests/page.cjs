@@ -471,7 +471,7 @@ const HOOK = () => {
       });
       assert.deepEqual(wrong, []);
     },
-    "Autumn leaves composite has another pattern as the tune comes round, and its photographs are not in one version's folder": async () => {
+    "Autumn leaves composite is stirred by the notes, or has another pattern as the tune comes round; and its photographs are not in one version's folder": async () => {
       await page.goto("about:blank"); await page.goto(ours.url + "#disco"); await ready(); await lab();
       const wrong = await page.evaluate(async () => {
         const { box, failed, wrong, art, until } = lab(), is = (what, got, wanted) => { if (`${got}` !== `${wanted}`) wrong.push(`${what}: ${got}`); };
@@ -484,6 +484,11 @@ const HOOK = () => {
         const ready = () => box.querySelector("canvas").dataset.ready === "true"; art.show("Autumn leaves composite"); art.frame(0, []); await until("the photographs do not come", ready);
         const given = (k) => art.frame(k / 8, [{ kind: "step", t: k / 8, k }, { kind: "melody", t: k / 8, at: 0, v: 0.5 }, { kind: "stab", t: k / 8 }, { kind: "chord", t: k / 8, root: 7, dur: 2 }]).map((s) => `${s.name} ${s.amount}`); is("on the beat", given(4), "melody 1,chord 0.8"); is("off it", given(5), "melody 0.6,chord 0.8");
         const asked = performance.getEntriesByType("resource").map((r) => new URL(r.name)).filter((url) => url.pathname.endsWith(".webp")); is("photographs", asked.length, 16); if (!asked.every((url) => url.href.startsWith(new URL("autumn-leaves/", document.baseURI)))) wrong.push(`they are at ${asked[0]}`);
+        // Without a pattern the music stirs it: with nothing to hear it stays as it is, and notes and drums move it. Not with a pattern, and not when the music has stopped
+        const all = () => box.querySelectorAll("canvas"), eye = Object.assign(document.createElement("canvas"), { width: 64, height: 48 }).getContext("2d", { willReadFrequently: true }), seen = () => { eye.drawImage(all()[1], 0, 0, 64, 48); return eye.getImageData(0, 0, 64, 48).data; };
+        art.frame(null, []); let t = 10; const run = (seconds, notes) => { for (const end = t + seconds; t < end; t += 1 / 30) art.frame(t, notes ? [{ kind: "melody", t, at: 700 }, { kind: "bass", t, at: 0 }, { kind: "drum", t, part: "kick" }].slice(0, Math.round(t * 30) % 10 ? 0 : 3) : []); return seen(); };
+        art.frame(t, []); await new Promise((r) => setTimeout(r, 300)); const far = (a, b) => a.reduce((sum, x, i) => sum + Math.abs(x - b[i]), 0) / a.length; run(1); const rest = run(0.2), still = far(rest, run(1)), moved = far(rest, run(1.5, true)); if (!(all().length === 2 && still < 1.5 && moved > 3)) wrong.push(`${all().length} canvases; in silence it moves by ${still}, and with notes by ${moved}`);
+        art.values.pattern = "Focus"; art.frame(t += 0.03, []); is("with a pattern", all().length, 1); delete art.values.pattern; art.frame(t += 0.03, []); is("and without", all().length, 2); art.frame(null, []); is("after the end", all().length, 1);
         box.remove(); return [...wrong, ...failed];
       });
       assert.deepEqual(wrong, []);
