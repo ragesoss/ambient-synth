@@ -353,20 +353,26 @@ const HOOK = () => {
         // Entropy goes through its patterns by chance, and has gone from each to each of the others once before any change is seen again
         const { patterns, rotation } = pictures.studyInfo("Entropy"), way = pictures.everyChange(patterns, rotation[0]), changes = new Set(way.map((n, i) => `${n}, ${way[(i + 1) % way.length]}`));
         if (way[0] !== rotation[0] || way.length !== 90 || changes.size !== 90 || patterns.some((n) => changes.has(`${n}, ${n}`))) wrong.push(`Entropy's way: ${way}`);
-        // A change begins when the chord does change, and takes most of its time, from 2.4 to 4.8 s; not within 3.6 s of another, or while it is going on; and with a bar, if the harmony stays for 15 s
-        const { random } = Math; Math.random = () => 0; const order = pictures.everyChange(patterns, rotation[0]), its = new pictures.Changes("Entropy"), chord = (t, name, dur) => ({ kind: "chord", t, prog: ["I", "IV", "V"], pos: ["I", "IV", "V"].indexOf(name), root: 0, dur });
-        const seen = [[0, chord(0, "I", 4)], [4, chord(4, "IV", 5)], [6], [8, chord(8, "IV", 4)], [9, chord(9, "V", 1)], [10, chord(10, "I", 1)], [11.4], [12, chord(12, "IV", 1)], [13, chord(13, "V", 9)], [27.8, { kind: "step", t: 27.8, k: 0 }], [28.2, { kind: "step", t: 28.2, k: 4 }], [29, { kind: "step", t: 29, k: 0 }], [33.8]]
-          .map(([t, ...due]) => { const { from, to, mix } = its.between(t, due); return `${order.indexOf(from) === -1 ? "?" : from === to ? "same" : ""}${[1, 2, 3, 4].find((i) => order[i] === to && order[i - 1] === from) ?? 0} ${mix.toFixed(2)}`; }).join();
-        if (seen !== "0 1.00,1 0.00,1 0.50,1 1.00,2 0.00,2 0.38,2 1.00,2 1.00,3 0.00,3 1.00,3 1.00,4 0.00,4 1.00") wrong.push(`Entropy changes at ${seen}`);
-        // The other way each chord has its own, always the same, and it is there by the middle of the chord; an eleventh has that of the chord heard the longest ago
+        // A new pattern has arrived as the chord changes: the change takes 0.8 of the chord before, or 4.8 s; not within 3.6 s of another; and it begins with a bar, if the harmony stays for 15 s
+        const { random } = Math; Math.random = () => 0; const order = pictures.everyChange(patterns, rotation[0]), LOOP = ["I", "IV", "V"], chord = (t, name, dur, prog = LOOP) => ({ kind: "chord", t, prog, pos: prog.indexOf(name), roots: prog.map((n) => [0, 5, 7, 9][["I", "IV", "V", "vi"].indexOf(n)]), root: [0, 5, 7, 9][["I", "IV", "V", "vi"].indexOf(name)], dur });
+        const through = (its, given) => given.map(([t, ...due]) => { const { from, to, mix } = its.between(t, due); return `${from === to ? "" : `${order.indexOf(from)}>`}${order.indexOf(to)} ${mix.toFixed(2)}`; }).join();
+        const bar = (t, k = 0) => ({ kind: "step", t, k }), way1 = order.slice(0, 5).map((n) => order.indexOf(n)), arrow = (i, x) => `${way1[i - 1]}>${way1[i]} ${x}`;
+        const random1 = through(new pictures.Changes("Entropy"), [[0, chord(0, "I", 5)], [1], [3], [5, chord(5, "IV", 1)], [6, chord(6, "V", 4)], [6.8], [8.4], [10, chord(10, "I", 20, ["I"])], [24.9, bar(24.9)], [25.2, bar(25.2, 4)], [25.4, bar(25.4)], [30.2]]);
+        const still = (i) => arrow(i, "1.00"), expect1 = [`${order.indexOf(order.at(-1))}>0 1.00`, arrow(1, "0.00"), arrow(1, "0.50"), still(1), still(1), arrow(2, "0.00"), arrow(2, "0.50"), still(2), still(2), still(2), arrow(3, "0.00"), still(3)].join();
+        if (random1 !== expect1) wrong.push(`Entropy changes at ${random1}, not ${expect1}`);
+        // Where the next chord cannot be told, as the progression is only as long as what has been heard, it begins with the chord
+        const made = through(new pictures.Changes("Entropy"), [[0, chord(0, "I", 6, ["I"])], [5.9], [6, chord(6, "IV", 6, ["I", "IV"])], [8.4], [10.8]]); if (made !== [`${order.indexOf(order.at(-1))}>0 1.00`, `${order.indexOf(order.at(-1))}>0 1.00`, arrow(1, "0.00"), arrow(1, "0.50"), still(1)].join()) wrong.push(`Entropy changes at ${made}`);
+        // The other way each chord has its own, always the same; an eleventh has that of the chord heard the longest ago
         const each = new pictures.ByChord("Entropy", rotation[0]), hear = (t, name, tonic) => { each.between(t, [{ kind: "chord", t, prog: [name], pos: 0, root: name === "a" ? 0 : 5, dur: 1 }]); const { to, mix } = each.between(t + 0.5, [], tonic); return mix === 1 ? (rotation.indexOf(to) + 9) % 10 : "late"; };  // the tonic's is by chance, and here the second, as it is not the one that is seen already: so its place is 0
         const heard = [..."bcabbca", ..."defghijbklb"].map((name, t) => hear(t, name)).join(" ");  // the tonic, a, has the first, whenever it comes, and keeps it
         if (heard !== "1 2 0 1 1 2 0 3 4 5 6 7 8 9 1 2 3 1") wrong.push(`Entropy's patterns for the chords: ${heard}`);
         const chosen = [..."agba"].map((name, t) => hear(30 + t, name, rotation[7])).join(" "); if (chosen !== "6 0 1 6") wrong.push(`Entropy's patterns, with another for the tonic: ${chosen}`);  // the two change places
-        const early = new pictures.ByChord("Entropy", "Halo"), first = [early.between(0, []), early.between(1, [chord(1, "I", 4)]), early.between(3, [])].map((x) => `${x.from} ${x.to} ${x.mix}`).join();  // from what is seen to the tonic's
-        if (first !== `Halo Halo 1,Halo ${rotation[0]} 0,Halo ${rotation[0]} 1`) wrong.push(`Entropy begins with ${first}`);
-        art.show("Entropy"); art.values.pattern = pictures.SHUFFLED; art.frame(0, [chord(0, "I", 4)]);
-        for (let i = 1; i < 4; i++) { art.frame(10 * i, [chord(10 * i, i % 2 ? "IV" : "I", 4)]); art.frame(10 * i + 5, []); await until(`Entropy's change ${i} is not to ${order[i]}`, () => box.querySelector("canvas").dataset.pattern === order[i]); }
+        // From what is seen to the tonic's, with the first chord; and then each is there as its chord is, by way of the last half of the one before; also if it is another chord than was told
+        const by = new pictures.ByChord("Entropy", "Halo"), R = (i) => rotation[i], said = (x) => `${x.from}>${x.to} ${x.mix.toFixed(2)}`;
+        const chords = [[0], [1, chord(1, "I", 4)], [3], [4], [5, chord(5, "IV", 1)], [5.5], [5.75], [6, chord(6, "I", 4)], [8]].map(([t, ...due]) => said(by.between(t, due))).join(), want = [`Halo>Halo 1.00`, `Halo>${R(0)} 0.00`, `${R(0)}>${R(1)} 0.00`, `${R(0)}>${R(1)} 0.50`, `${R(0)}>${R(1)} 1.00`, `${R(1)}>${R(2)} 0.00`, `${R(1)}>${R(2)} 0.50`, `${R(2)}>${R(0)} 0.00`, `${R(0)}>${R(1)} 0.00`].join();
+        if (chords !== want) wrong.push(`Entropy, with the chords: ${chords}, not ${want}`);
+        art.show("Entropy"); art.values.pattern = pictures.SHUFFLED; art.frame(0, [chord(0, "I", 10, ["I", "IV"])]);
+        for (let i = 1; i < 4; i++) { art.frame(10 * i, [chord(10 * i, i % 2 ? "IV" : "I", 10, ["I", "IV"])]); await until(`Entropy's change ${i} is not to ${order[i]}`, () => box.querySelector("canvas").dataset.pattern === order[i]); }
         Math.random = random;
         delete art.values.pattern; art.values.tonic = "Halo"; art.show("Entropy"); art.frame(0, [chord(0, "I", 4)]); art.frame(2, []); await until("the tonic has not the pattern that is chosen for it", () => box.querySelector("canvas").dataset.pattern === "Halo");
         box.remove(); return [...wrong, ...failed];

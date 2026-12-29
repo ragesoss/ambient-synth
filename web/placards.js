@@ -23,9 +23,9 @@ export const OURS = {
     "The beat carries the waves along. The bass lifts a ridge that rolls on through the ones beside it, the melody throws up spray, notes of the arpeggio skip along a crest, and drums send ripples out both ways, the hi-hats the finest. The higher a note lies in the octave above the home note, the further to the right it begins.",
     "The chord moves the whole sea: the chord on the home note raises the water, one a tritone from it lowers it, and those in between tilt it to one side or the other."],
   "Entropy": [
-    "It goes from one pattern to another with the harmony. There are two ways, under Voices.",
+    "It goes from one pattern to another with the harmony, and each new pattern has fully arrived just as the chord changes. There are two ways, under Voices.",
     "<b>One for each chord:</b> every chord has a pattern of its own, that is there whenever the chord is. So from one chord to another it is always the same change, and you can see a progression come round. The tonic's is another each time the music begins, by chance, or the one that you choose.",
-    "<b>In random order:</b> a change begins as the chord changes, and takes most of the time that the chord has. All 90 changes that there can be, from each pattern to each of the others, are seen once before any is seen again.",
+    "<b>In random order:</b> a change takes most of the time that a chord has. All 90 changes that there can be, from each pattern to each of the others, are seen once before any is seen again.",
     "In between, the bass sends out ripples, the melody twists the lines, the arpeggio combs them, and the drums shake the finest rings."],
   "Flow": [
     "The bass lets new particles go, and the melody turns the strands near them. The chord bends the broad currents, by where its root lies above the home note. A note of the arpeggio sweeps across, and a drum splits some of the trails.",

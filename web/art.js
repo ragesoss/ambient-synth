@@ -85,31 +85,46 @@ export function everyChange(names, first) {
   while (path.length) { const next = left.get(path.at(-1)).pop(); if (next) path.push(next); else order.unshift(path.pop()); }
   return order.slice(0, -1);
 }
-// And it goes with the harmony: a change begins as the chord changes, and takes most of the time that the chord has, but is neither a blink nor longer than the piece's
-// own (4.8 s). Where chords go by fast, the next begins with the first chord after there has been time to see the pattern; where the harmony stays, with a bar, after a while
+// And both go with the harmony: the new pattern has fully arrived as the chord changes. So a change has to begin before, and it can, as a chord says how long it is and
+// which progression it is in. Where the next cannot be told, as the harmony is made up on the way, the change begins with the chord
 const called = (e) => e.prog?.[e.pos] ?? e.root;  // a chord's name, as it is in any key
-const SHORTEST = 2.4, LONGEST = 4.8, APART = 3.6, A_WHILE = 15;
+// The chord after `e`, or null. From the last of a progression it is the first, if that is known to come round: `before` is the progression there was at the last chord
+function following(e, before) {
+  if (!e.prog || (e.pos + 1 === e.prog.length && before !== e.prog.join())) return null;
+  const i = (e.pos + 1) % e.prog.length; return { chord: e.prog[i], root: e.roots?.[i] };
+}
+const eased = (now, at, long) => { const x = long ? Math.min(1, Math.max(0, (now - at) / long)) : 1; return x * x * (3 - 2 * x); };
+
+// In random order. A change takes most of the time that the chord has, but not longer than the piece's own (4.8 s). Where chords go by fast, there is time to see each
+// pattern before the next change arrives; where the harmony stays, there is one with a bar, after a while
+const LONGEST = 4.8, APART = 3.6, A_WHILE = 15;
 export class Changes {
-  #order; #i = 0; #at = 0; #long = 0; #chord = null;  // #at, #long: when the last change began, and how long it takes
+  #order; #i = 0; #at = 0; #long = 0; #due = null; #chord = null; #prog = null; #told = false;  // #at, #long: when the last change began, and how long it takes; #due: the next, if it is known; #told: whether what comes after #chord could be told
   constructor(name, seen) { const { patterns, rotation } = studyInfo(name); this.#order = everyChange(patterns, seen ?? rotation[0]); }
+  #begin(at, long) { this.#i++; this.#at = at; this.#long = long; this.#due = null; }
   // Which patterns it is between, and how far
   between(now, events) {
+    const due = (t) => { if (this.#due && t >= this.#due.at) this.#begin(this.#due.at, this.#due.long); };
     for (const e of events) {
-      const chord = e.kind === "chord" ? called(e) : this.#chord, moves = this.#chord != null && chord !== this.#chord;
-      this.#chord = chord;
-      if (e.t < this.#at + (this.#long && Math.max(APART, this.#long)) || !(moves || e.kind === "step" && e.k === 0 && e.t >= this.#at + A_WHILE)) continue;
-      this.#i++; this.#at = e.t; this.#long = moves ? Math.min(LONGEST, Math.max(SHORTEST, 0.8 * e.dur)) : LONGEST;
+      due(e.t); const over = this.#at + this.#long;
+      if (e.kind === "chord") {
+        const chord = called(e), after = following(e, this.#prog), arrives = e.t + e.dur, long = Math.min(LONGEST, 0.8 * e.dur); this.#due = null;
+        if (this.#chord != null && chord !== this.#chord && !this.#told && e.t >= over + (this.#long && APART)) this.#begin(e.t, long);
+        else if (after && after.chord !== chord && arrives >= over + APART) { const at = Math.max(over, arrives - long); this.#due = { at, long: arrives - at }; }
+        this.#chord = chord; this.#prog = e.prog?.join(); this.#told = !!after;
+      } else if (e.kind === "step" && e.k === 0 && !this.#due && e.t >= over + A_WHILE) this.#begin(e.t, LONGEST);
     }
-    const n = this.#order.length, x = this.#long ? Math.min(1, Math.max(0, (now - this.#at) / this.#long)) : 1;
-    return { from: this.#order[(this.#i + n - 1) % n], to: this.#order[this.#i % n], mix: x * x * (3 - 2 * x) };
+    due(now);
+    const n = this.#order.length; return { from: this.#order[(this.#i + n - 1) % n], to: this.#order[this.#i % n], mix: eased(now, this.#at, this.#long) };
   }
 }
+
 // A pattern for each chord, that is there whenever the chord is, so that from one chord to another it is always the same change. The tonic's is another each time, by
-// chance, or the one that is chosen for it, `tonic`. The others are given out as the chords are first heard; there are few tunes with more chords than there are
-// patterns, and in those a new one has that of the chord that was heard the longest ago, but never the tonic's. A change is as good as over halfway through its chord,
-// however short that is
+// chance, or the one that is chosen for it, `tonic`. The others are given out as the chords come for the first time; there are few tunes with more chords than there are
+// patterns, and in those a new one has that of the chord that was heard the longest ago, but never the tonic's. A change takes the last half of the chord before, and not
+// more than 2.4 s
 export class ByChord {
-  #seen; #names; #home = null; #free; #of = new Map(); #from = null; #to = null; #at = 0; #long = 0; #chord = null;  // patterns by their place in #names, the tonic's (#home) the first; null: the one that was seen before, #seen; #of: of each other chord, the one heard last at the end
+  #seen; #names; #home = null; #free; #of = new Map(); #from = null; #to = null; #at = 0; #long = 0; #due = null; #prog = null;  // patterns by their place in #names, the tonic's (#home) the first; null: the one that was seen before, #seen; #of: of each other chord, the one heard last at the end; #due: the next change, if it is known
   constructor(name, seen) {
     const { rotation } = studyInfo(name), others = rotation.filter((n) => n !== seen), first = rotation.indexOf(others[Math.floor(Math.random() * others.length)]);
     this.#seen = seen ?? rotation[0]; this.#names = [...rotation.slice(first), ...rotation.slice(0, first)]; this.#free = this.#names.map((_, i) => i).slice(1);
@@ -122,15 +137,19 @@ export class ByChord {
     this.#of.delete(chord); this.#of.set(chord, its);
     return its;
   }
+  #begin(to, at, long) { this.#from = this.#to; this.#to = to; this.#at = at; this.#long = long; this.#due = null; }
   between(now, events, tonic = this.#names[0]) {
+    const due = (t) => { if (this.#due && t >= this.#due.at) this.#begin(this.#due.to, this.#due.at, this.#due.long); };
     for (const e of events) {
-      if (e.kind !== "chord" || called(e) === this.#chord) continue;
-      this.#chord = called(e);
-      this.#from = this.#to; this.#to = this.#place(this.#chord, e.root); this.#at = e.t; this.#long = Math.min(SHORTEST, 0.5 * e.dur);
+      if (e.kind !== "chord") continue;
+      due(e.t); this.#due = null;
+      const chord = called(e), its = this.#place(chord, e.root), after = following(e, this.#prog), long = Math.min(2.4, 0.5 * e.dur); this.#prog = e.prog?.join();
+      if (its !== this.#to) this.#begin(its, e.t, long);  // it was not told, or this is the first
+      if (after && after.chord !== chord) this.#due = { to: this.#place(after.chord, after.root), at: e.t + e.dur - long, long };
     }
-    const x = this.#long ? Math.min(1, Math.max(0, (now - this.#at) / this.#long)) : 1;
+    due(now);
     const pattern = (place) => { if (place == null) return this.#seen; const its = this.#names[place]; return place === 0 ? tonic : its === tonic ? this.#names[0] : its; };  // two that change places
-    return { from: pattern(this.#from), to: pattern(this.#to), mix: x * x * (3 - 2 * x) };
+    return { from: pattern(this.#from), to: pattern(this.#to), mix: eased(now, this.#at, this.#long) };
   }
 }
 
