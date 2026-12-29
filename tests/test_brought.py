@@ -34,7 +34,7 @@ def test_it_plays_in_every_genre_and_every_note_can_be_played(name, genre):
     t = tunes.playing(s)
     assert (t.name, t.genre, t.of) == (f"{name}, {genre}", genre, name)
     c, notes = play(s, 60)
-    assert len(notes) > 60 and max(at for at, *_ in notes) > 55
+    assert len(notes) > 60 * genres.GENRES[genre].sparse and max(at for at, *_ in notes) > 55
     for pass_i in range(5):
         lines = c.band.lines(pass_i)
         assert any(lines), pass_i

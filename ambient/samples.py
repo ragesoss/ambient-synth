@@ -81,7 +81,7 @@ VOICES = {
     ("bass", "Upright"): ("upright", 23.4),
     ("melody", "Trumpet"): ("trumpet", 16.0), ("melody", "Clarinet"): ("clarinet", 11.0), ("melody", "Trombone"): ("trombone", 13.0),
     ("pulse", "Clarinet"): ("clarinet", 11.0), ("pulse", "Trombone"): ("trombone", 13.0), ("bass", "Tuba"): ("tuba", 11.0),
-    ("melody", "Electric guitar"): ("electric", 36.2), ("pulse", "Electric guitar"): ("electric", 29.2), ("pad", "Electric guitar"): ("electric", 37.3),
+    ("melody", "Electric guitar"): ("electric", 36.2), ("pulse", "Electric guitar"): ("electric", 29.2), ("pulse", "Dobro"): ("dobro", 22.0), ("pad", "Electric guitar"): ("electric", 37.3),
     ("drums", "Jazz kit"): ("kit", 16.5),
 }
 

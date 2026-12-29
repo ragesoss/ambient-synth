@@ -81,6 +81,7 @@ class Play:
     amp: Amp | None = field(default=None, repr=False)  # how a guitar with an amplifier of its own has it, which takes `bend` too (not in what a Play is printed
     # as, so that the lines of the genres that were there before are printed as they were, and can be compared)
     breath: Breath | None = field(default=None, repr=False)  # how a horn has it (nor is this)
+    swell: tuple[float, float] | None = field(default=None, repr=False)  # and how slowly a held voice, of the chords or the bass, comes and goes, s; none: at once
 
     @property
     def end(self) -> float:
@@ -185,6 +186,7 @@ class Band:
     intro = 0  # the synth's bars before the tune begins
     over_the_end = False  # whether these have the chords that the tune ends with (else they have its first one)
     third: str | None = None  # who has the third line, if there is one: a voice of the rhythm part (another than the one that is chosen there)
+    rings = False  # whether its notes ring on into those that follow them. (Else a line has one breath, or one bow)
     grain = 1  # how many times in a beat of the tune it is told which chord there is: 2, if one can come on a half (`tunes.by_beat`)
     echo_right = 1.5  # how many times as long the echo takes on the right as on the left, where that is three quarters of a beat
 
@@ -280,7 +282,8 @@ def play(c, layer: str, at: float, seconds: float, midi: int, level: float, n: P
         how = (n.quick, n.bend, n.vibrato) if n else (0, 0, 0)
         c.engine.note(at, samples.SAID + samples.INDEX[name], seconds, *through(desk, hz, level, who + place, *how))
     elif layer == "pad" and kind("pad", voice) == HELD:  # told how soon it is there and gone, as a chord that is struck is
-        c.engine.note(at, instr("pad", voice), seconds + 0.06, *through(desk, hz, level, 0.004, 0.06, c.gen))
+        up, down = n.swell if n and n.swell else (0.004, 0.06)
+        c.engine.note(at, instr("pad", voice), seconds + 0.06, *through(desk, hz, level, up, down, c.gen))
     elif n and n.turn and voice in TOLD:  # a machine with one voice, for the melody and for the bass each: what is held is held on that
         c.engine.note(at, TOLD[voice] + (who + 1) / 10, -seconds if n.turn.held else seconds,
                       *through(desk, hz, level, who + place, max(0.01, n.turn.opens), max(0.01, n.turn.to), n.turn.accent))
@@ -365,6 +368,8 @@ class Genre:
     preset: tuple  # (melody, beat, sound, set apart), as in ambient/presets.py
     metres: tuple = ()  # those that its band can play in, whatever the tune's own is; none: it has one of its own for them all (or the tune's)
     bars: object = None  # (Tune, the metre that somebody chose or None) -> how long each of its bars is to be, over and over, as `metres.CYCLES` has them; none: as those are, and in the tune's own metre if nobody chose
+    tempo: tuple = ()  # from how many beats a minute to how many it is still this music: Evolve keeps to that. None: as far as Evolve goes with any
+    sparse: float = 1.0  # how many notes it has beside the other genres: what the tests ask of a band goes by that
 
 
 GENRES: dict[str, Genre] = {}

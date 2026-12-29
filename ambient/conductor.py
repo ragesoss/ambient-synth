@@ -15,7 +15,7 @@ import math
 import random
 from collections import Counter, deque
 
-from . import acid, bossa, breaks, dub, genres, gypsy, mathrock, music, neworleans, samples, tango, technopunk, tunes
+from . import acid, ambient, bossa, breaks, dub, genres, gypsy, mathrock, music, neworleans, samples, tango, technopunk, tunes
 from .dice import Throw
 from .harmony import (Harmonist, at_step, bar_steps, chord_bars, chord_scale, item_slot, item_tones, loop_chord, numeral as
                       degree_numeral, played, restarts, timeline)
@@ -85,10 +85,10 @@ ATTACK = {"Supersaw": 0.15}  # how fast a pad voice swells, against the usual
 # The patterns of the genres' bands (ambient/genres.py): each plays a sixteenth, or plans the bass's bar
 BAND_CHORDS = {"La pompe": gypsy.pompe, "Marcato": tango.marcato, "Skank": dub.skank, "Bossa nova": bossa.batida,
                "Acid techno": acid.drone, "Techno punk": technopunk.downstrokes, "New Orleans": neworleans.four_to_the_bar,
-               "Math rock": mathrock.picking}
+               "Math rock": mathrock.picking, "Ambient": ambient.bed}
 BAND_BASS = {"Swing two": gypsy.swing_bass, "Marcato": tango.marcato_bass, "Riddim": dub.riddim_bass, "Bossa nova": bossa.surdo,
              "Acid techno": acid.line, "Techno punk": technopunk.roots, "New Orleans": neworleans.tuba,
-             "Math rock": mathrock.riff}
+             "Math rock": mathrock.riff, "Ambient": ambient.drone}
 BAND_DRUMS = {"Riddim": dub.riddim, "Bossa nova": bossa.kit, "Acid techno": acid.machine, "Techno punk": technopunk.bash,
               "New Orleans": neworleans.kit, "Math rock": mathrock.kit}
 
@@ -204,6 +204,7 @@ class Conductor:
         self.now: dict | None = None  # the chord most recently started
         self.written = 0  # how long what is being played is written, in sixteenths
         self.gen = 0
+        self.swelling: dict[str, int] = {}  # part -> the chord number that a band last laid its held notes for (ambient/ambient.py)
         self.sticks: Counter = Counter()  # how many strokes each drum of a recorded kit has had
         self.engine.set("gen", 0)
 
@@ -285,7 +286,7 @@ class Conductor:
             idiom = breaks.IDIOMS.get(made_for[-1], breaks.ANY)
             self.band = genre.band(genres.within_reach(tune.in_key(s["key"], idiom), idiom), *tunes.by_beat(s, tune, genre.band.grain), s["melody"]["pull"], self.bass_seed, tune.k)
             self.band_for = made_for
-        self.band.pull = s["melody"]["pull"]
+        self.band.pull, self.band.density = s["melody"]["pull"], breaks.density_of(s["melody"]["density"])
 
     def sync_break(self) -> None:
         """The Tune line's break, over a tune whose melody is here (ambient/tunes.py): made again when the tune, the
@@ -787,8 +788,8 @@ class Conductor:
         elif how and self.bands and samples.sampled("bass", v):  # a genre's band says how
             genres.play(self, "bass", t, dur + 0.05, note, amp, how[0], 0.5)
         else:
-            desk = how[0].desk if how and self.bands else None
-            self.engine.note(t, instr("bass", v), dur + 0.05, *genres.through(desk, self.hz(note, over), amp, 0.004, 0.05, self.gen, strength))
+            desk, (up, down) = how[0].desk if how and self.bands else None, how[0].swell if how and how[0].swell else (0.004, 0.05)
+            self.engine.note(t, instr("bass", v), dur + 0.05, *genres.through(desk, self.hz(note, over), amp, up, down, self.gen, strength))
         self.emit(t, "bass", dur=round(dur, 3), v=round(strength, 2), **self.pitch_of(note, over))
 
     # Chords in a rhythm

@@ -6,13 +6,14 @@ have listened to the Hot Club of France. Every tune can be had in every genre: a
 whoever wants to make another genre: a person, or an agent that a person has asked to.
 
 The synth's patterns go over any chords, a bar at a time. A genre's band knows the tune: which time through it is, who has the lead, where a
-note is long enough for someone to answer it, and where everyone stops. What all such bands share is `ambient/genres.py`. There are eight:
+note is long enough for someone to answer it, and where everyone stops. What all such bands share is `ambient/genres.py`. There are nine:
 `ambient/gypsy.py`, which this page goes through, `ambient/tango.py`, which does some things [otherwise](#another-one-tango),
 `ambient/dub.py`, where someone plays [the mixing desk](#a-third-dub), `ambient/bossa.py`, which is mostly about
 [what to leave out](#a-fourth-bossa-nova), `ambient/acid.py`, which does [without the chords](#a-fifth-acid-techno),
 `ambient/technopunk.py`, which does [without their thirds](#a-sixth-techno-punk), `ambient/neworleans.py`, where
-[three horns play at once](#a-seventh-new-orleans-jazz), and `ambient/mathrock.py`, which has every tune
-[in bars that it was never counted in](#an-eighth-math-rock).
+[three horns play at once](#a-seventh-new-orleans-jazz), `ambient/mathrock.py`, which has every tune
+[in bars that it was never counted in](#an-eighth-math-rock), and `ambient/ambient.py`, where
+[nobody keeps time](#a-ninth-ambient).
 
 ## What to decide
 
@@ -348,6 +349,41 @@ What it was read up in: Wikipedia on [math rock](https://en.wikipedia.org/wiki/M
 [Yvette Young](https://www.guitarworld.com/news/sick-riffs-yvette-young-teaches-you-the-celestial-fingerpicking-of-covets-parachute) in Guitar World, which suggests a clean amplifier on the
 edge of breaking up; [Riffhard](https://www.riffhard.com/how-to-write-math-rock/) on a second guitar that has another rhythm than the first; and Nicole Biamonte on
 [beats that are grouped against the bar](https://mtosmt.org/issues/mto.14.20.2/mto.14.20.2.biamonte.html), and when they meet it again. No riff is from a recording.
+
+## A ninth: ambient
+
+A felt piano and a dobro in a long room, over a chord that hardly moves. No drums, no voices, no synth lead. The other eight are quick, or at least walk; here a tune has 55 to 72 beats a minute, a third of
+the speed that a reel is written in. `ambient/ambient.py` goes round in four (`Duo.ROUND`), which takes four to twelve minutes: the tune; its bones; three pieces of it that come apart; hardly anything. Then
+the tune is back, and the two players have changed about. For about half of that nobody could say which tune it is, and that is meant. What it needed that the other eight did not:
+
+- **Slow enough, and still the tune** (`pace`). People know a tune that they know down to about one note in two and a half seconds. So the more notes a tune has to a beat, the slower the beat, between those two
+  limits: the reels here get about 1.8 notes a second and the others about one. A tune that is slow already gets no quicker.
+- **Light and shade in place of leaving out** (`lit`). Every note is there the first time. Of those in each two beats one is lit and rings on over the next, the longest and strongest one that the chord likes; the
+  quick ones between are 11 dB softer (measured), and mostly reverb. A softer `vel` alone does not do that: a voice at 0.3 is only 4.5 dB under one at 0.8. The rest is a `Desk` that sends less of it.
+- **About one chord in ten seconds** (`chart`). It stands for one bar, two or four, whichever lasts long enough, and is the one of the tune's own chords there that has the most of what is lit. A chord from outside the scale
+  that a lit note needs is kept, and so are chords that last long already: the ones in Perplexity Waltz are what it is known by.
+- **A bed that gives way to the tune** (`Duo.bedded`). The bass holds the key's first note and its fifth, the chord's where the tune does not bear that. Over it are three voices that come in one after another and swell. They
+  leave out what is a half step from a lit note, and take a ninth or a sixth in place of it.
+- **Three loops that do not meet** (`Duo.apart`). Three pieces of two or three lit notes come again after 19, 23 and 29 beats, counted from the beginning of the music, so no time through has them as another had. Their
+  notes are chosen to have no half step among them (`calm`). The idea is Brian Eno's. As they go round they wear off, the weakest notes first, as William Basinski's tapes did.
+- **A round that somebody can wait for.** A tune so long that four times through would be a quarter of an hour or more has a round of two: itself, and then the other three in a third of it each (`stages`).
+
+And what it added for whoever comes next:
+
+- `Play.swell`: how slowly a held note of the chords or the bass comes and goes, in seconds. Without it they are there at once, as they were.
+- `Band.rings`: the lead's notes ring on into each other. Math rock's do too.
+- `Genre.tempo`: from how many beats a minute to how many it is still this music. Evolve keeps to that, also when it has changed the chords so much that the tune is gone. The listener need not.
+- `Genre.sparse`: how many notes it has beside the others. The tests that count notes go by that, so the others are asked for as many as before.
+
+The page's "The tune" has only the first two of the four when it is far up, and mostly the last two when it is far down. "Note density" is how much there is of the shade, down to none.
+
+What it was read up in: Wikipedia on [Music for Airports](https://en.wikipedia.org/wiki/Ambient_1:_Music_for_Airports), "as ignorable as it is interesting", and on
+[Discreet Music](https://en.wikipedia.org/wiki/Discreet_Music), whose second side takes Pachelbel's Canon apart; Eno's [talk of 1996](https://inmotionmagazine.com/eno1.html) and
+[JavaScript Systems Music](https://teropa.info/blog/2016/07/28/javascript-systems-music.html) by Tero Parviainen on loops whose lengths have nothing in common;
+[Andrews, Dowling, Bartlett and Halpern](https://labs.utdallas.edu/mpac/files/2021/03/1998-1.pdf) on how slow a tune can be and still be known;
+[Janata and others](https://escholarship.org/uc/item/4bn224p3) on what keeps people listening to a loop, which is above all an instrument that comes in; Sound on Sound on
+[The Disintegration Loops](https://www.soundonsound.com/techniques/classic-tracks-william-basinski-disintegration-loops); and Bandcamp Daily on
+[ambient country](https://daily.bandcamp.com/lists/ambient-country-list). No phrase is from a recording.
 
 ## Checking it without hearing it
 

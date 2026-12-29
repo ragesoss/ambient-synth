@@ -115,7 +115,7 @@ DRUM_ENERGY = {"Off": 0, "Pulse": 0.2, "Downtempo": 0.35, "Half-time": 0.45, "Br
 BASS_LINE_ENERGY = {"Held": 0.1, "Root–fifth": 0.3, "Half-time": 0.45, "Eighths": 0.65, "Octaves": 0.7, "Offbeat": 0.6,
                     "Rolling": 0.8, "Tresillo": 0.6, "Funk": 0.75, "Dub": 0.35, "Walking": 0.5, "Arpeggio": 0.5,
                     "Acid line": 0.9, "Walk-ups": 0.35, "Swing two": 0.45, "Marcato": 0.55, "Riddim": 0.4, "Bossa nova": 0.3,
-                    "Acid techno": 0.9, "Techno punk": 0.8, "New Orleans": 0.5, "Math rock": 0.65}
+                    "Acid techno": 0.9, "Techno punk": 0.8, "New Orleans": 0.5, "Math rock": 0.65, "Ambient": 0.05}
 BASS_ENERGY = {"Off": 0, "Sub": 0.05, "Fifths": 0.05, "Soft": 0.15, "Upright": 0.3, "Synth": 0.5, "Electric": 0.5,
                "808": 0.6, "Moog": 0.6, "Acid": 0.8, "Reese": 0.8, "Tuba": 0.4}
 PULSE_ENERGY = {"Off": 0, "Heartbeat": 0.3, "Glints": 0.3, "Arp": 0.6, "Arp 16ths": 0.85, "Roll": 0.7, "Alternating roll": 0.7, "Second line": 0.6}
@@ -124,7 +124,7 @@ PAD_ENERGY = {"Off": 0, "Air": 0.1, "Choir": 0.2, "Warm": 0.25, "Strings": 0.25,
               "Acoustic guitar": 0.4, "Nylon guitar": 0.3, "Mandolin": 0.5, "Banjo": 0.6, "Electric guitar": 0.5}
 CHORDS_ENERGY = {"Held": 0.1, "Comp": 0.6, "Offbeat": 0.7, "Strum": 0.7, "Stabs": 0.8, "Eighths": 0.8, "Chop": 0.6,
                  "Boom-chick": 0.55, "Travis": 0.45, "La pompe": 0.7, "Marcato": 0.65, "Skank": 0.65, "Bossa nova": 0.45,
-                 "Acid techno": 0.3, "Techno punk": 0.9, "New Orleans": 0.65, "Math rock": 0.7}
+                 "Acid techno": 0.3, "Techno punk": 0.9, "New Orleans": 0.65, "Math rock": 0.7, "Ambient": 0.05}
 MELODY_ENERGY = {"Off": 0.1, "Flute": 0.2, "Felt": 0.2, "Bell": 0.3, "Kalimba": 0.4, "Pluck": 0.5,
                  "Synth pluck": 0.75, "Lead": 0.8, "E. piano": 0.35, "Vibes": 0.35, "Strings": 0.3, "Chip": 0.7,
                  "Brass": 0.65, "Sync lead": 0.9, "Saw stack": 0.85, "Acid": 0.9, "Marimba": 0.45, "Steel drum": 0.5, "Harp": 0.3,
@@ -247,11 +247,18 @@ def _nudge(x: float, lo: float, hi: float, rng: random.Random, size: float, scal
     return round(y, 2)
 
 
+def _tempi(s: dict) -> tuple[float, float]:
+    """How far the tempo may go: as far as the genre says that is heard, whether there is still a tune for its band or only its chords' pattern."""
+    genre = genres.of(tunes.playing(s)) or genres.GENRES.get(OF_BANDS.get(s["beat"]["chords"]))
+    return tuple((bpm - 50) / 100 for bpm in genre.tempo) if genre and genre.tempo else SHAPE_RANGE["tempo"]
+
+
 def _move(path: str, s: dict, rng: random.Random, size: float):
     if path.startswith("shape."):
         k = path[6:]
         x = s["shape"][k]
-        y = _nudge(x, *SHAPE_RANGE[k], rng, size, 0.5 if k == "tempo" else 1.0)
+        lo, hi = _tempi(s) if k == "tempo" else SHAPE_RANGE[k]
+        y = _nudge(x, lo, hi, rng, size, min(0.5, 1.5 * (hi - lo)) if k == "tempo" else 1.0)
         return {"shape": {k: y}}, f"{SHAPE_NAMES[k]} {x:.2f} → {y:.2f}"
     if path == "volume":
         x = s["volume"]
