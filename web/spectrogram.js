@@ -88,7 +88,7 @@ const times = (a, b) => Float32Array.from({ length: 16 }, (_, i) => { let sum = 
 // From where so much of its depth is seen, `part`, and all that is in front of that, when it is looked at from so many degrees round and up: how far off, and what is in the middle
 function fitted(shape, turn, tilt, deep, high, part = 1) {
   const [t, u] = [turn, tilt].map((x) => x * Math.PI / 180), [ct, st, cu, su] = [Math.cos(t), Math.sin(t), Math.cos(u), Math.sin(u)], f = 1 / Math.tan(ANGLE * Math.PI / 360), corners = [];
-  for (const x of [-WIDE / 2, WIDE / 2]) for (const z of [deep / 2, deep * (0.5 - part)]) for (const y of [-0.2, high * (z === deep / 2 ? 0.75 : 0.25)]) { const X = ct * x + st * z, Z = ct * z - st * x; corners.push([X, cu * y - su * Z, su * y + cu * Z]); }
+  for (const x of [-WIDE / 2, WIDE / 2]) for (const z of [deep / 2, deep * (0.5 - part)]) for (const y of [-0.2, high * (z === deep / 2 ? 0.75 : 0.45)]) { const X = ct * x + st * z, Z = ct * z - st * x; corners.push([X, cu * y - su * Z, su * y + cu * Z]); }
   let far = 60, x = 0, y = 0;
   for (let i = 0; i < 30; i++) {
     const across = corners.map((c) => f / shape * (c[0] - x) / (far - c[2])), upward = corners.map((c) => f * (c[1] - y) / (far - c[2])), [l, r, b, t] = [Math.min(...across), Math.max(...across), Math.min(...upward), Math.max(...upward)];
