@@ -25,6 +25,7 @@ const TAKES = {
   const args = process.argv.slice(2), only = args.filter((x) => x !== "--small"), ours = await site(), b = await browser("chromium"), all = Object.entries(TAKES).filter(([name]) => !only.length || only.includes(name));
   const take = async ([name, [tune, seconds, beside, more]]) => {
     const page = await (await b.newContext({ viewport: name === "Wheel" ? { width: 1700, height: 800 } : { width: W, height: 1500 } })).newPage(), art = name !== "Wheel"; page.setDefaultTimeout(40000);
+    if (name === "Autumn leaves composite") await page.addInitScript(() => { const P = WebGL2RenderingContext.prototype, { getParameter } = P; P.getParameter = function (x) { const its = getParameter.call(this, x); return typeof its === "string" ? "A card" : its; }; });  // it is not shown without a graphics card. Here it may be slow
     await page.goto(`${ours.url}${art ? `?study=${encodeURIComponent(name)}${more ? `&${more}` : ""}` : ""}#${tune}`);
     await page.waitForFunction((art) => document.getElementById("status").textContent === "stopped" && (!art || document.querySelector("#art canvas")), art);
     await page.click("#playBtn"); await page.waitForFunction(() => document.getElementById("playBtn").textContent === "Stop");

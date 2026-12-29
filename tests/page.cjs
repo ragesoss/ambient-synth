@@ -302,8 +302,9 @@ const HOOK = () => {
     },
     "a link has a preview, for each tune with each picture, and what cannot be read is left out": async () => {
       await page.goto("about:blank"); await page.goto(ours.url);
-      const views = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "web", "share", "views.json"), "utf8")), { studies, credits } = await page.evaluate(async () => { const { studies, studyInfo } = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/art.js`, document.baseURI)); return { studies, credits: studies.map((n) => studyInfo(n).credit.artist) }; });
-      assert.deepEqual(Object.keys(views).sort(), ["Wheel", ...studies].sort()); studies.forEach((n, i) => assert(["after ", "with photographs by "].some((so) => (so + credits[i]).startsWith(views[n].by)), `${n} is ${credits[i]}'s`));
+      const views = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "web", "share", "views.json"), "utf8")), { studies, credits } = await page.evaluate(async () => { const { studies: shown, NEEDS_CARD, studyInfo } = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/art.js`, document.baseURI)), studies = [...new Set([...shown, ...NEEDS_CARD])]; return { studies, credits: studies.map((n) => studyInfo(n).credit.artist) }; });
+      assert.deepEqual(Object.keys(views).sort(), ["Wheel", ...studies].sort());  // (with those that are not shown without a graphics card)
+      studies.forEach((n, i) => assert(["after ", "with photographs by "].some((so) => (so + credits[i]).startsWith(views[n].by)), `${n} is ${credits[i]}'s`));
       const of = async (to) => { const text = await (await fetch(ours.url + to)).text(); return (name) => text.match(new RegExp(`<meta (?:property|name)="${name}" content="([^"]*)">`))?.[1]; };
       const its = await of("perplexity-waltz-bossa-nova/in-passing/"); assert.equal(its("og:title"), "Perplexity Waltz, bossa nova · In Passing"); assert.match(its("og:description"), /^The notes draw In Passing, after Protonk\. Composed by Sage Ross/);
       assert.equal(its("og:url"), "https://modecollapse.ragesoss.com/perplexity-waltz-bossa-nova/in-passing/"); assert.equal((await of(""))("og:title"), "Mode Collapse"); assert.equal((await of("dawn/"))("og:image"), "https://modecollapse.ragesoss.com/share/wheel.jpg");
@@ -471,7 +472,7 @@ const HOOK = () => {
       });
       assert.deepEqual(wrong, []);
     },
-    "Autumn leaves composite is stirred by the notes, or has another pattern as the tune comes round; and its photographs are not in one version's folder": async () => {
+    "Autumn leaves composite moves all of its photographs, faster with the notes, or has another pattern as the tune comes round; and its photographs are not in one version's folder": async () => {
       await page.goto("about:blank"); await page.goto(ours.url + "#disco"); await ready(); await lab();
       const wrong = await page.evaluate(async () => {
         const { box, failed, wrong, art, until } = lab(), is = (what, got, wanted) => { if (`${got}` !== `${wanted}`) wrong.push(`${what}: ${got}`); };
@@ -481,15 +482,16 @@ const HOOK = () => {
             const now = its.between(t, events, 0.5, 4); seen.push(now.mix); if (now.from !== was) { at.push(Math.round(bar * 10) / 10); is(`${form}: before the change to ${now.from}`, [241, 121, 2].map((n) => Math.round(seen.at(-n) * 10) / 10), "0,0.5,1"); was = now.from; } } return at; };
         is("a tune of 16 bars", go(50, 16), "16,32,48"); is("one of 32", go(33, 32), "16,32"); is("one of 5", go(41, 5), "20,40"); is("without a form", go(33, null), "16,32"); is("one that begins two bars late", go(36, 16, 2), "18,34");
         // A chord is given once, as it comes, and a note of the melody on the beat is a strong one
-        const ready = () => box.querySelector("canvas").dataset.ready === "true"; art.show("Autumn leaves composite"); art.frame(0, []); await until("the photographs do not come", ready);
+        const ready = () => box.querySelector("canvas").dataset.ready === "true"; art.show("Autumn leaves composite"); art.frame(0, []); await until("the photographs do not come", ready); const eye = Object.assign(document.createElement("canvas"), { width: 64, height: 48 }).getContext("2d", { willReadFrequently: true }), seen = () => { eye.drawImage(box.querySelector("canvas"), 0, 0, 64, 48); return eye.getImageData(0, 0, 64, 48).data.join(); }, home = seen();
         const given = (k) => art.frame(k / 8, [{ kind: "step", t: k / 8, k }, { kind: "melody", t: k / 8, at: 0, v: 0.5 }, { kind: "stab", t: k / 8 }, { kind: "chord", t: k / 8, root: 7, dur: 2 }]).map((s) => `${s.name} ${s.amount}`); is("on the beat", given(4), "melody 1,chord 0.8"); is("off it", given(5), "melody 0.6,chord 0.8");
         const asked = performance.getEntriesByType("resource").map((r) => new URL(r.name)).filter((url) => url.pathname.endsWith(".webp")); is("photographs", new Set(asked.map(String)).size, 16); if (!asked.every((url) => url.href.startsWith(new URL("autumn-leaves/", document.baseURI)))) wrong.push(`they are at ${asked[0]}`);
-        // Without a pattern the music stirs it: with nothing to hear it stays as it is, and notes and drums move it. Not with a pattern, and not when the music has stopped
-        const all = () => box.querySelectorAll("canvas"), eye = Object.assign(document.createElement("canvas"), { width: 64, height: 48 }).getContext("2d", { willReadFrequently: true }), seen = () => { eye.drawImage(all()[1], 0, 0, 64, 48); return eye.getImageData(0, 0, 64, 48).data; };
-        art.frame(null, []); let t = 10; const run = (seconds, notes) => { for (const end = t + seconds; t < end; t += 1 / 30) art.frame(t, notes ? [{ kind: "melody", t, at: 700 }, { kind: "bass", t, at: 0 }, { kind: "drum", t, part: "kick" }].slice(0, Math.round(t * 30) % 10 ? 0 : 3) : []); return seen(); };
-        art.frame(t, []); await new Promise((r) => setTimeout(r, 300)); const far = (a, b) => a.reduce((sum, x, i) => sum + Math.abs(x - b[i]), 0) / a.length; run(1); const rest = run(0.2), still = far(rest, run(1)), moved = far(rest, run(1.5, true)); if (!(all().length === 2 && still < 1.5 && moved > 3)) wrong.push(`${all().length} canvases; in silence it moves by ${still}, and with notes by ${moved}`);
-        const [its, over] = all(); its.style.width = "123px"; run(0.2); is("where what is stirred is", [over.style.width, over.style.position, over.style.inset, over.style.left], ["123px", "", "", ""]);  // as large as the picture; and it is the page's style that says where both are, so that they are turned together on a tablet
-        art.values.pattern = "Focus"; art.frame(t += 0.03, []); is("with a pattern", all().length, 1); delete art.values.pattern; art.frame(t += 0.03, []); is("and without", all().length, 2); art.frame(null, []); is("after the end", all().length, 1);
+        // Without a pattern all of it is alike, and its time goes faster with the notes: just after one, and more so after a bass and a drum. In silence, and in a pattern, it is the time that has passed
+        const pace = (names, even = true) => { const its = new pictures.Sway(), at = []; for (let i = 0; i < 300; i++) at.push(its.time(1 / 30, i % 15 ? [] : names.map((name) => ({ name, amount: 0.8 })), even)); const over = (from, to) => Math.round(10 * (at[to] - at[from]) * 30 / (to - from)) / 10; return [over(284, 288), over(294, 299)]; };  // in the tenth of a second after the last note, and just before the next would come
+        is("in silence", pace([]), "1,1"); is("in a pattern", pace(["bass", "drum"], false), "1,1");
+        const [one, many] = [pace(["pluck"]), pace(["bass", "drum", "melody"])]; if (!(one[0] > one[1] && one[1] >= 1 && many[0] > 1.5 * one[0] && many[0] > 1.5 * many[1] && many[0] <= 7)) wrong.push(`its time goes at ${one} with an arpeggio, and at ${many} with the band`);
+        art.frame(4, []); await until("the photographs are not moved", () => seen() !== home);
+        const pattern = async (its) => { if (its) art.values.pattern = its; else delete art.values.pattern; art.frame(null, []); art.frame(0, []); art.frame(0.1, []); await until(`it is not in ${its}`, () => art.pattern === (its ? its === pictures.IN_TURN ? "Surfacing" : its : pictures.EVEN)); return art.even; };
+        is("alike by itself", await pattern(), true); is("alike with a pattern", await pattern("Focus"), false); is("alike in turn", await pattern(pictures.IN_TURN), false);
         box.remove(); return [...wrong, ...failed];
       });
       assert.deepEqual(wrong, []);
@@ -611,6 +613,13 @@ const HOOK = () => {
       await phone.goto(ours.url + "?study=Nothing#disco"); await phone.waitForSelector("#viewChips >> text=Art", { state: "attached" });
       assert.equal((await seen(phone)).art, null); await phone.waitForFunction(() => document.title === "Disco · Mode Collapse", null, { timeout: 9000 }); await phone.context().close();
     },
+    "a picture that needs a graphics card is there only if there is one": async () => {
+      for (const card of ["Google SwiftShader", "A card"]) {
+        const context = await b.newContext({ viewport: { width: 1000, height: 700 } }), other = watch(await context.newPage()); await other.addInitScript((card) => { const P = WebGL2RenderingContext.prototype, { getParameter } = P; P.getParameter = function (x) { const its = getParameter.call(this, x); return typeof its === "string" ? card : its; }; }, card);
+        await other.goto(ours.url + "?study=Autumn+leaves+composite#disco"); await other.waitForSelector("#viewChips >> text=Art", { state: "attached" }); await other.waitForFunction(() => document.querySelector("#artChips button") && !document.getElementById("app").classList.contains("waiting"));
+        const there = card === "A card", its = await other.evaluate(() => [[...document.querySelectorAll("#artChips button")].some((b) => b.dataset.value === "Autumn leaves composite"), !!document.querySelector("#art canvas"), document.getElementById("toast").textContent.includes("needs a graphics card")]); assert.deepEqual(its, [there, there, !there]); await context.close();
+      }
+    },
     ...Object.fromEntries([["a phone opens on a picture that has the screen, and Play; then on the one that was seen last", async (phone, open, is, swipe) => {
       await open(); await is("Licium Waves", "spread long", "Perplexity Waltz, As written · 3/4"); assert((await phone.innerText("#fillCredit")).includes("Igor"));  // whose it is; and with a tune, as nothing was played here yet
       assert.equal(await phone.evaluate(() => document.querySelectorAll("#musicSheet .evo-pending").length), 0);  // that is no news
@@ -646,7 +655,8 @@ const HOOK = () => {
         await phone.tap("#fillPlay"); await phone.waitForFunction(() => document.getElementById("fillPlay").textContent === "Play"); await context.close();
       }])),
     "on a tablet a tap on the picture has it fill the screen; a swipe goes to the next, and one down back": async () => {
-      const context = await b.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, ...(which === "firefox" ? {} : { isMobile: true }) }), tablet = await context.newPage(); tablet.setDefaultTimeout(8000); tablet.on("pageerror", (e) => said.push(`error ${e.message}`));  // (a browser may warn that such a late wish is not a finger's)
+      const context = await b.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, ...(which === "firefox" ? {} : { isMobile: true }) }), tablet = await context.newPage(); await tablet.addInitScript(() => { const P = WebGL2RenderingContext.prototype, { getParameter } = P; P.getParameter = function (x) { const its = getParameter.call(this, x); return typeof its === "string" ? "A card" : its; }; });  // so that all of the pictures are there
+      tablet.setDefaultTimeout(8000); tablet.on("pageerror", (e) => said.push(`error ${e.message}`));  // (a browser may warn that such a late wish is not a finger's)
       await tablet.addInitScript(() => { for (const [of, name, ms] of [[Element, "requestFullscreen", 400], [Document, "exitFullscreen", 200]]) { const its = of.prototype[name]; if (its) of.prototype[name] = async function (o) { await new Promise((r) => setTimeout(r, ms)); return its.call(this, o); }; } });  // a browser that takes its time
       await tablet.goto(ours.url + "?study=SF12#disco"); await tablet.waitForSelector("#art canvas");
       const now = () => tablet.evaluate(() => { const box = document.getElementById("art"), r = box.querySelector("canvas").getBoundingClientRect(); return { its: document.querySelector("#artChips .sel").dataset.value, whole: Math.round(r.width) === innerWidth && Math.round(r.height) === innerHeight, turned: box.classList.contains("turned"), rest: document.getElementById("app").inert, quiet: box.classList.contains("quiet") }; });

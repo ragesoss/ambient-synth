@@ -1675,6 +1675,7 @@ async function buildArt() {
   $("controlsBtn").onclick = () => { openSide("controls"); $("placardBtn").focus({ preventScroll: true }); };
   for (const b of $("artTabs").children) b.onclick = () => { pane = b.value; placeSide(); };
   const info = gallery.studyInfo(gallery.INSTEAD[linked] ?? linked), its = gallery.studies.includes(info?.name) ? info.name : null;  // one that has another name now is still found by its old one
+  if (info && gallery.missing(info.name)) toast(`${info.name} needs a graphics card, and this browser has none to use. So this is the wheel.`);
   if (its) { setAsOpened(art, info, gallery.waysOf(its).map(([way]) => way)); followed.then(() => { setTonic(art, info, KEY_PC[status.state.key]); sayTonic(); }); }
   looked = true; see(its ?? (onPhone() && !linked ? last : null)); $("app").classList.remove("waiting");
 }
@@ -1720,10 +1721,10 @@ function tendGround(t) {  // each frame: what is beside a picture that is not as
 }
 function tendFill(t) {  // each frame
   const on = whole() && status.playing, box = $("art"), c = whole() && box.querySelector("canvas"), phone = onPhone();
-  if (c) {  // two of them take the shape of the screen by themselves. A phone that is held upright is filled, and what is at the sides of a picture is cut off; on its side it shows all of it, or nearly, unless it is one that is stirred, which has nothing in it to be cut off
+  if (c) {  // two of them take the shape of the screen by themselves. A phone that is held upright is filled, and what is at the sides of a picture is cut off; on its side it shows all of it, or nearly, unless it has nothing in it that could be missed
     box.classList.toggle("turned", !phone && UPRIGHT.matches && c.width > 1.15 * c.height);
     box.classList.toggle("long", phone && UPRIGHT.matches && gallery.LONG.has(art.study));
-    box.classList.toggle("spread", phone && (UPRIGHT.matches || art.stirred || Math.abs(Math.log(c.width / c.height * innerHeight / innerWidth)) < 0.36));
+    box.classList.toggle("spread", phone && (UPRIGHT.matches || art.even || Math.abs(Math.log(c.width / c.height * innerHeight / innerWidth)) < 0.36));
   }
   if (on && t > quietAt && (phone ? !sheet : $("mix").hidden) && !(phone ? $("phone") : box).querySelector("button:focus-visible")) hush(true);
   if (on !== lit) { lit = on; lamp?.then((l) => l?.release()); lamp = on ? navigator.wakeLock?.request("screen").catch(() => null) : null; }
@@ -1788,7 +1789,6 @@ let patternSaid = null;  // the pattern that is seen, of a picture that has them
 function sayPattern() {
   const isle = !$("placard").hidden && art.island;
   if (isle) { const says = `${isle.name}: ${isle.phase}`; if (says !== patternSaid) { const p = $("placard").querySelector(".pattern"); patternSaid = says; p.hidden = false; p.innerHTML = `The island now: <b>${esc(isle.name)}</b> · ${esc(isle.phase)}`; } return; }
-  if (art.stirred) { if (patternSaid) $("placard").querySelector(".pattern").hidden = true; patternSaid = null; return; }
   const now = art.pattern, chosen = now && art.values.pattern === now; if ($("placard").hidden || !now) return;
   const all = art.blend.map(({ pattern, weight }) => [pattern, 5 * Math.round(20 * weight)]).filter(([, some]) => some).sort((a, b) => b[1] - a[1]), says = `${all.join()} ${now} ${chosen}`;  // how much there is of each, to the nearest 5%
   if (says === patternSaid) return;
@@ -1805,10 +1805,11 @@ function buildMix(name) {
   $("mix").replaceChildren(voices);
   if (patterns) {  // it goes from one to the next with the music, unless one is chosen
     const row = el("label", "", "Pattern <select></select>"), all = row.lastChild;
-    all.append(...gallery.waysOf(name).map(([its, says]) => new Option(says, its)), ...patterns.map((p) => new Option(p, p)));
+    all.append(...gallery.waysOf(name).map(([its, says]) => new Option(says, its)), ...patterns.filter((p) => !gallery.waysOf(name).some(([, says]) => says === p)).map((p) => new Option(p, p)));
     const home = el("label", "", "<span></span> <select></select>"), its = home.lastChild; home.id = "tonicMix"; its.append(new Option("Random each time", ""), ...patterns.map((p) => new Option(p, p)));  // with a pattern for each chord, that of the tonic can be chosen
     its.onchange = () => { (art.values.tonics ??= {})[KEY_PC[status.state.key]] = its.value || undefined; };
-    all.value = art.values.pattern ?? ""; all.onchange = () => { if (all.value) art.values.pattern = all.value; else delete art.values.pattern; home.hidden = !gallery.LED.has(name) || all.value !== ""; };
+    all.value = art.values.pattern ?? ""; if (all.selectedIndex < 0) { delete art.values.pattern; all.value = ""; }  // (a link may name the one that is there by itself)
+    all.onchange = () => { if (all.value) art.values.pattern = all.value; else delete art.values.pattern; home.hidden = !gallery.LED.has(name) || all.value !== ""; };
     all.onchange(); $("mix").append(row, home); sayTonic();
   }
   for (const { key, label, min, max, initial } of controls) {
