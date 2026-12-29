@@ -14,7 +14,7 @@ import math
 import random
 from dataclasses import dataclass, replace
 
-from . import harmony, music
+from . import breaks, harmony, music
 from .genres import EPS, Band, Genre, Play, add, closed_shape, in_four, in_threes, spans, strum
 from .tunes import Tune
 
@@ -251,7 +251,7 @@ class HotClub(Band):
                     out[-1] = replace(out[-1], dur=3.4)
                     up = self.above(n.midi, t)
                     out += [Play(t + 4 + x, y, m, 0.74, quick=1.0, straight=z) for x, y, m, z in
-                            ((0, 1 / 3, n.midi, True), (1 / 3, 1 / 3, up, True), (2 / 3, 1 / 3, n.midi, True), (1, 0.5, n.midi - 1, False),
+                            ((0, 1 / 3, n.midi, True), (1 / 3, 1 / 3, up, True), (2 / 3, 1 / 3, n.midi, True), (1, 0.5, max(n.midi - 1, breaks.IDIOMS["Fiddle"].lo), False),
                              (1.5, d - 5.6, n.midi, False))]
             elif d >= 1 - EPS:
                 out.append(Play(t, d * 0.92, n.midi, 0.92, quick=0.6))
@@ -334,9 +334,9 @@ class HotClub(Band):
         line = solo(rng, self.chord_at, bars, ["open run"], (lo, hi), lambda b: lo + 0.55 * (hi - lo), None, self.heard)
         if self.who(pass_i) == "tune" and line:  # it ends the half step under the tune's first note
             goal = self.tune.melody[0].midi
-            line[-1][2] = goal - 1
+            line[-1][2] = goal - 1 if goal > breaks.IDIOMS["Fiddle"].lo else goal + 1
             for n in line[-8:-1]:
-                while n[2] - goal > 9:
+                while n[2] - goal > 9 and n[2] - 12 >= breaks.IDIOMS["Fiddle"].lo:
                     n[2] -= 12
                 while goal - n[2] > 7:
                     n[2] += 12

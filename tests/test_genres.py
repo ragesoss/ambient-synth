@@ -55,9 +55,10 @@ def band_of(name, seed=1):
 
 # any genre
 
-def test_every_tune_is_in_every_genre_if_it_says_under_what_terms_it_is():
-    free = [name for name, t in tunes.TUNES.items() if t.terms]
-    assert set(tunes.ARRANGED) == {f"{name}, {genre}" for name in free for genre in genres.GENRES} and set(tunes.TUNES) - set(free) == {"Cedar Point Reel"}
+def test_every_tune_is_in_every_genre_if_it_says_under_what_terms_it_is_or_why_it_can_be_without():
+    free = [name for name, t in tunes.TUNES.items() if t.terms or t.open]
+    assert set(tunes.ARRANGED) == {f"{name}, {genre}" for name in free for genre in genres.GENRES} and set(free) == set(tunes.TUNES)
+    assert [name for name in free if not tunes.TUNES[name].terms] == ["Cedar Point Reel"]
     assert all(name == f"{t.of}, {t.genre}" for name, t in tunes.ARRANGED.items()) and all(t.of == name for name, t in tunes.TUNES.items())
 
 

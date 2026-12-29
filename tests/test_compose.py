@@ -193,7 +193,8 @@ def test_a_tune_is_told_in_the_state_s_key_and_at_its_tempo():
 
 
 def test_a_state_that_plays_no_tune_has_none():
-    assert {name for name in MOODS if ask("tune", ask("preset", name))} == {*tunes.TUNES, *tunes.ARRANGED}
+    assert {name for name in MOODS if ask("tune", ask("preset", name))} == {n for n in MOODS if n in tunes.TUNES or n in tunes.ARRANGED}
+    assert all(ask("tune", ask("preset", name)) for name in (*tunes.TUNES, *tunes.ARRANGED))
     s = ask("preset", "Mode Collapse")
     s["harmony"]["loop"] = s["harmony"]["loop"][:4]
     assert ask("tune", s) is None

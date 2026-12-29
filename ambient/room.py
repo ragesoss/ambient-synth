@@ -9,12 +9,14 @@ import copy
 import random
 import time
 from collections import deque
+from dataclasses import replace
+from itertools import count
 
-from . import evolve, explain, tunes
+from . import evolve, explain, genres, musicxml, tunes
 from .conductor import Conductor
 from .music import FAMILIES, default_tones, slots_of
-from .presets import ASPECTS, HARMONY
-from .state import DEFAULT, MOODS, apply_values, family_of, get_path, merge, surprise
+from .presets import ASPECTS
+from .state import DEFAULT, MOODS, apply_values, family_of, get_path, merge, surprise, whole
 
 FADE_S = 10.0  # Play fades in, the sleep timer fades out
 TUNE_FADE_S = 0.5  # a tune is heard from its first note
@@ -66,6 +68,7 @@ class Room:
                             for h in list(self.history)[-10:]][::-1],
                 "trail": [h["pos"] for h in list(self.history)[-24:]],
             },
+            "own": [{"id": name, "in": {"": name, **{g: f"{name}, {g}" for g in genres.GENRES}}, **t["says"]} for name, t in tunes.OWN.items()],
             "saved": [{"name": k, "parts": v["parts"]} for k, v in self.saved.items()],
             "explain": explain.describe(self.state, self.conductor if self.engine.running else None,
                                         self.engine.time()),
@@ -95,7 +98,7 @@ class Room:
         if saved:
             values = {p: v for p, v in self.saved[name]["values"].items() if p in self._paths(aspects)}
         else:
-            source = MOODS[name]
+            source = whole(name)
             values = {p: get_path(source, p) for p in self._paths(aspects)}
             if "tones" in values and self.tuning not in (None, family_of(values["tones"])):  # the tuning that you chose stays
                 values["tones"] = default_tones(slots_of(values["tones"]), self.tuning)
@@ -115,6 +118,25 @@ class Room:
     def delete_saved(self, name: str) -> dict:
         self.saved.pop(name, None)
         self.version += 1
+        return self.status()
+
+    def bring(self, data: bytes, file: str = "", part: int | None = None, instead: str | None = None) -> dict:
+        """A score of somebody's own (MusicXML) as a tune among the others. `part`: who has the melody in it. `instead`: the tune of theirs
+        that this one takes the place of. The answer says what it is called here."""
+        it = musicxml.read(data, file, part)
+        if instead in tunes.OWN:
+            tunes.forget(instead)
+        same = lambda name: name in tunes.OWN and [n[:3] for n in tunes.OWN[name]["notes"]] == [[n.t, n.dur, n.midi] for n in it.tune.melody.notes]
+        taken = lambda name: name.lower() in {n.lower() for n in (*MOODS, *tunes.TUNES, *tunes.ARRANGED)} or any(name.endswith(f", {g}") for g in genres.GENRES)
+        name = next(n for n in (it.tune.name if i == 1 else f"{it.tune.name} {i}" for i in count(1)) if same(n) or not taken(n))
+        tunes.bring(replace(it.tune, name=name), {**it.says, "parts": it.parts, "part": it.part})
+        self.version += 1
+        return {**self.status(), "brought": name}
+
+    def forget(self, name: str) -> dict:
+        """A tune of somebody's own is taken away. If it plays, its chords go on without it."""
+        tunes.forget(name)
+        self._set(self.state)
         return self.status()
 
     def surprise(self, aspects: list[str] | None = None) -> dict:
@@ -196,7 +218,7 @@ class Room:
         """The tuning of what there is, if its chords do not come in it by themselves (a genre's come in equal temperament, the rest in
         just intonation): then somebody chose it."""
         now, tune = family_of(self.state["tones"]), tunes.playing(self.state)
-        return now if now != (HARMONY[tune.name][1] if tune else {}).get("family", "just") else None
+        return now if now != ("equal" if tune and tune.genre else "just") else None
 
     def _set(self, state: dict) -> None:
         self.state = state

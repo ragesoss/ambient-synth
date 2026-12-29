@@ -21,6 +21,7 @@ from .sounds import OFF
 from .tunes import ARRANGED, TUNES
 
 BANDS = gypsy, tango, dub, bossa, acid  # each has added its tunes. A new one comes last here: the presets before it keep their places
+FIRST = "Mode Collapse"  # the tune that comes first on the page: every genre was made with it
 IN_GENRES = {t.name: t for band in BANDS for t in ARRANGED.values() if t.genre == band.NAME}
 
 PARTS = {
@@ -53,6 +54,11 @@ def _h(scale, style="Wander", rhythm=0.25, color=0.7, loop=None, length=0.5, res
     if loop:
         h["loop"] = loop
     return {"scale": scale, "harmony": h}
+
+
+def _tune_h(t):
+    """A tune's own harmony. In a genre it is in equal temperament, as those instruments are made."""
+    return {**_h(t.scale, "Loop", 1.0, 0.0, t.loop, plain=True, metre=t.metre), **({"family": "equal"} if t.genre else {})}
 
 
 def _m(style="Scattered", notes=0.3, height=0.5, **line):
@@ -104,11 +110,11 @@ HARMONY = {
                   _h("major", "Loop", 1.0, 0.0, [1, 4, 1, 5, 1, 4, 5, 1], plain=True)),
     "Phrygian drone": ("Phrygian, i and ♭II, eight bars each: techno", _h("phrygian", "Loop", 0.25, 0.3, [1, 2])),
     # the tunes (ambient/tunes.py)
-    **{t.name: (f"{t.name}'s chart, one time through as it is played", _h(t.scale, "Loop", 1.0, 0.0, t.loop, plain=True, metre=t.metre))
+    **{t.name: (f"{t.name}'s chart, one time through as it is played", _tune_h(t))
        for t in TUNES.values()},
     # ... and some of them in another genre (ambient/genres.py): in equal temperament, as its instruments are made, if nobody chooses
     **{t.name: (f"{t.name}: its chart in that music's chords",
-                {**_h(t.scale, "Loop", 1.0, 0.0, t.loop, plain=True, metre=t.metre), "family": "equal"}) for t in IN_GENRES.values()},
+                _tune_h(t)) for t in IN_GENRES.values()},
 }
 
 MELODY = {
@@ -274,6 +280,11 @@ def _tune(name):
     return TUNES[name].key, name
 
 
+def credit(t) -> dict:
+    """Who made a tune, as CREDITS has it."""
+    return {"text": t.credit, "terms": t.terms, "url": t.terms_url or t.source}
+
+
 # The presets: each a whole sound, in a key, built from a part preset for each
 # part (and anything set apart from them). The page applies all of one, or
 # only the parts its toggles choose: just the beat of Bluegrass, say. Every
@@ -347,9 +358,21 @@ for _name, _t in (TUNES | IN_GENRES).items():
 
 # Who made what a preset plays, for the page: words, and the terms it is under (with a link) or where it was published
 CREDITS = {
-    **{t.name: {"text": t.credit, "terms": t.terms, "url": t.terms_url or t.source} for t in (TUNES | IN_GENRES).values()},
+    **{t.name: credit(t) for t in (TUNES | IN_GENRES).values()},
     "Bluegrass": {"text": "Solventless Hop's chords by Sage Ross", "terms": HOP.terms, "url": HOP.terms_url},
 }
+
+def tune_parts(t) -> tuple:
+    """What a tune has that is no preset: its harmony, a preset each for the melody, the beat and the sound, and what is set apart."""
+    genre = genres.of(t)
+    if genre:
+        melody, beat, sound, apart = genre.preset
+    elif t.metre == 3:
+        melody, beat, sound, apart = "The tune in three", *(("Waltz", "String band") if t.tempo >= 0.6 else ("Slow waltz", "Folk")), {}
+    else:
+        melody, beat, sound, apart = "The tune in two", "Bluegrass in two" if t.k == 2 else "Bluegrass", "String band", {}
+    return _tune_h(t), melody, beat, sound, {**apart, "shape": {**apart.get("shape", {}), "tempo": t.tempo, "swing": t.swing}}
+
 
 # What a preset can bring, toggle by toggle: the key, and each part's settings
 ASPECTS = {"key": ("Key", ["key"]), **{part: (name, paths) for part, (name, paths) in PARTS.items()}}

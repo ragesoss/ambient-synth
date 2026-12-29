@@ -305,12 +305,53 @@ GENRES: dict[str, Genre] = {}
 
 
 def add(genre: Genre, *names: str) -> None:
-    """A genre, and the tunes to have in it: these, or else every one that says under what terms it is (tunes/*.json). Whoever made one that does not has
-    not said that it may be changed, so it is played as it was written."""
+    """A genre, and the tunes to have in it: these, or else every one that says under what terms it is, or why it can be changed without (tunes/*.json).
+    Whoever made one that says neither has not said that it may be, so it is played as it was written."""
     GENRES[genre.name] = genre
-    for name in names or [t.name for t in tunes.TUNES.values() if t.terms]:
-        t = arranged(genre, tunes.TUNES[name])
-        tunes.ARRANGED[t.name] = t
+    for name in names or [t.name for t in tunes.TUNES.values() if t.terms or t.open]:
+        put(genre, tunes.TUNES[name])
+
+
+def put(genre: Genre, tune: tunes.Tune) -> None:
+    """A tune in a genre, among the others that are."""
+    t = brought(genre, tune) if tune.name in tunes.OWN else arranged(genre, tune)
+    tunes.ARRANGED[t.name] = t
+
+
+LEAST = 16  # bars: a tune of somebody's own that is shorter goes round until it has as many, for a band to have something to do with it
+
+
+def brought(genre: Genre, tune: tunes.Tune) -> tunes.Tune:
+    """A tune of somebody's own in a genre: whatever it is like, there is a chart for it, and the chart says whose it is."""
+    tune = replace(tune, loop=[{k: v for k, v in e.items() if k != "tune"} for e in tune.loop], melody=one_at_a_time(tune.melody))
+    while tune.melody.bars < LEAST or tune.melody.bars % 2:
+        tune = twice(tune)
+    t = genre.arrange(tune)
+    return tunes.signed(replace(t, loop=harmony.fitted(written_once(t.loop)), melody=one_at_a_time(t.melody)))
+
+
+def some(beats: float, there: float) -> float:
+    """How long a note is, shortened for a breath or a cut; if that leaves nothing of it, half of the time that there is for it."""
+    return beats if beats > 0.02 else 0.5 * there
+
+
+def one_at_a_time(tune: breaks.Tune) -> breaks.Tune:
+    """A melody in which each note ends where the next one begins, or before."""
+    then = lambda n: next((m.t for m in tune.melody if m.t > n.t + EPS), math.inf)
+    return replace(tune, notes=[replace(n, dur=min(n.dur, then(n) - n.t)) for n in tune.notes])
+
+
+def within_reach(tune: breaks.Tune, idiom: breaks.Idiom) -> breaks.Tune:
+    """The tune, each note that the instrument does not have an octave or two from where it was."""
+    def fold(m: int) -> int:
+        while m < idiom.lo:
+            m += 12
+        while m > idiom.hi and m - 12 >= idiom.lo:
+            m -= 12
+        return m
+    if all(idiom.lo <= n.midi <= idiom.hi for n in tune.notes):
+        return tune
+    return replace(tune, notes=[replace(n, midi=fold(n.midi)) for n in tune.notes])
 
 
 LONGEST = 64  # beats: no entry of a chart is longer (ambient/state.py)

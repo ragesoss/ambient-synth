@@ -30,9 +30,10 @@ def chords(tune, slots, lines: list[int]) -> list[tuple[int, None, tuple[int, ..
     triads = [(root, third) for root, third in (MINOR if minor else MAJOR)]
     cost = {c: -COMMON * math.log((MINOR if minor else MAJOR)[c]) + OUTSIDE * sum((c[0] + x) % 12 not in slots for x in (0, c[1], 7)) for c in triads}
     starts = [b + x for b, end in zip(lines, lines[1:]) for x in range(0, end - b, 2 if tune.bar == 4 else 3)]
-    best, came = {}, []
+    best, came, notes = {}, [], tune.melody
     for i, (t0, t1) in enumerate(zip(starts, [*starts[1:], lines[-1]])):
-        fits = {c: fit(tune, t0, t1, {(tune.key + c[0] + x) % 12 for x in (0, c[1], 7)}) for c in triads}
+        near = [n for n in notes if n.t < t1 and n.end > t0]
+        fits = {c: fit(tune, t0, t1, {(tune.key + c[0] + x) % 12 for x in (0, c[1], 7)}, near) for c in triads}
         if not i:
             best, via = {c: fits[c] - cost[c] + HOME["first"] * (c[0] == 0) for c in triads}, {}
         else:
@@ -48,13 +49,13 @@ def chords(tune, slots, lines: list[int]) -> list[tuple[int, None, tuple[int, ..
     return [(t, None, tuple((tune.key + c[0] + x) % 12 for x in (0, c[1], 7))) for i, (t, c) in enumerate(zip(starts, line)) if not i or c != line[i - 1]]
 
 
-def fit(tune, t0: float, t1: float, chord: set[int]) -> float:
+def fit(tune, t0: float, t1: float, chord: set[int], notes=None) -> float:
     """How well a chord goes with what the melody has from one beat to another."""
     worth = 0.0
-    for n in tune.melody:
+    for n in tune.melody if notes is None else notes:
         there = min(n.end, t1) - max(n.t, t0)
         if there > EPS:
-            place = tune.place(n.t) if tune.lines == () else (n.t - max(x for x in tune.lines if x <= n.t + EPS)) % tune.bar
+            place = tune.place(n.t) if getattr(tune, "lines", ()) == () else (n.t - max(x for x in tune.lines if x <= n.t + EPS)) % tune.bar
             weight = STRONG if place % 2 < EPS and tune.bar == 4 or place < EPS else 1.0 if place % 1 < EPS else WEAK
             worth += there * weight * (IN if n.midi % 12 in chord else OUT)
     return worth

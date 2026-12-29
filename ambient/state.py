@@ -10,10 +10,11 @@ import copy
 import functools
 import random
 
-from .harmony import MAX_LOOP, METRES, PRESETS as LOOPS, STYLES as HARMONY_STYLES, parse_chart, valid_chord
+from . import tunes
+from .harmony import LONGEST, METRES, PRESETS as LOOPS, STYLES as HARMONY_STYLES, parse_chart, valid_chord
 from .melody import STYLES as MELODY_STYLES
 from .music import ET, FAMILIES, KEYS, SCALES, check_tones, default_tones, preset_slots, slots_of
-from .presets import BY_PART, IN_GENRES, PARTS, WHOLE
+from .presets import BY_PART, IN_GENRES, PARTS, WHOLE, tune_parts
 from .sounds import FOR_BANDS, LAYERS, OFF, PATTERN_OFF, PATTERNS
 
 SHAPE = ["bright", "motion", "space", "echo", "notes", "tempo", "height", "swing", "pump", "drive"]
@@ -173,8 +174,8 @@ def merge(state: dict, change: dict) -> dict:
                 elif name == "loop":
                     if isinstance(x, str) and x in LOOPS:  # a preset's name
                         x = LOOPS[x][0]
-                    if not isinstance(x, list) or not 1 <= len(x) <= MAX_LOOP or not all(_entry_ok(e) for e in x):
-                        raise Invalid(f"a loop is 1 to {MAX_LOOP} chords: scale degrees 1 to 7, borrowed chords or "
+                    if not isinstance(x, list) or not 1 <= len(x) <= LONGEST or not all(_entry_ok(e) for e in x):
+                        raise Invalid(f"a loop is 1 to {LONGEST} chords: scale degrees 1 to 7, borrowed chords or "
                                       "Roman numerals, each alone or as {chord, beats}")
                     s["harmony"]["loop"] = [dict(e) if isinstance(e, dict) else e for e in x]
                 elif name == "chart":  # a chart in letter names, read in the key: the loop
@@ -182,8 +183,8 @@ def merge(state: dict, change: dict) -> dict:
                         loop = parse_chart(str(x), s["key"], [int(t) for t in s["tones"]], metre)
                     except ValueError as e:
                         raise Invalid(str(e))
-                    if len(loop) > MAX_LOOP:
-                        raise Invalid(f"a chart has {MAX_LOOP} chords at most; this one has {len(loop)}")
+                    if len(loop) > LONGEST:
+                        raise Invalid(f"a chart has {LONGEST} chords at most; this one has {len(loop)}")
                     s["harmony"]["loop"], s["harmony"]["style"] = loop, "Loop"
                 elif name in ("length", "resolve", "rhythm", "size", "borrow"):
                     s["harmony"][name] = _unit(x, name)
@@ -303,7 +304,7 @@ def _in_metre(e, by: float):
 def _entry_ok(e) -> bool:
     if isinstance(e, dict):
         b = e.get("beats")
-        return (set(e) <= {"chord", "beats"} and valid_chord(e.get("chord"))
+        return (set(e) <= {"chord", "beats", "tune"} and valid_chord(e.get("chord")) and isinstance(e.get("tune", ""), str)
                 and (b is None or (isinstance(b, (int, float)) and not isinstance(b, bool) and 0.25 <= b <= 64)))
     return valid_chord(e)
 
@@ -324,3 +325,28 @@ def _dict(v, name) -> dict:
 
 # The presets, each a whole state (ambient/presets.py WHOLE)
 MOODS = {name: _compose(*parts[1:]) for name, parts in WHOLE.items()}
+
+
+def whole(name: str) -> dict | None:
+    """A whole state by its name: a preset's; or a tune's, as it was written or in a genre, that is no preset. Shared: copy before changing."""
+    if name in MOODS:
+        return MOODS[name]
+    t = tunes.named(name)
+    if t is None:
+        return None
+    if name not in _COMPOSED or _COMPOSED[name][0] is not t:
+        _COMPOSED[name] = t, _compose_tune(t)
+    return _COMPOSED[name][1]
+
+
+_COMPOSED: dict[str, tuple] = {}  # a tune's name -> the tune, its whole state
+
+
+def _compose_tune(t) -> dict:
+    harmony, *parts = tune_parts(t)
+    s = copy.deepcopy(DEFAULT)
+    s["key"] = t.key
+    for part, preset in zip(("melody", "beat", "sound"), parts):
+        for path, v in preset_values(part, preset).items():
+            set_path(s, path, v)
+    return merge(merge(s, {"family": "just", **harmony}), parts[-1])

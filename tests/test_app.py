@@ -51,7 +51,11 @@ def test_what_the_page_is_built_from(page):
     assert [x["pitch"] for x in o["palette"]["2"]] == ["ET", "9/8", "10/9"]
     assert o["layers"]["melody"]["voices"][0]["id"] == "Off" and o["patterns"]["drums"][0]["id"] == "Off"
     assert [a["id"] for a in o["aspects"]] == ["key", "harmony", "melody", "beat", "sound"]
-    assert {p["id"] for p in o["presets"] if p["tune"]} == {*tunes.TUNES, *tunes.ARRANGED} and all(p["credit"] for p in o["presets"] if p["tune"])
+    assert {p["id"] for p in o["presets"] if p["tune"]} == {*tunes.TUNES, *tunes.ARRANGED}
+    assert all(p["credit"] for p in o["presets"] if p["tune"])
+    assert {t["id"]: set(t["in"]) for t in o["tunes"]} == {t: {"", *genres.GENRES} for t in tunes.TUNES}  # any tune in any genre
+    for name in (name for t in o["tunes"] for name in t["in"].values()):
+        assert page.ok("POST", f"/api/preset/{quote(name)}")["explain"]["tune"]["name"] == name
     s = page.ok("GET", "/api/status")
     assert s["playing"] is False and s["state"]["key"]
 
@@ -62,7 +66,7 @@ def test_the_page_can_choose_a_tune_and_then_a_genre_for_it(page):
     version = {(p["tune"], p["genre"]): p["id"] for p in o["presets"] if p["tune"]}
     for tune, t in tunes.TUNES.items():
         assert version[tune, None] == tune
-        assert {g["id"] for g in o["genres"] if (tune, g["id"]) in version} == (set(genres.GENRES) if t.terms else set()), tune
+        assert {g["id"] for g in o["genres"] if (tune, g["id"]) in version} == (set(genres.GENRES) if t.terms or t.open else set()), tune
     assert len(version) == len(tunes.TUNES) + len(tunes.ARRANGED) and {p["genre"] for p in o["presets"] if not p["tune"]} == {None}
 
 
@@ -145,6 +149,16 @@ def test_a_genre_opens_in_equal_temperament_and_the_rest_in_just_intonation(page
         s = page.ok("POST", f"/api/preset/{quote(name)}")
         assert tuning(s) == ("equal" if name in IN_GENRES else "just"), name
         assert len(s["explain"]["preset_match"][name]) == len(ASPECTS)
+
+
+def test_a_tune_in_a_genre_has_a_credit_and_is_known_until_something_is_changed(page):
+    """Whether or not it is one of the presets."""
+    for name in ("Mode Collapse, dub", "Solventless Hop, dub", "Cedar Point Reel, tango", "Perplexity Waltz"):
+        t = page.ok("POST", f"/api/preset/{quote(name)}")["explain"]["tune"]
+        assert t["name"] == name and t["all"] and t["credit"]["text"]
+    t = page.ok("PATCH", "/api/state", shape={"bright": 0.01})["explain"]["tune"]
+    assert t["name"] == name and not t["all"]
+    assert page.ok("POST", "/api/preset/Dawn")["explain"]["tune"] is None
 
 
 def test_the_tuning_is_switched_and_what_you_chose_stays_from_preset_to_preset(page):

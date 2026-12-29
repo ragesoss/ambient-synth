@@ -25,7 +25,7 @@ from collections import defaultdict
 from dataclasses import replace
 
 from . import breaks, harmony, music
-from .genres import EPS, Band, Desk, Genre, Play, Turn, add, divided, figure, in_threes, play, spans, stretches
+from .genres import EPS, Band, Desk, Genre, Play, Turn, add, divided, figure, in_threes, play, some, spans, stretches
 from .sounds import HELD, instr, kind
 from .tunes import Tune
 
@@ -288,7 +288,7 @@ class Machines(Band):
         x, held = (n.t - a) / (b - a), self.slides(n) and not self.silent(pass_i, n.end)
         accent = 0.65 + 0.35 * x if n.t % 4 in LEANT else 0.45 * (x > 0.8)
         turn = self.hand("tune", pass_i, n.t) + 0.08 * x + rng.uniform(-0.015, 0.015)
-        return Play(n.t, n.dur if held else min(until - n.t, 1.0) - 0.4 * n.dur, n.midi, self.loud(sign, n.t), turn=Turn(turn, turn, accent, held), desk=self.desk(sign))
+        return Play(n.t, n.dur if held else some(min(until - n.t, 1.0) - 0.4 * n.dur, min(until - n.t, n.dur)), n.midi, self.loud(sign, n.t), turn=Turn(turn, turn, accent, held), desk=self.desk(sign))
 
     def slides(self, n: breaks.Note) -> bool:
         """Whether a note of such a run is held until the next one, which is leant on."""
@@ -305,7 +305,7 @@ class Machines(Band):
             turn = Turn(now + wide if leads else max(SHUT, now - 0.08), then + wide, 0.0 if leads else 0.6)
         on = (nxt.midi != n.midi and (nxt.dur < 4 - EPS or sign == "s") and until == nxt.t
               and self.has(pass_i, until) and not self.runs_at(until) and not self.silent(pass_i, until))
-        return Play(n.t, until - n.t - (0.0 if on else 0.12), n.midi, self.loud(sign, n.t), turn=turn._replace(held=on), desk=self.desk(sign))
+        return Play(n.t, some(until - n.t - (0.0 if on else 0.12), until - n.t), n.midi, self.loud(sign, n.t), turn=turn._replace(held=on), desk=self.desk(sign))
 
     def struck(self, pass_i: int, n: breaks.Note, until: float, rng: random.Random) -> list[Play]:
         """A long note struck again every three sixteenths, across the beat. Whoever does not hold on to the tune hears it jump an octave now and then."""

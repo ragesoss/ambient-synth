@@ -46,13 +46,31 @@ const HOOK = () => {
     return [...found];
   }, seconds);
   const tap = (row, value) => page.click(`#${row} [data-value="${value}"]`);
-  const choose = async (tune, genre = "as written") => { await page.click("#moodsBtn"); await tap("tunes", tune); await tap("genres", genre); await page.click("#moodsClose"); };
+  const choose = async (tune, genre = "") => { await tap("pickTune", tune); await tap("pickGenre", genre); };  // one straight after the other
 
   const failed = await run({
     "it loads, silent until Play is tapped": async () => {
       await page.goto(ours.url); await ready();
       if (which === "chromium") assert.equal(await page.evaluate(() => lastNode.context.state), "suspended");
       assert.deepEqual(await replaced(2.2), []);
+    },
+    "from there it is one tap to a genre, with a tune, and one to a tune, which stays in that genre; and what is chosen has a link": async () => {
+      const lit = () => page.evaluate(() => ["pickTune", "pickGenre"].map((row) => document.querySelector(`#${row} .sel`)?.dataset.value));
+      assert.deepEqual(await lit(), [undefined, undefined]);
+      await page.click('#pickGenre [data-value="tango"]'); await at("#mode-collapse-tango");
+      assert.deepEqual(await lit(), ["Mode Collapse", "tango"]);
+      await page.click('#keys [data-value="D"]'); await at("");
+      await page.click('#pickGenre [data-value="dub"]'); await page.waitForFunction(() => document.getElementById("credit").textContent.includes("dub"));
+      assert.equal(await page.evaluate(() => document.querySelector("#keys .sel").dataset.value), "D");  // the same tune, in the key that it was in
+      await page.click('#pickTune [data-value="Mode Collapse"]'); await at("#mode-collapse-dub");  // and once more, as it was
+      await page.click('#pickTune [data-value="Perplexity Waltz"]'); await at("#perplexity-waltz-dub");
+      assert.deepEqual(await lit(), ["Perplexity Waltz", "dub"]);
+      assert((await page.textContent("#credit")).startsWith("Perplexity Waltz, dub"));
+      await page.evaluate(() => { location.hash = "#cedar-point-reel-tango"; });
+      await page.waitForFunction(() => document.getElementById("credit").textContent.startsWith("Cedar Point Reel, tango"));
+      assert.deepEqual(await lit(), ["Cedar Point Reel", "tango"]);
+      await at("#cedar-point-reel-tango");
+      await page.click('#pickGenre [data-value=""]'); await at("#cedar-point-reel");
     },
     ...Object.fromEntries(Object.entries(TUNES).map(([tune, maker], i) => [`${tune} plays, and says whose it is`, async () => {
       await choose(tune);
@@ -79,7 +97,7 @@ const HOOK = () => {
       return `its first note ${Math.round(1000 * ahead)} ms ahead`;
     },
     "of a long chart, the rows around the chord that sounds are in sight, also in a window that is hardly wider than tall": async () => {
-      await page.setViewportSize({ width: 1180, height: 900 });
+      await page.setViewportSize({ width: 1180, height: 1000 });
       await choose("Mode Collapse", "bossa nova");
       await page.waitForFunction(() => document.querySelectorAll(".toprow #cornerProg .c").length === 32, null, { timeout: 9000 });
       const [over, more] = await page.evaluate(() => { const strip = document.getElementById("cornerProg"), end = (e) => e.getBoundingClientRect().bottom;
@@ -101,6 +119,32 @@ const HOOK = () => {
       await lit("just"); await sounds("just");
       await press("equal"); await lit("equal"); await sounds("equal");
     },
+    "a score of your own is a tune like the others: it plays, in a genre too, is there at the next visit, and can be removed": async () => {
+      const own = () => page.evaluate(() => [...document.querySelectorAll("#pickTune .own")].map((b) => b.textContent + (b.classList.contains("sel") ? " *" : "")).join());
+      const has = (what) => page.waitForFunction((what) => [...document.querySelectorAll("#pickTune .own")].map((b) => b.textContent + (b.classList.contains("sel") ? " *" : "")).join() === what, what, { timeout: 9000 });
+      const bar = (names, more = "") => `<measure>${more}${names.split(" ").map((n) => `<note><pitch><step>${n[0]}</step><octave>${n[1]}</octave></pitch><duration>1</duration></note>`).join("")}</measure>`;
+      const part = (id, bars) => `<part id="${id}">${bars.map((b, i) => bar(b, i ? "" : "<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>")).join("")}</part>`;
+      const score = `<score-partwise><work><work-title>Brought &amp; Played</work-title></work><part-list><score-part id="a"><part-name>Flute</part-name></score-part><score-part id="b"><part-name>Bass</part-name></score-part></part-list>`
+        + part("a", ["C5 E5 G5 E5", "F5 A5 C6 A5", "G5 B5 D6 B5", "C6 G5 E5 C5"]) + part("b", ["C3 G3 C3 G3", "F3 C3 F3 C3", "G3 D3 G3 D3", "C3 G3 C3 C3"]) + "</score-partwise>";
+      const file = (name, text) => ({ name, mimeType: "application/xml", buffer: Buffer.from(text) });
+      await choose("Mode Collapse", "dub");
+      await page.setInputFiles("#bringFile", file("a.musicxml", score)); await has("Brought & Played *");
+      await page.waitForFunction(() => document.getElementById("credit").textContent.startsWith("Brought & Played, dub"));  // in the genre that was chosen
+      assert.equal(await page.evaluate(() => location.hash), "");  // a link to it would lead nobody else anywhere
+      assert((await page.textContent("#pickOwn")).includes("4 bars in 4/4"));
+      if (await page.textContent("#playBtn") === "Play") { await page.click("#playBtn"); await shows("Stop"); }
+      await page.click('#pickGenre [data-value=""]'); await page.waitForTimeout(1500);
+      const heard = await page.evaluate(() => listen(2));
+      assert(heard.bad === 0 && heard.rms > -40 && heard.peak < -0.5, JSON.stringify(heard));
+      await page.selectOption("#pickOwn select", "1"); await page.waitForFunction(() => document.querySelector("#pickOwn select")?.value === "1", null, { timeout: 9000 });
+      assert.equal(await own(), "Brought & Played *");
+      await page.setInputFiles("#bringFile", file("b.xml", "<html/>"));
+      await page.waitForFunction(() => document.getElementById("toast").textContent.includes("MusicXML"), null, { timeout: 5000 });
+      await page.reload(); await ready(); await has("Brought & Played *");
+      await page.click("#pickOwn button"); await has("");
+      assert(await page.isHidden("#pickOwn"));
+      return `${heard.rms.toFixed(1)} dB`;
+    },
     "settings are kept for the next visit": async () => {
       await page.click('#keys [data-value="Ab"]'); await page.waitForTimeout(300);
       await page.reload(); await ready();
@@ -120,7 +164,7 @@ const HOOK = () => {
       assert(new Set([...links, ...tabs]).size === links.length + new Set(tabs).size && links.every((l) => /^[a-z0-9-]+$/.test(l)));
       return `${links.length} presets`;
     },
-    "a tune is chosen, and then a genre for it": async () => {
+    "in the Presets window too a tune is chosen, and then a genre for it": async () => {
       const lit = () => page.evaluate(() => ["tunes", "genres"].map((row) => [...document.querySelectorAll(`#${row} .sel`)].map((b) => b.dataset.value).join()));
       const offered = () => page.evaluate(() => [...document.querySelectorAll("#genres .chip:not(:disabled)")].length);
       await page.click("#moodsBtn"); await tap("tunes", "Red Wing"); await at("#red-wing"); assert.deepEqual(await lit(), ["Red Wing", "as written"]);
@@ -128,10 +172,9 @@ const HOOK = () => {
       await tap("tunes", "Down Yonder"); await at("#down-yonder-tango");  // the next tune stays in it
       await page.evaluate(() => { for (const [row, value] of [["tunes", "Big Sciota"], ["genres", "dub"]]) document.querySelector(`#${row} [data-value="${value}"]`).click(); });  // one straight after the other
       await at("#big-sciota-dub"); assert.deepEqual([await lit(), await offered()], [["Big Sciota", "dub"], 6]);
-      await tap("tunes", "Cedar Point Reel"); await at("#cedar-point-reel");  // nobody has said that it may be changed
-      assert.deepEqual([await lit(), await offered()], [["Cedar Point Reel", "as written"], 1]);
-      assert((await page.textContent("#genreAbout")).includes("only as written"));
-      await tap("tunes", "Solventless Hop"); await at("#solventless-hop"); assert.equal(await offered(), 6);
+      await tap("tunes", "Cedar Point Reel"); await at("#cedar-point-reel-dub");  // in every genre too, in the spirit of the folk process
+      assert.deepEqual([await lit(), await offered()], [["Cedar Point Reel", "dub"], 6]);
+      await tap("tunes", "Solventless Hop"); await at("#solventless-hop-dub");
       await tap("moods", "Dawn"); await at("#dawn"); assert.equal(await page.isVisible("#moodsPop"), false);
       await page.click("#moodsBtn"); assert.deepEqual(await lit(), ["", ""]);
       await tap("genres", "acid techno"); await at("#solventless-hop-acid-techno");  // while something else plays, a genre is for the last tune

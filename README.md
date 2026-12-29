@@ -4,13 +4,18 @@ Music that is made as you listen, by a program in the browser: ambient music, ba
 written or in another genre.
 **[Play it](https://modecollapse.ragesoss.com/)**
 
-Choose a preset and press Play, then change what you like while it plays: the key, the scale and its tuning, the chords,
-who plays, how much happens. With Evolve on, it changes by itself. A preset has its own address: choose it, and the
+Choose a tune and a genre, or one of the presets, and press Play. Then change what you like while it plays: the key, the
+scale and its tuning, the chords, who plays, how much happens. With Evolve on, it changes by itself. A preset has its own
+address, and so has a tune in a genre: choose it, and the
 page's address is a link to it. It needs no account and no server: the page is a set of files, everything runs in the
 browser, and nothing is sent anywhere.
 
 It is named after one of its [tunes](#the-tunes). Until 2026-12-28 it was called ambient-synth and was at
 ragesoss.github.io/ambient-synth/: links to it there, and modules imported from there, are forwarded.
+
+"+ Your own score" takes a tune of yours: [MusicXML](https://www.musicxml.com/), which MuseScore, Sibelius, Finale, Dorico and
+others export. It is then one of the tunes, in every genre, for Evolve and for everything else. See
+[below](#a-score-of-your-own).
 
 The first visit downloads about 8 MB (compressed), and each recorded instrument 0.2 to 4 MB more when a preset or you
 choose it.
@@ -37,13 +42,25 @@ copyright, that does not change it.
 
 Each is one file in `tunes/`. Without it, and its preset in `ambient/presets.py`, the tune is gone.
 
-Seven of them can be played in another genre: choose a tune in the Presets window, and under it what it is played as. There are
-five, each with a band that knows the tune: who has the lead, when to answer, when to stop. Here is Mode Collapse as
+Each can be played in another genre: choose a tune at the top of the page, and under it a genre. There are five, each with a band
+that knows the tune: who has the lead, when to answer, when to stop. Here is Mode Collapse as
 [gypsy jazz](https://modecollapse.ragesoss.com/#mode-collapse-gypsy-jazz), as a
 [tango](https://modecollapse.ragesoss.com/#mode-collapse-tango), as [dub](https://modecollapse.ragesoss.com/#mode-collapse-dub),
 as [bossa nova](https://modecollapse.ragesoss.com/#mode-collapse-bossa-nova) and as
-[acid techno](https://modecollapse.ragesoss.com/#mode-collapse-acid-techno). Cedar Point Reel is here only as written: nobody has
-said that it may be changed. [How a genre is made, and how to make another](genres.md).
+[acid techno](https://modecollapse.ragesoss.com/#mode-collapse-acid-techno).
+Cedar Point Reel is in all of them in the spirit of the folk process, and keeps its credit. [How a genre is made, and how to make another](genres.md).
+
+## A score of your own
+
+`ambient/musicxml.py` reads `.musicxml`, `.xml` and `.mxl`, in the browser: the file is not sent anywhere, and what is made of it is
+kept with your settings. There is no link to such a tune, for it is only on your computer.
+
+- The melody is one part's: the likeliest, or the one you choose. Of a piano it is the upper staff's first voice.
+- The chords are the score's symbols. If it has none, they are found from what all its parts play.
+- Repeats, first and second endings, da capo and dal segno are played as written. If a tune is longer than 128 bars with them it is
+  played without, and then up to bar 128.
+- It can be in 2, 3 or 4, or in 6/8, 9/8 or 12/8, whose beats are in three. A tune in 5 or 7 is refused. So is a score with no notes.
+- A bar that is shorter than the others is filled up with silence. A change of key changes the notes, not the key that the page shows.
 
 ## Single notes from your own page
 
@@ -162,7 +179,7 @@ step.changes;   // [{ path: "shape.notes", from: 0.83, to: 0.9, text: "Notes 0.8
 
 | `compose.` | is |
 | --- | --- |
-| `presets` | the 74 presets: `{ name, about, energy, brightness, tune, genre, credit }` each. `tune`: it plays one of the tunes above; `genre`: in this genre, or `null` if as it was written |
+| `presets` | the 79 presets: `{ name, about, energy, brightness, tune, genre, credit }` each. `tune`: it plays one of the tunes above; `genre`: in this genre, or `null` if as it was written |
 | `settings` | the 42 settings of a state that can be locked: `{ path, name, evolves }` each. `evolves`: Evolve can change it |
 | `version` | the version of the composer that answers |
 | `preset(name)` | a preset's state |

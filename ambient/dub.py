@@ -23,7 +23,7 @@ from collections import defaultdict
 from dataclasses import replace
 
 from . import breaks
-from .genres import EPS, Band, Desk, Genre, Play, add, bars_of, divided, in_threes, play, stretches, through
+from .genres import EPS, Band, Desk, Genre, Play, add, bars_of, divided, in_threes, play, some, stretches, through
 from .sounds import HELD, instr, kind
 from .tunes import Tune
 
@@ -369,7 +369,7 @@ class Version(Band):
             j = own.index(n)
             if runs and n.dur < 1 - EPS and not last:
                 on = j % 3 == 0 if self.threes else n.t % 1 < EPS
-                out.append(Play(n.t, 0.88 * n.dur, n.midi, (0.95 if on else 0.72) * (0.92 + 0.012 * j), quick=1.0, late=max(0.0, rng.gauss(0.004, 0.002)),
+                out.append(Play(n.t, 0.88 * n.dur, n.midi, (0.95 if on else 0.72) * (0.92 + 0.012 * min(j, 24)), quick=1.0, late=max(0.0, rng.gauss(0.004, 0.002)),
                                 desk=thrown(desk) if sign != "*" or (room and j >= len(own) - 3) else desk))
                 continue
             nxt = own[j + 1].t if j + 1 < len(own) else PAIR * (i + 1)
@@ -385,7 +385,7 @@ class Version(Band):
                 scale = self.scales[int(n.t) % len(self.scales)]
                 under = next(m for m in range(n.midi - 1, n.midi - 4, -1) if m % 12 in scale or m == n.midi - 3)
                 out.append(Play(n.t, 0.14, under, 0.6, quick=1.0, desk=desk))
-            long = min(min(nxt, n.end) - n.t - 0.6, 5.0 if who == "the tune" else 3.6)
+            long = min(some(min(nxt, n.end) - n.t - 0.6, min(nxt, n.end) - n.t), 5.0 if who == "the tune" else 3.6)
             out.append(Play(n.t, long, n.midi, 1.2 if n is own[0] and i in (0, self.half) else 0.95, quick=0.6, late=0.05 if graced else rng.uniform(0.01, 0.025),
                             desk=thrown(desk, 0.8) if alone else thrown(desk, 0.3) if who == "everyone" else desk))
         return out

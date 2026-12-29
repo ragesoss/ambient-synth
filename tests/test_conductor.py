@@ -7,7 +7,7 @@ import pytest
 
 from ambient.conductor import Conductor
 from ambient.sounds import LAYERS
-from ambient import explain, tunes
+from ambient import explain, harmony, tunes
 from ambient.state import DEFAULT, MOODS, Invalid, merge, surprise
 
 from playing import Clock, run
@@ -373,11 +373,22 @@ def test_the_melody_follows_the_harmony_home():
 def test_loops_are_checked():
     s = merge(DEFAULT, {"harmony": {"loop": "Canon"}})
     assert s["harmony"]["loop"] == [1, 5, 6, 3, 4, 1, 4, 5]
-    for bad in ([], [0], [8], [1] * 65, ["1"], [True], "nope", 5, [{"chord": 1, "beats": 0}], [{"chord": "X"}]):
+    for bad in ([], [0], [8], [1] * 257, ["1"], [True], "nope", 5, [{"chord": 1, "beats": 0}], [{"chord": "X"}]):
         with pytest.raises(Invalid):
             merge(DEFAULT, {"harmony": {"loop": bad}})
+    assert len(merge(DEFAULT, {"harmony": {"loop": [1] * 256}})["harmony"]["loop"]) == 256
     with pytest.raises(Invalid):
         merge(DEFAULT, {"harmony": {"style": "Jazz"}})
+
+
+def test_a_chart_is_made_to_fit():
+    """No chord longer than the settings allow, no more of them than that, and as long as it was."""
+    long = [{"chord": 1, "beats": 150.0}, {"chord": 5, "beats": 4.0}]
+    assert harmony.fitted(long) == [{"chord": 1, "beats": 64}, {"chord": 1, "beats": 64}, {"chord": 1, "beats": 22.0}, {"chord": 5, "beats": 4.0}]
+    many = [{"chord": 1 + i % 7, "beats": 1.0 + (i % 3 > 0)} for i in range(400)]
+    out = harmony.fitted(many)
+    assert len(out) == harmony.LONGEST and sum(e["beats"] for e in out) == sum(e["beats"] for e in many)
+    assert len(merge(DEFAULT, {"harmony": {"loop": out}})["harmony"]["loop"]) == 256
 
 
 def test_evolution_changes_a_loop_a_chord_at_a_time():

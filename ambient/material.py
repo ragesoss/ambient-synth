@@ -17,7 +17,7 @@ from . import asked, breaks, harmonise, harmony, music, tunes
 from .asked import OWN, plain, said
 from .breaks import EPS, Note
 from .form import number
-from .state import MAX_LOOP, Invalid, family_of
+from .state import Invalid, family_of
 
 SAYS = ("name", "credit", "key", "scale", "tuning", "metre", "tempo", "swing", "in_two", "bars", "chords", "notes", "phrases", "parts",
         "sections", "form")
@@ -179,7 +179,7 @@ def stated(state: dict, t: Brought, key: str | None = None) -> dict:
     s["key"] = key or t.key
     s["harmony"] |= {"style": "Loop", "metre": t.metre}
     loop = [{"chord": x["item"], "beats": x["beats"] / t.k} for x in t.chart(s)]
-    if len(loop) <= MAX_LOOP and all(x["chord"] is not None and 0.25 <= x["beats"] <= 64 for x in loop):  # then the page has its chords too
+    if len(loop) <= harmony.MAX_LOOP and all(x["chord"] is not None and 0.25 <= x["beats"] <= 64 for x in loop):  # then the page has its chords too
         s["harmony"]["loop"] = loop
     if t.melody.notes:
         s["melody"]["style"] = "Tune"

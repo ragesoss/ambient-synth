@@ -111,12 +111,12 @@ async function playOrStop() {
 }
 const patch = (change) => send("PATCH", "/api/state", change);
 
-/* ---------- the address: a preset's link, for as long as all of it is what is set ---------- */
+/* ---------- the address: a preset's link or a tune's in a genre, for as long as all of it is what is set ---------- */
 const TITLE = document.title;
 const hashOf = (name) => "#" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-let following = null;  // the preset a link asks for, until it is set
+let following = null;  // what a link asks for, until it is set
 async function follow() {
-  following = options.presets.find((p) => hashOf(p.id) === location.hash)?.id;
+  following = [...options.presets.map((p) => p.id), ...Object.keys(PICKED)].find((name) => hashOf(name) === location.hash);
   if (following) {
     seenHistory = null;  // what the link sets is no news to mark on the tabs
     await send("POST", `/api/preset/${encodeURIComponent(following)}`);
@@ -125,7 +125,8 @@ async function follow() {
 }
 function renderAddress(s) {
   if (loading || following) return;
-  const name = options.presets.find((p) => s.explain.preset_match[p.id].length === options.aspects.length)?.id;
+  const yours = s.own.some((t) => t.id === (PICKED[s.explain.tune?.name] || [])[0]);  // which has no link: it is nowhere else
+  const name = s.explain.tune?.all ? !yours && s.explain.tune.name : options.presets.find((p) => s.explain.preset_match[p.id].length === options.aspects.length)?.id;
   const hash = name ? hashOf(name) : "";
   // cleared once something is changed: the page opened again here would set the preset over it
   if (location.hash !== hash) history.replaceState(null, "", hash || location.pathname + location.search);
@@ -215,6 +216,91 @@ function renderMelodyShape(s) {
   write($("melodyStyleAbout"), ex.style);
   $("melodyParams").style.opacity = m.style === "Scattered" ? 0.4 : 1;
   for (const q of options.melody.params) setRange(`mel-${q.id}`, m[q.id], ex[q.id]);
+}
+
+/* ---------- the tune and the genre ---------- */
+const GENRES = [{ id: "", name: "As written" }, ...options.genres.map((g) => ({ ...g, name: g.id[0].toUpperCase() + g.id.slice(1) }))];
+const PICKED = {};  // a tune's name, or its name in a genre -> [the tune, its genre]
+const known = (t) => { for (const [genre, name] of Object.entries(t.in)) PICKED[name] = [t.id, genre]; };
+options.tunes.forEach(known);
+const tuneOf = (id) => [...options.tunes, ...status.own].find((t) => t.id === id);
+let picked = null;  // what was tapped last, until it is set: the other row can be tapped at once
+const pickedNow = () => picked || PICKED[status.explain.harmony.tune] || [];
+// The tune in that genre. The same tune in another genre stays in the key that it is in
+async function pick(tune, genre) {
+  const [was, had] = pickedNow(), stays = tune === was && genre !== had;
+  const aspects = options.aspects.map((a) => a.id).filter((a) => !(stays && a === "key"));
+  const its = picked = [tune, genre];
+  await send("POST", `/api/preset/${encodeURIComponent(tuneOf(tune).in[genre])}`, { aspects });
+  if (picked === its) picked = null;
+}
+// in the genre that is chosen; the one that is lit begins again as it was
+const tuneChip = (t, cls) => chip(t.id, t.id, "", () => pick(t.id, pickedNow()[1] || ""), cls);
+function buildPick() {
+  const about = (name) => options.presets.find((p) => p.id === name).about;
+  for (const t of options.tunes) {
+    const b = tuneChip(t);
+    b.title = about(t.in[""]); $("pickTune").append(b);
+  }
+  for (const g of GENRES) {  // with no tune chosen, the first
+    const b = chip(g.id, g.name, "", () => pick(pickedNow()[0] || options.tunes[0].id, g.id));
+    b.title = g.about || "The tune as it was written, with a string band"; $("pickGenre").append(b);
+  }
+  $("bringBtn").onclick = () => $("bringFile").click();
+  $("bringFile").onchange = () => { const [f] = $("bringFile").files; if (f) bringFile(f); $("bringFile").value = ""; };
+  // or let go of anywhere on the page
+  const withFile = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+  document.addEventListener("dragover", (e) => { if (withFile(e)) e.preventDefault(); });
+  document.addEventListener("drop", (e) => { if (withFile(e)) { e.preventDefault(); if (e.dataTransfer.files[0]) bringFile(e.dataTransfer.files[0]); } });
+}
+
+/* a score of your own, read by ambient/musicxml.py here in the browser */
+const scores = {};  // tune -> its file, for as long as the page is open: then another part can have the melody
+async function bringFile(f) {
+  if (f.size > 12e6) { toast("That file is too large: 12 MB is the most."); return; }
+  try {
+    const data = await new Promise((yes, no) => { const r = new FileReader(); r.onload = () => yes(r.result.split(",")[1] || ""); r.onerror = () => no(new Error("That file could not be read.")); r.readAsDataURL(f); });
+    await bring({ file: f.name, data });
+  } catch (e) { toast(e.message); }
+}
+async function bring(score, more = {}) {
+  const genre = pickedNow()[1] || "";
+  try {
+    const s = await api("POST", "/api/tunes", { ...score, ...more });
+    scores[s.brought] = score;
+    render(s);
+    pick(s.brought, genre);
+  } catch (e) { toast(e.message); }
+}
+function renderOwn(s) {
+  if (changed("own", s.own.map((t) => t.id))) {
+    for (const b of $("pickTune").querySelectorAll(".own")) b.remove();
+    for (const [name, [tune]] of Object.entries(PICKED)) if (!tuneOf(tune)) delete PICKED[name];
+    for (const t of s.own) { known(t); $("pickTune").append(tuneChip(t, "own")); }
+    memo.pick = null;
+  }
+  const t = s.own.find((x) => x.id === (PICKED[s.explain.harmony.tune] || [])[0]);
+  if (!changed("pickOwn", t || null)) return;
+  $("pickOwn").hidden = !t;
+  if (!t) return;
+  const who = t.parts.length > 1 && scores[t.id]
+    ? `<select aria-label="Who has the melody">${t.parts.map((p, i) => `<option value="${i}"${i === t.part ? " selected" : ""}>${esc(p)}</option>`).join("")}</select>` : esc(t.parts[t.part]);
+  $("pickOwn").innerHTML = `Your score: ${t.bars} bars in ${esc(t.metre)}${t.parts.length > 1 ? `, the melody from ${who}` : ""}, `
+    + (t.chords === "found" ? "with chords that were found for it, since it has no symbols" : "with its own chords")
+    + (t.left_out.length ? `, without ${esc(t.left_out.join(" and "))}` : "") + `. It stays in this browser. <button>Remove it</button>`;
+  $("pickOwn").querySelector("button").onclick = () => send("DELETE", `/api/tunes/${encodeURIComponent(t.id)}`);
+  const parts = $("pickOwn").querySelector("select");
+  if (parts) parts.onchange = () => bring(scores[t.id], { part: parseInt(parts.value), instead: t.id });
+}
+function renderPick(s) {
+  renderOwn(s);
+  const [tune, genre] = PICKED[s.explain.harmony.tune] || [];
+  if (!changed("pick", [tune, genre])) return;
+  select($("pickTune"), tune); select($("pickGenre"), genre);
+  for (const row of [$("pickTune"), $("pickGenre")]) {  // on a phone the row scrolls: what is lit is in sight
+    const b = row.querySelector(".sel"), box = row.parentElement;
+    if (b) box.scrollLeft = b.offsetLeft - (box.clientWidth - b.offsetWidth) / 2;
+  }
 }
 
 /* ---------- the presets window: what a preset brings ---------- */
@@ -515,11 +601,11 @@ function keepChords() {
 // Who made a tune, and the terms it is under or where it was published
 const creditHtml = (c) => esc(c.text) + (c.url ? `, <a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.terms || "published here")}</a>` : "") + ".";
 function renderCredit(s) {
-  const name = s.explain.harmony.tune || (s.state.harmony.style === "Loop" && Object.keys(s.explain.preset_match).find((k) => s.explain.preset_match[k].includes("harmony")));
-  const p = name && options.presets.find((x) => x.id === name && x.credit);
-  if (!changed("credit", p ? p.id : null)) return;
-  $("credit").hidden = !p;
-  if (p) $("credit").innerHTML = (p.tune ? `<b>${esc(p.id)}</b> ` : "") + creditHtml(p.credit);
+  const tune = s.explain.tune, chords = !tune && s.state.harmony.style === "Loop" && options.presets.find((p) => p.credit && s.explain.preset_match[p.id].includes("harmony"));
+  const credit = tune?.credit || chords?.credit;
+  if (!changed("credit", tune?.name || chords?.id || null)) return;
+  $("credit").hidden = !credit;
+  if (credit) $("credit").innerHTML = (tune ? `<b>${esc(tune.name)}</b> ` : "") + creditHtml(credit);
 }
 
 function build() {
@@ -540,6 +626,7 @@ function build() {
     b.title = p.summary; $("moods").append(b);
   }
   buildTunes();
+  buildPick();
   renderAspects();
   $("saveBtn").onclick = () => {
     const name = $("saveName").value.trim();
@@ -1737,6 +1824,7 @@ function render(s) {
       `<span class="k">Sound</span><span>${esc(ex.scale.about)}</span>`;
   }
   renderAddress(s);
+  renderPick(s);
   renderStage(s);
   renderCredit(s);
   renderPitchList(s);

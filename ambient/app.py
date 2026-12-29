@@ -11,14 +11,15 @@ with whichever of these there are:
     python3 -m ambient.app > baked.json     what the page shows before Python has loaded (tools/build)
 """
 
+import base64
 import json
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from . import evolve, explain, genres, music, samples, tunes
 from .engine import Engine
-from .presets import ASPECTS, BANDS, CREDITS, WHOLE
+from .presets import ASPECTS, BANDS, CREDITS, FIRST, WHOLE
 from .room import NOT_KEPT, STOP_FADE_S, Room
-from .state import MOODS, Invalid
+from .state import MOODS, Invalid, whole
 
 
 class Refused(Exception):
@@ -32,6 +33,8 @@ def options() -> dict:
     sits on the compass, which tune it plays, in which genre if not as it was written, and who made that; and the genres."""
     o, plays = explain.options(), {k: tunes.playing(m) for k, m in MOODS.items()}
     o["genres"] = [{"id": b.NAME, "name": b.NAME.capitalize(), "about": genres.GENRES[b.NAME].about} for b in BANDS]
+    o["tunes"] = sorted(({"id": t, "in": {p.genre or "": k for k, p in plays.items() if p and p.of == t}} for t in tunes.TUNES if t not in tunes.OWN),
+                        key=lambda t: t["id"] != FIRST)  # what each is called in each genre ("": as it was written)
     o["presets"] = sorted(({"id": k, "about": WHOLE[k][0], "pos": evolve.position(m), "tune": plays[k] and plays[k].of,
                             "genre": plays[k] and plays[k].genre, "credit": CREDITS.get(k),
                             "summary": f"{music.pretty(m['key'])} {music.describe_scale(m['key'], m['tones'])['name']}"
@@ -49,6 +52,11 @@ class App:
             last = last if isinstance(last, dict) else {}
         except ValueError:
             last = {}
+        for kept_tune in last.get("tunes") or []:  # before the room, whose settings may play one
+            try:
+                tunes.bring_back(kept_tune)
+            except Exception:  # not as this version keeps them
+                continue
         self.engine = Engine()
         self.room = Room(self.engine, last.get("state"), last.get("saved"), last.get("tuning", NOT_KEPT))
         self.version = self.room.version  # as last kept
@@ -90,7 +98,7 @@ class App:
             out["wanted"] = {n: samples.parts(n) for n in wanted}
         if self.room.version != self.version:
             self.version = self.room.version
-            out["keep"] = {"state": self.room.state, "saved": self.room.saved, "tuning": self.room.tuning}
+            out["keep"] = {"state": self.room.state, "saved": self.room.saved, "tuning": self.room.tuning, "tunes": list(tunes.OWN.values())}
         return json.dumps(out, ensure_ascii=False)
 
     def _answer(self, method: str, path: str, body: dict) -> dict:
@@ -106,7 +114,7 @@ class App:
             case ("PATCH", "state"):
                 return room.change(body)
             case ("POST", "preset", name):  # all of it, or only these aspects (key, harmony, melody, beat, sound)
-                if name not in MOODS:
+                if whole(name) is None:
                     raise Refused(404, f"no preset {name!r}")
                 return room.preset(name, body.get("aspects"))
             case ("POST", "saved"):
@@ -120,6 +128,16 @@ class App:
                 return room.preset(name, body.get("aspects"), saved=True)
             case ("DELETE", "saved", name):
                 return room.delete_saved(name)
+            case ("POST", "tunes"):  # a score of somebody's own (ambient/musicxml.py): {file, data: its bytes in base64, part, instead}
+                try:
+                    data = base64.b64decode(body.get("data") or "", validate=True)
+                except (ValueError, TypeError):
+                    raise Refused(400, "a file, in base64") from None
+                return room.bring(data, str(body.get("file") or ""), body.get("part"), body.get("instead"))
+            case ("DELETE", "tunes", name):
+                if name not in tunes.OWN:
+                    raise Refused(404, f"no tune of yours called {name!r}")
+                return room.forget(name)
             case ("POST", "surprise"):
                 return room.surprise(body.get("aspects"))
             case ("POST", "evolve", "now"):

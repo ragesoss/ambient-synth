@@ -2,8 +2,8 @@
 
 **[Mode Collapse, gypsy jazz](https://modecollapse.ragesoss.com/#mode-collapse-gypsy-jazz)** is
 [Mode Collapse](https://modecollapse.ragesoss.com/#mode-collapse), a waltz, as two guitars, a fiddle and a bass would play it who
-have listened to the Hot Club of France. This page is for whoever wants to put another tune in another genre: a person, or an agent that a
-person has asked to.
+have listened to the Hot Club of France. Every tune can be had in every genre: a genre is written once, and is then given all of them. This page is for
+whoever wants to make another genre: a person, or an agent that a person has asked to.
 
 The synth's patterns go over any chords, a bar at a time. A genre's band knows the tune: which time through it is, who has the lead, where a
 note is long enough for someone to answer it, and where everyone stops. What all such bands share is `ambient/genres.py`. There are five:
@@ -70,7 +70,7 @@ add(Genre(NAME, "a fiddle and two guitars, slowly", arrange, Ballad, PRESET), "M
 ```
 
 Put it after the others in `BANDS`, in `ambient/presets.py`, and there is a preset "Mode Collapse, ballad" with an address of its own,
-`#mode-collapse-ballad`. On the page it is one more button under "Played as", in the Presets window.
+`#mode-collapse-ballad`. On the page it is one more button in the row of genres.
 
 - `arrange` gives a `Tune` (`ambient/tunes.py`). `tempo` is the page's control, 0 to 1 for 50 to 150 beats a minute. A tune that is faster is
   laid in two, `k=2`: two of its bars are one of the synth's. The page knows a tune by its metre and its chart. If a genre leaves both as they
@@ -120,7 +120,19 @@ play every other in `tunes/` too, by the same rules. What a band must not take f
   twice through as once.
 - **Few chords.** A chart has 64 at most. If a genre makes more of them, `arranged` writes a chord that goes on only once.
 
-`tests/test_genres.py` puts every tune in `tunes/` in every genre, and then tunes that it makes up.
+### A score that somebody brings
+
+It can be anything, and it has to play. `brought` (`ambient/genres.py`) gets it ready, and what it cannot get ready the band has to take:
+
+- **It is short, or has an odd number of bars.** It goes round until it has 16 at least, and an even number.
+- **It has more chords than a chart has room for.** `harmony.fitted` leaves out the shortest.
+- **Its chart is another tune's.** The first chord says whose it is (`tunes.signed`).
+- **It has rests, even for four bars.** `min()` of no notes is an error.
+- **Its notes are shorter than what a band takes off them** for a breath or a cut. `some` leaves half.
+- **It is too low or too high.** `within_reach` brings a note that the instrument does not have an octave nearer. A band's own grace notes under it are for the band to keep there.
+
+`tests/test_genres.py` puts every tune in `tunes/` in every genre, and then tunes that it makes up. The six in
+`tests/shapes.py`, which nobody would play, come as scores do.
 
 ## Another one: tango
 
@@ -214,6 +226,7 @@ from the first bar to the last; and everything, until little is left. What it ne
 - **Another way to say that the tune is heard.** Here the kick is the loudest of all, and has to be. What counts is the range that the tune is in: from 200
   to 4000 Hz it is at least 9 dB over the drums in every eight bars that have a kick, and it is the louder one in most of each kick's first 80 ms too.
 
+
 ## Checking it without hearing it
 
 ```
@@ -265,4 +278,6 @@ Give the link, two or three places to listen to, in seconds, and what you would 
 If something is wrong, change that one thing and give both to compare. The first version is a draft.
 
 The arrangement stays under the terms of the tune, and its credit goes with it: the page shows it. If no licence is stated for a tune, ask who
-made it before you publish it in another genre. Until its file says under what `terms` it is, `add` leaves it out.
+made it before you publish it in another genre. Until its file says under what `terms` it is, `add` leaves it out,
+unless it says why it can be there without (`open`): Cedar Point Reel does, since Sage Ross decided on 2026-12-28 that it can, in the spirit of the folk process.
+Whose it is stays with it.

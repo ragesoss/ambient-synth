@@ -491,7 +491,7 @@ class Quartet(Band):
             t, found = a + beat, []
             pcs, scale = self.chord_at(t), self.scales[int(t) % len(self.scales)]
             over, wish = tune(t) or 88, (tune(t) or 0) % 12 if beat % 4 == 0 else None
-            low = min(n.midi for n in self.tune.melody if t // 16 == n.t // 16)
+            low = min((n.midi for n in self.tune.melody if t // 16 == n.t // 16), default=over if tune(t) else 72)  # (nothing, where the tune is silent for four bars)
             middle = low - 7 + 4 * beat / (b - a) + 3 * math.sin(beat * math.pi / 8)
             for p in range(57, 80):
                 if p % 12 not in pcs:

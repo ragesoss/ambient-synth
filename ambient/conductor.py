@@ -273,7 +273,7 @@ class Conductor:
             if self.band is None:
                 self.bass_seed = self.rng.getrandbits(32)
             idiom = breaks.IDIOMS.get(made_for[-1], breaks.ANY)
-            self.band = genre.band(tune.in_key(s["key"], idiom), *tunes.by_beat(s, tune), s["melody"]["pull"], self.bass_seed, tune.k)
+            self.band = genre.band(genres.within_reach(tune.in_key(s["key"], idiom), idiom), *tunes.by_beat(s, tune), s["melody"]["pull"], self.bass_seed, tune.k)
             self.band_for = made_for
         self.band.pull = s["melody"]["pull"]
 

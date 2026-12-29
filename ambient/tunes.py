@@ -6,7 +6,9 @@ length, MIDI number], in the tune's beats from its first bar; the pickup into th
 where it is not plainly picked (`breaks.Note`: "slide", "hammer", "double", or "slide-in" and from how far below). A
 fiddle tune felt in two (`in_two`) is laid two of its bars to a bar here, at half its tempo: its eighths are the grid's
 sixteenths. It has who made it (`credit`), and under what terms it is, if whoever made it has said (`terms`): a tune
-with none is played as it was written, and not put in other genres.
+with none is played as it was written, and not put in other genres, unless its file says why it can be (`open`).
+
+A tune that somebody has brought (ambient/musicxml.py) is one more, for as long as they keep it (`bring`).
 """
 
 import json
@@ -34,6 +36,7 @@ class Tune:
     terms: str | None  # the licence it is under, or why it needs none; none: nobody has said
     terms_url: str | None
     source: str | None  # where it was published
+    open: str | None = None  # why it can be put in other genres, if that is not in its terms
     genre: str | None = None  # the one that it was put in (ambient/genres.py); none: it is as it was written
 
     @property
@@ -60,19 +63,66 @@ def _read(path: Path) -> Tune:
     return Tune(d["name"], d["key"], d["scale"], bar, k, (d["bpm"] - 50) / 100, d["swing"],
                 [{**e, "beats": e["beats"] / k} for e in loop],
                 breaks.Tune(music.KEYS.index(d["key"]), bars, bar, tuple(d["parts"]), notes),
-                d["credit"], d.get("terms"), d.get("terms_url"), d.get("source"))
+                d["credit"], d.get("terms"), d.get("terms_url"), d.get("source"), d.get("open"))
 
 
 TUNES = {t.name: t for t in map(_read, sorted(FOLDER.glob("*.json")))}
 ARRANGED: dict[str, Tune] = {}  # the same in other genres (ambient/genres.py puts them here)
+OWN: dict[str, dict] = {}  # those that somebody has brought (ambient/musicxml.py), as they are kept. They are in TUNES too
+
+
+def named(name) -> Tune | None:
+    """The tune of that name, as it was written or in a genre. One that somebody has brought is put in a genre when it is first wanted there."""
+    if name not in TUNES and name not in ARRANGED and isinstance(name, str):
+        own, _, genre = name.rpartition(", ")
+        if own in OWN:
+            from . import genres
+            if genre in genres.GENRES:
+                genres.put(genres.GENRES[genre], TUNES[own])
+    return TUNES.get(name) or ARRANGED.get(name)
+
+
+def bring(t: Tune, says: dict) -> None:
+    """A tune of somebody's own, among the others."""
+    forget(t.name)
+    TUNES[t.name] = signed(t)
+    OWN[t.name] = {**{f: getattr(t, f) for f in KEPT}, "parts": list(t.melody.parts), "notes": [[n.t, n.dur, n.midi] for n in t.melody.notes], "says": says}
+
+
+def forget(name: str) -> None:
+    if name in OWN:
+        del OWN[name], TUNES[name]
+        for n in [n for n in ARRANGED if n.rpartition(", ")[0] == name]:
+            del ARRANGED[n]
+
+
+KEPT = ("name", "key", "scale", "metre", "k", "tempo", "swing", "loop", "credit")
+
+
+def bring_back(kept: dict) -> None:
+    """A tune as `bring` kept it. What is not one is an error, of whatever kind."""
+    melody = breaks.Tune(music.KEYS.index(kept["key"]), sum(kept["parts"]), kept["metre"], tuple(kept["parts"]), [breaks.Note(*n) for n in kept["notes"]])
+    t = Tune(**{f: kept[f] for f in KEPT}, melody=melody, terms=None, terms_url=None, source=None)
+    if abs(sum(e["beats"] for e in t.loop) * t.k - melody.beats) > breaks.EPS or not melody.notes or t.name in TUNES:
+        raise ValueError(f"{t.name!r} cannot be brought back")
+    bring(t, dict(kept["says"]))
+
+
 
 
 def playing(state: dict) -> Tune | None:
-    """The tune whose chart the harmony plays, if it is one."""
+    """The tune whose chart the harmony plays, if it is one. A chart that others have too says whose it is (`signed`)."""
     h = state["harmony"]
     if h["style"] != "Loop":
         return None
-    return next((t for t in (*TUNES.values(), *ARRANGED.values()) if t.metre == h["metre"] and t.loop == h["loop"]), None)
+    whose = h["loop"][0].get("tune") if isinstance(h["loop"][0], dict) else None
+    those = (*TUNES.values(), *ARRANGED.values()) if whose is None else (named(whose),)
+    return next((t for t in those if t and t.metre == h["metre"] and t.loop == h["loop"]), None)
+
+
+def signed(t: Tune) -> Tune:
+    """The tune, with its name on the first chord of its chart: no other tune has that chart then."""
+    return replace(t, loop=[{**t.loop[0], "tune": t.name}, *t.loop[1:]])
 
 
 def by_beat(state: dict, tune: Tune) -> tuple[list[tuple[int, ...]], list[frozenset]]:

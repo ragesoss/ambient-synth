@@ -91,7 +91,9 @@ NEXT_JOB = {"home": {"home": 0.7, "away": 3, "tension": 1}, "away": {"home": 0.5
             "tension": {"home": 3, "away": 0.4, "tension": 0.6}}
 DEGREE_WEIGHT = {1: 3, 6: 2, 3: 1, 4: 3, 2: 2, 5: 4, 7: 1}  # within a job: the common chords more often
 SAME_JOB = {1: [6, 3], 2: [4, 6], 3: [6, 5], 4: [2, 6], 5: [7, 3], 6: [3, 4], 7: [5, 2]}
-MAX_LOOP = 64
+MAX_LOOP = 64  # chords: up to there a loop grows, by hand or by itself
+LONGEST = 256  # and a chart that someone has written can be as long as this
+MOST_BEATS = 64  # that one of its chords lasts
 METRES = {4: "four beats to the bar", 3: "three beats to the bar, as in a waltz"}
 RHYTHM_BARS = [16, 8, 4, 2, 1]  # the harmonic rhythm control's stops: bars a chord
 
@@ -277,6 +279,15 @@ def parse_chart(text: str, key: str, slots, metre: int = 4) -> list:
     if not out:
         raise ValueError("no chords in the chart")
     return [{"chord": c, "beats": round(b, 3)} for c, b in out]
+
+
+def fitted(loop: list[dict]) -> list[dict]:
+    """A chart with no more chords than there can be, and none too long: the shortest goes, and the one before it goes on; a long one is said again."""
+    out = [dict(e) for e in loop]
+    while len(out) > LONGEST:
+        i = min(range(1, len(out)), key=lambda i: out[i]["beats"])
+        out[i - 1]["beats"] += out.pop(i)["beats"]
+    return [{**e, "beats": n} for e in out for n in (*[MOST_BEATS] * int(e["beats"] // MOST_BEATS), *([e["beats"] % MOST_BEATS] if e["beats"] % MOST_BEATS else []))]
 
 
 def cycle_length(length: float) -> int:

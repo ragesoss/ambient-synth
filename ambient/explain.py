@@ -14,7 +14,7 @@ from .harmony import chord_bars
 from .evolve import changes_at_once, interval_s, lockable, position
 from .melody import STYLES as MELODY_STYLES, phrase_bars
 from . import presets
-from .state import MOODS, get_path
+from .state import MOODS, get_path, whole
 from .sounds import BASS_GROUPS, LABELS, LAYERS, MELODY_GROUPS, OFF, PATTERN_OFF, PATTERNS, about
 
 SHAPE = {
@@ -204,9 +204,17 @@ def _harmony(state: dict) -> dict:
 def preset_match(state: dict) -> dict:
     """For each preset, the aspects (key, harmony, melody, beat, sound) the
     settings now share with it."""
-    return {name: [a for a, (_, paths) in presets.ASPECTS.items()
-                   if all(get_path(m, p) == get_path(state, p) for p in paths)]
-            for name, m in MOODS.items()}
+    return {name: _shared(state, m) for name, m in MOODS.items()}
+
+
+def _shared(state: dict, m: dict) -> list[str]:
+    return [a for a, (_, paths) in presets.ASPECTS.items() if all(get_path(m, p) == get_path(state, p) for p in paths)]
+
+
+def _tune(state: dict) -> dict | None:
+    """The tune that plays, whose it is, and whether everything is still set as choosing it (in its genre) sets it."""
+    t = tunes.playing(state)
+    return t and {"name": t.name, "credit": presets.credit(t), "all": len(_shared(state, whole(t.name))) == len(presets.ASPECTS)}
 
 
 def progression_name(state: dict) -> str:
@@ -293,6 +301,7 @@ def describe(state: dict, conductor=None, now_s: float | None = None) -> dict:
         "melody": _melody(state),
         "harmony": _harmony(state),
         "preset_match": preset_match(state),
+        "tune": _tune(state),
         "evolve": {
             "rate": "off: settings change only by hand" if state["evolve"]["rate"] <= 0 else
                     f"a change about every {_dur(interval_s(state['evolve']['rate']))}, on a bar's first beat",

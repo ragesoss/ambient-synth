@@ -211,7 +211,7 @@ class Tune:
         out, parts = [], self.part_bars()
         for i in range(len(parts)):
             same = self.again(parts, i)
-            out.append("ABCDEFGH"[len(set(out))] if same is None else out[same])
+            out.append("ABCDEFGHIJKLMNOPQRSTUVWXYZ"[min(25, len(set(out)))] if same is None else out[same])
         return out
 
     def _shape(self, b0: int, b1: int) -> set:

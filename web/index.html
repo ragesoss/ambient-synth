@@ -26,7 +26,7 @@ body {
 }
 button, input, select { font: inherit; color: inherit; touch-action: manipulation; }
 #app {
-  height: 100vh; height: 100dvh; display: grid; grid-template-rows: auto 1fr auto;
+  height: 100vh; height: 100dvh; display: grid; grid-template-rows: auto auto 1fr auto;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 
@@ -90,6 +90,19 @@ details.more[open] summary::before { content: "▾ "; }
 #sleep { border: 1px solid var(--line); background: var(--chip); border-radius: 8px; padding: 6px 8px; }
 #status { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-left: auto; }
 
+/* the tune and the genre: the first thing to choose */
+#pick { display: flex; flex-wrap: wrap; gap: 8px 28px; padding: 10px 14px 0; min-width: 0; }
+.pickrow { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.pickrow h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--home); margin: 0 4px 0 0; flex: none; min-width: 48px; }
+.pickrow .sideways { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.pickrow .chips { display: contents; }
+.pickrow .chip { flex: none; font-weight: 600; font-size: 14px; padding: 5px 11px; white-space: nowrap; }
+.pickrow .chip.add { border-style: dashed; color: var(--muted); }
+#pickOwn { flex-basis: 100%; margin: 0; padding-right: 10px; }
+#pickOwn select { font-size: 12.5px; padding: 1px 4px; max-width: 200px; }
+#pickOwn button { font: inherit; color: inherit; background: none; border: 0; padding: 0 2px; text-decoration: underline; cursor: pointer; }
+.pickrow .chip.sel { background: var(--home); border-color: var(--home); color: #1a1205; }
+
 /* layout */
 #layout { display: grid; gap: 10px; padding: 10px; min-height: 0; min-width: 0; }
 .col { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
@@ -119,6 +132,12 @@ details.more[open] summary::before { content: "▾ "; }
   #sleep { order: 6; max-width: 104px; padding: 4px 2px; font-size: 13px; margin-left: auto; }
   #evoStrip + #sleep, #sleep { flex: none; }
   #tabbar button { font-size: 12.5px; padding: 9px 2px; }
+  /* and a row each for the tune and the genre, which scroll sideways */
+  #pick { flex-direction: column; flex-wrap: nowrap; gap: 6px; padding: 8px 0 0 10px; }
+  .pickrow { align-items: center; }
+  .pickrow .sideways { flex-wrap: nowrap; position: relative; overflow-x: auto; scrollbar-width: none; padding-right: 10px; }
+  .pickrow h2 { font-size: 11px; min-width: 42px; }
+  .pickrow .chip { font-size: 14px; padding: 4px 11px; }
 }
 
 /* content */
@@ -287,7 +306,7 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
     <span class="title">Mode Collapse</span>
     <button id="playBtn">Play</button>
     <div class="vol"><span class="v label">Volume</span><input type="range" id="volume" min="0" max="1" step="0.01"><span class="v" id="volume-value"></span><span id="volumeLock"></span></div>
-    <button id="moodsBtn" title="Tunes, moods, songs, styles, and your own presets">Presets</button>
+    <button id="moodsBtn" title="Moods, songs and styles, your own presets, and a part of any of them">Presets</button>
     <div id="evoStrip">
       <button id="evolveBtn" title="Evolution: the music changes its own settings">Evolve</button>
       <svg id="evoRing" width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="#2a3142" stroke-width="3"/><circle id="evoArc" cx="12" cy="12" r="9" fill="none" stroke="hsl(150 70% 55%)" stroke-width="3" stroke-dasharray="0 57" transform="rotate(-90 12 12)" stroke-linecap="round"/></svg>
@@ -300,6 +319,12 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
     <span id="status">loading…</span>
     <a class="about" href="about.html" title="What this is, whose tunes these are, and the code">About</a>
   </header>
+  <section id="pick" aria-label="The tune and its genre">
+    <div class="pickrow"><h2>Tune</h2><div class="sideways"><div class="chips" id="pickTune"></div><button class="chip add" id="bringBtn" title="A tune of your own: MusicXML, which notation programs such as MuseScore, Sibelius, Finale and Dorico export (.musicxml, .xml or .mxl). It stays in this browser.">+ Your own score</button></div></div>
+    <div class="pickrow"><h2>Genre</h2><div class="sideways"><div class="chips" id="pickGenre"></div></div></div>
+    <p class="what" id="pickOwn" hidden></p>
+    <input type="file" id="bringFile" accept=".musicxml,.xml,.mxl,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml" hidden>
+  </section>
   <main id="layout"></main>
   <nav id="tabbar"></nav>
 </div>
