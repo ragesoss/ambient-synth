@@ -442,12 +442,14 @@ asks the same Python, by way of `ambient/compose.py`; for a phrase, the synth pl
 clock (`ambient/musician.py`), and work out what it is that they hear (`ambient/listening.py`), and which chord (`ambient/changes.py`).
 
 The art that can take the wheel's place is [Stray Signals](https://github.com/ragesoss/stray-signals)
-[0.2.0](https://github.com/ragesoss/stray-signals/releases/tag/v0.2.0), its files as they were released
-(the ZIP's SHA-256 is `da9099bc4a7fc7aa87657cd4129e63e8f0deb9067f786eda6c043b5b6b6e5744`): `web/stray-signals.js`, `web/stray-signals-worker.js`,
+0.4.0-swirl.1, its files as they were built there. That is a preview and not one of its releases
+(the ZIP's SHA-256 is `48463570b48f5ef3a9b0e557742ca231f6872a124894e0d1aa418e2b798e5476`): Glider and In Passing in it are adapted from
+[Swirl](https://github.com/Protonk/swirl), by Protonk, whose code has no licence yet. Whoever wants to use those two elsewhere has to ask. The files are `web/stray-signals.js`, `web/stray-signals-worker.js`,
 `licences/stray-signals.txt` and `licences/stray-signals-source.zip`. For a newer version replace the four together, and build. It is a collection of
 pictures that take signals, by name, and the time; it knows nothing of this music, makes no sound and asks for nothing from elsewhere. The rest is
-here: `web/art.js` says which of the conductor's notes is which signal (`KINDS`), how many of them a picture can take (`SPARSE`) and what it does when the music stops, and `web/page.js` has the
-controls, and the credit under each picture, which it makes from what the collection says of it; a new picture needs a line in `web/about.html` and one in
+here: `web/art.js` says which of the conductor's notes is which signal (`KINDS`), which part draws a picture by itself (`LEADS`), what it does when the music stops, and how Glider and In Passing go with the beat (`MOVES`:
+each move arrives on one, and only a melody note on a beat and outside the scale sends them another way), and `web/page.js` has the
+controls, gives it the scale and the beat, and has the credit under each picture, which it makes from what the collection says of it; a new picture needs a line in `web/about.html` and one in
 `licences/index.html`. Voices, in a picture's corner, says which parts of the music move it; the sound stays as it is.
 A link can open on the art: [`?study=SF12#disco`](https://modecollapse.ragesoss.com/?study=SF12#disco).
 
@@ -475,4 +477,4 @@ that are kept here (`recordings/`, `tools/strings.json`, `tools/levels.json`, `a
 
 The code is under the GNU General Public License, version 3 or later (`LICENSE`). The tunes are not: see above. The
 recordings have their own terms (`recordings/README.md`). The site also serves Csound, Pyodide and Stray Signals, unmodified, under theirs
-(`licences/`).
+(`licences/`); what Stray Signals has from Swirl has none yet (see above).
