@@ -29,6 +29,11 @@ export const OURS = {
     "<b>In another key:</b> a pattern belongs to the chord that you hear, not to its place in the key. So if you change the key, at the top, there is another pattern for the tonic; and if the old tonic is a chord of the new key, it still has its own. Go back, and all is as it was.",
     "<b>In random order:</b> a change takes most of the time that a chord has. All 90 changes that there can be, from each pattern to each of the others, are seen once before any is seen again.",
     "In between, the bass sends out ripples, the melody twists the lines, the arpeggio combs them, and the drums shake the finest rings."],
+  "Harmonium": [
+    "The bass and the melody draw, a stroke for every note. A bass note lays the broad strokes in pale blue. A melody note draws in amber along the last bass stroke, or near the circle if that was over another chord: where, depends on the note, whatever the octave.",
+    "The chord bends the paths. Each of the twelve roots has curves of its own, as you hear it: so a chord has the same ones in every key. When it comes back the curves are where they were, but the ink that is there leaves the new strokes less room.",
+    "<b>Rings and fans:</b> a stroke goes along the curves, but a note on the backbeat crosses them at a right angle, so the strokes stand out like spokes. The backbeat is a strong snare, clap or rim shot, and where there is no drummer, the chord that the band strikes between the bass notes, as in " + link("red-wing", "Red Wing") + ". The other drums do nothing here, and nor does the arpeggio, which would fill the sheet within seconds.",
+    "As the sheet fills, the oldest strokes make room for new ones. When the music stops the drawing stays, to be looked at."],
   "Flow": [
     "The bass lets new particles go, and the melody turns the strands near them. The chord bends the broad currents, by where its root lies above the home note. A note of the arpeggio sweeps across, and a drum splits some of the trails.",
     "It goes on to another pattern as a chord sounds, when it has had at least six seconds of the last, unless one is chosen under Voices."],

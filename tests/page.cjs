@@ -361,6 +361,12 @@ const HOOK = () => {
       const V = { kind: "chord", t: 1, root: 7, dur: 2, notes: [{ at: 700, octave: -1 }, { at: 1100, octave: 0 }] }, struck = [{ kind: "stab", t: 2, v: 0.5 }, { kind: "bass", t: 2, at: 0, octave: -2 }, { kind: "drum", t: 2 }];
       assert.deepEqual(await page.evaluate(([V, struck]) => [pictures.signals([V, ...struck]), pictures.signals(struck, V), pictures.signals(struck, V, true)].map((all) => all.map((s) => `${s.name} ${s.pitch}`).join()), [V, struck]),
         ["chord 700,chord 700,bass -2400,drum undefined", "chord 700,bass -2400,drum undefined", "chord -500,chord 1100,bass -2400"]);
+      // Harmonium has a drum before each note on the backbeat, and no other: with a strong snare, or nearly, also if it is a frame later; or, if nobody has played the drums for a while, with a chord that is struck between the notes of the bass. Its chords are from C
+      const [tune, band, muted] = await page.evaluate(() => { const at = (t, ...all) => all.map(([kind, more]) => ({ kind, t, ...more })), M = ["melody", { at: 0 }], B = ["bass", { at: 0 }], S = ["stab", {}], drum = (part, v) => ["drum", { part, v }];
+        const through = (frames, without) => { const its = new pictures.Backbeat(); let chord = null; return frames.map((events) => { const given = pictures.signals(events, chord).filter((s) => s.name !== without); chord = events.find((e) => e.kind === "chord") ?? chord; return its.turn(events, given, 2).map((s) => s.name[0] + (s.name === "chord" && s.pitch != null ? s.pitch / 100 : "")).join(""); }).join(" "); };
+        const drums = [at(0, B, drum("kick", 1), M), at(0.5, drum("snare", 0.9), B, M), at(1, drum("snare", 0.2), M), at(1.5, drum("rim", 0.9)), at(1.53, M), at(1.75, S, M), at(2, drum("hat", 1), M), at(7, S, M)];
+        return [through([at(0, ["chord", { root: 7 }], B, S, M), at(0.02, S), at(0.25, M), at(0.5, S, M), at(0.75, M)]), through(drums), through(drums, "drum")]; });
+      assert.deepEqual([tune, band, muted], ["c9c9bm c9 m c9dm m", "bm dbdm m  dm cm m cdm", "bm bm m  m cm m cdm"]);
     },
     "the notes move each picture, but for the parts that are kept from it; and it is not begun again when the clock is put right": async () => {
       await page.goto("about:blank"); await page.goto(ours.url + "#disco"); await ready(); await lab();
@@ -370,9 +376,9 @@ const HOOK = () => {
           art.show(name); art.frame(0, []); await until(`${name} is not drawn`, () => look() && small.getImageData(48, 48, 1, 1).data[3]);  // (look() wipes the one before off)
           await new Promise((r) => setTimeout(r, 100)); const rest = look();
           art.frame(1, EVENTS); art.frame(1.4, []); await until(`${name} is not moved`, () => look() !== rest);
-          if (name !== "Substrate") continue;
+          if (!["Substrate", "Harmonium"].includes(name)) continue;
           art.frame(3, []); await new Promise((r) => setTimeout(r, 300)); const drawn = look();
-          art.frame(2.98, []); art.frame(null, []); await new Promise((r) => setTimeout(r, 300)); if (look() !== drawn) wrong.push("the drawing is gone, by the clock or by Stop");
+          art.frame(2.98, []); art.frame(null, []); await new Promise((r) => setTimeout(r, 300)); if (look() !== drawn) wrong.push(`${name}: the drawing is gone, by the clock or by Stop`);
           art.frame(0, []); await until("a new drawing is not begun with the music", () => look() === rest);
         }
         for (const [name, parts, strengths] of [["Substrate", "melody", "1,0.6"], ["SF12", "bass,melody,pluck", "0.8,0.8"]]) {  // the first is drawn by the melody alone: by every note, however fast, and those on the beat are the stronger
@@ -380,6 +386,7 @@ const HOOK = () => {
           const of = (t, k) => art.frame(t, [...EVENTS, { kind: "step", k }].map((e) => ({ ...e, t }))), beat = of(11, 4), off = of(11.2, 5), strong = (given) => given.find((s) => s.name === "melody").amount;
           if (!parts.split(",").every((p) => names(beat).includes(p)) || (name === "Substrate" && names(beat) !== parts) || `${strong(beat)},${strong(off)}` !== strengths) wrong.push(`${name} is given ${names(beat)}, ${strong(beat)} on the beat and ${strong(off)} off it`);
         }
+        art.show("Harmonium"); art.frame(0, []); const paced = names(art.frame(1, [{ kind: "step", t: 1, k: 0 }, ...EVENTS])); if (!/clock/.test(paced) || /pluck/.test(paced)) wrong.push(`Harmonium is given ${paced}`); art.show("SF12"); art.frame(11, []);
         art.muted.add("drum"); if (names(art.frame(12, EVENTS.map((e) => ({ ...e, t: 12 })))) !== "bass,chord,melody,pluck") wrong.push("a part that is kept from it is not");
         box.remove(); return [...wrong, ...failed];
       });
@@ -441,6 +448,7 @@ const HOOK = () => {
       await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(100); assert.equal(await page.evaluate(() => document.getElementById("placardBox").parentElement.dataset.id), "stage"); await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForTimeout(100); assert.equal(await side(), "11100");
       for (const name of all) {
         await page.click(`#artChips >> text=${name}`); const [title, ...parts] = await page.evaluate(() => [...document.querySelectorAll("#placardBtn, #placard h4")].map((x) => x.textContent)), text = await page.innerText("#placard");
+        if (name === "Harmonium") assert(/Jeff Palmer: none published, but how it is made\. Made anew by Stray Signals: \d+ lines of JavaScript/.test(text), text);
         assert.deepEqual([title, parts.slice(0, 2), parts.at(-1)], [`About ${name}`, ["How it is made", "How the music draws it here"], "Code"]); assert(!/undefined|null|NaN/.test(text) && text.length > 600, `${name}: ${text}`);
       }
       const [named, there] = await page.evaluate(async () => [[...Object.values(pictures.OURS).flat().join("").matchAll(/href="#([^"]+)"/g)].map(([, x]) => x),

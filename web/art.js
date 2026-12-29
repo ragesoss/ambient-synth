@@ -43,11 +43,11 @@ export function signals(events, chord = null, each = false) {
 }
 
 // When the music stops a picture goes back to how it was, to rest; but one that is drawn a line at a time stays, to be looked at, until there is music again
-const STAYS = new Set(["Substrate"]);
+const STAYS = new Set(["Substrate", "Harmonium"]);
 // The only parts that are given to a picture. Substrate is drawn by the melody: a line for every note, so that a fast passage is seen to be one. A line is the stronger if
 // its note is on the beat. Licium Waves has a thread for every pitch, two octaves down and more than two up: so each note that is heard has its own, those of a chord too,
-// and the drums, that have no pitch, have none
-export const LEADS = { Substrate: ["melody"], "Licium Waves": ["bass", "chord", "melody", "pluck"] };
+// and the drums, that have no pitch, have none. Harmonium goes without the arpeggio, which would fill the sheet within seconds, and hide what the bass and the melody draw
+export const LEADS = { Substrate: ["melody"], "Licium Waves": ["bass", "chord", "melody", "pluck"], Harmonium: ["bass", "chord", "melody", "drum", "clock"] };  // it draws at the pace of the beat
 const EACH_NOTE = "Licium Waves";
 const ON_THE_BEAT = [1, 0.6, 0.8, 0.6];  // by the sixteenth of the beat
 
@@ -63,6 +63,26 @@ const MOVES = { "In Passing": { first: 0.8265, move: 1.45, next: () => [1.45, 1]
     its.calls = 0; return [2.34, 2];
   } } };
 const AFTER = 0.05;
+
+// Harmonium turns the next stroke through a right angle at a drum, so that it makes a fan and not a ring. If it had every drum, nearly all would be turned; and most of the
+// tunes have none. So here a stroke is turned if its note is on the backbeat: with a strong snare, clap or rim shot; or, while nobody plays the drums, with a chord that the
+// band strikes between the notes of the bass. Its chords are as they sound, from C, so that one has the same curves in any key
+const BACK = new Set(["snare", "clap", "rim"]), STRONG = 0.45, WITH = 0.06, NO_DRUMMER = 4;  // WITH: players are not quite together. In seconds
+export class Backbeat {
+  #at = -Infinity; #drummer = -Infinity; #bass = -Infinity;  // when the last one was, the last drum of any kind, and the last note of the bass
+  // given: signals(events), but for those of the parts that are muted
+  turn(events, given, key = 0) {
+    const out = [], last = (kind) => events.findLast((e) => e.kind.startsWith(kind))?.t; this.#bass = last("bass") ?? this.#bass; this.#drummer = last("drum") ?? this.#drummer;
+    for (const s of [...given].sort((a, b) => a.t - b.t || (b.name === "chord") - (a.name === "chord"))) {
+      if (s.name === "drum") { if (BACK.has(s.source) && s.amount >= STRONG) this.#at = s.t; continue; }
+      if (s.source === "stab" && s.t - this.#drummer > NO_DRUMMER && Math.abs(s.t - this.#bass) >= WITH) this.#at = s.t;
+      if (["bass", "melody"].includes(s.name) && s.t - this.#at < WITH) out.push({ name: "drum", t: s.t, amount: 1, source: "backbeat" });
+      out.push(s.name === "chord" && s.pitch != null ? { ...s, pitch: s.pitch + 100 * key } : s);
+    }
+    return out;
+  }
+}
+
 export class Pace {
   its = { calls: 0, alone: false, outside: false };  // of Glider
   #kind; #beat; #at = null; #moves;  // #at: when the last beat was; #moves: how many moves there had been by then
@@ -186,7 +206,7 @@ export class Art {
   muted = new Set();      // the signals that are kept from it
   settings = {};          // each one's own, by its name: studyInfo(name).control and .patterns; and `tonics`, their patterns ByChord, for each key, from C, that one was chosen in
   #still = matchMedia("(prefers-reduced-motion: reduce)");  // then a picture stays at one pattern
-  #root; #failed; #view = null; #last = null; #k = 0; #pace = null; #changes = null; #way; #chord = null;  // #last: the time it was given last, or null at rest; #k: the step that sounds; #way: the pattern that is chosen, or how they change
+  #root; #failed; #view = null; #last = null; #k = 0; #pace = null; #backbeat = null; #changes = null; #way; #chord = null;  // #last: the time it was given last, or null at rest; #k: the step that sounds; #way: the pattern that is chosen, or how they change
 
   // root: the element that it fills. failed(name): it could not be drawn
   constructor(root, failed) {
@@ -211,7 +231,7 @@ export class Art {
       this.#last = null;
       return [];
     }
-    if (this.#last == null) { this.#changes = null; this.#view.frame(null); this.#pace = MOVES[this.study] ? new Pace(this.study) : null; if (this.#pace) this.#view.frame(0); }
+    if (this.#last == null) { this.#changes = null; this.#backbeat = this.study === "Harmonium" ? new Backbeat() : null; this.#view.frame(null); this.#pace = MOVES[this.study] ? new Pace(this.study) : null; if (this.#pace) this.#view.frame(0); }
     else if (now < this.#last && this.#last - now < 1) now = this.#last;  // the page's clock is put right now and then, by a little; to a picture an earlier time is a new beginning
     this.#last = now;
     const lead = LEADS[this.study];
@@ -219,6 +239,7 @@ export class Art {
     let given = signals(events, this.#chord, this.study === EACH_NOTE).filter(({ name }) => !this.muted.has(name) && (!lead || lead.includes(name)));
     this.#chord = events.findLast((e) => e.kind === "chord") ?? this.#chord;
     if (this.study === "Substrate") given = given.map((s) => ({ ...s, amount: ON_THE_BEAT[this.#k % 4] }));
+    if (this.#backbeat) given = this.#backbeat.turn(events, given, this.#chord?.key);
     const way = this.values.pattern ?? "";
     if (way !== this.#way) { this.#changes = null; this.#way = way; }
     if ((!way || way === SHUFFLED) && LED.has(this.study) && !this.#still.matches) this.#changes ??= new (way ? Changes : ByChord)(this.study, this.pattern);
