@@ -26,7 +26,7 @@ body {
 }
 button, input, select { font: inherit; color: inherit; touch-action: manipulation; }
 #app {
-  height: 100vh; height: 100dvh; display: grid; grid-template-rows: auto auto 1fr auto;
+  height: 100vh; height: 100dvh; display: grid; grid-template-rows: auto 1fr auto;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 
@@ -91,17 +91,21 @@ details.more[open] summary::before { content: "▾ "; }
 #status { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-left: auto; }
 
 /* the tune and the genre: the first thing to choose */
-#pick { display: flex; flex-wrap: wrap; gap: 8px 28px; padding: 10px 14px 0; min-width: 0; }
-.pickrow { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
-.pickrow h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--home); margin: 0 4px 0 0; flex: none; min-width: 48px; }
-.pickrow .sideways { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-.pickrow .chips { display: contents; }
-.pickrow .chip { flex: none; font-weight: 600; font-size: 14px; padding: 5px 11px; white-space: nowrap; }
-.pickrow .chip.add { border-style: dashed; color: var(--muted); }
-#pickOwn { flex-basis: 100%; margin: 0; padding-right: 10px; }
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 6px; margin-bottom: 8px; }
+.picks .chip { text-align: left; border-radius: 10px; font-weight: 600; min-width: 0; }
+.picks .chip.add { border-style: dashed; color: var(--muted); }
+.picks .chips { display: contents; }
+#bringBtn[aria-expanded="true"] { color: var(--text); border-color: var(--home); }
+#bringBox { margin-bottom: 8px; }
+#bringBox b { color: var(--text); font-weight: 600; }
+#bringBox .what:last-child { margin-bottom: 0; }
+#bringDrop { border: 2px dashed color-mix(in srgb, var(--muted) 70%, transparent); border-radius: 10px; padding: 18px 10px; margin-bottom: 10px; text-align: center; }
+#bringDrop.over { border-color: var(--home); background: color-mix(in srgb, var(--home) 12%, transparent); }
+#bringChoose { font: inherit; font-weight: 600; color: var(--home); background: none; border: 0; padding: 0 2px; text-decoration: underline; cursor: pointer; }
+.bytouch { display: none; }
+@media (hover: none) { .byhand { display: none; } .bytouch { display: inline; } }  /* (nobody drops a file with a finger) */
 #pickOwn select { font-size: 12.5px; padding: 1px 4px; max-width: 200px; }
 #pickOwn button { font: inherit; color: inherit; background: none; border: 0; padding: 0 2px; text-decoration: underline; cursor: pointer; }
-.pickrow .chip.sel { background: var(--home); border-color: var(--home); color: #1a1205; }
 
 /* layout */
 #layout { display: grid; gap: 10px; padding: 10px; min-height: 0; min-width: 0; }
@@ -111,14 +115,20 @@ details.more[open] summary::before { content: "▾ "; }
   padding: 12px 14px; overflow: auto; min-height: 0; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
 }
 .tabcol { display: flex; flex-direction: column; min-height: 0; min-width: 0; flex: 1 1 0; }
-.tabhead { display: flex; gap: 6px; margin-bottom: 8px; }
+.tabhead { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.tabrow { display: flex; gap: 6px; }
+#tabbar .tabrow { gap: 4px; }
 .tabhead button, #tabbar button {
   flex: 1; border: 1px solid var(--line); background: var(--chip); border-radius: 10px;
   padding: 8px 6px; font-weight: 600; cursor: pointer; color: var(--muted);
 }
+/* the tune and the genre go across, over the others, and say what is chosen */
+.tabhead [data-tab="tune"], #tabbar [data-tab="tune"] { flex: none; display: flex; justify-content: space-between; gap: 12px; padding: 9px 14px; }
+.picknow { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--home); }
+.sel > .picknow { color: inherit; }
 .tabhead button.sel, #tabbar button.sel { background: var(--chip-on); border-color: var(--chip-on); color: var(--chip-on-text); }
 .tabcol > .panel { flex: 1 1 0; }
-#tabbar { display: none; gap: 4px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg2); }
+#tabbar { display: none; flex-direction: column; gap: 4px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg2); }
 #tabbar.show { display: flex; }
 @media (max-width: 899px) { #bar .title, .vol .label, #status { display: none; } }
 @media (max-width: 679px) {
@@ -132,12 +142,6 @@ details.more[open] summary::before { content: "▾ "; }
   #sleep { order: 6; max-width: 104px; padding: 4px 2px; font-size: 13px; margin-left: auto; }
   #evoStrip + #sleep, #sleep { flex: none; }
   #tabbar button { font-size: 12.5px; padding: 9px 2px; }
-  /* and a row each for the tune and the genre, which scroll sideways */
-  #pick { flex-direction: column; flex-wrap: nowrap; gap: 6px; padding: 8px 0 0 10px; }
-  .pickrow { align-items: center; }
-  .pickrow .sideways { flex-wrap: nowrap; position: relative; overflow-x: auto; scrollbar-width: none; padding-right: 10px; }
-  .pickrow h2 { font-size: 11px; min-width: 42px; }
-  .pickrow .chip { font-size: 14px; padding: 4px 11px; }
 }
 
 /* content */
@@ -319,12 +323,6 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
     <span id="status">loading…</span>
     <a class="about" href="about.html" title="What this is, whose tunes these are, and the code">About</a>
   </header>
-  <section id="pick" aria-label="The tune and its genre">
-    <div class="pickrow"><h2>Tune</h2><div class="sideways"><div class="chips" id="pickTune"></div><button class="chip add" id="bringBtn" title="A tune of your own: MusicXML, which notation programs such as MuseScore, Sibelius, Finale and Dorico export (.musicxml, .xml or .mxl). It stays in this browser.">+ Your own score</button></div></div>
-    <div class="pickrow"><h2>Genre</h2><div class="sideways"><div class="chips" id="pickGenre"></div></div></div>
-    <p class="what" id="pickOwn" hidden></p>
-    <input type="file" id="bringFile" accept=".musicxml,.xml,.mxl,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml" hidden>
-  </section>
   <main id="layout"></main>
   <nav id="tabbar"></nav>
 </div>
@@ -344,6 +342,29 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
       <button class="chip" id="legendBtn">Legend</button>
       <div id="legend"></div>
       <div class="wheel" id="wheel"></div>
+    </div>
+  </section>
+
+  <section class="panel" data-id="tune" data-title="Tune &amp; genre">
+    <h2>Tune</h2>
+    <div class="picks"><div class="chips" id="pickTune"></div><button class="chip add" id="bringBtn" aria-expanded="false" aria-controls="bringBox">+ Your own score</button></div>
+    <div class="inset" id="bringBox" hidden>
+      <div id="bringDrop"><span class="byhand">Drop your score here, or</span> <button id="bringChoose"><span class="byhand">choose</span><span class="bytouch">Choose</span> a file</button></div>
+      <input type="file" id="bringFile" accept=".musicxml,.xml,.mxl,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml" hidden>
+      <p class="what"><b>What it takes:</b> MusicXML (.musicxml, .xml or .mxl), up to 12 MB. MuseScore, Sibelius, Finale, Dorico and others
+        export it. A PDF, a picture or a MIDI file cannot be read.</p>
+      <p class="what"><b>Which music:</b> anything with a melody, in 2, 3 or 4, or in 6/8, 9/8 or 12/8; not in 5 or 7. Up to 128 bars are played.</p>
+      <p class="what"><b>What is made of it:</b> the melody is taken from one part, and you can choose another afterwards. The chords are the score's
+        symbols; if it has none, they are found from what all its parts play.</p>
+      <p class="what"><b>Then</b> it is one of the tunes: as written or in any genre, and Evolve and every control work on it. The file is read
+        here in your browser, and is not sent anywhere.</p>
+    </div>
+    <p class="what" id="pickTuneAbout">None now: the music is made up as it goes.</p>
+    <p class="what" id="pickOwn" hidden></p>
+    <div class="sect">
+      <h2>Genre</h2>
+      <div class="picks" id="pickGenre"></div>
+      <p class="what" id="pickGenreAbout"></p>
     </div>
   </section>
 

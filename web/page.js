@@ -30,9 +30,9 @@ const centsOf = (slot, pitch) => {
 
 /* ---------- layout: columns of panels or tab groups, by screen size ---------- */
 const LAYOUTS = {
-  wide: { cols: "1fr minmax(330px, 390px)", items: [{ stack: ["stage"] }, { tabs: ["harmony", "melody", "beat", "sound", "flow"] }] },
-  tall: { cols: "1fr", items: [{ stack: ["stage", { tabs: ["harmony", "melody", "beat", "sound", "flow"] }], grow: [1.25, 1] }] },
-  narrow: { cols: "1fr", items: [{ tabs: ["stage", "harmony", "melody", "beat", "sound", "flow"], bottom: true }] },
+  wide: { cols: "1fr minmax(330px, 390px)", items: [{ stack: ["stage"] }, { tabs: ["tune", "harmony", "melody", "beat", "sound", "flow"] }] },
+  tall: { cols: "1fr", items: [{ stack: ["stage", { tabs: ["tune", "harmony", "melody", "beat", "sound", "flow"] }], grow: [1.25, 1] }] },
+  narrow: { cols: "1fr", items: [{ tabs: ["tune", "stage", "harmony", "melody", "beat", "sound", "flow"], bottom: true }] },
 };
 const panels = {};
 for (const p of document.querySelectorAll("#panels .panel")) panels[p.dataset.id] = p;
@@ -51,14 +51,16 @@ function tabGroup(ids, key, bottom) {
   if (bottom) $("tabbar").classList.add("show"); else col.append(head);
   const wanted = location.hash.slice(1);  // a link like #evolve opens that tab (one like #dawn, a preset: follow())
   if (!ids.includes(activeTab[key])) activeTab[key] = ids.includes(wanted) ? wanted : ids[0];
+  const row = el("div", "tabrow");  // all but the tune and the genre, which have a row of their own
   for (const id of ids) {
-    const b = el("button", "", esc(panels[id].dataset.title));
+    const b = el("button", "", esc(panels[id].dataset.title) + (id === "tune" ? `<span class="picknow"></span>` : ""));
     b.onclick = () => { activeTab[key] = id; clearTab(id); showTabs(); };
     b.dataset.tab = id; b.dataset.group = key;
-    head.append(b);
+    (id === "tune" ? head : row).append(b);
     panels[id].style.flex = "";
     col.append(panels[id]);
   }
+  head.append(row);
   return col;
 }
 
@@ -82,6 +84,7 @@ function layout() {
     main.append(col);
   });
   showTabs();
+  if (status) renderPick(status);
 }
 
 function showTabs() {
@@ -219,7 +222,7 @@ function renderMelodyShape(s) {
 }
 
 /* ---------- the tune and the genre ---------- */
-const GENRES = [{ id: "", name: "As written" }, ...options.genres.map((g) => ({ ...g, name: g.id[0].toUpperCase() + g.id.slice(1) }))];
+const GENRES = [{ id: "", name: "As written", about: "the tune as it was written, with a string band" }, ...options.genres.map((g) => ({ ...g, name: g.id[0].toUpperCase() + g.id.slice(1) }))];
 const PICKED = {};  // a tune's name, or its name in a genre -> [the tune, its genre]
 const known = (t) => { for (const [genre, name] of Object.entries(t.in)) PICKED[name] = [t.id, genre]; };
 options.tunes.forEach(known);
@@ -236,25 +239,28 @@ async function pick(tune, genre) {
 }
 // in the genre that is chosen; the one that is lit begins again as it was
 const tuneChip = (t, cls) => chip(t.id, t.id, "", () => pick(t.id, pickedNow()[1] || ""), cls);
+// who plays: a genre's band; as it was written, whoever each tune has
+const whoPlays = (tune, g) => { const a = (!g.id && options.presets.find((p) => p.id === tune)?.about) || g.about; return `${a[0].toUpperCase()}${a.slice(1)}.`; };
 function buildPick() {
-  const about = (name) => options.presets.find((p) => p.id === name).about;
-  for (const t of options.tunes) {
-    const b = tuneChip(t);
-    b.title = about(t.in[""]); $("pickTune").append(b);
-  }
+  for (const t of options.tunes) $("pickTune").append(tuneChip(t));
   for (const g of GENRES) {  // with no tune chosen, the first
     const b = chip(g.id, g.name, "", () => pick(pickedNow()[0] || options.tunes[0].id, g.id));
-    b.title = g.about || "The tune as it was written, with a string band"; $("pickGenre").append(b);
+    b.title = g.about; $("pickGenre").append(b);
   }
-  $("bringBtn").onclick = () => $("bringFile").click();
+  $("bringBtn").onclick = () => showBring($("bringBox").hidden);
+  $("bringChoose").onclick = () => $("bringFile").click();
   $("bringFile").onchange = () => { const [f] = $("bringFile").files; if (f) bringFile(f); $("bringFile").value = ""; };
-  // or let go of anywhere on the page
+  // or let go of anywhere on the page: while it is held there, the place for it is in sight
   const withFile = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
-  document.addEventListener("dragover", (e) => { if (withFile(e)) e.preventDefault(); });
-  document.addEventListener("drop", (e) => { if (withFile(e)) { e.preventDefault(); if (e.dataTransfer.files[0]) bringFile(e.dataTransfer.files[0]); } });
+  const over = (on) => $("bringDrop").classList.toggle("over", on);
+  document.addEventListener("dragover", (e) => { if (!withFile(e)) return; e.preventDefault(); if ($("bringDrop").classList.contains("over")) return; openTune(); showBring(true); over(true); });
+  document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) over(false); });
+  document.addEventListener("drop", (e) => { over(false); if (withFile(e)) { e.preventDefault(); if (e.dataTransfer.files[0]) bringFile(e.dataTransfer.files[0]); } });
 }
 
 /* a score of your own, read by ambient/musicxml.py here in the browser */
+const openTune = () => { for (const b of document.querySelectorAll('[data-tab="tune"]')) if (!b.classList.contains("sel")) b.click(); };
+function showBring(on) { $("bringBox").hidden = !on; $("bringBtn").setAttribute("aria-expanded", on); }
 const scores = {};  // tune -> its file, for as long as the page is open: then another part can have the melody
 async function bringFile(f) {
   if (f.size > 12e6) { toast("That file is too large: 12 MB is the most."); return; }
@@ -269,6 +275,7 @@ async function bring(score, more = {}) {
     const s = await api("POST", "/api/tunes", { ...score, ...more });
     scores[s.brought] = score;
     render(s);
+    openTune(); showBring(false);  // where it says what was read
     pick(s.brought, genre);
   } catch (e) { toast(e.message); }
 }
@@ -294,13 +301,12 @@ function renderOwn(s) {
 }
 function renderPick(s) {
   renderOwn(s);
-  const [tune, genre] = PICKED[s.explain.harmony.tune] || [];
+  const [tune, genre] = PICKED[s.explain.harmony.tune] || [], its = GENRES.find((g) => g.id === genre);
+  for (const e of document.querySelectorAll(".picknow")) write(e, tune ? `${tune} · ${its.name}` : "");
   if (!changed("pick", [tune, genre])) return;
   select($("pickTune"), tune); select($("pickGenre"), genre);
-  for (const row of [$("pickTune"), $("pickGenre")]) {  // on a phone the row scrolls: what is lit is in sight
-    const b = row.querySelector(".sel"), box = row.parentElement;
-    if (b) box.scrollLeft = b.offsetLeft - (box.clientWidth - b.offsetWidth) / 2;
-  }
+  $("pickTuneAbout").hidden = !!tune;
+  write($("pickGenreAbout"), tune ? whoPlays(tune, its) : "A tune can be played in any of these, each with a band of its own.");
 }
 
 /* ---------- the presets window: what a preset brings ---------- */

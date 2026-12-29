@@ -70,7 +70,7 @@ add(Genre(NAME, "a fiddle and two guitars, slowly", arrange, Ballad, PRESET), "M
 ```
 
 Put it after the others in `BANDS`, in `ambient/presets.py`, and there is a preset "Mode Collapse, ballad" with an address of its own,
-`#mode-collapse-ballad`. On the page it is one more button in the row of genres.
+`#mode-collapse-ballad`. On the page it is one more button under "Tune & genre".
 
 - `arrange` gives a `Tune` (`ambient/tunes.py`). `tempo` is the page's control, 0 to 1 for 50 to 150 beats a minute. A tune that is faster is
   laid in two, `k=2`: two of its bars are one of the synth's. The page knows a tune by its metre and its chart. If a genre leaves both as they

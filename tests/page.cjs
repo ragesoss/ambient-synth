@@ -46,7 +46,7 @@ const HOOK = () => {
     return [...found];
   }, seconds);
   const tap = (row, value) => page.click(`#${row} [data-value="${value}"]`);
-  const choose = async (tune, genre = "") => { await tap("pickTune", tune); await tap("pickGenre", genre); };  // one straight after the other
+  const choose = async (tune, genre = "") => { await page.click('[data-tab="tune"]'); await tap("pickTune", tune); await tap("pickGenre", genre); };  // one straight after the other
 
   const failed = await run({
     "it loads, silent until Play is tapped": async () => {
@@ -56,9 +56,14 @@ const HOOK = () => {
     },
     "from there it is one tap to a genre, with a tune, and one to a tune, which stays in that genre; and what is chosen has a link": async () => {
       const lit = () => page.evaluate(() => ["pickTune", "pickGenre"].map((row) => document.querySelector(`#${row} .sel`)?.dataset.value));
-      assert.deepEqual(await lit(), [undefined, undefined]);
+      const open = () => page.evaluate(() => [...document.querySelectorAll("#layout .panel:not(.stage)")].filter((p) => p.offsetHeight).map((p) => p.dataset.id).join());
+      assert.deepEqual([await lit(), await open()], [[undefined, undefined], "tune"]);  // the tab that the page opens on
+      assert.equal(await page.innerText('[data-tab="tune"]'), "Tune & genre");  // no tune is needed to play
       await page.click('#pickGenre [data-value="tango"]'); await at("#mode-collapse-tango");
       assert.deepEqual(await lit(), ["Mode Collapse", "tango"]);
+      await page.click('[data-tab="beat"]'); assert.equal(await open(), "beat");
+      assert.equal(await page.innerText('[data-tab="tune"] .picknow'), "Mode Collapse · Tango");  // it says so there, whichever tab is open
+      await page.click('[data-tab="tune"]');
       await page.click('#keys [data-value="D"]'); await at("");
       await page.click('#pickGenre [data-value="dub"]'); await page.waitForFunction(() => document.getElementById("credit").textContent.includes("dub"));
       assert.equal(await page.evaluate(() => document.querySelector("#keys .sel").dataset.value), "D");  // the same tune, in the key that it was in
@@ -97,7 +102,7 @@ const HOOK = () => {
       return `its first note ${Math.round(1000 * ahead)} ms ahead`;
     },
     "of a long chart, the rows around the chord that sounds are in sight, also in a window that is hardly wider than tall": async () => {
-      await page.setViewportSize({ width: 1180, height: 1000 });
+      await page.setViewportSize({ width: 1180, height: 900 });
       await choose("Mode Collapse", "bossa nova");
       await page.waitForFunction(() => document.querySelectorAll(".toprow #cornerProg .c").length === 32, null, { timeout: 9000 });
       const [over, more] = await page.evaluate(() => { const strip = document.getElementById("cornerProg"), end = (e) => e.getBoundingClientRect().bottom;
@@ -111,8 +116,7 @@ const HOOK = () => {
         const notes = [...document.querySelectorAll("#cBL .note")].map((n) => n.innerText).filter((t) => !t.includes("1/1"));
         return notes.length > 1 && notes.every((t) => t.includes("ET") === (id === "equal"));
       }, id, { timeout: 9000 });
-      const press = (id) => page.click(`#families [data-value="${id}"]`);
-      await page.click('[data-tab="harmony"]');
+      const press = async (id) => { await page.click('[data-tab="harmony"]'); await page.click(`#families [data-value="${id}"]`); };
       await choose("Mode Collapse", "gypsy jazz"); await lit("equal"); await sounds("equal");
       await press("just"); await lit("just"); await sounds("just");
       await choose("Mode Collapse", "tango"); await page.waitForFunction(() => document.getElementById("credit").textContent.includes("tango"), null, { timeout: 5000 });
@@ -128,7 +132,9 @@ const HOOK = () => {
         + part("a", ["C5 E5 G5 E5", "F5 A5 C6 A5", "G5 B5 D6 B5", "C6 G5 E5 C5"]) + part("b", ["C3 G3 C3 G3", "F3 C3 F3 C3", "G3 D3 G3 D3", "C3 G3 C3 C3"]) + "</score-partwise>";
       const file = (name, text) => ({ name, mimeType: "application/xml", buffer: Buffer.from(text) });
       await choose("Mode Collapse", "dub");
+      await page.click('[data-tab="flow"]');
       await page.setInputFiles("#bringFile", file("a.musicxml", score)); await has("Brought & Played *");
+      assert(await page.isVisible("#pickOwn"));  // the tab opens where it says what was read
       await page.waitForFunction(() => document.getElementById("credit").textContent.startsWith("Brought & Played, dub"));  // in the genre that was chosen
       assert.equal(await page.evaluate(() => location.hash), "");  // a link to it would lead nobody else anywhere
       assert((await page.textContent("#pickOwn")).includes("4 bars in 4/4"));
@@ -144,6 +150,25 @@ const HOOK = () => {
       await page.click("#pickOwn button"); await has("");
       assert(await page.isHidden("#pickOwn"));
       return `${heard.rms.toFixed(1)} dB`;
+    },
+    "the button for it says what it takes, and there a file can be chosen, or let go of": async () => {
+      const box = () => page.isVisible("#bringBox"), tune = () => page.locator("#pickTune .own").count();
+      await page.click('[data-tab="tune"]'); assert.equal(await box(), false);
+      let asked = 0; const count = () => { asked++; }; page.on("filechooser", count);
+      await page.click("#bringBtn"); assert(await box()); assert.equal(asked, 0);  // first it says what it is about
+      const says = await page.innerText("#bringBox"); for (const word of ["MusicXML", ".mxl", "MuseScore", "6/8", "not sent anywhere"]) assert(says.includes(word), word);
+      const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.click("#bringChoose")]); assert(!chooser.isMultiple()); page.off("filechooser", count);
+      await page.click("#bringBtn"); assert.equal(await box(), false);
+      await page.click('[data-tab="sound"]');
+      const files = (text) => page.evaluateHandle((text) => { const d = new DataTransfer(); d.items.add(new File([text], "dropped.musicxml")); return d; }, text);
+      const measure = `<measure><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>${["C", "E", "G", "E"].map((n) => `<note><pitch><step>${n}</step><octave>5</octave></pitch><duration>1</duration></note>`).join("")}</measure>`;
+      const dataTransfer = await files(`<score-partwise><work><work-title>Dropped</work-title></work><part-list><score-part id="a"><part-name>Flute</part-name></score-part></part-list><part id="a">${measure}</part></score-partwise>`);
+      await page.dispatchEvent("body", "dragover", { dataTransfer });  // held over the page, with another tab open
+      assert(await box() && await page.evaluate(() => document.getElementById("bringDrop").classList.contains("over")));
+      await page.dispatchEvent("#bringDrop", "drop", { dataTransfer });
+      await page.waitForFunction(() => document.querySelector("#pickTune .own.sel")?.textContent === "Dropped", null, { timeout: 9000 });
+      assert.deepEqual([await box(), await tune()], [false, 1]);
+      await page.click("#pickOwn button"); await page.waitForFunction(() => !document.querySelector("#pickTune .own"), null, { timeout: 5000 });
     },
     "settings are kept for the next visit": async () => {
       await page.click('#keys [data-value="Ab"]'); await page.waitForTimeout(300);
