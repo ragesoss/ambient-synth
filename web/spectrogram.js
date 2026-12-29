@@ -46,15 +46,16 @@ const int COLUMNS = ${COLUMNS};
 vec2 cell(int row, int c) { return texelFetch(cells, ivec2(clamp(c, 0, COLUMNS - 1), row & ${ROWS - 1}), 0).rg; }
 vec4 told(int row) { return texelFetch(rows, ivec2(row & ${ROWS - 1}, 0), 0); }  // when it is; its bar; its key, and the root of its chord; how much of it there is
 float loud(float db, int c) { return clamp((db + ${TILT}.0 * (float(c) / ${12 * FINE}.0 - 3.0) - top) / range + 1.0, 0.0, 1.15); }
-float up(int row, int c) { row = min(row, last); c = clamp(c, 0, COLUMNS - 1); return high * pow(loud(cell(row, c).r, c), 1.7) * told(row).a; }
+float up(float db, int c) { return high * pow(loud(db, c), 1.7); }
+float at_(int row, int c) { c = clamp(c, 0, COLUMNS - 1); return up(cell(min(row, last), c).r, c); }
 void main() {
   int c = min((gl_VertexID >> 1) * fine, COLUMNS - 1), side = gl_VertexID & 1, i = gl_InstanceID + side - 1 + sweep, row = head;
   bool edge = sweep == 0 && (front == 1 || i < 0);  // the edge in front is now, which is between two rows
   if (front == 0 && !edge) row = head - head % step_ - (i < near ? i * step_ : near * step_ + (i - near) * 2 * step_);
   if (sweep == 1 && side == 1 && front == 0 && (row + 1) % around == 0) row++;  // (there is nothing between the last place and the first)
-  vec2 its = cell(row, c); vec4 of = told(row); float y = up(row, c), at = of.r, dx = ${(2 * WIDE / (COLUMNS - 1)).toFixed(6)}, dz = 2.0 * float(step_) * deep / seconds * ${A_ROW.toFixed(6)};
-  if (edge) { vec4 more = told(head + 1); its = mix(its, cell(head + 1, c), part); y = mix(y, up(head + 1, c), part); of.g = mix(of.g, more.g, part); at = now; }
-  lit = dot(normalize(vec3((up(row, c - 1) - up(row, c + 1)) / dx, 1.0, (up(row - step_, c) - up(row + step_, c)) / dz)), vec3(-0.532, 0.725, 0.435));
+  vec2 its = cell(row, c); vec4 of = told(row); float y = up(its.r, c) * of.a, at = of.r, dx = ${(2 * WIDE / (COLUMNS - 1)).toFixed(6)}, dz = 2.0 * float(step_) * deep / seconds * ${A_ROW.toFixed(6)};
+  if (edge) { vec4 more = told(min(head + 1, last)); vec2 next = cell(min(head + 1, last), c); its = mix(its, next, part); y = mix(y, up(next.r, c) * more.a, part); of.g = mix(of.g, more.g, part); at = now; }
+  lit = dot(normalize(vec3((at_(row, c - 1) - at_(row, c + 1)) / dx, 1.0, (at_(row - step_, c) - at_(row + step_, c)) / dz)), vec3(-0.532, 0.725, 0.435));
   level = loud(its.r, c) * of.a; pitched = its.g; key = floor(of.b); root = fract(of.b) * 16.0 / 12.0; bar = of.g; column = float(c); foot = 0.0; back = (now - at) / seconds;
   if (sweep == 1) {  // it stands still, and the new rows go over the old ones, from the back to the front, again and again
     float old = 1.0 - smoothstep(0.94, 0.985, float(head - row) / float(around)); y *= old; level *= old; back = 1.0 - float(row % around) / float(around - 1);
@@ -123,9 +124,9 @@ function phrase(age, third, key, levels) {
 
 class Surface {  // what is on the graphics card: the rows, and how they are drawn
   count = 0; at = new Float64Array(ROWS); bar = new Float64Array(ROWS); chord = new Float64Array(ROWS); much = new Float32Array(ROWS);  // count: how many rows there have been; and of the last ones, what told() has
-  #gl; #where = {}; #cells = new Float32Array(2 * COLUMNS); #clear = new Float32Array(COLUMNS); #told = new Float32Array(4);
+  #gl; #frame = null; #where = {}; #cells = new Float32Array(2 * COLUMNS); #clear = new Float32Array(COLUMNS); #told = new Float32Array(4);
   constructor(canvas) {
-    const gl = this.#gl = canvas.getContext("webgl2", { alpha: false, antialias: true, powerPreference: "low-power" }); if (!gl) throw new Error("There is no WebGL here");
+    const gl = this.#gl = canvas.getContext("webgl2", { antialias: false, depth: false, powerPreference: "low-power" }); if (!gl) throw new Error("There is no WebGL here");
     const program = gl.createProgram();
     for (const [type, text] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(program, s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s)); }
     gl.linkProgram(program); if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program)); gl.useProgram(program);
@@ -134,6 +135,16 @@ class Surface {  // what is on the graphics card: the rows, and how they are dra
       gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texStorage2D(gl.TEXTURE_2D, 1, format, w, h); for (const x of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, x, gl.NEAREST);
     });
     gl.uniform1i(this.#where.cells, 0); gl.uniform1i(this.#where.rows, 1); gl.enable(gl.DEPTH_TEST); gl.clearColor(...GROUND, 1);
+  }
+  // Whether there is no graphics card, and the processor has to do it all, which is some ten times as slow
+  get weak() { const gl = this.#gl, its = gl.getExtension("WEBGL_debug_renderer_info"); return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(gl.getParameter(its ? its.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); }
+  // It is drawn in here, with so many samples to a point, and then put on the canvas: a canvas has the one number of them for good
+  #into(width, height, samples) {
+    const gl = this.#gl, its = this.#frame, of = [width, height, samples].join(); if (its?.of === of) return its.to;
+    if (its) { gl.deleteFramebuffer(its.to); its.kept.forEach((x) => gl.deleteRenderbuffer(x)); }
+    const to = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, to);
+    const kept = [[gl.RGBA8, gl.COLOR_ATTACHMENT0], [gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]].map(([format, where]) => { const x = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, x); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, width, height); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, where, gl.RENDERBUFFER, x); return x; });
+    this.#frame = { of, to, kept }; return to;
   }
   get last() { return this.count ? this.at[(this.count - 1) % ROWS] : 0; }
   add(at, levels, bar, chord, much = 1) {
@@ -153,17 +164,18 @@ class Surface {  // what is on the graphics card: the rows, and how they are dra
     // Rows are left out where they are too close to be told apart, twice as many far away as near. They have to be the same ones each time, or the surface would tremble as it goes
     const step = sweep ? 1 : Math.max(1, Math.round(around / 480)) * (coarse > 0 ? 2 : 1), all = Math.floor(Math.min(head, around) / step), near = sweep ? ROWS : 2 * Math.ceil(all / 5) + Math.floor(head / step) % 2;
     const strips = Math.max(0, sweep ? Math.min(last, around - 1) : Math.min(all, near) + Math.floor(Math.max(0, all - near) / 2)), fine = coarse > 1 ? 2 : 1, [a, b] = [at[head % ROWS], at[(head + 1) % ROWS]];
-    gl.viewport(0, 0, width, height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.uniformMatrix4fv(where.view, false, matrix);
+    const into = this.#into(width, height, coarse > 1 ? 0 : 4); gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.viewport(0, 0, width, height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.uniformMatrix4fv(where.view, false, matrix);
     for (const [k, v] of Object.entries({ now, seconds, deep, top, range, high, part: head < last ? Math.min(1, Math.max(0, (now - a) / (b - a))) : 0 })) gl.uniform1f(where[k], v);
     for (const [k, v] of Object.entries({ head, last, near, step_: step, fine, around, sweep: +sweep })) gl.uniform1i(where[k], v);
     const strip = 2 * ((COLUMNS - 1) / fine + 1); gl.uniform1i(where.front, 1); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, strip, 1); gl.uniform1i(where.front, 0); if (strips) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, strip, strips);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, into); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
   }
   dispose() { this.#gl.getExtension("WEBGL_lose_context")?.loseContext(); }
 }
 
 const FLICK = 450, MOVED = 8, TWICE = 450, A_PIXEL = 1 / 300, A_KEY = 1 / 18;  // a finger that is off again within so many ms has swiped, to the next picture; one that stays on turns this one. MOVED: px, from where it is a drag. TWICE: ms between two taps. How far a pixel and a key turn it, in right angles
 const JUMP = 0.25, SETTLES = 1, WAITS = 0.2, CATCHES = 0.03;  // s: when the clock is set anew, as it is so far out; how long it takes to put right what is less; how long the picture waits for the sound at most, if the page is busy; and how much of that it makes good in a second
-const SHARP = [2, 1.5, 1], SLOW = 1 / 45, MANY = 90;  // points of the screen to a pixel at most, by how much is left out: more is, when so many frames take longer than SLOW on average
+const SHARP = [2, 1.5, 1], SLOW = 1 / 45, WATCHES = 1.5, FRAME = [0.0105, 0.0105, 0.03];  // points of the screen to a pixel at most, by how much is left out: more is, when a frame takes longer than SLOW, on average over WATCHES s. FRAME: s from one frame to the next at least
 const between = (x, a, b) => Math.min(b, Math.max(a, x));
 
 // root: the element that it fills. sound: the engine (engine.js); without it this stays at rest. still: whoever looks has asked for less motion. Then nothing goes by: see `sweep`
@@ -171,7 +183,7 @@ export function mount(root, { onError = console.error, sound = null, still = fal
   const canvas = document.createElement("canvas"), surface = new Surface(canvas), spectrum = new Spectrum(sound?.context?.sampleRate ?? 48000), over = new AbortController(), on = (what, does, of = canvas) => of.addEventListener(what, does, { signal: over.signal });
   Object.assign(canvas, { tabIndex: 0, className: "turns" }); canvas.setAttribute("role", "img"); canvas.setAttribute("aria-label", "The sound of the last seconds as a mountain range: low pitches at the left, what sounds now in front, what is loud is high. The arrow keys turn it");
   canvas.style.cssText = "display:block;width:100%;height:100%"; root.append(canvas);
-  let values = {}, music = { key: 0, beat: 0.5, metre: 4, scale: [] }, playing = false, flat = null, begun = false, gone = false, resting = null, drawn = null, coarse = 0, slow = { sum: 0, many: 0, was: null, tried: false };
+  let values = {}, music = { key: 0, beat: 0.5, metre: 4, scale: [] }, playing = false, flat = null, begun = false, gone = false, resting = null, drawn = null, coarse = surface.weak ? 2 : 0, slow = { sum: 0, many: 0, was: null, tried: surface.weak, gaps: null };
   // flat: whether there was music already in the first frame, so that nothing is seen of what was before; null until then. begun: whether it has had any of the sound. resting: for what the picture at rest was made
   // Its own time. `shift` is from the sound's clock to it; `front`, what is seen in front; `clock`, from the page's clock to what is heard, by the sound's; `late`, how much later than that it is seen
   let shift = 0, front = 0, clock = null, late = 0, came = -1, top = TALLEST[0], missed = null, bar = { at: 0, bars: -0.5, long: 0 }, tonic = null, over_ = 0, ticked = 0;  // tonic: the key of the chord that sounds, if one has; over_: its root, above that
@@ -232,9 +244,11 @@ export function mount(root, { onError = console.error, sound = null, still = fal
   on("click", (e) => { if (turned) { turned = false; e.stopPropagation(); return; } if (e.timeStamp - tapped < TWICE) { delete values.turn; delete values.tilt; } tapped = e.timeStamp; });
   on("keydown", (e) => { const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!way || e.altKey || e.ctrlKey || e.metaKey) return; e.preventDefault(); e.stopPropagation(); turnTo((values.turn ?? 0) + way[0] * A_KEY, (values.tilt ?? 0) + way[1] * A_KEY); });
 
-  function tryLess(took) {  // so many frames took so long. If that is too long, less is drawn; and if it did not help, as it is the screen that is slow, or a phone that saves its battery, all is drawn again
-    if (took > SLOW && !slow.tried) { if (slow.was && took > 0.9 * slow.was) { coarse--; slow.tried = true; } else if (coarse < SHARP.length - 1) { coarse++; slow.was = took; } }
-    slow.sum = slow.many = 0;
+  // So many frames took so long. If that is too long, less is drawn; and if it did not help, as it is the screen that is slow, or a phone that saves its battery, all is drawn again. The sound comes
+  // first: where the browser counts the gaps in it, one more has less drawn at once, and for good
+  function tryLess(took) {
+    const gaps = sound.context.playbackStats?.underrunEvents ?? 0, one = slow.gaps != null && gaps > slow.gaps; slow = { ...slow, sum: 0, many: 0, gaps };
+    if (one) { coarse = Math.min(coarse + 1, SHARP.length - 1); slow.tried = true; } else if (took > SLOW && !slow.tried) { if (slow.was && took > 0.9 * slow.was) { coarse--; slow.tried = true; } else { coarse++; slow.was = took; slow.tried = coarse === SHARP.length - 1; } }
   }
 
   // Once a frame. now: null if there is no music; events: the conductor's, that have come due; its: of the music, `key`, from C, `root`, of the chord, above that, `beat`, in seconds, `metre`, and `scale`, in cents; given: its settings, which a drag changes too
@@ -252,8 +266,8 @@ export function mount(root, { onError = console.error, sound = null, still = fal
         for (const i of surface.since(at)) surface.tell(i, barsAt(surface.at[i % ROWS]), chord());
       }
       if (came >= 0) { const due = clock + page() + shift; late = between(Math.max(late - CATCHES * Math.min(0.1, page() - (drawn?.t ?? 0)), due - surface.last), 0, WAITS); front = between(due - late, front, surface.last); }
-      const v = look(), t = page(), says = [front, still && surface.count, top, v.seconds, v.turn, v.tilt, v.high, v.range, wide, tall].join(); if (says === drawn?.says || t - drawn?.t < 0.0105) return;
-      if (drawn && playing && !still && t - drawn.t < 0.5) { slow.sum += t - drawn.t; if (++slow.many === MANY) tryLess(slow.sum / MANY); }
+      const v = look(), t = page(), says = [front, still && surface.count, top, v.seconds, v.turn, v.tilt, v.high, v.range, wide, tall].join(); if (says === drawn?.says || t - drawn?.t < FRAME[coarse]) return;
+      if (drawn && playing && sound && !still && t - drawn.t < 0.5) { slow.sum += t - drawn.t; slow.many++; if (slow.sum > WATCHES) tryLess(slow.sum / slow.many); }
       const at = `${v.shape} ${v.turn} ${v.tilt} ${v.deep} ${v.high}`, matrix = drawn?.at === at ? drawn.matrix : viewed(v.shape, v.turn, v.tilt, v.deep, v.high, fitted(v.shape, viewOf(v.shape).turn, viewOf(v.shape).tilt, v.deep, v.high).far); drawn = { says, t, at, matrix };
       surface.draw({ ...v, now: still ? surface.last : front, top: top + OVER, matrix, width: wide, height: tall, sweep: still, coarse }); if (!canvas.dataset.ready) canvas.dataset.ready = "true";
     } catch (e) { fail(e); }
