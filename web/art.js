@@ -25,7 +25,8 @@ function mount(...given) {
 }
 
 // Entropy and Flow are drawn by the graphics card, if there is one. Where there is none a browser may do its work in software, and not say that it is slow: then the page
-// comes to a crawl, with seven pictures a second, and without WebGL there are forty (see mountStudy, `renderer`). So it is asked for its name
+// comes to a crawl, with seven pictures a second, and without WebGL there are forty (see mountStudy, `renderer`). So it is asked for its name. But Safari's is always the
+// same, and a card may be slow too: so it is also seen how many pictures a second there are (`#keepUp`)
 const BY_CARD = new Set(["Entropy", "Flow"]);
 let software = null;
 function inSoftware() {
@@ -257,8 +258,9 @@ export class ByChord {
   #few;  // whether it is for what chords do, and not for chords: then these are "home", "away" and "back", in any key
   constructor(name, seen) {
     this.#few = FEW.has(name);
-    const { rotation } = studyInfo(name), others = rotation.filter((n) => n !== seen), first = rotation.indexOf(others[Math.floor(Math.random() * others.length)]);
-    this.#seen = seen ?? rotation[0]; this.#names = [...rotation.slice(first), ...rotation.slice(0, first)];
+    const { rotation } = studyInfo(name); seen ??= rotation[0];  // (a worker may not have drawn it yet)
+    const others = rotation.filter((n) => n !== seen), first = rotation.indexOf(others[Math.floor(Math.random() * others.length)]);
+    this.#seen = seen; this.#names = [...rotation.slice(first), ...rotation.slice(0, first)];
   }
   #free(home) {  // the first is kept for the first tonic
     const used = new Set(this.#of.values()), kept = new Set(this.#homes.values()), all = this.#names.map((_, i) => i).filter((i) => i || home || this.#homes.size);
@@ -315,7 +317,7 @@ export class Art {
   muted = new Set();      // the signals that are kept from it
   settings = {};          // each one's own, by its name: studyInfo(name).control and .patterns; and `tonics`, their patterns ByChord, for each key, from C, that one was chosen in
   #still = matchMedia("(prefers-reduced-motion: reduce)");  // then a picture stays at one pattern
-  #root; #failed; #view = null; #last = null; #k = 0; #pace = null; #backbeat = null; #changes = null; #way; #chord = null; #held = 0; #tune; #voyage = null;  // #last: the time it was given last, or null at rest; #k: the step that sounds; #way: the pattern that is chosen, or how they change; #held: when the chord was last given
+  #root; #failed; #view = null; #last = null; #k = 0; #pace = null; #backbeat = null; #changes = null; #way; #chord = null; #held = 0; #tune; #voyage = null; #timed = null;  // #last: the time it was given last, or null at rest; #k: the step that sounds; #way: the pattern that is chosen, or how they change; #held: when the chord was last given; #timed: since when, and how many pictures there were
   // What plays, by name. Another tune is another island
   set tune(name) {
     if (name === this.#tune) return;
@@ -332,9 +334,23 @@ export class Art {
     this.#view?.dispose();
     this.#view = this.#last = null; this.study = name;
     if (!name) return;
-    const onError = () => { if (this.study === name) this.#failed(name); };
+    this.#mount();
+  }
+  #mount() {
+    const name = this.study, onError = () => { if (this.study === name) this.#failed(name); }; this.#timed = null;
     try { this.#view = mount(this.#root, name, { onError, quality: "playback", ...(BY_CARD.has(name) && inSoftware() ? { renderer: "canvas" } : {}), values: this.#named }); } catch (e) { queueMicrotask(onError); }
   }
+  get #byCard() { return this.#root.querySelector("canvas")?.dataset.renderer === "webgl2"; }
+  // Once a frame, while there is music: with fewer than twenty pictures a second, for two seconds, it goes on without the card, and so do those that are seen after it
+  #keepUp() {
+    if (!BY_CARD.has(this.study) || software || !this.#byCard) return;
+    const now = performance.now(), its = this.#timed;
+    if (!its || now - its.last > 1000) { this.#timed = { from: now, last: now, n: 0 }; return; }  // (the page was not in front)
+    its.last = now; its.n++; if (now - its.from < 2000) return;
+    if (1000 * its.n < 20 * (now - its.from)) { software = true; this.#view.dispose(); this.#view = null; this.#mount(); } else this.#timed = null;
+  }
+  // What the card has drawn can be read (as page.js does, for its colour) only until it is on the screen. So that is done after frame(), and at rest, when that draws nothing, after this
+  again() { if (this.#last == null && this.#byCard) this.#view?.frame(null); }
   get #named() { return this.study === ISLANDS && this.#tune ? { seed: this.#tune } : {}; }
   get island() { const { seed, phase, loading } = (this.study === ISLANDS && this.#root.querySelector("canvas")?.dataset) || {}; return seed && !loading ? { name: seed, phase } : null; }  // the one that is seen, and what is being done to it
   get pattern() { return this.#root.querySelector("canvas")?.dataset.pattern; }  // the one that is seen, or most of it, in a picture that has patterns
@@ -351,7 +367,7 @@ export class Art {
     }
     if (this.#last == null) { this.#changes = null; this.#backbeat = this.study === "Harmonium" ? new Backbeat() : null; this.#view.frame(null); this.#voyage = this.study === ISLANDS ? new Voyage() : null; this.#pace = MOVES[this.study] ? new Pace(this.study) : null; if (this.#pace) this.#view.frame(0); }
     else if (now < this.#last && this.#last - now < 1) now = this.#last;  // the page's clock is put right now and then, by a little; to a picture an earlier time is a new beginning
-    this.#last = now;
+    this.#last = now; this.#keepUp(); if (!this.#view) return [];
     const lead = LEADS[this.study];
     this.#k = events.findLast((e) => e.kind === "step")?.k ?? this.#k;
     let given = signals(events, this.#chord, EACH_NOTE.has(this.study)).filter(({ name }) => !this.muted.has(name) && (!lead || lead.includes(name)));

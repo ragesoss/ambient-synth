@@ -29,6 +29,7 @@ const HOOK = () => {
   const which = process.argv[2] || "chromium", ours = await site(), b = await browser(which);
   const context = await b.newContext({ viewport: { width: 1280, height: 800 } }), said = [], elsewhere = [];
   await context.addInitScript(HOOK);
+  await context.addInitScript(() => { const { getContext } = HTMLCanvasElement.prototype; HTMLCanvasElement.prototype.getContext = function (kind, how) { return getContext.call(this, kind, kind === "webgl2" ? { ...how, preserveDrawingBuffer: true } : how); }; });  // so that what a graphics card has drawn can be looked at here
   const watch = (page) => {
     page.on("console", (m) => { if (page.url() !== "about:blank") said.push(`${m.type()} ${m.text()}`); });  // (Chrome asks for the tab's icon again when the address changes, and a blank page may not have it)
     page.on("pageerror", (e) => said.push(`error ${e.message}`));
@@ -528,13 +529,17 @@ const HOOK = () => {
       });
       assert.deepEqual(wrong, []);
     },
-    "Flow has a pattern for each chord, or goes from any to any other, and it is not drawn by a graphics card that is not there": async () => {
+    "Flow has a pattern for each chord, or goes from any to any other, and it goes on without a graphics card that is not there, or slow": async () => {
       await page.goto("about:blank"); await page.goto(ours.url + "#disco"); await ready(); await lab();
       const wrong = await page.evaluate(async () => {
         const { box, failed, wrong, art, until } = lab(), its = [], flow = () => box.querySelector("canvas").dataset, prog = ["I", "IV"];
         const chord = (i) => ({ kind: "chord", t: 10 * i, prog, pos: i % 2, roots: [0, 5], root: [0, 5][i % 2], dur: 10 });
+        // A browser that draws by software may say so by the card's name, or it is seen by how few pictures there are: ten a second here
+        const url = `${JSON.parse(document.getElementById("baked").textContent).paths.app}/art.js?again`, again = await import(new URL(url, document.baseURI)), other = new again.Art(box, () => {}), P = WebGL2RenderingContext.prototype, { getParameter } = P;
+        const gl = document.createElement("canvas").getContext("webgl2"), card = gl && getParameter.call(gl, gl.getExtension("WEBGL_debug_renderer_info")?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER); other.show("Flow"); if (/swiftshader|llvmpipe/i.test(card) && flow().renderer === "webgl2") wrong.push(`it is drawn by ${card}`); other.show(null);
+        P.getParameter = function (x) { const its = getParameter.call(this, x); return typeof its === "string" ? "A card" : its; }; art.show("Flow"); P.getParameter = getParameter;
+        if (flow().renderer === "webgl2") { for (let i = 0; i < 40 && flow().renderer; i++) { art.frame(i / 10, []); await new Promise((r) => setTimeout(r, 100)); } if (flow().renderer) wrong.push("it stays with a card that is slow"); } else if (gl) wrong.push("the card is not used");
         art.show("Flow"); for (let i = 0; i < 4; i++) { art.frame(10 * i, [chord(i)]); art.frame(10 * i + 5, []); await until(`chord ${i} after ${its} has ${flow().pattern}`, () => flow().pattern && (i < 2 ? flow().pattern !== (its[0] ?? "Prominence") : flow().pattern === its[i - 2])); its.push(flow().pattern); }
-        const gl = document.createElement("canvas").getContext("webgl2"), card = gl?.getParameter(gl.getExtension("WEBGL_debug_renderer_info")?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER); if (/swiftshader|llvmpipe/i.test(card) && flow().renderer === "webgl2") wrong.push(`it is drawn by ${card}`);
         art.values.pattern = pictures.SHUFFLED; art.show("Flow"); let last; for (let i = 0; i < 4; i++) { art.frame(10 * i, [chord(i)]); await until(`in random order chord ${i} brings no other than ${last}`, () => flow().pattern && flow().pattern !== last); last = flow().pattern; }
         box.remove(); return [...wrong, ...failed];
       });
