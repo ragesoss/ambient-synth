@@ -37,26 +37,23 @@ const viewOf = (shape) => { const x = Math.min(1, Math.max(0, Math.log(SHAPES[0]
 const GROUND = [8, 13, 17].map((x) => x / 255);
 const SHARED = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-uniform float now, seconds, deep, top, range, high; uniform int sweep;
+uniform float now, seconds, deep, top, range, high, metre; uniform int sweep;
 `;
 const VERTEX = `${SHARED}
-uniform sampler2D cells, rows; uniform mat4 view; uniform int head, last, front, near, step_, fine, around; uniform float part;
-out float level, pitched, lit, back, bar, column, foot; flat out float key, root;
+uniform sampler2D cells, rows; uniform mat4 view; uniform int head, last, front, near, step_, fine, around, strips, behind; uniform float part;
+out float level, pitched, back, bar, when, column, foot; flat out float key, root;
 const int COLUMNS = ${COLUMNS};
 vec2 cell(int row, int c) { return texelFetch(cells, ivec2(clamp(c, 0, COLUMNS - 1), row & ${ROWS - 1}), 0).rg; }
 vec4 told(int row) { return texelFetch(rows, ivec2(row & ${ROWS - 1}, 0), 0); }  // when it is; its bar; its key, and the root of its chord; how much of it there is
 float loud(float db, int c) { return clamp((db + ${TILT}.0 * (float(c) / ${12 * FINE}.0 - 3.0) - top) / range + 1.0, 0.0, 1.15); }
 float up(float db, int c) { return high * pow(loud(db, c), 1.7); }
-float at_(int row, int c) { c = clamp(c, 0, COLUMNS - 1); return up(cell(min(row, last), c).r, c); }
 void main() {
-  int c = min((gl_VertexID >> 1) * fine, COLUMNS - 1), side = gl_VertexID & 1, i = gl_InstanceID + side - 1 + sweep, row = head;
+  int c = min((gl_VertexID >> 1) * fine, COLUMNS - 1), side = gl_VertexID & 1, i = (behind == 1 ? strips - 1 - gl_InstanceID : gl_InstanceID) + side - 1 + sweep, row = head;
   bool edge = sweep == 0 && (front == 1 || i < 0);  // the edge in front is now, which is between two rows
-  if (front == 0 && !edge) row = head - head % step_ - (i < near ? i * step_ : near * step_ + (i - near) * 2 * step_);
-  if (sweep == 1 && side == 1 && front == 0 && (row + 1) % around == 0) row++;  // (there is nothing between the last place and the first)
-  vec2 its = cell(row, c); vec4 of = told(row); float y = up(its.r, c) * of.a, at = of.r, dx = ${(2 * WIDE / (COLUMNS - 1)).toFixed(6)}, dz = 2.0 * float(step_) * deep / seconds * ${A_ROW.toFixed(6)};
+  if (front == 0 && !edge) row = sweep == 1 ? head - (head % around - (around - 1 - i) + around) % around : head - head % step_ - (i < near ? i * step_ : near * step_ + (i - near) * 2 * step_);
+  vec2 its = cell(row, c); vec4 of = told(row); float y = up(its.r, c) * of.a, at = of.r;
   if (edge) { vec4 more = told(min(head + 1, last)); vec2 next = cell(min(head + 1, last), c); its = mix(its, next, part); y = mix(y, up(next.r, c) * more.a, part); of.g = mix(of.g, more.g, part); at = now; }
-  lit = dot(normalize(vec3((at_(row, c - 1) - at_(row, c + 1)) / dx, 1.0, (at_(row - step_, c) - at_(row + step_, c)) / dz)), vec3(-0.532, 0.725, 0.435));
-  level = loud(its.r, c) * of.a; pitched = its.g; key = floor(of.b); root = fract(of.b) * 16.0 / 12.0; bar = of.g; column = float(c); foot = 0.0; back = (now - at) / seconds;
+  level = loud(its.r, c) * of.a; pitched = its.g; key = floor(of.b); root = fract(of.b) * 16.0 / 12.0; bar = of.g; when = at; column = float(c); foot = 0.0; back = (now - at) / seconds;
   if (sweep == 1) {  // it stands still, and the new rows go over the old ones, from the back to the front, again and again
     float old = 1.0 - smoothstep(0.94, 0.985, float(head - row) / float(around)); y *= old; level *= old; back = 1.0 - float(row % around) / float(around - 1);
   }
@@ -65,24 +62,30 @@ void main() {
   gl_Position = view * vec4((column / float(COLUMNS - 1) - 0.5) * ${WIDE}.0, y, 0.01 * foot - back * deep, 1.0);
 }`;
 const FRAGMENT = `${SHARED}
-in float level, pitched, lit, back, bar, column, foot; flat in float key, root; out vec4 color;
+in float level, pitched, back, bar, when, column, foot; flat in float key, root; out vec4 color;
 uniform float moving;
 vec3 hsl(float h, float s, float l) { vec3 k = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); return l + s * (k - 0.5) * (1.0 - abs(2.0 * l - 1.0)); }
 float line(float x, float wide) { return 1.0 - smoothstep(wide * 0.4, wide * 1.5, abs(fract(x + 0.5) - 0.5)); }
+// A line at every whole x, as wide on the screen wherever it is, with some light round it. Where they are too close to be told apart they go out
+float drawn(float x, float wide, float glow) { float g = max(fwidth(x), 1e-6), d = abs(fract(x + 0.5) - 0.5) / g; return (1.0 - smoothstep(0.5 * wide, 0.5 * wide + 1.0, d) + glow * exp(-0.45 * d)) * (1.0 - smoothstep(0.16, 0.42, g)); }
+// Its colour, by how loud it is: what is soft goes into the dark
+vec3 warmth(float v) { return mix(mix(mix(vec3(0.16, 0.04, 0.34), vec3(0.02, 0.32, 0.62), smoothstep(0.1, 0.38, v)), vec3(0.05, 0.85, 0.55), smoothstep(0.35, 0.62, v)), vec3(1.0, 0.86, 0.25), smoothstep(0.6, 0.95, v)); }
 void main() {
-  const vec3 ground = vec3(${GROUND.map((x) => x.toFixed(4)).join()}), low = vec3(0.045, 0.07, 0.1);
-  float v = clamp(level, 0.0, 1.0);
-  vec3 c = hsl(fract(root + ${(38 / 360).toFixed(5)}), 0.82, 0.62);  // as pcol() has it, in page.js
-  float bright = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(c, vec3(1.0), 0.22 * (1.0 - smoothstep(0.25, 0.6, bright)));  // blue and violet are darker to the eye than the others
-  c = mix(vec3(dot(c, vec3(0.333))), c, 0.5 + 0.5 * pitched);  // what has no pitch, a drum or a pick, is paler
-  vec3 its = mix(low, c, smoothstep(0.0, 0.75, v)) * (0.35 + 0.85 * max(lit, 0.0));
-  its = mix(its, mix(c, vec3(1.0), 0.55), smoothstep(0.62, 1.05, v) * (0.25 + 0.25 * lit));
-  float octave = (${LOW}.0 + column / ${FINE}.0 - key) / 12.0;  // where the home note is, on the ground
-  its += vec3(0.32, 0.22, 0.07) * line(octave, fwidth(octave)) * (1.0 - smoothstep(0.0, 0.2, v));
-  float wide = fwidth(bar); its = mix(its, vec3(0.8, 0.86, 1.0), 0.42 * line(bar, wide) * step(1e-7, wide) * step(wide, 0.2) * (1.0 - foot));
-  its = mix(its, ground, foot);
-  color = vec4(mix(its, ground, smoothstep(0.4, 1.0, back)), 1.0);
+  float v = clamp(level, 0.0, 1.0), far = 1.0 - smoothstep(0.35, 1.0, back), seen = smoothstep(0.03, 0.3, v);
+  vec3 c = warmth(v); c = mix(vec3(dot(c, vec3(0.333))), c, 0.55 + 0.45 * pitched);  // what has no pitch, a drum or a pick, is paler
+  // What sounds on each sixteenth note, and more of it on the beat and on the first of the bar. Music without bars has a line for each 0.15 s
+  float timed = step(1e-7, fwidth(bar)), sixteenth = drawn(mix(when / 0.15, bar * metre * 4.0, timed), 0.9, 0.10), beat = drawn(bar * metre, 1.1, 0.12) * timed, whole = drawn(bar, 1.4, 0.16) * timed;
+  float light = max(max(0.9 * sixteenth, 1.15 * beat), 1.3 * whole);
+  light = max(light, mix(0.75, 0.07, smoothstep(0.0, 1.2, high)) * smoothstep(0.1, 0.9, v));  // and between them nearly nothing; but a flat map is filled in
+  vec3 its = mix(c, vec3(1.0), 0.16 * whole) * light * seen;
+  its += vec3(0.10, 0.13, 0.34) * (1.0 - seen) * max(0.8 * whole, drawn((${LOW}.0 + column / ${FINE}.0 - key) / 12.0, 1.0, 0.1));  // the ground, where it is quiet: each bar, and the home note in each octave
+  if (foot > 0.0) its = c * 1.3 * seen * exp(-26.0 * foot);  // the edge in front, now
+  color = vec4(its * far, 0.4 * seen * far * (1.0 - foot));  // what is behind it is seen through it, a little darker
 }`;
+const UNDER = [`#version 300 es
+void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }`, `#version 300 es
+precision mediump float; out vec4 color;
+void main() { color = vec4(${GROUND.map((x) => x.toFixed(4)).join()}, 1.0); }`];  // the dark behind it all
 
 const times = (a, b) => Float32Array.from({ length: 16 }, (_, i) => { let sum = 0; for (let k = 0; k < 4; k++) sum += a[4 * k + i % 4] * b[4 * (i >> 2) + k]; return sum; });
 // From where so much of its depth is seen, `part`, and all that is in front of that, when it is looked at from so many degrees round and up: how far off, and what is in the middle
@@ -124,17 +127,19 @@ function phrase(age, third, key, levels) {
 
 class Surface {  // what is on the graphics card: the rows, and how they are drawn
   count = 0; at = new Float64Array(ROWS); bar = new Float64Array(ROWS); chord = new Float64Array(ROWS); much = new Float32Array(ROWS);  // count: how many rows there have been; and of the last ones, what told() has
-  #gl; #frame = null; #where = {}; #cells = new Float32Array(2 * COLUMNS); #clear = new Float32Array(COLUMNS); #told = new Float32Array(4);
+  #gl; #program; #under; #frame = null; #where = {}; #cells = new Float32Array(2 * COLUMNS); #clear = new Float32Array(COLUMNS); #told = new Float32Array(4);
   constructor(canvas) {
     const gl = this.#gl = canvas.getContext("webgl2", { antialias: false, depth: false, powerPreference: "low-power" }); if (!gl) throw new Error("There is no WebGL here");
-    const program = gl.createProgram();
-    for (const [type, text] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(program, s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s)); }
-    gl.linkProgram(program); if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program)); gl.useProgram(program);
+    const made = (...texts) => {
+      const program = gl.createProgram();
+      texts.forEach((text, i) => { const s = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(program, s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s)); });
+      gl.linkProgram(program); if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program)); return program;
+    }, program = this.#program = made(VERTEX, FRAGMENT); this.#under = made(...UNDER); gl.useProgram(program);
     for (const name of [...`${VERTEX}${FRAGMENT}`.matchAll(/uniform \w+ ([^;]+);/g)].flatMap(([, names]) => names.split(", "))) this.#where[name] = gl.getUniformLocation(program, name);
     [[gl.RG16F, COLUMNS, ROWS], [gl.RGBA32F, ROWS, 1]].forEach(([format, w, h], i) => {
       gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texStorage2D(gl.TEXTURE_2D, 1, format, w, h); for (const x of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, x, gl.NEAREST);
     });
-    gl.uniform1i(this.#where.cells, 0); gl.uniform1i(this.#where.rows, 1); gl.enable(gl.DEPTH_TEST); gl.clearColor(...GROUND, 1);
+    gl.uniform1i(this.#where.cells, 0); gl.uniform1i(this.#where.rows, 1); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE_MINUS_DST_ALPHA, gl.ONE); gl.clearColor(0, 0, 0, 0);  // from the front to the back: each only where it is still to be seen
   }
   // Whether there is no graphics card, and the processor has to do it all, which is some ten times as slow
   get weak() { const gl = this.#gl, its = gl.getExtension("WEBGL_debug_renderer_info"); return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(gl.getParameter(its ? its.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); }
@@ -143,7 +148,7 @@ class Surface {  // what is on the graphics card: the rows, and how they are dra
     const gl = this.#gl, its = this.#frame, of = [width, height, samples].join(); if (its?.of === of) return its.to;
     if (its) { gl.deleteFramebuffer(its.to); its.kept.forEach((x) => gl.deleteRenderbuffer(x)); }
     const to = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, to);
-    const kept = [[gl.RGBA8, gl.COLOR_ATTACHMENT0], [gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]].map(([format, where]) => { const x = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, x); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, width, height); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, where, gl.RENDERBUFFER, x); return x; });
+    const kept = [[gl.RGBA8, gl.COLOR_ATTACHMENT0]].map(([format, where]) => { const x = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, x); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, width, height); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, where, gl.RENDERBUFFER, x); return x; });
     this.#frame = { of, to, kept }; return to;
   }
   get last() { return this.count ? this.at[(this.count - 1) % ROWS] : 0; }
@@ -159,16 +164,17 @@ class Surface {  // what is on the graphics card: the rows, and how they are dra
   // The rows that are not before `at`, the last first
   *since(at) { for (let i = this.count - 1; i >= Math.max(0, this.count - ROWS) && this.at[i % ROWS] >= at; i--) yield i; }
   // coarse: 0 to 2, how much is left out, for a slow computer
-  draw({ now, seconds, deep, top, range, high, matrix, width, height, sweep, coarse }) {
+  draw({ now, seconds, deep, top, range, high, metre, matrix, behind, width, height, sweep, coarse }) {
     const gl = this.#gl, { count, at } = this, where = this.#where, last = count - 1, around = Math.min(ROWS - 8, Math.ceil(seconds / A_ROW)); let head = last; if (!sweep) while (head > 0 && last - head < ROWS / 2 && at[head % ROWS] > now) head--;
     // Rows are left out where they are too close to be told apart, twice as many far away as near. They have to be the same ones each time, or the surface would tremble as it goes
     const step = sweep ? 1 : Math.max(1, Math.round(around / 480)) * (coarse > 0 ? 2 : 1), all = Math.floor(Math.min(head, around) / step), near = sweep ? ROWS : 2 * Math.ceil(all / 5) + Math.floor(head / step) % 2;
     const strips = Math.max(0, sweep ? Math.min(last, around - 1) : Math.min(all, near) + Math.floor(Math.max(0, all - near) / 2)), fine = coarse > 1 ? 2 : 1, [a, b] = [at[head % ROWS], at[(head + 1) % ROWS]];
-    const into = this.#into(width, height, coarse > 1 ? 0 : 4); gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.viewport(0, 0, width, height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.uniformMatrix4fv(where.view, false, matrix);
-    for (const [k, v] of Object.entries({ now, seconds, deep, top, range, high, part: head < last ? Math.min(1, Math.max(0, (now - a) / (b - a))) : 0 })) gl.uniform1f(where[k], v);
-    for (const [k, v] of Object.entries({ head, last, near, step_: step, fine, around, sweep: +sweep })) gl.uniform1i(where[k], v);
-    const strip = 2 * ((COLUMNS - 1) / fine + 1); gl.uniform1i(where.front, 1); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, strip, 1); gl.uniform1i(where.front, 0); if (strips) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, strip, strips);
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, into); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+    const into = this.#into(width, height, coarse > 1 ? 0 : 4); gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.viewport(0, 0, width, height); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(this.#program); gl.uniformMatrix4fv(where.view, false, matrix);
+    for (const [k, v] of Object.entries({ now, seconds, deep, top, range, high, metre, part: head < last ? Math.min(1, Math.max(0, (now - a) / (b - a))) : 0 })) gl.uniform1f(where[k], v);
+    for (const [k, v] of Object.entries({ head, last, near, step_: step, fine, around, strips, behind: +behind, sweep: +sweep })) gl.uniform1i(where[k], v);
+    const strip = 2 * ((COLUMNS - 1) / fine + 1), part = (front, many) => { gl.uniform1i(where.front, front); if (many) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, strip, many); }; if (!behind) part(1, 1); part(0, strips); if (behind) part(1, 1);
+    gl.useProgram(this.#under); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, into); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
   }
   dispose() { this.#gl.getExtension("WEBGL_lose_context")?.loseContext(); }
 }
@@ -269,7 +275,7 @@ export function mount(root, { onError = console.error, sound = null, still = fal
       const v = look(), t = page(), says = [front, still && surface.count, top, v.seconds, v.turn, v.tilt, v.high, v.range, wide, tall].join(); if (says === drawn?.says || t - drawn?.t < FRAME[coarse]) return;
       if (drawn && playing && sound && !still && t - drawn.t < 0.5) { slow.sum += t - drawn.t; slow.many++; if (slow.sum > WATCHES) tryLess(slow.sum / slow.many); }
       const at = `${v.shape} ${v.turn} ${v.tilt} ${v.deep} ${v.high}`, matrix = drawn?.at === at ? drawn.matrix : viewed(v.shape, v.turn, v.tilt, v.deep, v.high, fitted(v.shape, viewOf(v.shape).turn, viewOf(v.shape).tilt, v.deep, v.high).far); drawn = { says, t, at, matrix };
-      surface.draw({ ...v, now: still ? surface.last : front, top: top + OVER, matrix, width: wide, height: tall, sweep: still, coarse }); if (!canvas.dataset.ready) canvas.dataset.ready = "true";
+      surface.draw({ ...v, metre: music.metre, behind: Math.cos(v.turn * Math.PI / 180) < 0, now: still ? surface.last : front, top: top + OVER, matrix, width: wide, height: tall, sweep: still, coarse }); if (!canvas.dataset.ready) canvas.dataset.ready = "true";
     } catch (e) { fail(e); }
   }
   function dispose() { if (!gone) { gone = true; listen(false); over.abort(); canvas.remove(); surface.dispose(); } }
