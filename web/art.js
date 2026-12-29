@@ -25,22 +25,30 @@ const KINDS = {
   bass: ["bass", 0.8], bassheld: ["bass", 1], chord: ["chord", 0.8], stab: ["chord", 0.6],
   melody: ["melody", 0.8], arp: ["pluck", 0.65], glint: ["pluck", 0.5], drum: ["drum", 0.8],
 };
-export function signals(events) {
+const centsOf = ({ at, octave = 0 }) => at == null ? undefined : at + 1200 * octave;  // above the home note that is under middle C
+// chord: the last there was; one that is struck again is on its root too. each: a chord is each of its notes, and what has no pitch is left out
+export function signals(events, chord = null, each = false) {
   const out = [];
-  for (const { kind, t, v, at, root, dur, part, ghost } of events) {
+  for (const e of events) {
+    const { kind, t, v, dur, part, ghost } = e;
     if (ghost) continue;  // an echo, for the wheel
     if (kind === "step") { out.push({ name: "clock", t, beats: 0.25 }); continue; }
     if (!Object.hasOwn(KINDS, kind)) continue;
     const [name, strong] = KINDS[kind];
-    out.push({ name, t, amount: v ?? strong, pitch: kind === "chord" ? 100 * root : at, duration: dur, source: part ?? kind });  // pitch: in cents above the home note
+    if (kind === "chord") chord = e;
+    const its = { name, t, amount: v ?? strong, pitch: name !== "chord" ? centsOf(e) : chord ? 100 * chord.root : undefined, duration: dur, source: part ?? kind };
+    if (!each) out.push(its); else if (name === "chord") out.push(...(chord?.notes ?? []).map((n) => ({ ...its, pitch: centsOf(n) }))); else if (its.pitch != null) out.push(its);
   }
   return out;
 }
 
 // When the music stops a picture goes back to how it was, to rest; but one that is drawn a line at a time stays, to be looked at, until there is music again
 const STAYS = new Set(["Substrate"]);
-// It is the melody that draws it, and nothing else: a line for every note, so that a fast passage is seen to be one. A line is the stronger if its note is on the beat
-export const LEADS = { Substrate: "melody" };
+// The only parts that are given to a picture. Substrate is drawn by the melody: a line for every note, so that a fast passage is seen to be one. A line is the stronger if
+// its note is on the beat. Licium Waves has a thread for every pitch, two octaves down and more than two up: so each note that is heard has its own, those of a chord too,
+// and the drums, that have no pitch, have none
+export const LEADS = { Substrate: ["melody"], "Licium Waves": ["bass", "chord", "melody", "pluck"] };
+const EACH_NOTE = "Licium Waves";
 const ON_THE_BEAT = [1, 0.6, 0.8, 0.6];  // by the sixteenth of the beat
 
 // Glider and In Passing go a move at a time, by the time that they are given, and what they are given is up to us: so each move arrives on a beat, and takes as many
@@ -73,9 +81,14 @@ export class Pace {
   onBeat(t) { return this.#at != null && Math.abs((t - this.#at) / this.#beat - Math.round((t - this.#at) / this.#beat)) < 0.15; }
 }
 
-// Entropy has ten patterns, and it can be told which two it is between, and how far. So here it goes with the harmony, in one of two ways: ByChord, or, if SHUFFLED is
-// chosen where a pattern can be, Changes. Both go on from the pattern that is seen
-export const LED = new Set(["Entropy"]), SHUFFLED = "shuffled";
+// Entropy has ten patterns, and it can be told which two it is between, and how far. So can some others. So here they go with the harmony, in one of two ways: ByChord, or, if
+// SHUFFLED is chosen where a pattern can be, Changes. Both go on from the pattern that is seen
+export const LED = new Set(["Entropy", "Harmongraph", "Constraints", "Kaleidoblot", "Fractals", "Systems"]), SHUFFLED = "shuffled";
+// Fractals has only three. So there they are not for chords but for what chords do in the key: at home (I, iii, vi and what stands for them in minor), on the way back to it
+// (V, vii° and the ♭II that can take the V's place), or away (the others)
+const DOES = [..."HBAHHAABAHAB"].map((x) => ({ H: "home", A: "away", B: "back" })[x]);  // by the root, from the home note
+const FEW = new Set(["Fractals"]);
+export const byChord = (name) => (FEW.has(name) ? "Home, away and back" : "One for each chord");
 
 // By chance, and so that every change that there can be, from each to each of the others, is seen once before any is seen again: a way through all of them
 // (Hierholzer's), that ends where it begins, at `first`
@@ -129,7 +142,9 @@ export class Changes {
 export class ByChord {
   #seen; #names; #of = new Map(); #homes = new Map(); #home = null; #key = null;  // patterns by their place in #names; #of: of each chord, the one heard last at the end; #homes: of each that has been the tonic, for good; #home: the tonic there is, in #key
   #from = null; #to = null; #at = 0; #long = 0; #due = null; #prog = null;  // #from: null for the one that was seen before, #seen; #due: the next change, if it is known
+  #few;  // whether it is for what chords do, and not for chords: then these are "home", "away" and "back", in any key
   constructor(name, seen) {
+    this.#few = FEW.has(name);
     const { rotation } = studyInfo(name), others = rotation.filter((n) => n !== seen), first = rotation.indexOf(others[Math.floor(Math.random() * others.length)]);
     this.#seen = seen ?? rotation[0]; this.#names = [...rotation.slice(first), ...rotation.slice(0, first)];
   }
@@ -139,6 +154,7 @@ export class ByChord {
     return all.find((i) => !used.has(i) && !kept.has(i)) ?? oldest.find((i) => !kept.has(i)) ?? all.find((i) => !used.has(i)) ?? oldest[0];
   }
   #place(chord, root, key) {
+    if (this.#few) [chord, root] = [DOES[root], DOES[root] === "home" ? 0 : root || 1];
     if (key !== this.#key) { this.#key = key; this.#home = null; }
     const home = root === 0 && this.#home == null;  // there may be others on the same note, as a I6 beside a I
     if (home) this.#home = chord;
@@ -170,7 +186,7 @@ export class Art {
   muted = new Set();      // the signals that are kept from it
   settings = {};          // each one's own, by its name: studyInfo(name).control and .patterns; and `tonics`, their patterns ByChord, for each key, from C, that one was chosen in
   #still = matchMedia("(prefers-reduced-motion: reduce)");  // then a picture stays at one pattern
-  #root; #failed; #view = null; #last = null; #k = 0; #pace = null; #changes = null; #way;  // #last: the time it was given last, or null at rest; #k: the step that sounds; #way: the pattern that is chosen, or how they change
+  #root; #failed; #view = null; #last = null; #k = 0; #pace = null; #changes = null; #way; #chord = null;  // #last: the time it was given last, or null at rest; #k: the step that sounds; #way: the pattern that is chosen, or how they change
 
   // root: the element that it fills. failed(name): it could not be drawn
   constructor(root, failed) {
@@ -200,8 +216,9 @@ export class Art {
     this.#last = now;
     const lead = LEADS[this.study];
     this.#k = events.findLast((e) => e.kind === "step")?.k ?? this.#k;
-    let given = signals(events).filter(({ name }) => !this.muted.has(name));
-    if (lead) given = given.filter(({ name }) => name === lead).map((s) => ({ ...s, amount: ON_THE_BEAT[this.#k % 4] }));
+    let given = signals(events, this.#chord, this.study === EACH_NOTE).filter(({ name }) => !this.muted.has(name) && (!lead || lead.includes(name)));
+    this.#chord = events.findLast((e) => e.kind === "chord") ?? this.#chord;
+    if (this.study === "Substrate") given = given.map((s) => ({ ...s, amount: ON_THE_BEAT[this.#k % 4] }));
     const way = this.values.pattern ?? "";
     if (way !== this.#way) { this.#changes = null; this.#way = way; }
     if ((!way || way === SHUFFLED) && LED.has(this.study) && !this.#still.matches) this.#changes ??= new (way ? Changes : ByChord)(this.study, this.pattern);

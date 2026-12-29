@@ -1,6 +1,7 @@
 // What is said of each picture under "About": the placard that Stray Signals has for it (how it is made, and what notes do to it), and then this, which is ours: how our
 // music is given to it, as art.js does it. So whoever changes that changes this too. HTML
 const link = (preset, text) => `<a href="#${preset}">${text}</a>`;
+const WAYS = "The tonic's is another each time the music begins, by chance, or the one that you choose under Voices. There you can also stay with one, or have them in random order.";
 export const OURS = {
   "SF12": [
     "Every note of the bass, the melody and the arpeggio is a collision. The bass throws off the widest forks. A melody note adds a track that curls: the higher it lies in the octave above the home note, the wider the curl, and in a fast run they are all tighter. A bass and a melody note together make the biggest collisions, and a note of the arpeggio only knocks a small curl loose.",
@@ -34,4 +35,28 @@ export const OURS = {
   "Reflections": [
     "The beat carries the light round. The bass pulls it inwards, the melody nudges it along, and the chord turns it, by where its root lies above the home note.",
     "A note of the arpeggio lights a narrow fan of rays, and which of them depends on where the note lies in the octave above the home note. A drum lights them all, in one broad wave."],
+  "Harmongraph": [
+    "Every chord has one of the eight prints for its own, that is there whenever the chord is. The pencils cross from one curve to the next, and the new one is complete just as the chord changes. So from one chord to another it is always the same change. A tune with five chords, such as " + link("perplexity-waltz", "Perplexity Waltz") + ", shows five of the prints.", WAYS,
+    "The bass leans the whole drawing to one side and back. A melody note pulls at one group of the pencils, and a note of the arpeggio at a narrower one. Which group it is depends on where the note lies in the octave above the home note. The chord twists the strokes for as long as it lasts, up to five seconds, and a drum sends a short crease along all of them."],
+  "Licium": [
+    "The same note always reaches for the same threads, whatever the octave. They are counted from the home note. A chord ties three knots halfway down, and they hold for three to five seconds. A melody note swaps threads just below them, and a note of the arpeggio swaps two nearer the foot.",
+    "The sort goes on under every knot, so however the threads are crossed they reach the foot in order. When the notes stop, the knots come undone. The bass spreads the rows apart from the top down, and a drum packs them together from below."],
+  "Licium Waves": [
+    "Each of the 56 threads is one pitch, from two octaves under the home note that is below middle C to more than two above it. Every note that you hear sends a wave along its own thread. The bass and the arpeggio go up from the foot, the melody and the chords come down from the top. A chord is all of its notes at once, each time the band strikes it.",
+    "At the foot the octaves of a note hang side by side, those of the home note at the left and those of the note just under it at the right. So a phrase that comes back runs down the same threads again, and in another key too. In " + link("perplexity-waltz", "Perplexity Waltz") + " there is room to follow single notes.",
+    "Drums have no pitch, so they send no waves."],
+  "Constraints": [
+    "Every chord has one of the eight rules for its own, and with it its colours. The pens take up the new rule as the chord changes. What was drawn before fades slowly underneath. It shows best where chords last, as in " + link("mode-collapse", "Mode Collapse") + ".", WAYS,
+    "The bass sends a row of shoots in from one of the walls. A melody note gives a growing branch another heading, that depends on the note, and a note of the arpeggio opens one into a small fan. The chord tilts the mirror that the next forks are made with, and a drum has some of the pens turn at right angles."],
+  "Kaleidoblot": [
+    "Every chord has one of the six patterns for its own. The next one opens from the centre while the chord before still sounds, and has covered the old one just as the chord changes. In a tune with more than six chords, a new chord takes the pattern that has been away the longest.", WAYS,
+    "The bass sends a crease out through the mirrors, the melody curls the ink, and a drum ruffles its edges. A chord tilts the ink and leaves it so, by where its root lies above the home note. A note of the arpeggio shakes a narrow band, and which one depends on the note."],
+  "Fractals": [
+    "There are three prints, so here they are not for chords but for what the chords do in the key. One is home: the I, the iii and the vi, and the ♭III. One is the way back to it: the V, the vii° and the ♭II. And one is for the others, away from home, such as the IV and the ii. So you can see a tune go out and come home again, as in " + link("red-wing", "Red Wing") + ".",
+    "Which print is home is another each time the music begins, by chance, or the one that you choose under Voices. You can also stay with one, or have them in random order.",
+    "The bass sends a slow swell through the buds, and a drum a quick, narrow one. A melody note tips the view, by where it lies in the octave above the home note, and a chord leaves it at a new angle, by where its root lies. A note of the arpeggio lights the bands one after another."],
+  "Systems": [
+    "Every chord has one of the ten prints for its own, and each has fully arrived just as the chord changes.", WAYS,
+    "Notes switch paths that run side by side, so that they trade partners. The bass does it from the foot of the page up. A melody note does it to the paths that begin in one part of the page, from left to right by where the note lies in the octave above the home note. A chord keeps some of them switched until the next one. A note of the arpeggio runs along the paths and catches their bends.",
+    "A drum sends a ring out from the centre. They are plain to see in " + link("mode-collapse-dub", "Mode Collapse as dub") + "."],
 };

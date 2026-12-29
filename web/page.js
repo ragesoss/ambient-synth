@@ -106,10 +106,11 @@ function showTabs() {
   if (status) renderStage(status);
 }
 function markArtTab() {  // on a phone the wheel and the art are two tabs, of one panel
+  const chosen = $("artChips")?.querySelector(".sel")?.getBoundingClientRect();
+  if (chosen) for (const row of [$("views"), $("artChips")]) { const r = row.getBoundingClientRect(); row.scrollLeft += chosen.left + chosen.width / 2 - r.left - r.width / 2; }  // where the pictures are in one row, that scrolls, on a phone or a tablet
   const its = $("artTab"), on = !panels.stage.hidden; if (!its) return;
   its.hidden = !art; its.lastChild.textContent = last ?? ""; its.classList.toggle("sel", on && !!art?.study);
   $("tabbar").querySelector('[data-tab="stage"]').classList.toggle("sel", on && !art?.study);
-  const row = $("views"), chosen = row?.querySelector("#artChips .sel"); if (chosen) row.scrollLeft = chosen.offsetLeft - (row.clientWidth - chosen.offsetWidth) / 2;  // the pictures are in one row there
 }
 window.addEventListener("resize", () => { layout(); memo.wheel = memo.stage = null; if (status) renderStage(status); });
 
@@ -1710,8 +1711,7 @@ function buildFill() {
 function artCredit(name) {
   const link = (to, text) => `<a href="${esc(to)}" target="_blank" rel="noopener">${esc(text)}</a>`, ours = link("https://github.com/ragesoss/stray-signals", "Stray Signals"), { credit } = gallery.studyInfo(name);
   const theirs = credit.sourceLicense?.spdx, terms = ["BSD 2-Clause", ...(theirs && theirs !== "BSD-2-Clause" ? [theirs] : [])];
-  const open = credit.sourceLicense?.status === "pending" ? ` ${esc(credit.artist)}'s own licence is still to come.` : "";
-  return `<b>${esc(name)}</b> ${link(credit.href, credit.text)}; ${credit.relation === "interpretation" ? "made anew and " : ""}set in motion by ${ours}, ${link("licences/stray-signals.txt", terms.join(" and "))}.${open}`;
+  return `<b>${esc(name)}</b> ${link(credit.href, credit.text)}; ${credit.relation === "interpretation" ? "made anew and " : ""}set in motion by ${ours}, ${link("licences/stray-signals.txt", terms.join(" and "))}.`;
 }
 // Its placard has the place of the controls beside it, while there is a picture, until it is folded; where there is nothing beside it, on a phone, it is under it
 let folded = false;
@@ -1744,14 +1744,14 @@ function sayPattern() {
 // Which parts of the music move it, and its own settings. The sound stays as it is
 function buildMix(name) {
   const { inputs, control, patterns } = gallery.studyInfo(name), voices = el("div", "chips");
-  for (const v of Object.keys(gallery.VOICES).filter((v) => inputs.includes(v) && v === (gallery.LEADS[name] ?? v))) {
+  for (const v of Object.keys(gallery.VOICES).filter((v) => inputs.includes(v) && (gallery.LEADS[name] ?? [v]).includes(v))) {
     const b = chip(v, gallery.VOICES[v], "", () => { if (!art.muted.delete(v)) art.muted.add(v); press(b, !art.muted.has(v)); });
     press(b, !art.muted.has(v)); voices.append(b);
   }
   $("mix").replaceChildren(voices);
   if (patterns) {  // it goes from one to the next with the music, unless one is chosen
     const row = el("label", "", "Pattern <select></select>"), all = row.lastChild;
-    all.append(...(gallery.LED.has(name) ? [new Option("One for each chord", ""), new Option("In random order", gallery.SHUFFLED)] : [new Option("One after another", "")]), ...patterns.map((p) => new Option(p, p)));
+    all.append(...(gallery.LED.has(name) ? [new Option(gallery.byChord(name), ""), new Option("In random order", gallery.SHUFFLED)] : [new Option("One after another", "")]), ...patterns.map((p) => new Option(p, p)));
     const home = el("label", "", "<span></span> <select></select>"), its = home.lastChild; home.id = "tonicMix"; its.append(new Option("Random each time", ""), ...patterns.map((p) => new Option(p, p)));  // with a pattern for each chord, that of the tonic can be chosen
     its.onchange = () => { (art.values.tonics ??= {})[KEY_PC[status.state.key]] = its.value || undefined; };
     all.value = art.values.pattern ?? ""; all.onchange = () => { if (all.value) art.values.pattern = all.value; else delete art.values.pattern; home.hidden = !gallery.LED.has(name) || all.value !== ""; };

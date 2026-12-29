@@ -441,13 +441,12 @@ asks the same Python, by way of `ambient/compose.py`; for a phrase, the synth pl
 clock (`ambient/musician.py`), and work out what it is that they hear (`ambient/listening.py`), and which chord (`ambient/changes.py`).
 
 The art that can take the wheel's place is [Stray Signals](https://github.com/ragesoss/stray-signals)
-0.4.0-swirl.8, its files as they were built there. That is a preview and not one of its releases
-(the ZIP's SHA-256 is `c1915b81e1f7adca12450d1f485f11fd47254b2ea670668ec54517e46cd6ad11`): Glider and In Passing in it are adapted from
-[Swirl](https://github.com/Protonk/swirl), by Protonk, whose code has no licence yet. Whoever wants to use those two elsewhere has to ask. The files are `web/stray-signals.js`, `web/stray-signals-worker.js`,
+[0.4.0](https://github.com/ragesoss/stray-signals/releases/tag/v0.4.0), its files as they were released
+(the ZIP's SHA-256 is `9c78ab608c36e0f04924844926ba893ae0a0ecd051fba5ffe0760cf3f35b4a1e`). The files are `web/stray-signals.js`, `web/stray-signals-worker.js`,
 `licences/stray-signals.txt` and `licences/stray-signals-source.zip`. For a newer version replace the four together, and build. It is a collection of
 pictures that take signals, by name, and the time; it knows nothing of this music, makes no sound and asks for nothing from elsewhere. The rest is
-here: `web/art.js` says which of the conductor's notes is which signal (`KINDS`), which part draws a picture by itself (`LEADS`), what it does when the music stops, and how Glider and In Passing go with the beat (`MOVES`:
-each move arrives on one, and only a melody note on a beat and outside the scale sends them another way), and how Entropy goes from pattern to pattern with the chords (`Changes`, `ByChord`), and `web/page.js` has the
+here: `web/art.js` says which of the conductor's notes is which signal (`KINDS`), which parts are given to a picture that does not have them all (`LEADS`: the melody alone draws Substrate, and Licium Waves has each note that has a pitch, those of a chord too, on the pitch's own thread), what it does when the music stops, and how Glider and In Passing go with the beat (`MOVES`:
+each move arrives on one, and only a melody note on a beat and outside the scale sends them another way), and how Entropy, Harmongraph, Constraints, Kaleidoblot and Systems go from pattern to pattern with the chords (`LED`, `Changes`, `ByChord`), and Fractals, which has only three, with what the chords do in the key (`DOES`), and `web/page.js` has the
 controls, gives it the scale and the beat, and has the credit under each picture, which it makes from what the collection says of it; a new picture needs a line in `web/about.html` and one in
 `licences/index.html`, a preview ([Links](#links)), and a text in `web/placards.js`: beside a picture, in the place of the controls until it is folded, is its placard, which is what the collection says of it, and then ours, how the music draws it here. Voices, in a picture's corner, says which parts of the music move it; the sound stays as it is. On a phone or a tablet a tap on the picture, or turning the phone while it is seen, has it fill the screen (`fill` in `web/page.js`): a swipe goes to the next, a tap shows and hides what there is to press, and a swipe down goes back. A wide one is turned while the phone is upright.
 
@@ -497,4 +496,4 @@ that are kept here (`recordings/`, `tools/strings.json`, `tools/levels.json`, `a
 
 The code is under the GNU General Public License, version 3 or later (`LICENSE`). The tunes are not: see above. The
 recordings have their own terms (`recordings/README.md`). The site also serves Csound, Pyodide and Stray Signals, unmodified, under theirs
-(`licences/`); what Stray Signals has from Swirl has none yet (see above).
+(`licences/`).

@@ -1,4 +1,4 @@
-Stray Signals 0.4.0-swirl.8
+Stray Signals 0.4.0
 Original project code · BSD-2-Clause
 
 SF12 · Igor Spasić · Gȧrt
@@ -10,15 +10,15 @@ Canvas port with a continuous beam, collisions timed to notes, red families and 
 
 Glider · Protonk · Swirl
 Stray Signals code · BSD-2-Clause
-Upstream · Pending · whatever license Protonk chooses
-https://github.com/Protonk/swirl/tree/5d8e8c7cd163cd7fe1533a09995ae74bd493f072/site/glider
+Upstream · MIT
+https://github.com/Protonk/swirl/tree/aab62f196be4e58316e2a9b581eed201a264a4e2/site/glider
 Adaptation · Stray Signals
 The original queue, ruler and drawing follow host time. The two parts light the travellers. With stable pitches configured, an outside pitch can turn a guest or split a survivor.
 
 In Passing · Protonk · Swirl
 Stray Signals code · BSD-2-Clause
-Upstream · Pending · whatever license Protonk chooses
-https://github.com/Protonk/swirl/tree/5d8e8c7cd163cd7fe1533a09995ae74bd493f072/site
+Upstream · MIT
+https://github.com/Protonk/swirl/tree/aab62f196be4e58316e2a9b581eed201a264a4e2/site
 Adaptation · Stray Signals
 Composite four surfaces on one canvas and accent the two ends of every pencil. With stable pitches configured, an outside pitch shifts one pencil off the shared clock.
 
@@ -61,6 +61,55 @@ Upstream · MIT
 https://git.ediblemonad.dev/art-playground-love/tree/art/circles/p6.fnl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f
 Adaptation · Stray Signals
 Canvas port of 2,000 rays and six specular reflections with a moving source, softer later reflections and sampled waves of light that follow their original paths as the source moves.
+
+Harmongraph · Igor Spasić
+Stray Signals code · BSD-2-Clause
+Upstream · BSD-2-Clause
+https://github.com/igr/gart/tree/b1d72bb12787bf58975272a1e7d43d32d7f31dc3/arts/harmongraph/src/harmongraph/formulas
+Adaptation · Stray Signals
+Eight two-ink prints share a phase clock. Notes bend groups of pencils and transitions interpolate the harmonic coefficients before drawing.
+
+Licium · Igor Spasić · Licium
+Stray Signals code · BSD-2-Clause
+Upstream · BSD-2-Clause
+https://github.com/igr/gart/blob/b1d72bb12787bf58975272a1e7d43d32d7f31dc3/arts/lines/src/lines/licium/Licium.kt
+Adaptation · Stray Signals
+Recreate the comb sort from the print. Chords and melody disturb the order of the threads as the comb moves down the page.
+
+Licium Waves · Igor Spasić · Licium
+Stray Signals code · BSD-2-Clause
+Upstream · BSD-2-Clause
+https://github.com/igr/gart/blob/b1d72bb12787bf58975272a1e7d43d32d7f31dc3/arts/lines/src/lines/licium/Licium.kt
+Adaptation · Stray Signals
+Keep the original sort and send a travelling wave in either direction along the thread belonging to each semitone.
+
+Constraints · Akshay Nair
+Stray Signals code · BSD-2-Clause
+Upstream · MIT
+https://git.ediblemonad.dev/art-playground-love/tree/art/constraints?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f
+Adaptation · Stray Signals
+Eight turning rules grow branching paths, with musical forks and a short memory of recent strokes.
+
+Kaleidoblot · Akshay Nair
+Stray Signals code · BSD-2-Clause
+Upstream · MIT
+https://git.ediblemonad.dev/art-playground-love/tree/art/kaleidoscope?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f
+Adaptation · Stray Signals
+Fold six animated patterns into mirrored wedges with smoother timing and transitions that open from the centre.
+
+Fractals · Akshay Nair
+Stray Signals code · BSD-2-Clause
+Upstream · MIT
+https://git.ediblemonad.dev/art-playground-love/tree/art/fractal?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f
+Adaptation · Stray Signals
+Three quadratic fractals share an orbit. Musical changes in projection and magnification carry a single bud between views.
+
+Systems · Akshay Nair
+Stray Signals code · BSD-2-Clause
+Upstream · MIT
+https://git.ediblemonad.dev/art-playground-love/tree/art/walker?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f
+Adaptation · Stray Signals
+Ten self-avoiding walks exchange turns on musical attacks. The six strokes in Engineering and Theology use fixed outer offsets.
 
 LICENSE
 BSD 2-Clause License
@@ -116,15 +165,28 @@ CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-upstream/swirl/NOTICE
-Swirl · Glider and In Passing
-Artist and source code · Protonk
-https://github.com/Protonk/swirl/tree/5d8e8c7cd163cd7fe1533a09995ae74bd493f072/site
+upstream/swirl/LICENSE
+MIT License
 
-Licence pending · whatever license Protonk chooses
-This is a working placeholder. The project's BSD licence covers the
-Stray Signals contributions only. No licence for Protonk's code is
-asserted here.
+Copyright (c) 2026 Adam Hyland
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 upstream/entropy/LICENSE
 Copyright 2026 Akshay Nair
@@ -145,6 +207,96 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 upstream/reflections/LICENSE
+Copyright 2026 Akshay Nair
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+studies/harmongraph/LICENSE
+BSD 2-Clause License
+
+Copyright (c) 2022, Igor Spasić
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+studies/licium/LICENSE
+BSD 2-Clause License
+
+Copyright (c) 2022, Igor Spasić
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+studies/constraints/upstream/LICENSE
+Copyright 2026 Akshay Nair
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+studies/kaleidoblot/LICENSE
+Copyright 2026 Akshay Nair
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+studies/fractals/LICENSE
+Copyright 2026 Akshay Nair
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+studies/systems/LICENSE
 Copyright 2026 Akshay Nair
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:

@@ -263,6 +263,10 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 .stagebody.stacked:not(.narrow) .look ~ .toprow { overflow: visible; } .stagebody.stacked:not(.narrow) .look ~ .toprow .tr { margin-top: 38px; min-width: 124px; }
 .views { align-self: flex-end; display: flex; flex-direction: row-reverse; gap: 6px 18px; } .views .chip { white-space: nowrap; text-align: center; }
 #viewChips { flex: none; align-self: flex-start; } #artChips { justify-content: flex-end; gap: 4px; } #artChips .chip { font-size: 13px; padding: 5px 7px; }
+@media (pointer: coarse) and (max-width: 1000px) {  /* a tablet that is held upright: in one row, that is swiped along */
+  #app:not(.phone) .stagebody.show-art .views { align-self: stretch; } #app:not(.phone) #artChips { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; padding: 0 24px; mask-image: linear-gradient(to right, transparent, #000 24px calc(100% - 24px), transparent); -webkit-mask-image: linear-gradient(to right, transparent, #000 24px calc(100% - 24px), transparent); }
+  #app:not(.phone) #artChips .chip { flex: none; min-height: 36px; padding: 5px 11px; }
+}
 .stagebody.show-art > :not(.look) { visibility: hidden; pointer-events: none; } .stagebody:not(.show-art) :is(.art, #artCredit, #artChips) { display: none; }
 .art { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; border-radius: 10px; background: radial-gradient(ellipse at center, #102024, #080d11 74%); }
 .art canvas { position: absolute; inset: 0; } .look .credit { margin: 0; }

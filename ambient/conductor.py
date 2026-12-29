@@ -406,10 +406,10 @@ class Conductor:
         self.events.append({"seq": self.seq, "t": round(t, 4), "kind": kind, **data})
 
     def pitch_of(self, midi: int, over: tuple | None = None) -> dict:
-        """Where a note is on the wheel: its slot, pitch label, cents."""
-        slot = (midi - music.KEYS.index(self.state["key"])) % 12
+        """Where a note is on the wheel: its slot, pitch label, cents; and how many octaves above the home note under middle C."""
+        octave, slot = divmod(midi - 48 - music.KEYS.index(self.state["key"]), 12)
         label, cents = (self.tuned(over) if over else self.pitches).get(slot, (music.ET, 100.0 * slot))
-        return {"slot": slot, "pitch": label, "at": round(cents, 2)}
+        return {"slot": slot, "pitch": label, "at": round(cents, 2), "octave": octave}
 
     def scale_notes(self, lo: int, hi: int) -> list[int]:
         """The notes of the scale as it is while this chord sounds (a borrowed chord's notes in)."""

@@ -341,11 +341,13 @@ const HOOK = () => {
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#artChips button")].map((b) => b.textContent)), all);
       for (const name of all) {
         await page.click(`#artChips >> text=${name}`); assert.deepEqual(await seen(page), ART(name));
-        assert.match(await page.innerText("#artCredit"), new RegExp(`^${name}\\s+After [^;]+; (made anew and )?set in motion by Stray Signals, BSD 2-Clause( and MIT)?\\.( Protonk's own licence is still to come\\.)?$`));
+        assert.match(await page.innerText("#artCredit"), new RegExp(`^${name}\\s+After [^;]+; (made anew and )?set in motion by Stray Signals, BSD 2-Clause( and MIT)?\\.$`));
       }
       await page.click("#mixBtn"); await page.click("#mix >> text=Bass"); await page.click("#artChips >> text=SF12");  // what is chosen holds for the next picture, which has the parts that it takes
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#mix button")].map((b) => b.textContent + b.getAttribute("aria-pressed"))), ["Bassfalse", "Melodytrue", "Arptrue"]);
       await page.click("#artChips >> text=Substrate"); assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#mix button")].map((b) => b.textContent)), ["Melody"]);
+      await page.click("#artChips >> text=Licium Waves"); assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#mix button")].map((b) => b.textContent)), ["Bass", "Chords", "Melody", "Arp"]);
+      await page.click("#artChips >> text=Fractals"); assert.equal(await page.evaluate(() => document.querySelector("#mix select").selectedOptions[0].textContent), "Home, away and back");
       await page.click("#artChips >> text=Flow"); const choice = () => page.evaluate(() => [document.querySelector("#mix select").value, document.querySelector("#mix input").value]);
       assert.deepEqual(await choice(), ["", "100"]); await page.selectOption("#mix select", "Echoes"); await page.fill("#mix input", "40"); await page.click("#artChips >> text=Entropy"); assert.deepEqual(await choice(), ["", "100"]);  // each has its own settings,
       const forTonic = () => page.evaluate(() => { const s = [...document.querySelectorAll("#mix label")].find((l) => l.textContent.startsWith("Tonic")); return s && s.offsetParent ? s.querySelector("select").value : null; });
@@ -355,6 +357,10 @@ const HOOK = () => {
       assert.deepEqual(await page.evaluate(() => pictures.signals([{ kind: "step", t: 1, k: 0 }, { kind: "chord", t: 1, root: 7, dur: 2 }, { kind: "bass", t: 1, at: 0, v: 0.4, dur: 1 }, { kind: "melody", t: 1.1, at: 386, dur: 1 },
         { kind: "melody", t: 1.3, at: 386, ghost: 1 }, { kind: "drum", t: 1.2, part: "hat", v: 0.3 }]).map((s) => [s.name, s.t, s.beats ?? s.amount, s.pitch ?? null, s.source ?? null])),
       [["clock", 1, 0.25, null, null], ["chord", 1, 0.8, 700, "chord"], ["bass", 1, 0.4, 0, "bass"], ["melody", 1.1, 0.8, 386, "melody"], ["drum", 1.2, 0.3, null, "hat"]]);
+      // A chord that is struck again is on its root too, also if it was there before; and for Licium Waves it is each of its notes, in their octaves, and a drum is nothing
+      const V = { kind: "chord", t: 1, root: 7, dur: 2, notes: [{ at: 700, octave: -1 }, { at: 1100, octave: 0 }] }, struck = [{ kind: "stab", t: 2, v: 0.5 }, { kind: "bass", t: 2, at: 0, octave: -2 }, { kind: "drum", t: 2 }];
+      assert.deepEqual(await page.evaluate(([V, struck]) => [pictures.signals([V, ...struck]), pictures.signals(struck, V), pictures.signals(struck, V, true)].map((all) => all.map((s) => `${s.name} ${s.pitch}`).join()), [V, struck]),
+        ["chord 700,chord 700,bass -2400,drum undefined", "chord 700,bass -2400,drum undefined", "chord -500,chord 1100,bass -2400"]);
     },
     "the notes move each picture, but for the parts that are kept from it; and it is not begun again when the clock is put right": async () => {
       await page.goto("about:blank"); await page.goto(ours.url + "#disco"); await ready(); await lab();
@@ -414,6 +420,9 @@ const HOOK = () => {
         const by = new pictures.ByChord("Entropy", "Halo"), R = (i) => rotation[i], said = (x) => `${x.from}>${x.to} ${x.mix.toFixed(2)}`;
         const chords = [[0], [1, chord(1, "I", 4)], [3], [4], [5, chord(5, "IV", 1)], [5.5], [5.75], [6, chord(6, "I", 4)], [8]].map(([t, ...due]) => said(by.between(t, due))).join(), want = [`Halo>Halo 1.00`, `Halo>${R(0)} 0.00`, `${R(0)}>${R(1)} 0.00`, `${R(0)}>${R(1)} 0.50`, `${R(0)}>${R(1)} 1.00`, `${R(1)}>${R(2)} 0.00`, `${R(1)}>${R(2)} 0.50`, `${R(2)}>${R(0)} 0.00`, `${R(0)}>${R(1)} 0.00`].join();
         if (chords !== want) wrong.push(`Entropy, with the chords: ${chords}, not ${want}`);
+        // Fractals has three, for the chords at home, for those away and for those on the way back, in any key; and there is no change from one to another that is as much at home
+        const three = pictures.studyInfo("Fractals").rotation, does = new pictures.ByChord("Fractals", three[0]), place = (t, root, key) => { does.between(t, [{ kind: "chord", t, prog: [`${root}`], pos: 0, root, roots: [root], key, dur: 1 }]); return three.indexOf(does.between(t + 0.5, []).to); };
+        const roles = [9, 5, 7, 0, 2, 11, 4, 8, 1, 3, 10, 6].map((root, t) => place(t, root, 0)).join(""), inG = [0, 5, 7].map((root, t) => place(20 + t, root, 7)).join(""); if (`${roles} ${inG}` !== "120120120122 120") wrong.push(`Fractals, for the chords: ${roles} ${inG}`);  // (chance is none here: home has the second of the three)
         art.show("Entropy"); art.values.pattern = pictures.SHUFFLED; art.frame(0, [chord(0, "I", 10, ["I", "IV"])]);
         for (let i = 1; i < 4; i++) { art.frame(10 * i, [chord(10 * i, i % 2 ? "IV" : "I", 10, ["I", "IV"])]); await until(`Entropy's change ${i} is not to ${order[i]}`, () => box.querySelector("canvas").dataset.pattern === order[i]); }
         Math.random = random;
@@ -462,8 +471,8 @@ const HOOK = () => {
       const is = async (its, whole, turned = false) => { await phone.waitForFunction(([w, t]) => { const { classList } = document.getElementById("art"); return classList.contains("filled") === w && classList.contains("turned") === t; }, [whole, turned]); assert.deepEqual(await now(), { its, whole, turned, rest: whole, quiet: false }); };
       const swipe = (x0, y0, x1, y1) => phone.evaluate(([x0, y0, x1, y1]) => { const at = (type, clientX, clientY) => document.querySelector("#art canvas").dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, clientX, clientY })); at("pointerdown", x0, y0); at("pointerup", x1, y1); }, [x0, y0, x1, y1]);
       await phone.tap("#artTab"); await phone.waitForSelector("#art canvas"); await is("SF12", false); await phone.tap("#art canvas"); await is("SF12", true); assert((await phone.innerText("#fillCredit")).includes("Igor"));  // whose it is, there too
-      await swipe(100, 400, 300, 410); await is("Reflections", true); await swipe(100, 400, 300, 410); await is("Flow", true, true);  // a wide one is turned, so that it is seen large
-      await swipe(300, 400, 100, 410); await is("Reflections", true); await phone.tap('#art [data-step="1"]'); await is("SF12", true); await swipe(200, 200, 205, 500); await is("SF12", false);  // down: back to the page
+      await swipe(100, 400, 300, 410); await is("Systems", true, true); await swipe(100, 400, 300, 410); await is("Fractals", true);  // a wide one is turned, so that it is seen large
+      await swipe(300, 400, 100, 410); await is("Systems", true, true); await phone.tap('#art [data-step="1"]'); await is("SF12", true); await swipe(200, 200, 205, 500); await is("SF12", false);  // down: back to the page
       await phone.tap("#fillBtn"); await is("SF12", true); await phone.waitForTimeout(700); await phone.keyboard.press("Escape"); await is("SF12", false);
       await phone.tap("#fillBtn"); await phone.waitForTimeout(700); await is("SF12", true); await phone.tap("#fillOut"); await is("SF12", false);  // at once again: what the browser says of the first time does not close it
       if (which !== "firefox") {

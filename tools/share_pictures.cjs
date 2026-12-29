@@ -6,17 +6,19 @@
 const fs = require("fs"), path = require("path"), { site, browser } = require("../tests/site.cjs");
 const W = 1200, H = 630, TO = path.join(__dirname, "..", "web", "share"), slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 // The tune, how many seconds of it, and how it fills that: it has any shape (FITS); or it is not as wide, and has its own colour beside it; or else it is as wide, and its top and
-// its foot are cut off
+// its foot are cut off. And what else its link says, as which pattern
 const FITS = "fits";
 const TAKES = {
   Wheel: ["red-wing-dub", 9], SF12: ["mode-collapse-tango", 9], Glider: ["perplexity-waltz-bossa-nova", 6.2, FITS], "In Passing": ["down-yonder-gypsy-jazz", 9, FITS], Overtone: ["mode-collapse-dub", 8, "#cac4a2"],
   Substrate: ["red-wing-gypsy-jazz", 34], "Aestus Lagoon": ["cedar-point-reel", 9], Entropy: ["red-wing", 9], Flow: ["mode-collapse", 12], Reflections: ["dawn", 10, "#001621"],
+  Harmongraph: ["perplexity-waltz", 9, , "pattern=HD"], Licium: ["mode-collapse", 9], "Licium Waves": ["perplexity-waltz", 9], Constraints: ["mode-collapse", 14, , "pattern=p7"], Kaleidoblot: ["red-wing", 9, , "pattern=p2"],
+  Fractals: ["red-wing", 9, "#00231f", "pattern=Candle+flame"], Systems: ["mode-collapse-dub", 9, , "pattern=Electronics"],
 };
 (async () => {
   const only = process.argv.slice(2), ours = await site(), b = await browser("chromium"), all = Object.entries(TAKES).filter(([name]) => !only.length || only.includes(name));
-  const take = async ([name, [tune, seconds, beside]]) => {
+  const take = async ([name, [tune, seconds, beside, more]]) => {
     const page = await (await b.newContext({ viewport: name === "Wheel" ? { width: 1700, height: 800 } : { width: W, height: 1500 } })).newPage(), art = name !== "Wheel"; page.setDefaultTimeout(40000);
-    await page.goto(`${ours.url}${art ? `?study=${encodeURIComponent(name)}` : ""}#${tune}`);
+    await page.goto(`${ours.url}${art ? `?study=${encodeURIComponent(name)}${more ? `&${more}` : ""}` : ""}#${tune}`);
     await page.waitForFunction((art) => document.getElementById("status").textContent === "stopped" && (!art || document.querySelector("#art canvas")), art);
     await page.click("#playBtn"); await page.waitForFunction(() => document.getElementById("playBtn").textContent === "Stop");
     const tall = art && !beside ? 1500 : H, ground = beside && beside !== FITS ? beside : "#0b0d12";
