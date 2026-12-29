@@ -448,7 +448,7 @@ The art that can take the wheel's place is [Stray Signals](https://github.com/ra
 `licences/stray-signals.txt` and `licences/stray-signals-source.zip`. For a newer version replace the four together, and build. It is a collection of
 pictures that take signals, by name, and the time; it knows nothing of this music, makes no sound and asks for nothing from elsewhere. The rest is
 here: `web/art.js` says which of the conductor's notes is which signal (`KINDS`), which part draws a picture by itself (`LEADS`), what it does when the music stops, and how Glider and In Passing go with the beat (`MOVES`:
-each move arrives on one, and only a melody note on a beat and outside the scale sends them another way), and `web/page.js` has the
+each move arrives on one, and only a melody note on a beat and outside the scale sends them another way), and how Entropy goes from pattern to pattern with the chords (`Changes`), and `web/page.js` has the
 controls, gives it the scale and the beat, and has the credit under each picture, which it makes from what the collection says of it; a new picture needs a line in `web/about.html` and one in
 `licences/index.html`. Voices, in a picture's corner, says which parts of the music move it; the sound stays as it is.
 A link can open on the art: [`?study=SF12#disco`](https://modecollapse.ragesoss.com/?study=SF12#disco).
