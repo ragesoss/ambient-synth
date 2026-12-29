@@ -1,5 +1,5 @@
 /*!
-Stray Signals 0.4.0-swirl.4
+Stray Signals 0.4.0-swirl.7
 Original project code · BSD-2-Clause
 
 SF12 · Igor Spasić · Gȧrt
@@ -156,7 +156,7 @@ THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR I
 */
 
 // package.json
-var version = "0.4.0-swirl.4";
+var version = "0.4.0-swirl.7";
 
 // timing.js
 function envelope() {

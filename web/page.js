@@ -1628,6 +1628,8 @@ async function buildArt() {
 }
 const press = (b, on) => { b.classList.toggle("sel", on); b.setAttribute("aria-pressed", on); };
 function see(name) {
+  // The wheel keeps its beat while hidden. Don't leave the old trail frozen on it.
+  if (name && !art.study && wheelGeo?.trail) wheelGeo.trail.clearRect(0, 0, wheelGeo.size, wheelGeo.size);
   art.show(name); last = name || last;
   $("stagebody").classList.toggle("show-art", !!name);
   for (const b of $("views").querySelectorAll("button")) press(b, [name || "", name && "art"].includes(b.dataset.value));
@@ -1716,16 +1718,22 @@ function frame() {
     if (art?.study) sayPattern();
     if (art?.study && tonicKey !== status.state.key) sayTonic();
     if (art?.study) lightMix(art.frame(status.playing && clockOffset != null ? now : null, heard, { scale: Object.entries(status.state.tones).map(([slot, its]) => centsOf(+slot, its[0])), beat: 60 / (50 + 100 * status.state.shape.tempo), metre: status.state.harmony.metre }));
-    const L = look();
-    const g = wheelGeo;
-    if (g && g.steady && g.lanes) {
-      drawSteady(now, L);
-      drawTrail(now, L, dt);
+    if (art?.study) {
+      // Keep only live wheel effects, so a switch back can pick them up.
+      for (let i = sparks.length - 1; i >= 0; i--) if (now - sparks[i].t0 > sparks[i].life) sparks.splice(i, 1);
+      for (let i = fx.length - 1; i >= 0; i--) if (now - fx[i].t0 >= fx[i].dur) fx.splice(i, 1);
+    } else {
+      const L = look();
+      const g = wheelGeo;
+      if (g && g.steady && g.lanes) {
+        drawSteady(now, L);
+        drawTrail(now, L, dt);
+      }
+      // pump: the field behind the wheel dims on each kick and swells back (the wheel itself never moves)
+      const duck = status.playing && L.drums ? 0.75 * L.pump * Math.exp(-(now - kickAt) / (L.beat * 0.3)) : 0;
+      $("field").style.opacity = (1 - duck).toFixed(3);
+      drawField(now, L, dt);
     }
-    // pump: the field behind the wheel dims on each kick and swells back (the wheel itself never moves)
-    const duck = status.playing && L.drums ? 0.75 * L.pump * Math.exp(-(now - kickAt) / (L.beat * 0.3)) : 0;
-    $("field").style.opacity = (1 - duck).toFixed(3);
-    drawField(now, L, dt);
   }
   requestAnimationFrame(frame);
 }
