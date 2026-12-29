@@ -61,10 +61,12 @@ export class Pace {
   onBeat(t) { return this.#at != null && Math.abs((t - this.#at) / this.#beat - Math.round((t - this.#at) / this.#beat)) < 0.15; }
 }
 
-// Entropy has ten patterns, and goes from one to another in an order that it can be given. Here it is by chance, and so that every change that there can be, from each to
-// each of the others, is seen once before any is seen again: a way through all of them (Hierholzer's), that ends where it begins, at `first`
-export const LED = new Set(["Entropy"]);  // these two ways are in the place of the piece's own: "" and BY_CHORD, where a pattern could be chosen
-export const BY_CHORD = "chords";
+// Entropy has ten patterns, and it can be told which two it is between, and how far. So here it goes with the harmony, in one of two ways: ByChord, or, if SHUFFLED is
+// chosen where a pattern can be, Changes. Both go on from the pattern that is seen
+export const LED = new Set(["Entropy"]), SHUFFLED = "shuffled";
+
+// By chance, and so that every change that there can be, from each to each of the others, is seen once before any is seen again: a way through all of them
+// (Hierholzer's), that ends where it begins, at `first`
 export function everyChange(names, first) {
   const shuffled = (list) => list.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
   const left = new Map(names.map((n) => [n, shuffled(names.filter((m) => m !== n))])), path = [first], order = [];
@@ -77,7 +79,7 @@ const called = (e) => e.prog?.[e.pos] ?? e.root;  // a chord's name, as it is in
 const SHORTEST = 2.4, LONGEST = 4.8, APART = 3.6, A_WHILE = 15;
 export class Changes {
   #order; #i = 0; #at = 0; #long = 0; #chord = null;  // #at, #long: when the last change began, and how long it takes
-  constructor(name, first) { const { patterns, rotation } = studyInfo(name); this.#order = everyChange(patterns, first ?? rotation[0]); }
+  constructor(name, seen) { const { patterns, rotation } = studyInfo(name); this.#order = everyChange(patterns, seen ?? rotation[0]); }
   // Which patterns it is between, and how far
   between(now, events) {
     for (const e of events) {
@@ -90,13 +92,16 @@ export class Changes {
     return { from: this.#order[(this.#i + n - 1) % n], to: this.#order[this.#i % n], mix: x * x * (3 - 2 * x) };
   }
 }
-// The other way: a pattern for each chord, that is there whenever the chord is, so that from one chord to another it is always the same change. The tonic has the one
-// that is chosen for it, `tonic`, or the one at rest. The others are given out as the chords are first heard; there are few tunes with more chords than there are
+// A pattern for each chord, that is there whenever the chord is, so that from one chord to another it is always the same change. The tonic's is another each time, by
+// chance, or the one that is chosen for it, `tonic`. The others are given out as the chords are first heard; there are few tunes with more chords than there are
 // patterns, and in those a new one has that of the chord that was heard the longest ago, but never the tonic's. A change is as good as over halfway through its chord,
 // however short that is
 export class ByChord {
-  #names; #home = null; #free; #of = new Map(); #from = 0; #to = 0; #at = 0; #long = 0; #chord = null;  // patterns by their place in #names, the tonic's (#home) the first; #of: of each other chord, the one heard last at the end
-  constructor(name) { this.#names = studyInfo(name).rotation; this.#free = this.#names.map((_, i) => i).slice(1); }
+  #seen; #names; #home = null; #free; #of = new Map(); #from = null; #to = null; #at = 0; #long = 0; #chord = null;  // patterns by their place in #names, the tonic's (#home) the first; null: the one that was seen before, #seen; #of: of each other chord, the one heard last at the end
+  constructor(name, seen) {
+    const { rotation } = studyInfo(name), others = rotation.filter((n) => n !== seen), first = rotation.indexOf(others[Math.floor(Math.random() * others.length)]);
+    this.#seen = seen ?? rotation[0]; this.#names = [...rotation.slice(first), ...rotation.slice(0, first)]; this.#free = this.#names.map((_, i) => i).slice(1);
+  }
   #place(chord, root) {
     if (root === 0) this.#home ??= chord;  // there may be others on the same note, as a I6 beside a I
     if (chord === this.#home) return 0;
@@ -108,11 +113,11 @@ export class ByChord {
   between(now, events, tonic = this.#names[0]) {
     for (const e of events) {
       if (e.kind !== "chord" || called(e) === this.#chord) continue;
-      const begins = this.#chord == null; this.#chord = called(e);
-      this.#from = this.#to; this.#to = this.#place(this.#chord, e.root); this.#at = e.t; this.#long = begins ? 0 : Math.min(SHORTEST, 0.5 * e.dur);
+      this.#chord = called(e);
+      this.#from = this.#to; this.#to = this.#place(this.#chord, e.root); this.#at = e.t; this.#long = Math.min(SHORTEST, 0.5 * e.dur);
     }
     const x = this.#long ? Math.min(1, Math.max(0, (now - this.#at) / this.#long)) : 1;
-    const pattern = (place) => { const its = this.#names[place]; return place === 0 ? tonic : its === tonic ? this.#names[0] : its; };  // the chord that would have had it has the one at rest
+    const pattern = (place) => { if (place == null) return this.#seen; const its = this.#names[place]; return place === 0 ? tonic : its === tonic ? this.#names[0] : its; };  // two that change places
     return { from: pattern(this.#from), to: pattern(this.#to), mix: x * x * (3 - 2 * x) };
   }
 }
@@ -120,9 +125,9 @@ export class ByChord {
 export class Art {
   study = null;           // what is seen, one of `studies`, or null
   muted = new Set();      // the signals that are kept from it
-  settings = {};          // each one's own, by its name: studyInfo(name).control and .patterns; and `tonic`, its pattern BY_CHORD
+  settings = {};          // each one's own, by its name: studyInfo(name).control and .patterns; and `tonic`, its pattern ByChord
   #still = matchMedia("(prefers-reduced-motion: reduce)");  // then a picture stays at one pattern
-  #root; #failed; #view = null; #last = null; #k = 0; #pace = null; #changes = null; #way; #first;  // #last: the time it was given last, or null at rest; #k: the step that sounds; #way: of the changes, "" or BY_CHORD; #first: the pattern that was chosen, for them to go on from
+  #root; #failed; #view = null; #last = null; #k = 0; #pace = null; #changes = null; #way;  // #last: the time it was given last, or null at rest; #k: the step that sounds; #way: the pattern that is chosen, or how they change
 
   // root: the element that it fills. failed(name): it could not be drawn
   constructor(root, failed) {
@@ -147,7 +152,7 @@ export class Art {
       this.#last = null;
       return [];
     }
-    if (this.#last == null) { this.#changes = null; this.#first = undefined; this.#view.frame(null); this.#pace = MOVES[this.study] ? new Pace(this.study) : null; if (this.#pace) this.#view.frame(0); }
+    if (this.#last == null) { this.#changes = null; this.#view.frame(null); this.#pace = MOVES[this.study] ? new Pace(this.study) : null; if (this.#pace) this.#view.frame(0); }
     else if (now < this.#last && this.#last - now < 1) now = this.#last;  // the page's clock is put right now and then, by a little; to a picture an earlier time is a new beginning
     this.#last = now;
     const lead = LEADS[this.study];
@@ -156,8 +161,7 @@ export class Art {
     if (lead) given = given.filter(({ name }) => name === lead).map((s) => ({ ...s, amount: ON_THE_BEAT[this.#k % 4] }));
     const way = this.values.pattern ?? "";
     if (way !== this.#way) { this.#changes = null; this.#way = way; }
-    if (way && way !== BY_CHORD) this.#first = way;
-    else if (LED.has(this.study) && !this.#still.matches) this.#changes ??= way ? new ByChord(this.study) : new Changes(this.study, this.#first);
+    if ((!way || way === SHUFFLED) && LED.has(this.study) && !this.#still.matches) this.#changes ??= new (way ? Changes : ByChord)(this.study, this.pattern);
     const pattern = this.#changes?.between(now, this.muted.has("chord") ? events.filter((e) => e.kind !== "chord") : events, this.values.tonic);
     if (!this.#pace) { this.#view.frame(now, given, pattern ? { ...this.values, pattern } : this.values); return given; }
     // These two go another way at a note from outside the scale. That is for what is heard as one: a note of the melody, on the beat. The rest is without its pitch, and only lights them

@@ -296,22 +296,12 @@ const HOOK = () => {
       await page.click("#artChips >> text=Flow"); const choice = () => page.evaluate(() => [document.querySelector("#mix select").value, document.querySelector("#mix input").value]);
       assert.deepEqual(await choice(), ["", "100"]); await page.selectOption("#mix select", "Echoes"); await page.fill("#mix input", "40"); await page.click("#artChips >> text=Entropy"); assert.deepEqual(await choice(), ["", "100"]);  // each has its own settings,
       const forTonic = () => page.evaluate(() => { const s = [...document.querySelectorAll("#mix label")].find((l) => l.textContent.startsWith("Tonic")); return s && s.offsetParent ? s.querySelector("select").value : null; });
-      assert.equal(await forTonic(), null); await page.selectOption("#mix select >> nth=0", { label: "One for each chord" }); assert.equal(await forTonic(), "Bloom"); await page.selectOption("#mix select >> nth=1", "Stains");
+      assert.equal(await forTonic(), ""); await page.selectOption("#mix select >> nth=0", { label: "In random order" }); assert.equal(await forTonic(), null); await page.selectOption("#mix select >> nth=0", { label: "One for each chord" }); await page.selectOption("#mix select >> nth=1", "Stains");
       await page.click("#artChips >> text=Flow"); assert.deepEqual([...await choice(), await forTonic()], ["Echoes", "40", null]);  // and keeps them
       await page.click("#artChips >> text=Entropy"); assert.equal(await forTonic(), "Stains");
       assert.deepEqual(await page.evaluate(() => pictures.signals([{ kind: "step", t: 1, k: 0 }, { kind: "chord", t: 1, root: 7, dur: 2 }, { kind: "bass", t: 1, at: 0, v: 0.4, dur: 1 }, { kind: "melody", t: 1.1, at: 386, dur: 1 },
         { kind: "melody", t: 1.3, at: 386, ghost: 1 }, { kind: "drum", t: 1.2, part: "hat", v: 0.3 }]).map((s) => [s.name, s.t, s.beats ?? s.amount, s.pitch ?? null, s.source ?? null])),
       [["clock", 1, 0.25, null, null], ["chord", 1, 0.8, 700, "chord"], ["bass", 1, 0.4, 0, "bass"], ["melody", 1.1, 0.8, 386, "melody"], ["drum", 1.2, 0.3, null, "hat"]]);
-      // About has a placard for each, with a part of our own, and stays open from one to the next; the tunes that it names are there; and of a pattern that is chosen there is more to say
-      await page.click("#placardBtn"); assert.deepEqual(await page.evaluate(() => [document.getElementById("placard").hidden, document.getElementById("mix").hidden]), [false, true]);
-      for (const name of all) {
-        await page.click(`#artChips >> text=${name}`); const [title, ...parts] = await page.evaluate(() => [...document.querySelectorAll("#placard h3, #placard h4")].map((x) => x.textContent)), text = await page.innerText("#placard");
-        assert.deepEqual([title, parts.slice(0, 2), parts.at(-1)], [name, ["How it is made", "How the music draws it here"], "Code"]); assert(!/undefined|null|NaN/.test(text) && text.length > 600, `${name}: ${text}`);
-      }
-      const named = await page.evaluate(() => [...Object.values(pictures.OURS).flat().join("").matchAll(/href="#([^"]+)"/g)].map(([, x]) => x));
-      for (const its of new Set(named)) { await page.evaluate((its) => { location.hash = its; }, its); await page.waitForFunction((its) => document.title.toLowerCase().replace(/ · mode collapse$/, "").replace(/\W+/g, "-") === its, its, { timeout: 5000 }); }
-      await page.click("#artChips >> text=Entropy"); await page.click("#mixBtn"); await page.selectOption("#mix select >> nth=0", "Halo"); await page.click("#placardBtn"); await page.click("#playBtn"); await shows("Stop");
-      await page.waitForFunction(() => /^Halo: \S+/.test(document.querySelector("#placard .pattern").textContent), null, { timeout: 9000 }); await page.click("#playBtn"); await shows("Play");
       const wrong = await page.evaluate(async () => {
         const box = document.createElement("div"), failed = [], wrong = []; box.style.cssText = "position:fixed;left:0;top:0;width:400px;height:300px"; document.body.append(box);
         const art = new pictures.Art(box, (name) => failed.push(name)), small = document.createElement("canvas").getContext("2d", { willReadFrequently: true }); small.canvas.width = small.canvas.height = 96;
@@ -349,18 +339,34 @@ const HOOK = () => {
           .map(([t, ...due]) => { const { from, to, mix } = its.between(t, due); return `${order.indexOf(from) === -1 ? "?" : from === to ? "same" : ""}${[1, 2, 3, 4].find((i) => order[i] === to && order[i - 1] === from) ?? 0} ${mix.toFixed(2)}`; }).join();
         if (seen !== "0 1.00,1 0.00,1 0.50,1 1.00,2 0.00,2 0.38,2 1.00,2 1.00,3 0.00,3 1.00,3 1.00,4 0.00,4 1.00") wrong.push(`Entropy changes at ${seen}`);
         // The other way each chord has its own, always the same, and it is there by the middle of the chord; an eleventh has that of the chord heard the longest ago
-        const each = new pictures.ByChord("Entropy"), hear = (t, name, tonic) => { each.between(t, [{ kind: "chord", t, prog: [name], pos: 0, root: name === "a" ? 0 : 5, dur: 1 }]); const { to, mix } = each.between(t + 0.5, [], tonic); return mix === 1 ? rotation.indexOf(to) : "late"; };
+        const each = new pictures.ByChord("Entropy", rotation[0]), hear = (t, name, tonic) => { each.between(t, [{ kind: "chord", t, prog: [name], pos: 0, root: name === "a" ? 0 : 5, dur: 1 }]); const { to, mix } = each.between(t + 0.5, [], tonic); return mix === 1 ? (rotation.indexOf(to) + 9) % 10 : "late"; };  // the tonic's is by chance, and here the second, as it is not the one that is seen already: so its place is 0
         const heard = [..."bcabbca", ..."defghijbklb"].map((name, t) => hear(t, name)).join(" ");  // the tonic, a, has the first, whenever it comes, and keeps it
         if (heard !== "1 2 0 1 1 2 0 3 4 5 6 7 8 9 1 2 3 1") wrong.push(`Entropy's patterns for the chords: ${heard}`);
-        const chosen = [..."agba"].map((name, t) => hear(30 + t, name, rotation[6])).join(" "); if (chosen !== "6 0 1 6") wrong.push(`Entropy's patterns, with another for the tonic: ${chosen}`);  // the two change places
-        art.show("Entropy"); art.frame(0, [chord(0, "I", 4)]);
+        const chosen = [..."agba"].map((name, t) => hear(30 + t, name, rotation[7])).join(" "); if (chosen !== "6 0 1 6") wrong.push(`Entropy's patterns, with another for the tonic: ${chosen}`);  // the two change places
+        const early = new pictures.ByChord("Entropy", "Halo"), first = [early.between(0, []), early.between(1, [chord(1, "I", 4)]), early.between(3, [])].map((x) => `${x.from} ${x.to} ${x.mix}`).join();  // from what is seen to the tonic's
+        if (first !== `Halo Halo 1,Halo ${rotation[0]} 0,Halo ${rotation[0]} 1`) wrong.push(`Entropy begins with ${first}`);
+        art.show("Entropy"); art.values.pattern = pictures.SHUFFLED; art.frame(0, [chord(0, "I", 4)]);
         for (let i = 1; i < 4; i++) { art.frame(10 * i, [chord(10 * i, i % 2 ? "IV" : "I", 4)]); art.frame(10 * i + 5, []); await until(`Entropy's change ${i} is not to ${order[i]}`, () => box.querySelector("canvas").dataset.pattern === order[i]); }
         Math.random = random;
-        Object.assign(art.values, { pattern: pictures.BY_CHORD, tonic: "Halo" }); art.show("Entropy"); art.frame(0, [chord(0, "I", 4)]); art.frame(2, []); await until("the tonic has not the pattern that is chosen for it", () => box.querySelector("canvas").dataset.pattern === "Halo");
+        delete art.values.pattern; art.values.tonic = "Halo"; art.show("Entropy"); art.frame(0, [chord(0, "I", 4)]); art.frame(2, []); await until("the tonic has not the pattern that is chosen for it", () => box.querySelector("canvas").dataset.pattern === "Halo");
         art.muted.add("drum"); if (names(art.frame(12, EVENTS.map((e) => ({ ...e, t: 12 })))) !== "bass,chord,melody,pluck") wrong.push("a part that is kept from it is not");
         box.remove(); return [...wrong, ...failed];
       });
       assert.deepEqual(wrong, []);
+    },
+    "each picture has a placard, that says how it is made and how our music draws it": async () => {
+      await page.goto("about:blank"); await page.goto(ours.url + "?study=Substrate#disco"); await ready(); await page.waitForSelector("#art canvas");
+      const all = await page.evaluate(async () => { window.pictures = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/art.js`, location.href)); return pictures.studies; });
+      // About has a placard for each, with a part of our own, and stays open from one to the next; the tunes that it names are there; and of a pattern that is chosen there is more to say
+      await page.click("#placardBtn"); assert.deepEqual(await page.evaluate(() => [document.getElementById("placard").hidden, document.getElementById("mix").hidden]), [false, true]);
+      for (const name of all) {
+        await page.click(`#artChips >> text=${name}`); const [title, ...parts] = await page.evaluate(() => [...document.querySelectorAll("#placard h3, #placard h4")].map((x) => x.textContent)), text = await page.innerText("#placard");
+        assert.deepEqual([title, parts.slice(0, 2), parts.at(-1)], [name, ["How it is made", "How the music draws it here"], "Code"]); assert(!/undefined|null|NaN/.test(text) && text.length > 600, `${name}: ${text}`);
+      }
+      const named = await page.evaluate(() => [...Object.values(pictures.OURS).flat().join("").matchAll(/href="#([^"]+)"/g)].map(([, x]) => x));
+      for (const its of new Set(named)) { await page.evaluate((its) => { location.hash = its; }, its); await page.waitForFunction((its) => document.title.toLowerCase().replace(/ · mode collapse$/, "").replace(/\W+/g, "-") === its, its, { timeout: 5000 }); }
+      await page.click("#artChips >> text=Entropy"); await page.click("#mixBtn"); await page.selectOption("#mix select >> nth=0", "Halo"); await page.click("#placardBtn"); await page.click("#playBtn"); await shows("Stop");
+      await page.waitForFunction(() => /^Halo: \S+/.test(document.querySelector("#placard .pattern").textContent), null, { timeout: 9000 }); await page.click("#playBtn"); await shows("Play");
     },
     "a link can open on the art, on a phone too; one to art that there is not opens on the wheel": async () => {
       const phone = watch(await (await b.newContext({ viewport: { width: 360, height: 640 }, reducedMotion: "reduce" })).newPage());

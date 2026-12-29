@@ -1639,7 +1639,7 @@ function sayPattern() {
 }
 // Which parts of the music move it, and its own settings. The sound stays as it is
 function buildMix(name) {
-  const { inputs, control, patterns, rotation } = gallery.studyInfo(name), voices = el("div", "chips");
+  const { inputs, control, patterns } = gallery.studyInfo(name), voices = el("div", "chips");
   for (const v of Object.keys(gallery.VOICES).filter((v) => inputs.includes(v) && v === (gallery.LEADS[name] ?? v))) {
     const b = chip(v, gallery.VOICES[v], "", () => { if (!art.muted.delete(v)) art.muted.add(v); press(b, !art.muted.has(v)); });
     press(b, !art.muted.has(v)); voices.append(b);
@@ -1647,10 +1647,10 @@ function buildMix(name) {
   $("mix").replaceChildren(voices);
   if (patterns) {  // it goes from one to the next with the music, unless one is chosen
     const row = el("label", "", "Pattern <select></select>"), all = row.lastChild;
-    all.append(...(gallery.LED.has(name) ? [new Option("In random order", ""), new Option("One for each chord", gallery.BY_CHORD)] : [new Option("One after another", "")]), ...patterns.map((p) => new Option(p, p)));
-    const home = el("label", "", "Tonic <select></select>"), its = home.lastChild; its.append(...patterns.map((p) => new Option(p, p)));  // with a pattern for each chord, that of the tonic is chosen
-    its.value = art.values.tonic ?? rotation[0]; its.onchange = () => { art.values.tonic = its.value; };
-    all.value = art.values.pattern ?? ""; all.onchange = () => { if (all.value) art.values.pattern = all.value; else delete art.values.pattern; home.hidden = all.value !== gallery.BY_CHORD; };
+    all.append(...(gallery.LED.has(name) ? [new Option("One for each chord", ""), new Option("In random order", gallery.SHUFFLED)] : [new Option("One after another", "")]), ...patterns.map((p) => new Option(p, p)));
+    const home = el("label", "", "Tonic <select></select>"), its = home.lastChild; its.append(new Option("Random each time", ""), ...patterns.map((p) => new Option(p, p)));  // with a pattern for each chord, that of the tonic can be chosen
+    its.value = art.values.tonic ?? ""; its.onchange = () => { art.values.tonic = its.value || undefined; };
+    all.value = art.values.pattern ?? ""; all.onchange = () => { if (all.value) art.values.pattern = all.value; else delete art.values.pattern; home.hidden = !gallery.LED.has(name) || all.value !== ""; };
     all.onchange(); $("mix").append(row, home);
   }
   if (!control) return;
