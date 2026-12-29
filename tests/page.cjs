@@ -295,7 +295,10 @@ const HOOK = () => {
       await page.click("#artChips >> text=Substrate"); assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#mix button")].map((b) => b.textContent)), ["Melody"]);
       await page.click("#artChips >> text=Flow"); const choice = () => page.evaluate(() => [document.querySelector("#mix select").value, document.querySelector("#mix input").value]);
       assert.deepEqual(await choice(), ["", "100"]); await page.selectOption("#mix select", "Echoes"); await page.fill("#mix input", "40"); await page.click("#artChips >> text=Entropy"); assert.deepEqual(await choice(), ["", "100"]);  // each has its own settings,
-      await page.click("#artChips >> text=Flow"); assert.deepEqual(await choice(), ["Echoes", "40"]);  // and keeps them
+      const forTonic = () => page.evaluate(() => { const s = [...document.querySelectorAll("#mix label")].find((l) => l.textContent.startsWith("Tonic")); return s && s.offsetParent ? s.querySelector("select").value : null; });
+      assert.equal(await forTonic(), null); await page.selectOption("#mix select >> nth=0", { label: "One for each chord" }); assert.equal(await forTonic(), "Bloom"); await page.selectOption("#mix select >> nth=1", "Stains");
+      await page.click("#artChips >> text=Flow"); assert.deepEqual([...await choice(), await forTonic()], ["Echoes", "40", null]);  // and keeps them
+      await page.click("#artChips >> text=Entropy"); assert.equal(await forTonic(), "Stains");
       assert.deepEqual(await page.evaluate(() => pictures.signals([{ kind: "step", t: 1, k: 0 }, { kind: "chord", t: 1, root: 7, dur: 2 }, { kind: "bass", t: 1, at: 0, v: 0.4, dur: 1 }, { kind: "melody", t: 1.1, at: 386, dur: 1 },
         { kind: "melody", t: 1.3, at: 386, ghost: 1 }, { kind: "drum", t: 1.2, part: "hat", v: 0.3 }]).map((s) => [s.name, s.t, s.beats ?? s.amount, s.pitch ?? null, s.source ?? null])),
       [["clock", 1, 0.25, null, null], ["chord", 1, 0.8, 700, "chord"], ["bass", 1, 0.4, 0, "bass"], ["melody", 1.1, 0.8, 386, "melody"], ["drum", 1.2, 0.3, null, "hat"]]);
@@ -336,12 +339,14 @@ const HOOK = () => {
           .map(([t, ...due]) => { const { from, to, mix } = its.between(t, due); return `${order.indexOf(from) === -1 ? "?" : from === to ? "same" : ""}${[1, 2, 3, 4].find((i) => order[i] === to && order[i - 1] === from) ?? 0} ${mix.toFixed(2)}`; }).join();
         if (seen !== "0 1.00,1 0.00,1 0.50,1 1.00,2 0.00,2 0.38,2 1.00,2 1.00,3 0.00,3 1.00,3 1.00,4 0.00,4 1.00") wrong.push(`Entropy changes at ${seen}`);
         // The other way each chord has its own, always the same, and it is there by the middle of the chord; an eleventh has that of the chord heard the longest ago
-        const each = new pictures.ByChord("Entropy"), hear = (t, name) => { each.between(t, [{ kind: "chord", t, prog: [name], pos: 0, dur: 1 }]); const { to, mix } = each.between(t + 0.5, []); return mix === 1 ? rotation.indexOf(to) : "late"; };
-        const heard = [..."abcabbca", ..."defghijbkal"].map((name, t) => hear(t, name)).join(" ");
-        if (heard !== "0 1 2 0 1 1 2 0 3 4 5 6 7 8 9 1 2 0 3") wrong.push(`Entropy's patterns for the chords: ${heard}`);
+        const each = new pictures.ByChord("Entropy"), hear = (t, name, tonic) => { each.between(t, [{ kind: "chord", t, prog: [name], pos: 0, root: name === "a" ? 0 : 5, dur: 1 }]); const { to, mix } = each.between(t + 0.5, [], tonic); return mix === 1 ? rotation.indexOf(to) : "late"; };
+        const heard = [..."bcabbca", ..."defghijbklb"].map((name, t) => hear(t, name)).join(" ");  // the tonic, a, has the first, whenever it comes, and keeps it
+        if (heard !== "1 2 0 1 1 2 0 3 4 5 6 7 8 9 1 2 3 1") wrong.push(`Entropy's patterns for the chords: ${heard}`);
+        const chosen = [..."agba"].map((name, t) => hear(30 + t, name, rotation[6])).join(" "); if (chosen !== "6 0 1 6") wrong.push(`Entropy's patterns, with another for the tonic: ${chosen}`);  // the two change places
         art.show("Entropy"); art.frame(0, [chord(0, "I", 4)]);
         for (let i = 1; i < 4; i++) { art.frame(10 * i, [chord(10 * i, i % 2 ? "IV" : "I", 4)]); art.frame(10 * i + 5, []); await until(`Entropy's change ${i} is not to ${order[i]}`, () => box.querySelector("canvas").dataset.pattern === order[i]); }
         Math.random = random;
+        Object.assign(art.values, { pattern: pictures.BY_CHORD, tonic: "Halo" }); art.show("Entropy"); art.frame(0, [chord(0, "I", 4)]); art.frame(2, []); await until("the tonic has not the pattern that is chosen for it", () => box.querySelector("canvas").dataset.pattern === "Halo");
         art.muted.add("drum"); if (names(art.frame(12, EVENTS.map((e) => ({ ...e, t: 12 })))) !== "bass,chord,melody,pluck") wrong.push("a part that is kept from it is not");
         box.remove(); return [...wrong, ...failed];
       });
