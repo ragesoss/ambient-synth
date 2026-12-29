@@ -442,8 +442,8 @@ asks the same Python, by way of `ambient/compose.py`; for a phrase, the synth pl
 clock (`ambient/musician.py`), and work out what it is that they hear (`ambient/listening.py`), and which chord (`ambient/changes.py`).
 
 The art that can take the wheel's place is [Stray Signals](https://github.com/ragesoss/stray-signals)
-[0.12.0](https://github.com/ragesoss/stray-signals/releases/tag/v0.12.0), its files as they were released
-(the ZIP's SHA-256 is `3a4048ede0981d4e394313fe48fcec78b3af205824439354f8ebbaa622cd8a4f`). The files are `web/stray-signals.js`, `web/stray-signals-worker.js`,
+[0.12.1](https://github.com/ragesoss/stray-signals/releases/tag/v0.12.1), its files as they were released
+(the ZIP's SHA-256 is `cc13a0316b4b09755e5ffacde6d1b169781af691a081e8a53f851f4f7afdf2fc`). The files are `web/stray-signals.js`, `web/stray-signals-worker.js`,
 `licences/stray-signals.txt` and `licences/stray-signals-source.zip`, and the photographs of Autumn leaves composite, `web/autumn-leaves/`, which are served from a place of their own, the same in every version (`mount` in `web/art.js`). For a newer version replace them all together, and build. It is a collection of
 pictures that take signals, by name, and the time; it knows nothing of this music, makes no sound and asks for nothing from elsewhere. The rest is
 here: `web/art.js` says which of the conductor's notes is which signal (`KINDS`), which picture of the collection is not shown, and which a link to it opens (`INSTEAD`: the first Licium, for Licium Waves), which parts are given to a picture that does not have them all (`LEADS`: the melody alone draws Substrate, the bass and the melody Harmonium, and Licium Waves has each note that has a pitch, those of a chord too, on the pitch's own thread), which are given each note of a chord and not its root (`EACH_NOTE`), which have a place for a note as it sounds, and for each kind of drum (`AS_IT_SOUNDS`, `DRUM_AT`), what is given softly (`SOFT`: all but the melody in Awaking), how Pale Circles has a stack for every pitch on an upright phone too (`inSix`), what it does when the music stops, and how Glider and In Passing go with the beat (`MOVES`:

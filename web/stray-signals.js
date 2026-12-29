@@ -1,5 +1,5 @@
 /*!
-Stray Signals 0.12.0
+Stray Signals 0.12.1
 Original project code · BSD-2-Clause
 
 SF12 · Igor Spasić · Gȧrt
@@ -624,7 +624,7 @@ For more information, please refer to <http://unlicense.org>
 */
 
 // package.json
-var version = "0.12.0";
+var version = "0.12.1";
 
 // timing.js
 function envelope() {
@@ -12521,7 +12521,7 @@ uniform vec4 spot[${spots}];    // x, y, reach, share
 uniform vec2 subject[${spots}]; // photograph, softness
 uniform vec3 tint[${spots}];    // a colour asked for there
 uniform vec3 key;               // a colour asked for everywhere
-uniform int spotCount;
+uniform int spotCount, tintCount;
 out vec4 ink;
 
 vec3 look(int i, vec2 at, float soft) {
@@ -12539,29 +12539,33 @@ vec3 look(int i, vec2 at, float soft) {
   return textureLod(photos, vec3(q, i), max(0., -log2(1. + p.w)) + soft).rgb;
 }
 
+// A patch usually asks for either colour or focus. Evaluate its falloff
+// where needed instead of keeping sixteen values live across the whole mix.
+float falloff(vec2 at, vec4 region) {
+  vec2 d = (at - region.xy) * vec2(1.25, 1);
+  return exp(-dot(d, d) / (.36 * region.z * region.z));
+}
+
 void main() {
   vec2 at = vec2(gl_FragCoord.x, ${height4}. - gl_FragCoord.y) / vec2(${width5}, ${height4});
-  float share[${spots}];
   vec3 asked = key;
-  for (int n = 0; n < spotCount; n++) {
-    vec2 d = (at - spot[n].xy) * vec2(1.25, 1);
-    share[n] = exp(-dot(d, d) / (.36 * spot[n].z * spot[n].z));
-    asked += share[n] * tint[n];
-  }
+  for (int n = 0; n < tintCount; n++)
+    asked += falloff(at, spot[n]) * tint[n];
   // However many ask at once, no colour takes over completely.
   asked /= 1. + length(asked) / 9.;
+  bool colored = any(notEqual(asked, vec3(0)));
   vec3 all = vec3(0);
   float total = 0.;
   for (int i = 0; i < ${count3}; i++) {
     if (weight[i] <= 0.) continue;
     vec3 c = look(i, at, 0.);
-    float w = weight[i] * exp(dot(asked, c - .35));
+    float w = colored ? weight[i] * exp(dot(asked, c - .35)) : weight[i];
     all += w * c;
     total += w;
   }
   all /= total;
   for (int n = 0; n < spotCount; n++) {
-    float up = spot[n].w * share[n];
+    float up = spot[n].w * falloff(at, spot[n]);
     if (up < .003) continue;
     vec3 c = look(int(subject[n].x), at, subject[n].y);
     // Leaves come up before the sky and shade behind them.
@@ -12588,7 +12592,7 @@ function lightTable(surface) {
   if (!gl.getProgramParameter(program2, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program2));
   gl.useProgram(program2);
   const at2 = Object.fromEntries(
-    ["place", "bend", "weight", "spot", "subject", "tint", "key", "spotCount"].map((name) => [name, gl.getUniformLocation(program2, name)])
+    ["place", "bend", "weight", "spot", "subject", "tint", "key", "spotCount", "tintCount"].map((name) => [name, gl.getUniformLocation(program2, name)])
   );
   gl.bindTexture(gl.TEXTURE_2D_ARRAY, gl.createTexture());
   gl.texStorage3D(gl.TEXTURE_2D_ARRAY, levels, gl.RGBA8, width5, height4, count3);
@@ -12612,7 +12616,8 @@ function lightTable(surface) {
     gl.uniform3fv(at2.key, key2);
     const loud = (s) => s.share + Math.hypot(...s.tint) / 9;
     const list = focused.length > spots ? [...focused].sort((a, b) => loud(b) - loud(a)).slice(0, spots) : focused;
-    gl.uniform1i(at2.spotCount, list.length);
+    gl.uniform1i(at2.spotCount, list.some((s) => s.share > 0) ? list.length : 0);
+    gl.uniform1i(at2.tintCount, list.some((s) => s.tint.some(Boolean)) ? list.length : 0);
     if (list.length) {
       gl.uniform4fv(at2.spot, list.flatMap((s) => [s.x, s.y, s.reach, s.share]));
       gl.uniform2fv(at2.subject, list.flatMap((s) => [s.photo, s.soft]));
@@ -13096,7 +13101,7 @@ var source_files_default = {
       ["studies/autumn-leaves/index.js", "JavaScript", 110],
       ["studies/autumn-leaves/mix.js", "JavaScript", 310],
       ["studies/autumn-leaves/motion.js", "JavaScript", 80],
-      ["studies/autumn-leaves/light.js", "JavaScript", 127],
+      ["studies/autumn-leaves/light.js", "JavaScript", 133],
       ["studies/autumn-leaves/photos.js", "JavaScript", 74],
       ["studies/autumn-leaves/prepare.py", "Python", 32]
     ]
