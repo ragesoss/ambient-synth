@@ -54,3 +54,10 @@ def test_single_notes_have_every_voice_of_the_synth():
 def test_the_orchestras_say_when_they_are_ready():
     for code in (orchestra(), notes.orchestra()):
         assert code.count('chnset 1, "ready"') == 1
+
+
+def test_the_art_takes_every_kind_of_note():
+    """Each kind of event that the conductor sends the page is one of the art's signals (web/art.js), but for the beat, which has its own."""
+    sent = set(re.findall(r'self\.emit\([^"]*"(\w+)"', (ROOT / "ambient" / "conductor.py").read_text(encoding="utf-8")))
+    table = re.search(r"const KINDS = \{(.*?)\n\};", (ROOT / "web" / "art.js").read_text(encoding="utf-8"), re.S)[1]
+    assert sent - {"step"} == set(re.findall(r"(\w+): \[", table))

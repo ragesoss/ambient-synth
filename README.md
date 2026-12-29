@@ -435,11 +435,14 @@ asks the same Python, by way of `ambient/compose.py`; for a phrase, the synth pl
 clock (`ambient/musician.py`), and work out what it is that they hear (`ambient/listening.py`), and which chord (`ambient/changes.py`).
 
 The art that can take the wheel's place is [Stray Signals](https://github.com/ragesoss/stray-signals)
-[0.1.0](https://github.com/ragesoss/stray-signals/releases/tag/v0.1.0), its files as they were released
-(the ZIP's SHA-256 is `431149e474e5ebe01be2c7f0f5e5e9823d206b3b528c2cff5c5e653b99b852c4`): `web/stray-signals.js`, `web/stray-signals-worker.js`,
-`licences/stray-signals.txt` and `licences/stray-signals-source.zip`. For a newer version replace the four together, and build. `web/page.js` has the chips that choose what is
-seen, and says whose it is under it (`ART`: a new one needs its line there, and one in `web/about.html`), and gives the art the time and the notes that are due, once a frame. It makes no sound and asks for nothing from elsewhere.
-In Overtone, Voices says which players move the strings, and how much the sun bends them; the sound stays as it is. A link can open on the art: [`?study=SF12#disco`](https://modecollapse.ragesoss.com/?study=SF12#disco).
+[0.2.0](https://github.com/ragesoss/stray-signals/releases/tag/v0.2.0), its files as they were released
+(the ZIP's SHA-256 is `da9099bc4a7fc7aa87657cd4129e63e8f0deb9067f786eda6c043b5b6b6e5744`): `web/stray-signals.js`, `web/stray-signals-worker.js`,
+`licences/stray-signals.txt` and `licences/stray-signals-source.zip`. For a newer version replace the four together, and build. It is a collection of
+pictures that take signals, by name, and the time; it knows nothing of this music, makes no sound and asks for nothing from elsewhere. The rest is
+here: `web/art.js` says which of the conductor's notes is which signal (`KINDS`) and what a picture does when the music stops, and `web/page.js` has the
+controls, and the credit under each picture, which it makes from what the collection says of it; a new picture needs a line in `web/about.html` and one in
+`licences/index.html`. Voices, in a picture's corner, says which parts of the music move it; the sound stays as it is.
+A link can open on the art: [`?study=SF12#disco`](https://modecollapse.ragesoss.com/?study=SF12#disco).
 
 ```
 python3 tools/build.py                 # makes the site in _site/; needs only Python 3.10 or later

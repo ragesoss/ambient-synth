@@ -37,13 +37,7 @@ const LAYOUTS = {
 const panels = {};
 for (const p of document.querySelectorAll("#panels .panel")) panels[p.dataset.id] = p;
 const activeTab = {};
-// Art to see in the wheel's place, and whose it is: after whom, in which work of theirs, and where that is to be seen; or else it was made for Stray Signals
-const ART = {
-  SF12: { after: "Igor Spasić", work: "Gȧrt", original: "https://github.com/igr/gart/blob/b1d72bb12787bf58975272a1e7d43d32d7f31dc3/arts/sf/sf12.png" },
-  Tidal: {}, Epicycle: {},
-  Overtone: { after: "Igor Spasić", work: "Gȧrt", original: "https://github.com/igr/gart/blob/b1d72bb12787bf58975272a1e7d43d32d7f31dc3/arts/retro/overtone.png" },
-};
-const STUDIES = Object.keys(ART), linked = new URLSearchParams(location.search).get("study");  // a link like ?study=Tidal#disco opens on it
+const linked = new URLSearchParams(location.search).get("study");  // art to see in the wheel's place: a link like ?study=Tidal#disco opens on it
 let mode = null;
 
 function currentMode() {
@@ -57,7 +51,7 @@ function tabGroup(ids, key, bottom) {
   const head = bottom ? $("tabbar") : el("div", "tabhead");
   if (bottom) $("tabbar").classList.add("show"); else col.append(head);
   const wanted = location.hash.slice(1);  // a link like #evolve opens that tab (one like #dawn, a preset: follow())
-  if (!ids.includes(activeTab[key])) activeTab[key] = ids.includes(wanted) ? wanted : ids.includes("stage") && STUDIES.includes(linked) ? "stage" : ids[0];
+  if (!ids.includes(activeTab[key])) activeTab[key] = ids.includes(wanted) ? wanted : ids.includes("stage") && linked ? "stage" : ids[0];
   const row = el("div", "tabrow");  // all but the tune and the genre, which have a row of their own
   for (const id of ids) {
     const b = el("button", "", esc(panels[id].dataset.title) + (id === "tune" ? `<span class="picknow"></span>` : ""));
@@ -1571,43 +1565,60 @@ function drawField(now, L, dt) {
 }
 
 /* ---------- art in the wheel's place ---------- */
-// Stray Signals (stray-signals.js; the README says which version, and how to take a newer one) draws it from the notes in `queue`, by the page's own clock.
-// The wheel goes on behind it. If the art cannot be loaded there is no way to it, and if it cannot be drawn the wheel comes back
-let art = null, study = null, last = STUDIES[0];  // study: what is seen, one of STUDIES, or null, the wheel
+// art.js has the pictures, and gives them the notes. The wheel goes on behind them. If they cannot be loaded there is no way to them, and if one cannot be drawn
+// the wheel comes back
+let art = null, gallery, last;  // gallery: art.js; last: the picture seen last
 async function buildArt() {
-  try { art = (await import("./stray-signals.js")).installModeCollapse($("stagebody")); }
-  catch (e) { $("views").remove(); if (STUDIES.includes(linked)) toast("The art could not be loaded, so here is the wheel."); return; }
-  $("signals-bar").remove();  // its own controls: chips like the page's others take their place, and a credit like the tunes'
+  try { gallery = await import("./art.js"); }
+  catch (e) { $("look").remove(); if (linked) toast("The art could not be loaded, so here is the wheel."); return; }
+  last = gallery.studies[0];
+  art = new gallery.Art($("art"), (name) => { see(null); toast(`${name} could not be drawn here, so this is the wheel again.`); });
   for (const [id, label, title] of [["", "Wheel", "The notes, by what they are to the home note"], ["art", "Art", "Pictures that the music draws"]]) {
     const b = chip(id, label, "", () => {
-      if (!id !== !study) see(id ? last : null);
-      if (!b.offsetParent) $("views").querySelector(study ? "#artChips .sel" : '[data-value="art"]')?.focus({ preventScroll: true });  // on a phone each is there only while it has something to change
+      if (!id !== !art.study) see(id ? last : null);
+      if (!b.offsetParent) $("views").querySelector(art.study ? "#artChips .sel" : '[data-value="art"]')?.focus({ preventScroll: true });  // on a phone each is there only while it has something to change
     });
     b.title = title; $("viewChips").append(b);
   }
-  for (const name of STUDIES) $("artChips").append(chip(name, name, "", () => see(name)));
-  new ResizeObserver(([e]) => $("stagebody").style.setProperty("--under", `${Math.ceil(e.contentRect.height)}px`)).observe($("artCredit"));  // the art has the rest
-  light();
-  if (STUDIES.includes(linked)) see(linked);
+  for (const name of gallery.studies) $("artChips").append(chip(name, name, "", () => { if (art.study !== name) see(name); }));
+  $("mixBtn").onclick = () => { $("mix").hidden = !$("mix").hidden; press($("mixBtn"), !$("mix").hidden); };
+  see(gallery.studies.includes(linked) ? linked : null);
 }
+const press = (b, on) => { b.classList.toggle("sel", on); b.setAttribute("aria-pressed", on); };
 function see(name) {
-  art.select(name);
-  study = art.study; last = study || last;
-  if (name && !study) artFailed(name);
-  light();
-  if (study) $("artCredit").innerHTML = artCredit(study);
+  art.show(name); last = name || last;
+  $("stagebody").classList.toggle("show-art", !!name);
+  for (const b of $("views").querySelectorAll("button")) press(b, [name || "", name && "art"].includes(b.dataset.value));
+  if (name) { $("artCredit").innerHTML = artCredit(name); buildMix(name); $("artHint").hidden = !gallery.blank(name) || !!status?.playing; }
   const asked = new URLSearchParams(location.search);  // the address says what is seen, as it says what is played
-  if (study) asked.set("study", study); else asked.delete("study");
+  if (name) asked.set("study", name); else asked.delete("study");
   history.replaceState(null, "", location.pathname + (`${asked}` && `?${asked}`) + location.hash);
 }
-function light() {
-  for (const b of $("views").querySelectorAll("button")) { const on = [study || "", study && "art"].includes(b.dataset.value); b.classList.toggle("sel", on); b.setAttribute("aria-pressed", on); }
+// Whose it is. The artist is "name · collection", if it is adapted from the artist's own code
+function artCredit(name) {
+  const link = (to, text) => `<a href="${esc(to)}" target="_blank" rel="noopener">${esc(text)}</a>`, ours = link("https://github.com/ragesoss/stray-signals", "Stray Signals"), { credit } = gallery.studyInfo(name);
+  const [who, from] = credit?.artist.split(" · ") || [];
+  return `<b>${esc(name)}</b> ${!who ? `An original study by ${ours}` : from ? `After ${link(credit.href, `a print by ${who}`)}, from ${esc(from)}; set in motion by ${ours}`
+    : `After ${link(credit.href, `${name}, by ${who}`)}; made anew and set in motion by ${ours}`}, ${link("licences/stray-signals.txt", "BSD 2-Clause")}.`;
 }
-const artCredit = (name) => {
-  const { after, work, original } = ART[name], link = (to, text) => `<a href="${esc(to)}" target="_blank" rel="noopener">${esc(text)}</a>`, ours = link("https://github.com/ragesoss/stray-signals", "Stray Signals");
-  return `<b>${esc(name)}</b> ${after ? `After ${link(original, `a print by ${after}`)}, from ${esc(work)}; set in motion by ${ours}` : `An original study by ${ours}`}, ${link("licences/stray-signals.txt", "BSD 2-Clause")}.`;
-};
-const artFailed = (name) => toast(`${name} could not be drawn here, so this is the wheel again.`);
+// Which parts of the music move it, and its own setting. The sound stays as it is
+function buildMix(name) {
+  const { inputs, control } = gallery.studyInfo(name), voices = el("div", "chips");
+  for (const v of Object.keys(gallery.VOICES).filter((v) => inputs.includes(v))) {
+    const b = chip(v, gallery.VOICES[v], "", () => { if (!art.muted.delete(v)) art.muted.add(v); press(b, !art.muted.has(v)); });
+    press(b, !art.muted.has(v)); voices.append(b);
+  }
+  $("mix").replaceChildren(voices);
+  if (!control) return;
+  const { key, label, min, max, initial } = control, row = el("label", "", `${esc(label)} <input type="range" min="${100 * min}" max="${100 * max}"> <output></output>`), [range, says] = row.children;
+  range.value = 100 * (art.values[key] ?? initial);
+  range.oninput = () => { art.values[key] = range.value / 100; says.textContent = `${range.value}%`; };
+  range.oninput(); $("mix").append(row);
+}
+function lightMix(given) {  // a part's chip lights when it moves the picture
+  if (given.length) $("artHint").hidden = true;
+  if (!$("mix").hidden) for (const v of new Set(given.map((s) => s.name))) $("mix").querySelector(`[data-value="${v}"]`)?.animate([{ boxShadow: "0 0 0 3px var(--home)" }, { boxShadow: "0 0 0 3px transparent" }], 350);
+}
 
 /* ---------- each frame ---------- */
 let lastFrame = performance.now();
@@ -1615,15 +1626,13 @@ function frame() {
   const tnow = performance.now(), dt = Math.min(0.1, (tnow - lastFrame) / 1000);
   lastFrame = tnow;
   const now = heardNow();
-  if (art) {
-    art.frame(status?.playing && clockOffset != null ? now : null, queue);  // it looks at the notes that are due, before they are taken out
-    if (art.study !== study) { const was = study; see(null); artFailed(was); }
-  }
   if (status && options) {
+    const heard = [];
     while (queue.length && queue[0].t <= now) {
       const e = queue.shift();
-      if (now - e.t < 1.5) spawn(e, e.ghost || 0);  // skip what is long past (a hidden tab)
+      if (now - e.t < 1.5) { spawn(e, e.ghost || 0); heard.push(e); }  // skip what is long past (a hidden tab)
     }
+    if (art?.study) lightMix(art.frame(status.playing && clockOffset != null ? now : null, heard));
     const L = look();
     const g = wheelGeo;
     if (g && g.steady && g.lanes) {
