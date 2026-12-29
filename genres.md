@@ -353,7 +353,7 @@ edge of breaking up; [Riffhard](https://www.riffhard.com/how-to-write-math-rock/
 ## A ninth: ambient
 
 A felt piano and a dobro in a long room, over a chord that hardly moves. No drums, no voices, no synth lead. The other eight are quick, or at least walk; here a tune has 55 to 72 beats a minute, a third of
-the speed that a reel is written in. `ambient/ambient.py` goes round in four (`Duo.ROUND`), which takes four to twelve minutes: the tune; its bones; three pieces of it that come apart; hardly anything. Then
+the speed that a reel is written in. `ambient/ambient.py` goes round in four (`Duo.ROUND`), which takes five to twelve minutes: the tune; its bones; three pieces of it that come apart; hardly anything. Then
 the tune is back, and the two players have changed about. For about half of that nobody could say which tune it is, and that is meant. What it needed that the other eight did not:
 
 - **Slow enough, and still the tune** (`pace`). People know a tune that they know down to about one note in two and a half seconds. So the more notes a tune has to a beat, the slower the beat, between those two

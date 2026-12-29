@@ -107,11 +107,12 @@ def arrange(t: Tune) -> Tune:
 
 # How far away a note is: how much of it is heard as it is, how much of it only as the room and the echo have it
 
-LIT, HALF, SHADE = Desk(0.55, 1.0, 0.3), Desk(0.35, 0.75, 0.25), Desk(0.18, 0.45, 0.15)
+LIT = Desk(0.55, 1.0, 0.3)
+HALF, SHADE = (Desk(0.35, 0.75, 0.25), Desk(0.25, 0.52, 0.17)), (Desk(0.18, 0.45, 0.15), Desk(0.13, 0.31, 0.1))  # the lead's, and the second player's
 AWAY = Desk(0.25, 0.85, 0.35)  # in the loops, and where hardly anything is left
 FARTHEST = Desk(0.1, 0.8, 0.2)  # who answers
 LEVEL = {"tune": 0.9, "bones": 1.0, "apart": 0.9, "far": 1.1}  # how loud the bed is in each
-LOWEST, HIGHEST = 43, 77  # MIDI numbers: a dobro's lowest string, and as high as it still rings
+LOWEST = 43  # MIDI number: a dobro's lowest string
 
 
 class Duo(Band):
@@ -127,7 +128,7 @@ class Duo(Band):
         super().reset()
         m = self.tune
         self.beat = 60 / pace(m)  # s, about: somebody may have chosen another tempo
-        self.intro = {3: 4, 4: 2, 5: 1, 7: 1}[m.bar]
+        self.intro = 2 if m.bar < 5 else 1  # five to nine seconds
         self.light = lit(m, self.chord_at)
         self.shining = {n.t for n in self.light}
         self.lower = -12 if m.range()[0] - 12 >= LOWEST else 0  # the second player has the tune where that lies, and moves it as a whole
@@ -140,8 +141,8 @@ class Duo(Band):
         return self.ROUND[:2] if self.pull > 0.9 else ("bones", "apart", "far", "apart") if self.pull < 0.25 else self.ROUND
 
     def stages(self, pass_i: int) -> list[tuple[str, int, int]]:
-        """What happens in a time through: what it is, from which beat to which. If a tune is so long that four times through it would be half an hour, two are a round, and
-        the second has everything but the tune itself."""
+        """What happens in a time through: what it is, from which beat to which. If a tune is so long that four times through it would be a quarter of an hour or more, two
+        are a round, and the second has everything but the tune itself."""
         names, m = self.names(), self.tune
         if names is self.ROUND and m.beats * self.beat > 240:
             cuts = [m.line(b) for b in divided(m, 3)]
@@ -154,11 +155,16 @@ class Duo(Band):
         return max(0, before.count(self.names()[0]) - 1) % 2 == 1
 
     def lines(self, pass_i: int) -> tuple[list[Play], ...]:
-        """A time through takes minutes, so what the listener wants of the tune and of its shade is there from the next bar on."""
+        self.heed()
+        return super().lines(pass_i)
+
+    def heed(self) -> None:
+        """A time through takes minutes, so what the listener wants of the tune and of its shade is there from the next bar on, and not only from the next time through."""
         if self.made_for != (self.names(), self.shaded()):
+            if self.made_for and self.made_for[0] != self.names():
+                self.rest.clear()
             self.made_for = (self.names(), self.shaded())
             self.passes.clear()
-        return super().lines(pass_i)
 
     def shaded(self) -> float:
         """How much there is of the notes that are not lit, from none to nearly as much as of the others: the listener's "Note density"."""
@@ -196,17 +202,17 @@ class Duo(Band):
         long = max(1.7 * (after - n.t), n.dur, 2.6 / self.beat)
         return Play(n.t, min(long, 7 / self.beat), n.midi + up, vel + 0.14 * self.arc(n.t) - 0.008 * (n.midi - 66) + rng.uniform(-0.03, 0.03), late=self.late(n.t, rng), desk=desk)
 
-    def dim(self, n: breaks.Note, up: int, rng: random.Random) -> Play:
-        """One that is not. Of those that are held for a beat the tune's own rhythm is made, so there is more light on them."""
+    def dim(self, n: breaks.Note, up: int, rng: random.Random, pass_i: int) -> Play:
+        """One that is not. Of those that are held for a beat the tune's own rhythm is made, so there is more light on them. A dobro's stay as loud as they begin, so they have less."""
         held = n.dur > 1 - EPS
         vel = ((0.42 if held else 0.16) + 0.08 * self.arc(n.t) + rng.uniform(0, 0.08)) * self.shaded()
-        return Play(n.t, max(1.3 * n.dur, 1.6 / self.beat), n.midi + up, min(0.8, max(0.01, vel)), late=self.late(n.t, rng), desk=HALF if held else SHADE)
+        return Play(n.t, max(1.3 * n.dur, 1.6 / self.beat), n.midi + up, min(0.8, max(0.01, vel)), late=self.late(n.t, rng), desk=(HALF if held else SHADE)[self.changed_about(pass_i)])
 
     def whole(self, pass_i, a, b, first, other, ups, rng) -> None:
         """The tune, every note of it. Where it holds one for four beats or more, or rests as long, the other player answers with a note of the chord, from far away; and
         the end of every second line has the same note under it."""
         its = self.tune.between(a, b)
-        first += [self.bright(n, ups[0], rng) if n.t in self.shining else self.dim(n, ups[0], rng) for n in its if n.t in self.shining or self.shaded() > 0.02 or pass_i == 0]
+        first += [self.bright(n, ups[0], rng) if n.t in self.shining else self.dim(n, ups[0], rng, pass_i) for n in its if n.t in self.shining or self.shaded() > 0.02]
         for n, after in zip(its, [*its[1:], None]):
             if (after.t if after else b) - n.t > 4 - EPS:
                 may = [p for p in self.chord_at(n.t + 2) if not rubs(p, {n.midi % 12}) and p != n.midi % 12] or [n.midi % 12]
@@ -222,7 +228,7 @@ class Duo(Band):
         for j in range(len(self.tune.phrases())):
             x, y = self.tune.span(j)
             left = [n for n in self.tune.between(x, y) if n.t not in self.shining and n.t >= y - self.tune.bar - EPS][-3:]
-            first += [self.dim(n, ups[0], rng) for n in left if self.shaded() > 0.02 and a - EPS <= n.t < b - EPS]
+            first += [self.dim(n, ups[0], rng, pass_i) for n in left if self.shaded() > 0.02 and a - EPS <= n.t < b - EPS]
 
     def far(self, pass_i, a, b, first, other, ups, rng) -> None:
         """The note that a line of the tune begins with, and the one that it ends with, each in its place."""
@@ -284,6 +290,7 @@ class Duo(Band):
 
     def strokes(self, part: str, pass_i: int) -> dict[int, list[Play]]:
         """What the chords or the bass begin in a time through, by the sixteenth."""
+        self.heed()
         if pass_i not in self.rest:
             for old in [p for p in self.rest if p < pass_i - 1]:
                 del self.rest[old]
@@ -336,7 +343,7 @@ class Duo(Band):
 
     def voiced(self, pcs: list[int], many: int, last: list[int], rng: random.Random) -> list[int]:
         """So many notes for them, none closer than a third to another, near to the last ones and yet not the same."""
-        lo, hi = (50, 67) if many < 4 else (47, 74)
+        lo, hi = 50, 67 if many < 4 else 74
         middle = 58 if many < 4 else 60
         ways = [w for w in itertools.combinations([n for n in range(lo, hi + 1) if n % 12 in pcs], min(many, len(pcs) * (1 + (hi - lo) // 13)))
                 if all(y - x > 2 for x, y in zip(w, w[1:]))] or [(self.near(pcs[0], middle),)]
@@ -369,7 +376,7 @@ class Duo(Band):
                     lows.append([a, b, low])
         for a, b, low in lows:
             up, down = min(4, 0.3 * (b - a) * s), min(5, 0.4 * (b - a) * s)
-            out["bass"][4 * a].append(Play(a, b - a + 0.6 * down / s, 33 + (low - 33) % 12, 0.8, swell=(up, down)))
+            out["bass"][4 * a].append(Play(a, b - a + 0.6 * down / s, 36 + low % 12, 0.8, swell=(up, down)))
         return out
 
 
@@ -383,17 +390,17 @@ def due(c, part: str, k: int) -> list[Play]:
         if c.band and c.band.silent(*c.place_in_tune(k)) or not (anew or c.chord_due(k)):
             return []
         long = c.now["hold"] / beat
-        its = c.voicing if part == "chords" else [music.bass_note(c.pcs[0], 33)]
+        its = c.voicing if part == "chords" else [music.bass_note(c.pcs[0])]
         up, down = min(3.5, 0.35 * long * beat), min(5.5, 0.6 * long * beat)
         return [Play(0, long, m, 0.9, late=0.9 * i * min(1, long * beat / 6), swell=(up, down)) for i, m in enumerate(its)]
     pass_i, t = c.place_in_tune(k)
     there = c.band.strokes(part, pass_i)
     out = list(there.get(round(4 * t), []))
     if anew:
-        left = [replace(n, dur=n.end - t, late=0.3 * i, swell=(min(n.swell[0], 2), n.swell[1])) 
-                for i, n in enumerate(n for its in there.values() for n in its if n.t < t - EPS and n.end - n.swell[1] / beat > t)]
-        out += left
-    return out
+        left = [n for its in there.values() for n in its if n.t < t - EPS and n.end - n.swell[1] / beat > t]
+        out += [replace(n, dur=n.end - t, late=0.3 * i, swell=(min(n.swell[0], 2), n.swell[1])) for i, n in enumerate(left)]
+    much = min(1, beat / c.band.beat)  # somebody may have it quicker than it is meant to be
+    return out if much > 1 - EPS else [replace(n, late=n.late * much, swell=(n.swell[0] * much, n.swell[1] * much)) for n in out]
 
 
 def bed(c, t: float, k: int) -> None:

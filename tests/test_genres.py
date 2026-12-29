@@ -2012,7 +2012,7 @@ def test_what_is_lit_comes_out_of_the_shade_and_is_the_whole_of_the_second_time(
     band = duo(name)
     lead, bones = band.lines(0)[0], band.lines(1)[1]
     lit = [n for n in lead if n.desk == ambient.LIT]
-    assert 0.2 < len(lit) / len(lead) < 0.8 and min(n.vel for n in lit) > max([1.7 * n.vel for n in lead if n.desk == ambient.SHADE] + [n.vel for n in lead if n.desk == ambient.HALF])
+    assert 0.2 < len(lit) / len(lead) < 0.8 and min(n.vel for n in lit) > max([1.7 * n.vel for n in lead if n.desk == ambient.SHADE[0]] + [n.vel for n in lead if n.desk == ambient.HALF[0]])
     assert [(n.t, n.midi % 12) for n in bones] == [(n.t, n.midi % 12) for n in lit] == [(n.t, n.midi % 12) for n in band.light]
 
 
@@ -2059,15 +2059,15 @@ def test_the_listener_says_how_much_of_the_tune_and_of_its_shade_there_is():
     assert sum(shade(0.0, 0)) < 0.1 * sum(shade(0.5, 0)) < 0.1 * sum(shade(1.0, 0)) and not shade(0.0, 4)
 
 
-def test_a_long_tune_does_not_take_half_an_hour():
+def test_a_long_tune_has_a_round_of_two():
     t = genres.arranged(genres.GENRES["ambient"], genres.replace(genres.twice(tunes.TUNES["Cedar Point Reel"]), name="Long"))
     band = ambient.Duo(t.melody, *tunes.by_beat(preset(t, "Red Wing, ambient"), t, 1), 0.75, 1, 1)
     assert [[name for name, *_ in band.stages(p)] for p in range(3)] == [["tune"], ["bones", "apart", "far"], ["tune"]]
 
 
 def test_evolve_does_not_make_it_quick():
-    """It goes as far as the genre says, also when only the chords' pattern is left of it; with the others as far as it did."""
-    for state, lo, hi in ((MOODS["Red Wing, ambient"], 0.05, 0.22), (merge(MOODS["Dawn"], {"beat": {"chords": "Ambient"}}), 0.05, 0.22), (MOODS["Red Wing, tango"], 0.05, 0.95)):
+    """It goes as far as the genre says, also when only one pattern is left of it; with the others as far as it did."""
+    for state, lo, hi in ((MOODS["Red Wing, ambient"], 0.05, 0.22), (merge(MOODS["Dawn"], {"beat": {"bass": "Ambient"}}), 0.05, 0.22), (MOODS["Red Wing, tango"], 0.05, 0.95)):
         rng, s, tempi = random.Random(1), merge(state, {"locks": [k for k in evolve.weights() if k != "shape.tempo"]}), []
         for _ in range(200):
             s = evolve.step(s, rng, 0.8)[0]
@@ -2080,6 +2080,7 @@ def test_a_held_voice_can_come_and_go_slowly():
     c, notes = play(MOODS["Red Wing, ambient"], 30)
     bed = [n for n in notes if n[1] in (instr("pad", "Warm"), instr("bass", "Fifths"))]
     assert len(bed) > 8 and all(n[5] > 0.5 and n[6] > 0.5 for n in bed)
+    assert all(n[5] + n[6] < n[2] for n in play(merge(MOODS["Red Wing, ambient"], {"shape": {"tempo": 1.0}}), 30)[1] if n[1] in (instr("pad", "Warm"), instr("bass", "Fifths")))  # however fast
     before = len(notes)
     c.apply(merge(c.state, {"layers": {"pad": {"voice": "Glass"}}}))
     run(c, c.engine, 3)

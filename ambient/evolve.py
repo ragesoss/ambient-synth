@@ -248,9 +248,10 @@ def _nudge(x: float, lo: float, hi: float, rng: random.Random, size: float, scal
 
 
 def _tempi(s: dict) -> tuple[float, float]:
-    """How far the tempo may go: as far as the genre says that is heard, whether there is still a tune for its band or only its chords' pattern."""
-    genre = genres.of(tunes.playing(s)) or genres.GENRES.get(OF_BANDS.get(s["beat"]["chords"]))
-    return tuple((bpm - 50) / 100 for bpm in genre.tempo) if genre and genre.tempo else SHAPE_RANGE["tempo"]
+    """How far the tempo may go: as far as the genre says that is heard, whether there is still a tune for its band or only its pattern for the chords or the bass."""
+    those = [genres.of(tunes.playing(s)), *(genres.GENRES.get(OF_BANDS.get(s["beat"][part])) for part in ("chords", "bass"))]
+    tempo = next((g.tempo for g in those if g and g.tempo), None)
+    return tuple((bpm - 50) / 100 for bpm in tempo) if tempo else SHAPE_RANGE["tempo"]
 
 
 def _move(path: str, s: dict, rng: random.Random, size: float):
