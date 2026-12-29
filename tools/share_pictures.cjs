@@ -20,7 +20,7 @@ const TAKES = {
     await page.waitForFunction((art) => document.getElementById("status").textContent === "stopped" && (!art || document.querySelector("#art canvas")), art);
     await page.click("#playBtn"); await page.waitForFunction(() => document.getElementById("playBtn").textContent === "Stop");
     const tall = art && !beside ? 1500 : H, ground = beside && beside !== FITS ? beside : "#0b0d12";
-    await page.addStyleTag({ content: `#app, #toast, .artmix, #app * { visibility: hidden !important; } body { background: ${ground} !important; } ${art ? "#art, #art canvas" : "#wheel, #wheel *"} { visibility: visible !important; }
+    await page.addStyleTag({ content: `#app, #toast, .artmix, #fillBtn, #app * { visibility: hidden !important; } body { background: ${ground} !important; } ${art ? "#art, #art canvas" : "#wheel, #wheel *"} { visibility: visible !important; }
       #art { position: fixed !important; z-index: 9; inset: 0 auto auto 0 !important; width: ${W}px !important; height: ${tall}px !important; border-radius: 0 !important; background: ${ground} !important; } #art canvas { border-radius: 0 !important; box-shadow: none !important; }` });
     if (art) await page.evaluate(() => document.body.append(document.getElementById("art")));  // out of what would cut it off
     await page.waitForTimeout(1000 * seconds);

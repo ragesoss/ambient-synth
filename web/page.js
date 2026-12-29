@@ -53,14 +53,19 @@ function tabGroup(ids, key, bottom) {
   if (bottom) $("tabbar").classList.add("show"); else col.append(head);
   const wanted = location.hash.slice(1);  // a link like #evolve opens that tab (one like #dawn, a preset: follow())
   if (!ids.includes(activeTab[key])) activeTab[key] = ids.includes(wanted) ? wanted : ids.includes("stage") && linked ? "stage" : ids[0];
-  const row = el("div", "tabrow");  // all but the tune and the genre, which have a row of their own
+  const row = el("div", "tabrow"), first = bottom ? el("div", "tabrow tabfirst") : head;  // all but the tune and the genre, which have a row of their own; on a phone the wheel and the art are in it too
   for (const id of ids) {
-    const b = el("button", "", esc(panels[id].dataset.title) + (id === "tune" ? `<span class="picknow"></span>` : ""));
-    b.onclick = () => { activeTab[key] = id; clearTab(id); if (!bottom) foldPlacard(true); showTabs(); };
+    const b = el("button", "", `<span>${esc(panels[id].dataset.title)}</span>` + (id === "tune" ? `<span class="picknow"></span>` : bottom && id === "stage" ? `<span class="tabsay">the notes</span>` : ""));
+    b.onclick = () => { activeTab[key] = id; clearTab(id); if (!bottom) foldPlacard(true); else if (id === "stage" && art?.study) see(null); showTabs(); };
     b.dataset.tab = id; b.dataset.group = key;
-    (id === "tune" ? head : row).append(b);
+    (id === "tune" || bottom && id === "stage" ? first : row).append(b);
     panels[id].style.flex = "";
     col.append(panels[id]);
+  }
+  if (bottom) {
+    const b = el("button", "", `<span>Art</span><span class="tabsay"></span>`); b.id = "artTab"; b.hidden = true;  // until there is some
+    b.onclick = () => { activeTab[key] = "stage"; clearTab("stage"); if (!art.study) see(last); showTabs(); };
+    first.append(b); head.append(first);
   }
   head.append(row);
   return col;
@@ -69,7 +74,7 @@ function tabGroup(ids, key, bottom) {
 function layout() {
   const m = currentMode();
   if (m === mode) return;
-  mode = m;
+  mode = m; $("app").classList.toggle("phone", m === "narrow");
   const main = $("layout"), bar = $("tabbar");
   $("panels").append(...Object.values(panels), $("placardBox"), $("controlsBtn"));
   main.innerHTML = ""; bar.innerHTML = ""; bar.classList.remove("show");
@@ -96,8 +101,15 @@ function showTabs() {
     b.classList.toggle("sel", on);
     panels[b.dataset.tab].hidden = !on;
   }
+  markArtTab();
   memo.wheel = memo.stage = null;
   if (status) renderStage(status);
+}
+function markArtTab() {  // on a phone the wheel and the art are two tabs, of one panel
+  const its = $("artTab"), on = !panels.stage.hidden; if (!its) return;
+  its.hidden = !art; its.lastChild.textContent = last ?? ""; its.classList.toggle("sel", on && !!art?.study);
+  $("tabbar").querySelector('[data-tab="stage"]').classList.toggle("sel", on && !art?.study);
+  const row = $("views"), chosen = row?.querySelector("#artChips .sel"); if (chosen) row.scrollLeft = chosen.offsetLeft - (row.clientWidth - chosen.offsetWidth) / 2;  // the pictures are in one row there
 }
 window.addEventListener("resize", () => { layout(); memo.wheel = memo.stage = null; if (status) renderStage(status); });
 
@@ -1623,7 +1635,7 @@ async function buildArt() {
   }
   for (const name of gallery.studies) $("artChips").append(chip(name, name, "", () => { if (art.study !== name) see(name); }));
   $("mixBtn").onclick = () => { $("mix").hidden = !$("mix").hidden; press($("mixBtn"), !$("mix").hidden); };
-  $("placardBtn").onclick = () => foldPlacard(!folded);
+  buildFill(); $("placardBtn").onclick = () => foldPlacard(!folded);
   $("controlsBtn").onclick = () => { foldPlacard(true); $("placardBtn").focus({ preventScroll: true }); };
   const info = gallery.studyInfo(linked), its = gallery.studies.includes(info?.name) ? info.name : null;  // one that has another name now is still found by its old one
   if (its) { setAsOpened(art, info, gallery.LED.has(its) ? [gallery.SHUFFLED] : []); followed.then(() => { setTonic(art, info, KEY_PC[status.state.key]); sayTonic(); }); }
@@ -1633,14 +1645,66 @@ const press = (b, on) => { b.classList.toggle("sel", on); b.setAttribute("aria-p
 function see(name) {
   // The wheel keeps its beat while hidden. Don't leave the old trail frozen on it.
   if (name && !art.study && wheelGeo?.trail) wheelGeo.trail.clearRect(0, 0, wheelGeo.size, wheelGeo.size);
+  if (!name) fill(false);
   art.show(name); last = name || last;
   $("stagebody").classList.toggle("show-art", !!name);
   for (const b of $("views").querySelectorAll("button")) press(b, [name || "", name && "art"].includes(b.dataset.value));
-  if (name) { $("artCredit").innerHTML = artCredit(name); buildPlacard(name); buildMix(name); }
-  placePlacard();
+  if (name) { $("artCredit").innerHTML = $("fillCredit").innerHTML = artCredit(name); buildPlacard(name); buildMix(name); }
+  placePlacard(); markArtTab();
   picture = name; renderAddress(status);
 }
 // Whose it is, as the collection says: a picture that is adapted from the artist's own code, or made anew after the artist's
+// A picture over the whole screen, on a phone or a tablet: with a tap on it, or by turning the phone while it is seen. Then a tap shows and hides what there is to press, a
+// swipe goes to the next picture, and one down goes back. The screen stays lit while it plays
+const SIDEWAYS = matchMedia("(orientation: landscape) and (max-height: 500px) and (pointer: coarse)"), UPRIGHT = matchMedia("(orientation: portrait)");
+let filled = false, byTurning = false, barless = false, quietAt = 0, lit = false, lamp;  // barless: without the browser's own bars too
+function fill(yes, turning = false) {
+  if (yes === filled || yes && !art?.study) return;
+  const box = $("art"), whole = document.documentElement;
+  filled = yes; byTurning = turning;
+  if (yes) document.body.append(box); else $("artCredit").before(box);  // out of all that would cut it off
+  $("app").inert = yes; box.classList.toggle("filled", yes); box.classList.remove("turned", "quiet");
+  if (yes) { box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "The picture, over the whole screen"); } else { box.removeAttribute("role"); box.removeAttribute("aria-label"); }
+  if (!$("mix").hidden) $("mixBtn").click();
+  $(yes ? "fillOut" : "fillBtn").focus({ preventScroll: true }); stir();
+  if (yes && !turning && document.fullscreenEnabled) whole.requestFullscreen({ navigationUI: "hide" }).then(() => { if (!filled) document.exitFullscreen(); }, () => {});  // the browser's own bars, where it lets them go (not on an iPhone)
+  if (!yes) { barless = false; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+}
+function stir() { $("art").classList.remove("quiet"); quietAt = performance.now() + 3500; }
+function step(by) { const all = gallery.studies; see(all[(all.indexOf(art.study) + by + all.length) % all.length]); stir(); }
+function tendFill(t) {  // each frame
+  const on = filled && status.playing, box = $("art"), c = filled && box.querySelector("canvas");
+  if (c) box.classList.toggle("turned", UPRIGHT.matches && c.width > 1.15 * c.height);  // two of them take the shape of the screen by themselves
+  if (on && t > quietAt && $("mix").hidden && !box.querySelector("button:focus-visible")) box.classList.add("quiet");
+  if (on !== lit) { lit = on; lamp?.then((l) => l?.release()); lamp = on ? navigator.wakeLock?.request("screen").catch(() => null) : null; }
+}
+document.addEventListener("visibilitychange", () => { lit = false; });  // it goes out with the page
+document.addEventListener("fullscreenchange", () => {
+  if (document.fullscreenElement) barless = filled; else if (barless) fill(false);  // the phone's own way back; ours is told of late, when the picture may be there again
+});
+SIDEWAYS.addEventListener("change", () => { if (!SIDEWAYS.matches) { if (byTurning) fill(false); } else if (activeTab["narrow-0"] === "stage") fill(true, true); });
+document.addEventListener("keydown", (e) => {
+  if (!filled) return;
+  if (e.key === "Escape") fill(false); else if (/^Arrow(Left|Right)$/.test(e.key) && !e.target.closest("input, select")) step(e.key === "ArrowLeft" ? -1 : 1); else stir();
+});
+function buildFill() {
+  const box = $("art"), pressed = (e) => e.target.closest("button, a, #mix"); let from = null, swiped = false;
+  box.addEventListener("pointerdown", (e) => { swiped = false; from = filled && e.isPrimary && !pressed(e) ? [e.clientX, e.clientY] : null; });
+  box.addEventListener("pointercancel", () => { from = null; });
+  box.addEventListener("pointerup", (e) => {
+    if (!from) return;
+    const dx = e.clientX - from[0], dy = e.clientY - from[1]; from = null; swiped = Math.hypot(dx, dy) > 14;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) step(dx < 0 ? 1 : -1); else if (dy > 90 && dy > 1.5 * Math.abs(dx)) fill(false);
+  });
+  box.addEventListener("click", (e) => {
+    if (pressed(e)) { if (filled) stir(); return; }
+    if (swiped) return;
+    if (!filled) { if ($("fillBtn").offsetParent) fill(true); } else if (!$("mix").hidden) $("mixBtn").click(); else if (box.classList.contains("quiet")) stir(); else box.classList.add("quiet");
+  });
+  $("fillBtn").onclick = () => fill(true); $("fillOut").onclick = () => fill(false); $("fillPlay").onclick = () => $("playBtn").click();
+  for (const b of box.querySelectorAll("[data-step]")) b.onclick = () => step(+b.dataset.step);
+}
+
 function artCredit(name) {
   const link = (to, text) => `<a href="${esc(to)}" target="_blank" rel="noopener">${esc(text)}</a>`, ours = link("https://github.com/ragesoss/stray-signals", "Stray Signals"), { credit } = gallery.studyInfo(name);
   const theirs = credit.sourceLicense?.spdx, terms = ["BSD 2-Clause", ...(theirs && theirs !== "BSD-2-Clause" ? [theirs] : [])];
@@ -1719,6 +1783,7 @@ function frame() {
       if (now - e.t < 1.5) { spawn(e, e.ghost || 0); heard.push(e); }  // skip what is long past (a hidden tab)
     }
     if (art?.study) sayPattern();
+    if (art) tendFill(tnow);
     if (art?.study && tonicKey !== status.state.key) sayTonic();
     if (art?.study) lightMix(art.frame(status.playing && clockOffset != null ? now : null, heard, { scale: Object.entries(status.state.tones).map(([slot, its]) => centsOf(+slot, its[0])), beat: 60 / (50 + 100 * status.state.shape.tempo), metre: status.state.harmony.metre }));
     if (art?.study) {
@@ -1968,6 +2033,7 @@ function render(s) {
   write($("playBtn"), s.playing ? "Stop" : starting ? "Starting…" : "Play");
   $("playBtn").classList.toggle("on", s.playing);
   $("playBtn").disabled = starting;
+  const over = $("fillPlay"); if (over) { over.disabled = starting; write(over, $("playBtn").textContent); }  // (there is none without the art)
   let text = s.playing ? "playing" : loading ? "loading…" : s.fading ? "fading out" : "stopped";
   if (s.sleep_s != null) text += ` · sleep in ${Math.ceil(s.sleep_s / 60)} min`;
   write($("status"), text);
