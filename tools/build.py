@@ -154,6 +154,7 @@ def main() -> None:
     for folder in ("recordings", "licences"):
         shutil.copytree(ROOT / folder, SITE / folder, ignore=shutil.ignore_patterns("*.json", "*.md"))
     shutil.copy(ROOT / "LICENSE", SITE / "licences" / "LICENSE.txt")
+    shutil.copytree(ROOT / "web" / "autumn-leaves", SITE / "autumn-leaves")  # one picture's photographs (web/art.js)
 
     web = ROOT / "web"
     app = {p.name: p.read_bytes() for p in web.glob("*.js")}
