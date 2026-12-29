@@ -301,7 +301,7 @@ def test_options_that_make_no_sense():
     with pytest.raises(Invalid, match="at most 4096 beats, and 100 phrases of this tune have more"):
         perform(BAND, seed=1, tune={"key": "C", "bars": 50, "phrases": [50], "chords": "C | " * 50}, phrases=100)
     for options, words in [({"key": "H"}, "a key is a note"), ({"range": [60, 65]}, "at least 12 higher"), ({"range": 60}, "its lowest, its highest"), ({"musicians": {"tuba": "x"}}, "there is no part"),
-                           ({"musicians": {"bass": "Tuba"}}, "the bass has no voice"), ({"musicians": ["Dobro"]}, "each part by its name")]:
+                           ({"musicians": {"bass": "Theremin"}}, "the bass has no voice"), ({"musicians": ["Dobro"]}, "each part by its name")]:
         with pytest.raises(Invalid, match=words):
             perform(BAND, seed=1, **options)
 

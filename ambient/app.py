@@ -92,7 +92,7 @@ class App:
         batch = self.engine.take()
         if batch:
             out["batch"] = batch
-        wanted = [n for n in samples.wanted(self.room.state["layers"]) if n not in self.asked]
+        wanted = [n for n in samples.wanted(self.room.state["layers"], genres.besides(self.room.state)) if n not in self.asked]
         if wanted:
             self.asked.update(wanted)
             out["wanted"] = {n: samples.parts(n) for n in wanted}

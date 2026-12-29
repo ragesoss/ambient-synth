@@ -1,4 +1,5 @@
-fiddle.flac, nylon.flac and harmonica.flac: presets 110 (fiddle), 24 (nylon-string guitar) and 22 (harmonica) of FluidR3_GM,
+fiddle.flac, nylon.flac, harmonica.flac, trumpet.flac, clarinet.flac, trombone.flac and tuba.flac: presets 110 (fiddle), 24
+(nylon-string guitar), 22 (harmonica), 56 (trumpet), 71 (clarinet), 57 (trombone) and 58 (tuba) of FluidR3_GM,
 from Debian's fluid-soundfont-gm 3.1 (originally distributed by MuseScore as fluid-soundfont.tar.gz), cut out and mixed to
 mono. Its licence as Debian's copyright file gives it:
 

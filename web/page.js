@@ -913,10 +913,10 @@ function look() {
   const raw = (k) => (L[k].voice === "Off" ? null : L[k].voice);
   // the visuals know the first patterns and voices; the newer ones borrow their looks
   const DRUM_LOOK = { Rock: "Breaks", Funk: "Breaks", "One drop": "Half-time", Disco: "House", Trap: "Half-time", Swing: "Downtempo",
-                      Train: "Downtempo" };
+                      Train: "Downtempo", "New Orleans": "Downtempo" };
   const PULSE_LOOK = { Roll: "Arp 16ths", "Alternating roll": "Arp 16ths" };
   const MEL_LOOK = { Fiddle: "Strings", Mandolin: "Guitar", Banjo: "Pluck", "Acoustic guitar": "Guitar", Dobro: "Harp",
-                     Harmonica: "Flute" };
+                     Harmonica: "Flute", Clarinet: "Flute", Trumpet: "Brass", Trombone: "Brass" };
   const PAD_LOOK = { Strings: "Choir", Keys: "Glass", Piano: "Warm", Guitar: "Stabs", Brass: "Organ", "Synth stab": "Stabs",
                      "Acoustic guitar": "Stabs", Mandolin: "Stabs", Banjo: "Stabs" };
   const voice = (k) => {
@@ -1622,6 +1622,7 @@ const LOOKS = {
   Marimba: "bouncing bar", "Steel drum": "shimmering oval", Harp: "vibrating strings", Voice: "open mouth", "Organ lead": "drawbars",
   Guitar: "plucked string", Fiddle: "bowed arc", Mandolin: "plucked string", Banjo: "burst and string",
   "Acoustic guitar": "plucked string", Dobro: "vibrating strings", Harmonica: "breathing glow",
+  Trumpet: "flaring fan", Trombone: "flaring fan", Clarinet: "breathing glow",
   Wind: "streaks behind", Rain: "drops behind", Waves: "bands behind", Vinyl: "grooves, crackle", Stream: "bubbles behind",
   Heartbeat: "the wheel throbs", Arp: "hopping triangles", "Arp 16ths": "quick triangles", Glints: "twinkles",
   Pulse: "faint sparks", Downtempo: "soft sparks", Breaks: "jittery sparks", "Half-time": "slow rings",

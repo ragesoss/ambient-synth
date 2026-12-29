@@ -1,4 +1,4 @@
-"""Tunes in other genres (ambient/genres.py, gypsy.py, tango.py, dub.py, bossa.py, acid.py and technopunk.py; genres.md): what has to be so in any of them, and in these."""
+"""Tunes in other genres (ambient/genres.py, gypsy.py, tango.py, dub.py, bossa.py, acid.py, technopunk.py and neworleans.py; genres.md): what has to be so in any of them, and in these."""
 
 import math
 import random
@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from ambient import acid, bossa, breaks, dub, evolve, genres, gypsy, harmony, music, samples, tango, technopunk, tunes, voices
-from ambient.conductor import BAND_BASS, BAND_CHORDS, BAND_DRUMS, KITS, Conductor, bar_seconds
+from ambient import acid, bossa, breaks, dub, evolve, genres, gypsy, harmony, music, neworleans, samples, tango, technopunk, tunes, voices
+from ambient.conductor import BAND_BASS, BAND_CHORDS, BAND_DRUMS, KITS, TRAPS, Conductor, bar_seconds
 from ambient.engine import ORC, Engine
-from ambient.genres import AMPED, EPS, OWN, TOLD, Desk, Turn
+from ambient.genres import AMPED, EPS, JOINT, OWN, TOLD, Breath, Desk, Turn
 from ambient.sounds import OF_BANDS, PATTERNS, instr
 from ambient.state import MOODS, merge
 
@@ -111,9 +111,10 @@ def is_in(tune, melody):
 def test_everyone_stays_on_the_instrument_and_in_the_tune(name, seed):
     band, voices = band_of(name, seed), MOODS[name]["layers"]
     for pass_i in range(6):
-        for line, part in zip(band.lines(pass_i), ("melody", "pulse")):
-            idiom = breaks.IDIOMS.get(voices[part]["voice"], breaks.ANY)
-            lo, hi = REACH.get(voices[part]["voice"], (idiom.lo, idiom.hi))
+        assert len(band.lines(pass_i)) == (3 if band.third else 2)
+        for line, part, voice in zip(band.lines(pass_i), ("melody", "pulse", "third"), (voices["melody"]["voice"], voices["pulse"]["voice"], band.third)):
+            idiom = breaks.IDIOMS.get(voice, breaks.ANY)
+            lo, hi = REACH.get(voice, (idiom.lo, idiom.hi))
             assert all(lo <= n.midi <= hi for n in line), (pass_i, part)
             assert all(n.dur > 0 and 0 < n.vel <= 1.3 and 0 <= n.quick <= 1 and n.t < band.tune.beats for n in line)
             assert min((n.t for n in line), default=0) >= (0 if pass_i else -band.intro * band.k * band.tune.bar)
@@ -545,15 +546,16 @@ def test_the_introduction_has_the_chords_that_the_tune_ends_with():
 
 def test_evolve_leaves_a_band_its_own():
     """What one genre's band has is not for a preset that has no band, nor for another genre's."""
-    for name in ("Dawn", "Mode Collapse", "Mode Collapse, gypsy jazz", TANGO, DUB, BOSSA, ACID, TECHNO_PUNK):
+    for name in ("Dawn", "Mode Collapse", "Mode Collapse, gypsy jazz", TANGO, DUB, BOSSA, ACID, TECHNO_PUNK, NEW_ORLEANS):
         s, rng = MOODS[name], random.Random(3)
         own = genres.of(tunes.playing(s))
-        for part, theirs in (("chords", ("La pompe", "Marcato", "Skank", "Bossa nova", "Acid techno", "Techno punk")),
-                             ("bass", ("Swing two", "Marcato", "Riddim", "Bossa nova", "Acid techno", "Techno punk")),
-                             ("drums", ("Riddim", "Bossa nova", "Acid techno", "Techno punk"))):
+        for part, theirs in (("chords", ("La pompe", "Marcato", "Skank", "Bossa nova", "Acid techno", "Techno punk", "New Orleans")),
+                             ("bass", ("Swing two", "Marcato", "Riddim", "Bossa nova", "Acid techno", "Techno punk", "New Orleans")),
+                             ("drums", ("Riddim", "Bossa nova", "Acid techno", "Techno punk", "New Orleans"))):
             met = {evolve._move(f"beat.{part}", s, rng, 0.5)[0]["beat"][part] for _ in range(300)} | {s["beat"][part]}
             assert met & set(OF_BANDS) == {p for p in theirs if own and OF_BANDS[p] == own.name}, (name, part)
-        for part, voice, whose in (("pulse", "Harmonica", TANGO), ("melody", "Acid", ACID), ("pulse", "Guitar", TECHNO_PUNK)):
+        for part, voice, whose in (("pulse", "Harmonica", TANGO), ("melody", "Acid", ACID), ("pulse", "Guitar", TECHNO_PUNK), ("melody", "Trumpet", NEW_ORLEANS),
+                                   ("melody", "Clarinet", NEW_ORLEANS), ("pulse", "Clarinet", NEW_ORLEANS), ("bass", "Tuba", NEW_ORLEANS)):
             met = {evolve._layer(part, s, rng, 1.0)[0]["layers"][part].get("voice") for _ in range(300)} | {s["layers"][part]["voice"]}
             assert (voice in met) == (name == whose), (name, part)
 
@@ -749,7 +751,7 @@ def test_every_note_says_how_it_goes_through_the_desk():
 
 
 def test_the_page_sends_all_the_values_that_a_note_can_have():
-    many = OWN + len(Desk())
+    many = OWN + len(Desk()) + len(Breath())
     assert f"const VALUES = {many};" in (ROOT / "web" / "engine.js").read_text(encoding="utf-8")
     relayed = re.search(r"\ninstr 3 .*?schedule (.*?)\n", ORC.read_text(encoding="utf-8"), re.S)[1]
     assert [int(n) for n in re.findall(r"\bp(\d+)", relayed)] == list(range(4, 4 + 3 + many))  # its instrument, when, how long, and those
@@ -757,7 +759,7 @@ def test_the_page_sends_all_the_values_that_a_note_can_have():
 
 def test_nobody_else_touches_the_desk():
     """The notes of every preset but a dub's, and those of a genre that came after it, are as long as they were, and the echo is as it was."""
-    for name in {n for n in MOODS if not n.endswith((", dub", ", acid techno", ", techno punk"))}:
+    for name in {n for n in MOODS if not n.endswith((", dub", ", acid techno", ", techno punk", ", New Orleans jazz"))}:
         clock = Clock()
         c = Conductor(clock, random.Random(1))
         c.apply(MOODS[name])
@@ -1540,3 +1542,283 @@ def test_techno_punk_without_a_band():
         assert count["hat"] == pytest.approx(2 * metre * bars, abs=10) and count["kick"] > 1.4 * bars
         assert sum(n[1] == AMPED["Guitar"] for n in notes) == pytest.approx(2 * metre * bars, abs=9)
         assert sum(n[1] == instr("bass", "Electric") for n in notes) == pytest.approx(2 * metre * bars, abs=9)
+
+
+# New Orleans jazz
+
+NEW_ORLEANS = "Mode Collapse, New Orleans jazz"
+HORNS = ("trumpet", "clarinet", "trombone")
+
+
+def quarters(name, seed=1, times=4):
+    """[(which time, which quarter, its beats, {horn: its sign}, {horn: its notes there})] of a band that varies the tune as a preset has it."""
+    band = band_of(name, seed)
+    for pass_i in range(times):
+        lines = dict(zip(HORNS, band.lines(pass_i)))
+        for q, (a, b) in enumerate(zip(band.quarters, band.quarters[1:])):
+            yield (band, pass_i, q, (a, b), {who: neworleans.MIXES[band.who(pass_i)][who][q] for who in HORNS},
+                   {who: [n for n in line if a - 0.6 <= n.t < b - 0.6] for who, line in lines.items()})
+
+
+def middle(xs):
+    return sorted(xs)[len(xs) // 2]
+
+
+@having("New Orleans jazz")
+def test_it_goes_in_four_and_swings_as_much_as_its_speed_allows(name):
+    """A waltz too. At the slowest a beat is parted two to one, and less evenly than straight at the quickest."""
+    t = tunes.ARRANGED[name]
+    now = 60 * 4 * t.k / bar_seconds(t.tempo, 4)
+    assert t.metre == 4 and t.k == 2 and neworleans.SLOWEST - 0.01 <= now <= neworleans.FASTEST + 0.01
+    ratio = (1 + t.swing / 3) / (1 - t.swing / 3)
+    assert ratio == pytest.approx(2 - 0.25 * (now - neworleans.SLOWEST) / (neworleans.FASTEST - neworleans.SLOWEST))
+
+
+def test_a_dotted_pair_is_a_swung_one():
+    own, m = tunes.TUNES["Perplexity Waltz"].melody, tunes.ARRANGED["Perplexity Waltz, New Orleans jazz"].melody
+    assert any(abs(n.dur - 0.75) < 0.01 for n in own.melody) and all(abs(n.t * 2 % 1) < 0.01 for n in m.melody) and [n.t for n in m.notes] == sorted(n.t for n in m.notes)
+    for name in ("Mode Collapse", "Solventless Hop"):  # nothing else is touched
+        assert neworleans.undotted(tunes.TUNES[name].melody) == tunes.TUNES[name].melody
+
+
+@having("New Orleans jazz")
+def test_its_dominants_have_sevenths_and_nothing_that_is_put_in_rubs_against_the_tune(name):
+    t = tunes.ARRANGED[name]
+    own = tunes.TUNES[t.of]
+    pcs = lambda c: harmony.build("C", music.preset_slots(t.scale), c, 3, False, random.Random(0))
+    assert all(e["chord"].endswith("7") for e in t.loop if pcs(e["chord"])[:2] == [7, 11])
+    plain = [(harmony.any_chord(root, "min" if low else "maj"), 4 * bars) for root, low, bars in genres.spans(own, halves=True)]
+    rubs = []
+    for chart in (plain, [(e["chord"], 2 * e["beats"]) for e in t.loop]):
+        at = whole = 0.0
+        for chord, beats in chart:
+            whole += neworleans.rubs(pcs(chord), t.melody.melody, at, at + beats, t.melody.key)
+            at += beats
+        rubs.append(whole)
+        assert at == t.melody.beats
+    assert rubs[1] <= rubs[0] + 0.15 * t.melody.beats and len(t.loop) > len(plain) / 2
+
+
+@having("New Orleans jazz")
+def test_three_horns_have_a_register_each(name):
+    """Whenever all three play, the clarinet is above the trumpet and the trombone under it, nearly always at every moment."""
+    over = under = many = 0
+    for band, _, _, _, signs, notes in quarters(name):
+        if signs["trumpet"] not in "tkrh" or signs["clarinet"] not in "ow" or signs["trombone"] not in "lgG":
+            continue
+        pitch = {who: middle([n.midi for n in line]) for who, line in notes.items() if line}
+        assert pitch["clarinet"] >= pitch["trumpet"] + 2 and pitch["trombone"] <= pitch["trumpet"] - 4, pitch
+        for n in notes["trumpet"]:
+            at = lambda who: next((x.midi for x in notes[who] if x.t <= n.t + 0.05 < x.end), None)
+            many += 1
+            over += at("clarinet") is None or at("clarinet") > n.midi
+            under += at("trombone") is None or at("trombone") < n.midi
+    assert many > 60 and over > 0.9 * many and under > 0.97 * many
+
+
+def test_the_clarinet_is_busy_where_the_trumpet_holds_a_note():
+    for name in (NEW_ORLEANS, "Perplexity Waltz, New Orleans jazz", "Red Wing, New Orleans jazz"):
+        busy, held = [], []
+        for band, _, _, (a, b), signs, notes in quarters(name):
+            if signs["clarinet"] in "ow" and signs["trumpet"] in "tkrh":
+                for t in range(a, b, 4):
+                    here = lambda who: sum(t - 0.1 <= n.t < t + 3.9 for n in notes[who])
+                    (busy if here("trumpet") >= 6 else held if here("trumpet") <= 3 else []).append(here("clarinet"))
+        assert len(held) > 15 and sum(held) / len(held) > 4 and (len(busy) < 5 or sum(busy) / len(busy) < sum(held) / len(held) - 0.5), name
+
+
+@having("New Orleans jazz")
+def test_the_trombone_slides_into_the_next_chord(name):
+    """From two to seven semitones away, for most of a beat, and it arrives with the first beat of a bar on a note of its chord."""
+    slides = bars = 0
+    for band, _, _, (a, b), signs, notes in quarters(name):
+        if signs["trombone"] in "gG":
+            bars += (b - a) / 4
+            for n in notes["trombone"]:
+                if n.breath.slide and n.t % 4 == 3:
+                    slides += 1
+                    assert 2 <= abs(n.bend) <= 7 and n.t % 1 == 0 and n.midi % 12 in band.chord_at(n.t + 1)[:4] and n.end > n.t + 1.3
+    assert slides > bars / 6
+
+
+@having("New Orleans jazz")
+def test_everyone_has_a_place_of_their_own_around_the_beat(name):
+    """The trumpet lies back on the beat, and between the beats it is with the drums; the clarinet is a little ahead, and the trombone behind."""
+    late = {who: {False: [], True: []} for who in HORNS}
+    for *_, notes in quarters(name):
+        for who, line in notes.items():
+            for n in line:
+                if not n.straight:
+                    late[who][abs(n.t % 1 - 0.5) < 0.1].append(1000 * n.late)
+    mean = {who: {off: sum(x) / len(x) for off, x in its.items() if len(x) > 10} for who, its in late.items()}
+    assert 11 < mean["trumpet"][False] < 23 and abs(mean["trumpet"].get(True, 0)) < 6
+    assert -12 < mean["clarinet"][False] < -3 and 9 < mean["trombone"][False] < 21
+
+
+@having("New Orleans jazz")
+def test_it_grows_from_the_first_chorus_to_the_last(name):
+    """How hard the trumpet blows, and how bright that is; and nobody blows for longer than there is breath."""
+    hard = {}
+    for band, pass_i, q, _, signs, notes in quarters(name):
+        if signs["trumpet"] in "tkrh" and notes["trumpet"]:
+            hard[pass_i, q] = sum(n.breath.hard for n in notes["trumpet"]) / len(notes["trumpet"])
+    first, last = [v for (p, _), v in hard.items() if p == 0], [v for (p, _), v in hard.items() if p == 3]
+    assert min(last) > max(first) + 0.12 and hard[3, 3] == max(hard.values()) or hard[3, 2] == max(hard.values())
+    for line in band_of(name).lines(3):
+        since = None
+        for a, b in zip(line, line[1:]):
+            since = a.t if since is None or b.t - a.end > 0.08 and a.t - since > 4 else since
+            assert b.t - since < 33, a
+
+
+def street(times, name=NEW_ORLEANS, seed=1, recorded=False, monkeypatch=None):
+    """What the band sends in so many times through and two bars more: the conductor, and [(the tune's beat, instrument, its beats, values)]."""
+    if recorded:
+        monkeypatch.setattr(samples, "LOADED", set(samples.SAMPLES))
+    clock, t = Clock(), tunes.ARRANGED[name]
+    c = Conductor(clock, random.Random(seed))
+    c.apply(MOODS[name])
+    c.reset()
+    beat = 60 / neworleans.pace(tunes.TUNES[t.of])
+    run(c, clock, (16 + times * t.melody.beats + 8) * beat)
+    assert c.error is None, c.error
+    first = min(at for at, which, *_ in clock.notes if which == TRAPS["boom"][0])  # the big drum begins, and is on the beat
+    return c, [((at - first) / beat - 16, which, long / beat, p) for at, which, long, *p in clock.notes]
+
+
+SOUNDS = {which: what for what, (which, *_) in TRAPS.items() if what != "crash"} | {KITS["Acoustic"][x][0]: x for x in ("snare", "rim")}
+
+
+@having("New Orleans jazz")
+def test_no_two_bars_of_the_drums_are_the_same(name):
+    """Not one after the other, and there are press rolls that go on from the second beat or the fourth, and the big four."""
+    band = band_of(name)
+    rolls = fours = bars = 0
+    for pass_i in range(4):
+        band.lines(pass_i)
+        rest, before = band.rest[pass_i]["drums"], None
+        for bar in range(band.tune.bars):
+            its = [(x, round(later, 2), what, round(v, 3)) for x in range(8) for later, what, v, *_ in rest.get(8 * bar + x, [])]
+            assert not its or its != before, (pass_i, bar)
+            before, bars = its, bars + 1
+            hits = {(x, what) for x, _, what, _ in its}
+            rolls += bool(hits & {(2, "roll"), (6, "roll")})
+            fours += any(x == 6 and what == "boom" and v > 0.45 for x, _, what, v in its)
+    assert rolls > 0.3 * bars and fours > 0.15 * bars
+
+
+def test_a_break_belongs_to_one_player(monkeypatch):
+    """The last two bars of the first chorus are the clarinet's: a stroke from everybody, and then nobody else but a roll that leads back."""
+    c, notes = street(1, recorded=True, monkeypatch=monkeypatch)
+    end = tunes.ARRANGED[NEW_ORLEANS].melody.beats
+    here = [n for n in notes if end - 7.5 < n[0] < end - 0.3]
+    who = {n[1] for n in here}
+    assert samples.BREATH + samples.INDEX["clarinet"] in who and who <= {samples.BREATH + samples.INDEX["clarinet"], TRAPS["roll"][0]}
+    assert len([n for n in here if n[1] >= samples.BREATH]) >= 7
+
+
+def test_stop_time():
+    """One stroke to a bar from the banjo, the tuba and the drums, and the tune goes on over it."""
+    band = band_of(NEW_ORLEANS)
+    lead = band.lines(2)[0]
+    a, b = band.quarters[:2]
+    for bar in range(a // 4, b // 4 - 1):
+        for part in ("banjo", "tuba"):
+            struck = [x / 2 for x in range(8) if band.rest[2][part].get(8 * bar + x)]
+            assert struck == ([0, 1.5] if bar % 4 == 3 else [0]), (bar, part)
+    assert sum(a <= n.t < b and n.t % 4 > 0.4 for n in lead) > 15
+
+
+@having("New Orleans jazz")
+def test_the_drums_have_four_bars_and_then_everybody_comes_back(name):
+    band = band_of(name)
+    lines = band.lines(3)
+    a, b = band.tag
+    assert b - a in (8, 16) and band.tune.beats - b in (8, 16)
+    assert not [n for n in lines[0] + lines[1] if a - 0.1 < n.t < b - 0.6] and [n for n in lines[2] if a < n.t < b] == [n for n in lines[2] if n.t == b - 1]
+    assert not [x for x in range(2 * a, 2 * b) for part in ("banjo", "tuba") if band.rest[3][part].get(x)]
+    assert all(any(band.rest[3]["drums"].get(x) for x in range(2 * t, 2 * t + 8)) for t in range(a, b, 4))
+    assert [n for n in lines[0] if b - 0.1 < n.t < b + 4]
+
+
+def test_the_last_word_is_two_strokes():
+    """Where the tune's last note is over, a beat's rest, and everybody has two notes, on the second beat and the third."""
+    band = band_of(NEW_ORLEANS)
+    assert not band.goes_on
+    end = band.tune.beats
+    for line in band.lines(3):
+        assert [n.t for n in line if n.t > end - 4.5] == [end - 3, end - 2]
+    for part in ("banjo", "tuba"):
+        assert [x / 2 for x in range(2 * end - 9, 2 * end) if band.rest[3][part].get(x)] == [end - 3, end - 2]
+
+
+def test_a_horn_is_told_how_it_is_blown(monkeypatch):
+    """With its recording: fifteen values, the third player's too, and it begins as much sooner as it is slow to speak. Without: the model's."""
+    c, notes = street(1, recorded=True, monkeypatch=monkeypatch)
+    many = OWN + len(Desk()) + len(Breath())
+    for name in (*HORNS, "tuba"):
+        its = [n for n in notes if n[1] == samples.BREATH + samples.INDEX[name]]
+        assert len(its) > 40 and all(len(n[3]) == many and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in n[3]) for n in its), name
+        assert all(0 <= n[3][OWN + 4] <= 1 for n in its)
+    lead = [n for n in c.band.lines(0)[0] if n.t >= 0]
+    sent = sorted((n for n in notes if n[1] == samples.BREATH + samples.INDEX["trumpet"] and n[0] > -0.2), key=lambda n: n[0])
+    beat = 60 / neworleans.pace(tunes.TUNES["Mode Collapse"])
+    for n, (at, _, _, p) in zip(lead[:40], sent):
+        early = JOINT if n.breath.slur else samples.slow("trumpet", n.midi) * (1 - n.quick)
+        swung = 0 if n.straight or n.t % 1 != 0.5 else tunes.ARRANGED[NEW_ORLEANS].swing / 3 / 2
+        assert at == pytest.approx(n.t + swung + (n.late - early) / beat, abs=0.01) and round(69 + 12 * math.log2(p[0] / 440)) == n.midi
+    monkeypatch.setattr(samples, "LOADED", set())
+    c, notes = street(0)
+    assert not [n for n in notes if n[1] >= 100] and {instr("melody", "Trumpet"), instr("pulse", "Clarinet"), instr("bass", "Tuba")} <= {n[1] for n in notes}
+
+
+def test_a_horn_s_notes_are_as_long_as_the_swing_leaves_them(monkeypatch):
+    """A slur has no hole and no two notes at once, and the tongue leaves a gap, on the beat and off it."""
+    for name in (NEW_ORLEANS, "Perplexity Waltz, New Orleans jazz"):
+        c, notes = street(1, name=name, recorded=True, monkeypatch=monkeypatch)
+        beat = 60 / neworleans.pace(tunes.TUNES[tunes.ARRANGED[name].of])
+        for who in HORNS:
+            its = []  # when each is heard, when it begins to end, and whether it is slurred to, s
+            for at, which, long, p in notes:
+                if which == samples.BREATH + samples.INDEX[who]:
+                    early = JOINT if p[OWN + 5] else samples.slow(who, round(69 + 12 * math.log2(p[0] / 440))) * (1 - p[3])
+                    its.append((at * beat + early, (at + long) * beat - genres.ON, p[OWN + 5]))
+            its.sort()
+            over = {way: [end - nxt for (at, end, _), (nxt, _, slur) in zip(its, its[1:]) if nxt - at < 0.7 * beat and bool(slur) == way] for way in (True, False)}
+            assert len(over[True]) + len(over[False]) > (5 if who == "trombone" else 20), (name, who)
+            assert all(-0.03 < x < 0.03 for x in over[True]) and all(x < 0.002 for x in over[False]), (name, who, {k: (min(v), max(v)) for k, v in over.items() if v})
+
+
+def test_the_third_player_s_recording_is_asked_for_with_the_others(monkeypatch):
+    monkeypatch.setattr(samples, "LOADED", set())
+    s = MOODS[NEW_ORLEANS]
+    assert set(samples.wanted(s["layers"], genres.besides(s))) == {"trumpet", "clarinet", "trombone", "tuba", "banjo"}
+    for name in MOODS:
+        if not name.endswith("New Orleans jazz"):
+            assert genres.besides(MOODS[name]) == () and not {"trumpet", "clarinet", "trombone", "tuba"} & set(samples.wanted(MOODS[name]["layers"])), name
+    assert genres.besides(merge(s, {"beat": {"pulse": "Off"}})) == ()
+
+
+def test_new_orleans_without_a_band():
+    """Another preset can have it, in three as well: a stroke on every beat, the bass on the first and the third or on the first only, rolls on 2 and 4 or on 2 and 3."""
+    for name, metre in (("Mode Collapse", 3), ("Bluegrass", 4), ("Dawn", 4)):
+        s = merge(MOODS[name], {"beat": {"drums": "New Orleans", "bass": "New Orleans", "chords": "New Orleans"}, "shape": {"swing": 0}, "layers": {
+            "pad": {"voice": "Banjo"}, "bass": {"voice": "Tuba"}, "drums": {"voice": "Acoustic", "level": 0.6}}})
+        c, notes = play(s, 30)
+        bars = 30 / bar_seconds(s["shape"]["tempo"], metre)
+        assert len({e["k"] for e in c.events if e["kind"] == "step"}) == 4 * metre
+        assert sum(n[1] == TRAPS["roll"][0] for n in notes) == pytest.approx(2 * bars, abs=4)
+        assert sum(n[1] == TRAPS["boom"][0] for n in notes) == pytest.approx(metre * bars, abs=6)
+        assert sum(n[1] == instr("bass", "Tuba") for n in notes) == pytest.approx((2 if metre == 4 else 1) * bars, abs=4)
+        assert sum(e["kind"] == "stab" for e in c.events) == pytest.approx(metre * bars, abs=6)
+
+
+def test_the_tools_write_down_how_a_horn_is_blown(monkeypatch):
+    pytest.importorskip("numpy")
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    from hear import listed
+
+    which = samples.BREATH + samples.INDEX["trombone"]
+    out = listed({"parts": ["third", "third"], "notes": [(0.0, which, 0.5, 110.0, 0.2, 1.32, 0.4, -5, 20, 0, 0, 0, 0, 0.7, 0, 0.3, 0, 0), (1.0, which, 0.5, 110.0, 0.2, 1.32, 1, 0, 0, 0, 0, 0, 0, 0.7, 1, 0, 0, 0)]})
+    assert [n["midi"] for n in out] == [45, 45] and out[0]["breath"] == [0.4, -5, 20, 0.7, 0, 0.3, 0, 0] and "desk" not in out[0]
+    assert out[0]["speaks"] == pytest.approx(0.6 * samples.slow("trombone", 45), abs=0.001) and out[1]["speaks"] == JOINT

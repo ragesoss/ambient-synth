@@ -2,8 +2,8 @@
 ; controls through channels (0-1 each) and sends every note, which Python (ambient/conductor.py) chose.
 ;
 ; Instrument numbers, by layer (ambient/sounds.py names them):
-;   11-17 pad, 21-25 bass, 31-37 and 70-82 melody, 41-45 texture (held notes),
-;   51-53 pulse, 61-66 drums, 2 sidechain, 98 echo, 99 reverb and output,
+;   11-17 pad, 21-25 and 40 bass, 31-39 and 70-82 melody, 41-45 texture (held notes),
+;   51-53 pulse, 61-66 and 91-97 drums, 2 sidechain, 98 echo, 99 reverb and output,
 ;   19 the bass's 303 as a band has it, 20 the guitar as one has it, 3 the relay every note comes through, 4 a fresh start (ambient/engine.py), 200 up the recorded instruments
 ;   (ambient/samples.py).
 ; The drums have their own bus: not ducked, little reverb. Each kick ducks
@@ -12,7 +12,7 @@
 ; Pad and bass notes carry p8, their chord's number: when the "gen" channel
 ; passes it, the note fades out in 2 s (a new key, tuning or voice).
 ; Any note, a drum's too, can carry its own way through the mixing desk in
-; p10 to p13 (the opcode Desk).
+; p10 to p13 (the opcode Desk), and a recorded horn's how it is blown in p14 to p18.
 ; Every layer has a level channel; every control glides.
 
 sr = 48000
@@ -86,7 +86,7 @@ schedule 99, 0, -1
 
 instr 3 ; the relay: p4 the note's instrument (negative: its held note, let go), p5 its start in score time, p6 its
   ; length, p7 up its own values. The page's messages arrive a little late and unevenly; the score's clock does not.
-  schedule p4, max(0, p5 - times:i()), p6, p7, p8, p9, p10, p11, p12, p13, p14, p15, p16
+  schedule p4, max(0, p5 - times:i()), p6, p7, p8, p9, p10, p11, p12, p13, p14, p15, p16, p17, p18, p19, p20, p21
 endin
 
 instr 1 ; the controls, glided
@@ -671,6 +671,49 @@ endin
 
 ; ---- more melody voices (70-82). p4 Hz, p5 level ----
 
+instr 38 ; Trumpet, trombone: a saw behind a filter that opens as the lips do, and the bell. A line can say how it is played, as the flute's can: p7 how
+  ; soon a note speaks, s, p8 its vibrato, cents, p9 where it stands
+  iUp = (p7 > 0 ? p7 : 0.035)
+  iDown = (p7 > 0 ? 0.06 : 0.09)
+  iDeep = (p7 > 0 ? p8 * 0.000578 : 0.004)
+  kE Env iUp, max(p3 - iUp - iDown, 0.01), iDown
+  kOpens linseg 0.25, iUp + 0.03, 1, max(p3 - iUp - 0.03, 0.01), 0.7
+  kVib = oscili:k(iDeep, 5.6, giSine) * linseg:k(0, 0.25, 0, 0.5, 1)
+  a1 vco2 1, p4 * (1 + kVib)
+  aF butterlp a1, limit(p4 * (1.5 + kOpens * (4 + 8 * gkBright)), 200, 12000)
+  aB butterbp aF, 1300, 900
+  aL, aR Place (aF + aB * 0.6) * kE * p5 * Lvl(p6), (p7 > 0 ? p9 : 0.5)
+  Send aL, aR, 0.85, 0.5, 0.25
+endin
+
+instr 39 ; Clarinet: a square wave, for its odd partials, with a little of the even ones, behind a soft filter. A line can say how it is played, as the
+  ; flute's can: p7 how soon a note speaks, s, p8 its vibrato, cents, p9 where it stands
+  iUp = (p7 > 0 ? p7 : 0.04)
+  iDown = (p7 > 0 ? 0.05 : 0.09)
+  iDeep = (p7 > 0 ? p8 * 0.000578 : 0.003)
+  kE Env iUp, max(p3 - iUp - iDown, 0.01), iDown
+  kVib = oscili:k(iDeep, 5.8, giSine) * linseg:k(0, 0.25, 0, 0.5, 1)
+  a1 vco2 1, p4 * (1 + kVib), 10
+  a2 vco2 0.12, p4 * (1 + kVib)
+  aF butterlp a1 + a2, limit(p4 * (3 + 7 * gkBright), 300, 9000)
+  aL, aR Place aF * kE * p5 * Lvl(p6), (p7 > 0 ? p9 : 0.5)
+  Send aL, aR, 0.85, 0.5, 0.25
+endin
+
+instr 40 ; Tuba: a dull saw that opens for a moment as it is blown, round and slow to speak. p4 to p9 as the other basses have them
+  kE Env max(p6, 0.03), max(p3 - max(p6, 0.03) - p7, 0.01), p7
+  kE = kE * Cut(p8)
+  if kE == 0 && timeinsts() > 1 then
+    turnoff
+  endif
+  kOpens linseg 0.4, 0.06, 1, max(p3 - 0.06, 0.01), 0.55
+  a1 vco2 1, p4
+  a2 oscili 0.6, p4, giSine
+  aF butterlp a1, limit(p4 * (1.5 + kOpens * (2.5 + 3 * p9 + 2 * gkBright)), 60, 3000)
+  aS = (aF + a2) * kE * p5 * gkBass
+  Send aS * 0.7, aS * 0.7, 1, 0.2, 0
+endin
+
 instr 70 ; E. piano: FM, a bell-like attack mellowing as it decays, a tine bark, a little tremolo
   aEnv expseg 0.001, 0.004, 1, max(p3 - 0.004, 0.01), 0.001
   kIdx expseg 1.2 + 1.5 * i(gkBright), p3, 0.15
@@ -1067,6 +1110,21 @@ instr 92 ; Acoustic snare: the head (two tones), the wires (wide noise), a stick
   Hit aL, aR, 0.3
 endin
 
+instr 93 ; Press roll: both sticks pressed into the snare drum's head, where they bounce, some thirty times a second each. p5 how long s: it grows
+  ; until then, and stops
+  kE linseg 0, 0.004, 0.55, max(p5 - 0.02, 0.01), 1, 0.03, 0, max(p3 - p5 - 0.014, 0.01), 0
+  aOne phasor 29.3
+  aOther phasor 25.1, 0.5
+  aBounce = exp(-4.5 * aOne) + 0.85 * exp(-4.5 * aOther)
+  aN rand 1, random:i(0, 1)
+  aW butterhp aN, 1500
+  aW butterlp aW, 7500
+  aHead oscili 1, 215, giSine
+  aS = (aW * 0.8 + aHead * 0.2) * aBounce * kE * p4 * gkDrums
+  aL, aR Place aS, 0.46
+  Hit aL, aR, 0.3
+endin
+
 instr 94 ; Acoustic hat: bright noise and an inharmonic metallic ring. p5 decay s
   aN rand 1, random:i(0, 1)
   a1 vco2 1, 317, 10
@@ -1079,6 +1137,37 @@ instr 94 ; Acoustic hat: bright noise and an inharmonic metallic ring. p5 decay 
   aS = aM * aE * p4 * gkDrums * 0.8
   aL, aR Place aS, 0.66
   Hit aL, aR, 0.2
+endin
+
+instr 95 ; Woodblock: a hollow piece of wood, struck with a stick: two tones that are gone at once, and the stick. p6 pitch Hz
+  a1 oscili expseg:a(1, 0.055, 0.001, max(p3 - 0.055, 0.01), 0.0001), p6, giSine
+  a2 oscili expseg:a(0.6, 0.025, 0.001, max(p3 - 0.025, 0.01), 0.0001), p6 * 1.72, giSine
+  aC rand 1, random:i(0, 1)
+  aC butterbp aC, p6 * 2.6, p6
+  aCE expseg 1, 0.005, 0.001, max(p3 - 0.005, 0.01), 0.0001
+  aS = (a1 * 0.8 + a2 * 0.5 + aC * aCE * 0.5) * p4 * gkDrums
+  aL, aR Place aS, 0.38
+  Hit aL, aR, 0.25
+endin
+
+instr 97 ; Cymbal: a thin one, hung up: noise and six square waves that have nothing to do with each other. p5 decay s (0: 0.6). It is choked, that is,
+  ; a hand takes hold of it, when the note ends
+  iDecay = (p5 > 0 ? p5 : 0.6)
+  aN rand 1, random:i(0, 1)
+  a1 vco2 1, 287, 10
+  a2 vco2 1, 431, 10
+  a3 vco2 1, 617, 10
+  a4 vco2 1, 743, 10
+  a5 vco2 1, 1021, 10
+  a6 vco2 1, 1409, 10
+  aM = aN * 0.7 + (a1 * a4 + a2 * a5 + a3 * a6) * 0.35
+  aLow butterbp aM, 3600, 2600
+  aHigh butterhp aM, 5200
+  aHigh butterlp aHigh, 12000
+  aS = aLow * 0.8 * expseg:a(1, iDecay * 0.6, 0.001, max(p3 - iDecay * 0.6, 0.01), 0.0001) + aHigh * expseg:a(1, iDecay, 0.001, max(p3 - iDecay, 0.01), 0.0001)
+  aS = aS * linseg:a(0, 0.002, 1, max(p3 - 0.037, 0.005), 1, 0.035, 0) * p4 * gkDrums * 0.7
+  aL, aR Place aS, 0.64
+  Hit aL, aR, 0.3
 endin
 
 instr 96 ; Cross-stick: a woody click on the rim

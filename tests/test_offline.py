@@ -73,7 +73,7 @@ def test_the_recorded_instruments_are_the_browsers_to_the_last_bit():
     known, table = json.loads((ROOT / "tests" / "notes.json").read_text())["plain"], voices()  # (tests/notes.cjs)
     recorded = [name for name in table if "recording" in table[name]]
     sound = play([{"voice": v, "frequency": 220, "start": i, "duration": 0.8, "gain": 0.5, "pan": 0.25, "seed": 7} for i, v in enumerate(recorded)], len(recorded))
-    assert len(recorded) == 7 and {v: zlib.crc32(sound[48000 * i:48000 * (i + 1), 0].tobytes()) for i, v in enumerate(recorded)} == {v: known[v] for v in recorded}
+    assert len(recorded) == 11 and {v: zlib.crc32(sound[48000 * i:48000 * (i + 1), 0].tobytes()) for i, v in enumerate(recorded)} == {v: known[v] for v in recorded}
 
 
 def test_a_note_follows_its_curves():
@@ -261,7 +261,7 @@ def test_in_what_time_a_held_note_grows_and_dies_away():
     for n in ({"voice": v, "frequency": 110, "duration": 0.008 * k, **more} for v in held for k in (2, 25, 500) for more in ({}, {"release": 0.2}, {"meant": 1.6}, {"attack": 0.1, "meant": 0.08})):
         fields = line(n, 48000).split()
         assert [float(x) for x in fields[9:11]] == pytest.approx(swell(n)), n
-    assert len(held) == 23
+    assert len(held) == 25
 
 
 def test_a_note_that_is_as_long_as_it_was_meant_to_be():

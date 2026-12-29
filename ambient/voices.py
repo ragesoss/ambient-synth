@@ -17,7 +17,10 @@ KITS = {"Kick": (61, "An electronic kick: a sine that drops fast to its pitch.")
         "Acoustic kick": (91, "A bass drum with a beater's click."),
         "Acoustic snare": (92, "A snare drum: the head, and the wires under it."),
         "Acoustic hat": (94, "A closed hi-hat, played with a stick."),
-        "Cross-stick": (96, "The stick laid across the snare drum, on its rim.")}
+        "Cross-stick": (96, "The stick laid across the snare drum, on its rim."),
+        "Press roll": (93, "Both sticks pressed into a snare drum's head: a buzz that grows to its end."),
+        "Woodblock": (95, "A hollow block of wood, struck with a stick."),
+        "Cymbal": (97, "A thin cymbal, struck with a stick, and choked when the note ends.")}
 LOWEST = {"Fiddle (model)": 60}  # Hz: wgbow plays anything lower at 60
 # Voices of one name in two parts of the synth
 RENAMED = {("pad", "Strings"): "String section", ("bass", "Synth"): "Synth bass", ("bass", "Electric"): "Electric bass",
@@ -27,13 +30,13 @@ SWELLS = {"held": (0.3, 0.6), "texture": (0.3, 0.6), "bass": (0.004, 0.05)}
 # So long before its end one of the others begins to fade out, s. Those that are not here do in the last moment
 FADES = {"Flute": 0.6, "Strings": 0.4, "Voice": 0.35, "Lead": 0.3, "Brass": 0.2, "Harp": 0.15, "Pluck": 0.1, "Guitar": 0.1, "Dobro (model)": 0.1,
          **dict.fromkeys(("Dobro", "Dobro (string)", "Banjo", "Acoustic guitar", "Acoustic guitar (model)", "Nylon guitar", "Fiddle", "Fiddle (model)",
-                          "Harmonica", "Sync lead"), 0.08),
-         "Harmonica (model)": 0.07, "Saw stack": 0.06, "Organ lead": 0.06, "Chip": 0.05, "Mandolin": 0.05, "Short pluck": 0.05, "Banjo (model)": 0.04}
+                          "Harmonica", "Sync lead", "Trumpet", "Clarinet", "Trombone"), 0.08),
+         "Trumpet (model)": 0.09, "Clarinet (model)": 0.09, "Harmonica (model)": 0.07, "Saw stack": 0.06, "Organ lead": 0.06, "Chip": 0.05, "Mandolin": 0.05, "Short pluck": 0.05, "Banjo (model)": 0.04}
 LAST_S = 0.005
 # Before that these sound the same however long they last. The others have a shape that hangs on their length: on the one that they were
 # meant to have, if a note says that (`meant`)
 EVEN = {"Dobro", "Dobro (model)", "Dobro (string)", "Banjo", "Acoustic guitar", "Acoustic guitar (model)", "Nylon guitar", "Fiddle", "Harmonica",
-        "Guitar", "Pluck", "Short pluck", "Flute", "Lead", "Organ lead", "Upright", "Sub", "Soft", "Fifths", "Reese",
+        "Trumpet", "Clarinet", "Trombone", "Tuba", "Guitar", "Pluck", "Short pluck", "Flute", "Lead", "Organ lead", "Upright", "Sub", "Soft", "Fifths", "Reese",
         "Warm", "Glass", "Choir", "Organ", "Air", "Supersaw", "String section", "Wind", "Rain", "Waves", "Vinyl", "Stream"}
 MODELS = "", " (model)", " (string)"  # what else can play what a voice plays: one of these after its name
 BLOCKS_S = 0.008  # the sound is made in blocks of samples: what changes in it at one moment can do so from up to this long before
@@ -45,7 +48,8 @@ def voices() -> dict[str, dict]:
     known: set[int] = set()
     for part in ("melody", "pad", "bass", "pulse", "texture"):
         for voice, (number, _, about, *_) in sounds.LAYERS[part].items():
-            if (part, voice) in sounds.FOR_BANDS:  # it plays what a band tells it; as single notes there is what it is made of
+            others = [p for p in sounds.LAYERS if p != part and voice in sounds.LAYERS[p] and (p, voice) not in sounds.FOR_BANDS]
+            if (part, voice) in sounds.FOR_BANDS and others:  # it plays what a band tells it; as single notes there is what it is made of
                 continue
             name = RENAMED.get((part, voice), voice)
             kind = {"bass": "bass", "texture": "texture"}.get(part) or ("held" if sounds.kind(part, voice) == sounds.HELD else "struck")

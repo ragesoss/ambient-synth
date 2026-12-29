@@ -7,12 +7,21 @@ A note plays the sample nearest in pitch at its exact frequency, so just intonat
 recording gets up to three instrument numbers, one per way of calling it: struck notes (melody, rhythm part, struck
 chords) at 200 + n, bass notes at 300 + n, and, for one that slides (the dobro), the melody's notes at 400 + n: held by
 string (a fraction of the number), tied to slide. n is its place in SAMPLES. At 600 + n is a struck note that says how it
-is played, for a genre's band (ambient/genres.py).
+is played, for a genre's band (ambient/genres.py), and at 700 + n one that says how it is blown, for the horns.
 """
 
 import json
 from dataclasses import dataclass
 from pathlib import Path
+
+
+@dataclass(frozen=True)
+class Horn:
+    """What a horn's player does to its recording, when somebody says how a note is blown (the instrument at 700 + n). It was recorded
+    at one loudness, and each of its samples is as loud as it happened to be."""
+    shakes: float  # how fast its vibrato goes, Hz
+    partials: tuple[float, float]  # up to which of its partials it is heard, blown as softly and as hard as can be
+    even: tuple[float, ...]  # dB, for each sample: with these it is about as loud on every key
 
 
 @dataclass(frozen=True)
@@ -23,6 +32,7 @@ class Sample:
     # the melody plays it by string: notes ring until their string is picked again, and slide
     # (ambient/conductor.py, Strings); the strings' open notes, highest first
     strings: tuple[int, ...] | None = None
+    horn: Horn | None = None
 
 
 # name -> what it is; its sound is recordings/<name>.flac
@@ -34,10 +44,16 @@ SAMPLES = {
     "harmonica": Sample("Recorded: a harmonica (FluidR3 GM)."),
     "dobro": Sample("Recorded: a squareneck resonator guitar, in open G.", strings=(62, 59, 55, 50, 47, 43)),
     "upright": Sample("Recorded: an upright bass, plucked."),
+    "trumpet": Sample("Recorded: a trumpet (FluidR3 GM).", horn=Horn(5.7, (3.5, 24), (5.5, 3, 3.3, 2.2, 2, 2))),
+    "clarinet": Sample("Recorded: a clarinet (FluidR3 GM).", horn=Horn(6.1, (4.5, 20), (3.5, 3.5, 1.8, 0, 3.2, 1, 1.9, -2, -1.2, -1.6, -3.2, -2.2, -0.5, -3.5))),
+    "trombone": Sample("Recorded: a trombone (FluidR3 GM).", horn=Horn(5.2, (4, 30), (8, 1.7, 3, 0.2, 0, 0.5, -2.4, -1, -1.9, -1.6, -1.3, -1.5, -1.5))),
+    "tuba": Sample("Recorded: a tuba (FluidR3 GM).", horn=Horn(4.8, (4, 16), (4, 3.9, 2.6, 0.5, 0.3, -3.5, -2, -2))),
 }
 INDEX = {name: n for n, name in enumerate(SAMPLES)}
 # How long each sample of a recording that begins slowly takes to speak, ms: to 70% of its level a quarter of a second on
-SPEAKS = {"fiddle": (110, 123, 101, 136, 89, 160, 55, 150, 104, 51, 160, 160, 109, 160), "harmonica": (66, 22, 25, 29, 11, 10, 10, 21)}
+SPEAKS = {"fiddle": (110, 123, 101, 136, 89, 160, 55, 150, 104, 51, 160, 160, 109, 160), "harmonica": (66, 22, 25, 29, 11, 10, 10, 21),
+          "trumpet": (10, 12, 7, 4, 4, 2), "clarinet": (75, 59, 61, 46, 26, 33, 51, 33, 25, 26, 11, 22, 17, 18),
+          "trombone": (28, 50, 41, 87, 46, 39, 53, 88, 32, 62, 47, 46, 38), "tuba": (26, 20, 33, 40, 59, 27, 26, 15)}
 
 # where each sample is in its file (samples from its start, at 48000 a second), the keys it is for, the frequency it
 # sounds at when read as it is, its gain, and its loop, if it has one
@@ -55,16 +71,18 @@ VOICES = {
     ("pad", "Banjo"): ("banjo", 26.8),
     ("pulse", "Banjo"): ("banjo", 23.5), ("pulse", "Acoustic guitar"): ("guitar", 21.0), ("pulse", "Harmonica"): ("harmonica", 19.0),
     ("bass", "Upright"): ("upright", 23.4),
+    ("melody", "Trumpet"): ("trumpet", 16.0), ("melody", "Clarinet"): ("clarinet", 11.0), ("melody", "Trombone"): ("trombone", 13.0),
+    ("pulse", "Clarinet"): ("clarinet", 11.0), ("pulse", "Trombone"): ("trombone", 13.0), ("bass", "Tuba"): ("tuba", 11.0),
 }
 
 # Melody voices playing phrases, against their scattered level (dB), as PHRASE in ambient/sounds.py
 PHRASE: dict[str, float] = {"Fiddle": 9.1, "Banjo": 1.6, "Acoustic guitar": -1.1, "Nylon guitar": 0.1,
-                            "Harmonica": 4.7, "Dobro": -2.1}
+                            "Harmonica": 4.7, "Dobro": -2.1, "Trumpet": 4.7, "Clarinet": 4.7, "Trombone": 4.7}
 
 # The recordings that are in: the page says so as each arrives (ambient/app.py)
 LOADED: set[str] = set()
 
-STRUCK, BASS, STRUNG, SAID = 200, 300, 400, 600
+STRUCK, BASS, STRUNG, SAID, BREATH = 200, 300, 400, 600, 700
 RING_S = 4.0  # a note held by string sounds at most this long
 
 _BODIES = f"""
@@ -143,6 +161,42 @@ instr {{said}} ; a struck note that says how it is played: p4 Hz, p5 level, p6 w
   Send aL, aR, 0.85, 0.6, 0.35
 endin
 
+instr {{breath}} ; a horn, when somebody says how it is blown (a Breath, in ambient/genres.py): p4 Hz, p5 level, p6 whose level (Lvl), and
+  ; after the point its place, p7 how much of its recording's slow beginning is left out, 0 to 1, p8 the semitones that it comes from,
+  ; p9 its vibrato where that is widest, cents; and after the desk's four p14 how hard it is blown, 0 to 1, p15 1: on from the note before,
+  ; with no tongue, p16 how long it takes to come from p8, s (0: it is quick about it), p17 the semitones that it falls off as it ends, p18
+  ; how much it growls, 0 to 1
+  iP = int(p1) - {BREATH}
+  iKey = limit(round(69 + 12 * log2(p4 / 440)), 0, 127)
+  iLong = min(p3, 1)
+  ; the breath. A note that lasts is leant on, let go of a little, and grows again to its end
+  iUp = (p15 > 0 ? 0.03 : 0.007)
+  iFalls = (p17 > 0 ? min(0.32, 0.6 * p3) : 0)
+  iRel = (p17 > 0 ? iFalls : min(0.045, 0.3 * p3))
+  kE linseg 0, iUp, 1, max(p3 - iUp - iRel, 0.005), 1, iRel, 0
+  kE = sin(kE * $M_PI_2)  ; (so that two notes of one breath are together as loud as one)
+  kSwell linseg 1, 0.05, 1, 0.25 * iLong, 1 - 0.22 * iLong, max(0.85 * p3 - 0.05 - 0.25 * iLong, 0.01), 1, max(0.15 * p3, 0.01), 0.88
+  ; the pitch: where it comes from, the lips that find it, a vibrato that comes late and is widest at the end, and where it falls
+  kFrom linseg 1, (p16 > 0 ? p16 : 0.03 + 0.02 * abs(p8)), 0, 1, 0
+  kFind linseg (p15 > 0 ? 0 : 0.3), 0.035, 0, 1, 0
+  kWide linseg 0, 0.3 * iLong, 0, max(p3 - 0.3 * iLong, 0.01), 1, 1, 1
+  kShake = kWide * sin(2 * $M_PI * giShakes[iP] * random:i(0.95, 1.06) * timeinsts:k())
+  kFall linseg 0, max(p3 - iFalls, 0.005), 0, max(iFalls, 0.01), 1
+  kSemis = p8 * kFrom * kFrom * (3 - 2 * kFrom) - kFind + p9 / 100 * kShake - p17 * kFall * kFall + jspline:k(0.05, 1.5, 4)
+  aS = p5 * RecordingOn(p4 * 2 ^ (kSemis / 12), iKey, iP, p7)
+  ; the harder, the brighter; and it takes a moment to open
+  iOpen = giDull[iP] * (giBrightest[iP] / giDull[iP]) ^ limit(p14, 0, 1)
+  kOpens linseg (p15 > 0 ? 0.8 : 0.4), 0.05, 1, 1, 1
+  aS butterlp aS, limit(p4 * iOpen * kOpens * kSwell * (0.6 + 0.8 * gkBright) * (1 + p9 / 250 * kShake), 300, 16000)
+  if p18 > 0 then
+    aS = aS * (1 - 0.4 * p18 * (1 + sin(2 * $M_PI * 27 * timeinsts:k() + 2 * jspline:k(1, 5, 11))))
+  endif
+  kLoud = kE * kSwell * (1 + p9 / 500 * kShake) * ampdb(table:i(table:i(iKey, {KEYMAP} + iP), {FACTS} + 5))
+  iPlace = frac(p6)
+  aL, aR Place aS * kLoud * Lvl(int(p6)), (iPlace > 0 ? iPlace : random:i(0.3, 0.7))
+  Send aL, aR, 0.85, 0.55, 0.25
+endin
+
 instr {{strung}} ; a note held on a string (p1's fraction): p4 Hz, p5 level, p6 whose level (Lvl), p7 slide-in
   ; (semitones below, 0: none), p8 slide time (s). Held (p3 < 0) until the string is picked again (-p1) or {RING_S:g} s
   ; have passed; a note tied to it (the same p1) slides there from wherever the string is, with no new pick
@@ -200,10 +254,15 @@ def orchestra() -> str:
     loops = [part.get("loop", [0, 0]) for _, part in rows]
     lines += [table(FACTS, [part["root"] for _, part in rows]), table(FACTS + 1, [part["gain"] for _, part in rows]),
               table(FACTS + 2, [a for a, _ in loops]), table(FACTS + 3, [b - a for a, b in loops]),
-              table(FACTS + 4, [48 * ms for name in SAMPLES for ms in SPEAKS.get(name, [0] * len(PARTS[name]))])]
+              table(FACTS + 4, [48 * ms for name in SAMPLES for ms in SPEAKS.get(name, [0] * len(PARTS[name]))]),
+              table(FACTS + 5, [dB for name, s in SAMPLES.items() for dB in (s.horn.even if s.horn else [0] * len(PARTS[name]))])]
+    horns = [s.horn or Horn(1, (1, 1), ()) for s in SAMPLES.values()]
+    for array, values in (("giShakes", [h.shakes for h in horns]), ("giDull", [h.partials[0] for h in horns]), ("giBrightest", [h.partials[1] for h in horns])):
+        lines.append(f"{array}[] fillarray " + ", ".join(f"{x:g}" for x in values))
     lines.append("giDecay[] fillarray " + ", ".join(f"{s.decay or 0:g}" for s in SAMPLES.values()))
     bass = [s for (layer, _), (s, _) in VOICES.items() if layer == "bass"]
     bodies = _BODIES.replace("{struck}", nums(STRUCK, SAMPLES)).replace("{bass}", nums(BASS, bass)).replace("{said}", nums(SAID, SAMPLES))
+    bodies = bodies.replace("{breath}", nums(BREATH, [n for n, s in SAMPLES.items() if s.horn]))
     return "\n".join(lines) + "\n" + bodies.replace("{strung}", nums(STRUNG, [n for n, s in SAMPLES.items() if s.strings]))
 
 
@@ -212,9 +271,15 @@ def parts(name: str) -> list[list[int]]:
     return [[SOUND + i, part["at"], part["length"]] for i, (of, part) in enumerate(_rows()) if of == name]
 
 
-def wanted(layers: dict) -> list[str]:
-    """The recordings these layers' voices play that are not in yet."""
-    names = {VOICES[(k, v["voice"])][0] for k, v in layers.items() if (k, v["voice"]) in VOICES}
+def slow(name: str, midi: int) -> float:
+    """How long a recording's sample for a key takes to speak, s."""
+    return next((ms / 1000 for ms, part in zip(SPEAKS.get(name, ()), PARTS[name]) if part["keys"][0] <= midi <= part["keys"][1]), 0.0)
+
+
+def wanted(layers: dict, others: tuple = ()) -> list[str]:
+    """The recordings these layers' voices play, and those of `others` (a part and a voice each), that are not in yet."""
+    those = [*((k, v["voice"]) for k, v in layers.items()), *others]
+    names = {VOICES[x][0] for x in those if x in VOICES}
     return sorted(names - LOADED)
 
 

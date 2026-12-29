@@ -6,11 +6,12 @@ have listened to the Hot Club of France. Every tune can be had in every genre: a
 whoever wants to make another genre: a person, or an agent that a person has asked to.
 
 The synth's patterns go over any chords, a bar at a time. A genre's band knows the tune: which time through it is, who has the lead, where a
-note is long enough for someone to answer it, and where everyone stops. What all such bands share is `ambient/genres.py`. There are six:
+note is long enough for someone to answer it, and where everyone stops. What all such bands share is `ambient/genres.py`. There are seven:
 `ambient/gypsy.py`, which this page goes through, `ambient/tango.py`, which does some things [otherwise](#another-one-tango),
 `ambient/dub.py`, where someone plays [the mixing desk](#a-third-dub), `ambient/bossa.py`, which is mostly about
-[what to leave out](#a-fourth-bossa-nova), `ambient/acid.py`, which does [without the chords](#a-fifth-acid-techno), and
-`ambient/technopunk.py`, which does [without their thirds](#a-sixth-techno-punk).
+[what to leave out](#a-fourth-bossa-nova), `ambient/acid.py`, which does [without the chords](#a-fifth-acid-techno),
+`ambient/technopunk.py`, which does [without their thirds](#a-sixth-techno-punk), and `ambient/neworleans.py`, where
+[three horns play at once](#a-seventh-new-orleans-jazz).
 
 ## What to decide
 
@@ -99,7 +100,7 @@ Put it after the others in `BANDS`, in `ambient/presets.py`, and there is a pres
 
 ## Any other tune
 
-All six bands were made for one tune, a waltz of 32 bars with long notes and runs in threes, and that is the one that has been listened to. They
+All these bands were made for one tune, a waltz of 32 bars with long notes and runs in threes, and that is the one that has been listened to. They
 play every other in `tunes/` too, by the same rules. What a band must not take for granted:
 
 - **32 bars.** `divided(tune, 4)` gives the bars at which a tune falls into four stretches: where its parts begin, if they are long enough, or else after
@@ -261,6 +262,42 @@ which is at about 177, the [D-beat](https://en.wikipedia.org/wiki/D-beat) and [g
 [what distortion does to a chord](http://iipc.utu.fi/MHM/Lilja2.pdf).
 
 
+## A seventh: New Orleans jazz
+
+A trumpet, a clarinet and a trombone, all at once, over a banjo, a tuba and drums: the early, traditional kind. The band before it had been too much of a
+machine to be punk, with everything on the beat at one strength and the drums' table on repeat. So here feel came first. `ambient/neworleans.py` has the tune in four, at 126 to 176
+beats a minute, four times through: the tune, plainly; solos; stop-time; and the last chorus, which is louder and freer. What it needed that the other six did not:
+
+- **A third line.** `Band.third` names the voice that has it, and `write` returns three lines. It goes by the rhythm part's level, and its recording is
+  fetched with the others' (`besides`). A band without one is as it was.
+- **Three horns that keep out of each other's way.** The trumpet's line is written first, and the two others against it. The clarinet has running
+  eighths above it, busiest where the trumpet holds a note (`room`, `weave`: a search through bars that lie in a clarinettist's hands). The trombone
+  answers underneath where there is room, and slides into the next chord so that it arrives on the first beat (`tailgate`).
+- **Horns that are blown.** A note can have a `breath=Breath(hard, slur, slide, fall, growl)`. How hard it is blown decides how bright it is. `blow` takes a line a
+  breath at a time: it grows to its top and lets go, quick notes are tongued off the beat and slurred onto it, and long ones shake at the end. A horn's
+  recording takes up to 90 ms to speak, so its note is sent that much sooner. The models that play until the recordings are in know only a part of this.
+  A horn's lengths are counted in swung time (`in_swing`), or a slur onto the beat would sound two notes at once, and one off it would have a hole.
+- **A place around the beat for each player** (`PLAYERS`). The trumpet is about 17 ms behind on the beat, and with the drums between the beats, as soloists have been
+  measured to be. The clarinet is a little ahead, the trombone behind. Each lies back more or less from one breath to the next, not from note to note.
+- **A swing that depends on the speed**: two to one at 126, down to seven to four at 176 (`uneven`).
+- **A drummer without a table.** Every bar is made as it comes, and outside the stop-time hardly ever the same twice running: press rolls that go on into the next beat, a woodblock, the rim, a choked cymbal, a hard
+  stroke of the big drum on the last beat of every second bar, a fill at the end of every eighth. Where the trumpet leans on a note before the beat, he strikes with it.
+- **Chords that lead on, where the tune bears it.** VI7 and II7 before V7, a diminished chord between IV and I. Each is weighed against the melody (`rubs`) and
+  left out if it would be more in its way than the tune's own chord. A dominant nearly always has its seventh.
+- **Waltzes in four.** These bands did play waltzes as waltzes, for dancing. But others went into their books in four, and everything this band does hangs on four beats.
+  A dotted note and the short one that fills its beat are a swung pair here (`undotted`): as written, the short one came 40 ms before the next beat.
+- **An end that is not one:** where the tune rests in its last two bars, the last chorus has two more strokes, on the second beat and the third, when everybody thinks it is over.
+  Before its last lines the drums have four bars alone.
+
+What it was read up in: the [Traditional Jazz Curriculum Kit](https://jazzednet.org/tradjazz/), with its
+[style guide](https://jazzednet.org/tradjazz/content/assets/tjck-style-guide-2014.pdf) (vibrato, smears, "plunk-plunk-plunk-plunk", press rolls, double endings) and its page on
+[George Lewis's "Panama"](https://jazzednet.org/tradjazz/content/track--7.html), whose form this one is near; Wikipedia on [Baby Dodds](https://en.wikipedia.org/wiki/Baby_Dodds), who
+carried each roll into the next beat and wanted something different for every chorus, and on [Buddy Bolden](https://en.wikipedia.org/wiki/Buddy_Bolden) and the big four;
+[more on Dodds](https://drumsinthetwenties.com/2016/12/08/heroes-1-warren-baby-dodds-1898-1959/), who had another sound for each horn; the
+[National Park Service](https://www.nps.gov/jazz/learn/historyculture/jazz_history.htm) on the music's history; [one blog](https://acloserwalknola.com/?p=876) on "Over the Waves" and
+"Let Me Call You Sweetheart" in four; and, for the swing, [Friberg and Sundström](https://www.speech.kth.se/music/performance/Texts/ensemble_swing.htm) and
+[Nelias and others](https://www.nature.com/articles/s42005-022-00995-z) (of the latter only what a search shows of it).
+
 ## Checking it without hearing it
 
 ```
@@ -297,7 +334,13 @@ And one thing that they do not ask: `self.pull` is the page's control "The tune"
 - **An instrument that the synth does not have.** Take the nearest that it has, and say so. A harmonica stands in for the tango's bandoneon, and
   for the melodica in dub. In bossa nova a flute stands in for the singer, and a snare drum hit very softly for the brushes. In techno punk a guitar
   does, another one for the gang, an open hat in the reverb for the crash cymbal, and a kick drum tuned up for the toms.
+  In New Orleans jazz a trumpet is there for the cornet, and the press roll, the woodblock and the cymbal are models that nobody has compared with real ones.
 - **A voice that is new to a part** needs its level in `ambient/balance.json`. `/usr/bin/python3 tools/level_parts.py "Harmonica"` measures it.
+  If the voice is new to the synth, `tools/level_notes.py` has to have measured it before that.
+- **A drum that no kit has** (`TRAPS` in `ambient/conductor.py`) needs a name in `DRUMS` in `ambient/players.py` too, and one in `BY_CHANCE` in
+  `ambient/compare.py` if chance is in its sound: performances play the bands as well.
+- **Chance in a pattern** comes from `c.luck`. In a performance those are other dice (`Own` in `ambient/dice.py`), and `gauss` fails with them: take `triangular`.
+  The `rng` that a band's `write` gets is Python's own, and has everything.
 - **A voice that no part had yet** needs more. Its line in `ambient/sounds.py` has a trim that makes it as loud as others of its kind, and `PHRASE` says how
   loud a tune is on it. `MELODY_STEPS` in `ambient/conductor.py` says how long its notes are where no tune does, `ambient/evolve.py` how lively it is, and
   `melodyFx` in `web/page.js` how it looks. If it is there for one band, `FOR_BANDS` keeps it out of what Evolve and Surprise pick.

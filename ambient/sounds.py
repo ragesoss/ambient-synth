@@ -57,6 +57,7 @@ LAYERS: dict[str, dict[str, tuple]] = {
         "808": (28, +1.9, "A drum machine's bass: a sine that drops into pitch, long, saturated by Drive.", HELD),
         "Reese": (29, -6.1, "Two detuned saws beating against each other over a sine: drum and bass.", HELD),
         "Moog": (30, +9.6, "A saw and a square an octave down through a resonant ladder filter: a fat synth bass.", HELD),
+        "Tuba": (40, -7.0, "A dull saw that opens for a moment as it is blown: round, and slow to speak.", HELD),
     },
     "melody": {
         "Bell": (31, +1.7, "FM at an inharmonic 1 : 3.5 ratio plus a partial at 2.76×; the FM index decays like a struck bell."),
@@ -86,6 +87,9 @@ LAYERS: dict[str, dict[str, tuple]] = {
         "Nylon guitar": (86, +16.5, "A classical guitar (without its recording: the acoustic guitar model)."),
         "Dobro": (87, +12.9, "A slide guitar: each note slides up into its pitch, through a metal resonator."),
         "Harmonica": (88, -6.2, "Free reeds: a scoop into each note, breath, a hand vibrato on long notes."),
+        "Trumpet": (38, -3.0, "A saw behind a filter that opens as the lips do, and the bell's resonance; vibrato comes late."),
+        "Clarinet": (39, -7.0, "A square wave, for its odd partials, behind a soft filter; vibrato comes late."),
+        "Trombone": (38, -2.5, "A trombone (without its recording: the trumpet's model, lower)."),
         "Acid": (19, +3.0, "The bass's 303 an octave or two up: a saw through a resonant, distorting low-pass swept on each note."),
     },
     "texture": {
@@ -110,6 +114,8 @@ LAYERS: dict[str, dict[str, tuple]] = {
         "Acoustic guitar": (86, +10.6, "A clean picked guitar string."),
         "Harmonica": (88, -3.0, "Free reeds, for a band's second player: they speak at once and hold."),
         "Guitar": (82, +10.0, "A plucked string through a body resonance, a little overdriven, for a band's second guitar."),
+        "Clarinet": (39, -7.0, "A square wave behind a soft filter, for a band's second player."),
+        "Trombone": (38, -2.5, "A saw behind a filter that opens as the lips do, for a band's third player."),
     },
     # drum kits: the instrument for each part is in ambient/conductor.py, KITS
     "drums": {
@@ -139,6 +145,7 @@ PATTERNS: dict[str, dict[str, tuple[float, str]]] = {
         "Bossa nova": (0.0, "Bossa nova: a brush on every eighth and a cross-stick, 3, 3, 4, 3 and 3 eighths apart over two bars. No kick."),
         "Acid techno": (0.0, "Four on the floor, sixteenth hats, claps, open hats between the beats; with a band, one part at a time, every eight bars."),
         "Techno punk": (0.0, "Fast and straight: a kick that skips, the snare on 2 and 4 (in three, on 2 and 3); with a band, half and twice as fast, fills and stops."),
+        "New Orleans": (0.0, "Press rolls on 2 and 4 over a big bass drum; with a band, woodblock, rims and a choked cymbal too, another way for each player, and breaks."),
     },
     "bass": {
         "Held": (0.0, "The chord's root, held as long as the chord."),
@@ -161,6 +168,7 @@ PATTERNS: dict[str, dict[str, tuple[float, str]]] = {
         "Bossa nova": (0.0, "Two notes a bar: the root, and the fifth under it, longer and harder; now and then an eighth into the next one."),
         "Acid techno": (0.0, "A line on one note and its octave, for a 303: some steps leant on, some sliding into the next, the filter opening for minutes."),
         "Techno punk": (0.0, "The chord's root on every eighth; with a band, along with the guitar, and now and then two notes into the next chord."),
+        "New Orleans": (0.0, "In two, for a tuba: the root and the fifth, short enough to breathe, and a few steps into a new chord; with a band, in four at the end."),
     },
     "chords": {
         "Held": (0.0, "The chord held for as long as it lasts (struck voices: once a bar)."),
@@ -178,6 +186,7 @@ PATTERNS: dict[str, dict[str, tuple[float, str]]] = {
         "Bossa nova": (0.0, "Bossa nova's guitar: short chords, mostly off the beat, the next one half a beat early; with no bass, a thumb on 1 and 3."),
         "Acid techno": (0.0, "The chord's root and fifth, held low; with a band, only while the bass and the drum are out."),
         "Techno punk": (0.0, "Power chords, the root, its fifth and the octave, struck down on every eighth; with a band, muted, open, left to ring, or stopped."),
+        "New Orleans": (0.0, "A banjo's: one stroke down on every beat, each let go before the next; with a band, stopped for the breaks."),
     },
     "pulse": {
         "Arp": (0.0, "An arpeggio: the chord's notes an octave up, one per eighth note, up then down."),
@@ -197,10 +206,10 @@ MELODY_GROUPS = {
     "Soft": ["Bell", "Kalimba", "Felt", "Flute", "Vibes", "Marimba", "Harp", "E. piano"],
     "Expressive": ["Strings", "Voice", "Organ lead", "Guitar", "Steel drum", "Pluck"],
     "Synth": ["Lead", "Synth pluck", "Chip", "Brass", "Sync lead", "Saw stack", "Acid"],
-    "Acoustic": ["Fiddle", "Mandolin", "Banjo", "Acoustic guitar", "Nylon guitar", "Dobro", "Harmonica"],
+    "Acoustic": ["Fiddle", "Mandolin", "Banjo", "Acoustic guitar", "Nylon guitar", "Dobro", "Harmonica", "Trumpet", "Clarinet", "Trombone"],
 }
 BASS_GROUPS = {
-    "Held": ["Held", "Root–fifth", "Walk-ups", "Swing two", "Marcato", "Half-time"],
+    "Held": ["Held", "Root–fifth", "Walk-ups", "Swing two", "New Orleans", "Marcato", "Half-time"],
     "Driving": ["Eighths", "Octaves", "Offbeat", "Rolling", "Techno punk"],
     "Syncopated": ["Tresillo", "Funk", "Dub", "Riddim", "Bossa nova"],
     "Melodic": ["Walking", "Arpeggio", "Acid line", "Acid techno"],
@@ -211,8 +220,10 @@ PATTERN_OFF = {"drums", "pulse"}
 # A genre's band's own patterns, and whose they are ("": any band's); and the voices that a part has for one. Evolution leaves them to it
 # (ambient/genres.py)
 OF_BANDS = {"La pompe": "gypsy jazz", "Swing two": "gypsy jazz", "Marcato": "tango", "Riddim": "dub", "Skank": "dub", "Bossa nova": "bossa nova",
-            "Acid techno": "acid techno", "Techno punk": "techno punk", "Second line": ""}
-FOR_BANDS = {("pulse", "Harmonica"): "tango", ("melody", "Acid"): "acid techno", ("pulse", "Guitar"): "techno punk"}
+            "Acid techno": "acid techno", "Techno punk": "techno punk", "New Orleans": "New Orleans jazz", "Second line": ""}
+FOR_BANDS = {("pulse", "Harmonica"): "tango", ("melody", "Acid"): "acid techno", ("pulse", "Guitar"): "techno punk",
+             **dict.fromkeys([("melody", "Trumpet"), ("melody", "Clarinet"), ("melody", "Trombone"), ("pulse", "Clarinet"), ("pulse", "Trombone"),
+                              ("bass", "Tuba")], "New Orleans jazz")}
 # The level channel a struck instrument reads (p6), when it plays another part
 LEVEL = {"melody": 0, "pulse": 1, "pad": 2, "bass": 3}
 
@@ -248,7 +259,7 @@ PHRASE = {"Bell": +1.4, "Pluck": -1.9, "Kalimba": +2.1, "Flute": +7.9, "Felt": +
           "Chip": +0.4, "Brass": +5.3, "Sync lead": +3.8, "Saw stack": +3.6, "Marimba": +1.9,
           "Steel drum": +1.3, "Harp": +0.7, "Voice": +8.4, "Organ lead": +6.2, "Guitar": -1.8,
           "Fiddle": +7.7, "Mandolin": +3.3, "Banjo": +1.5, "Acoustic guitar": -2.7, "Dobro": -1.2,
-          "Harmonica": +7.6, "Acid": +2.0}
+          "Harmonica": +7.6, "Acid": +2.0, "Trumpet": +6.0, "Clarinet": +6.0, "Trombone": +6.0}
 
 
 def phrase_trim(voice: str) -> float:

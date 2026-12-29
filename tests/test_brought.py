@@ -38,8 +38,8 @@ def test_it_plays_in_every_genre_and_every_note_can_be_played(name, genre):
     for pass_i in range(5):
         lines = c.band.lines(pass_i)
         assert any(lines), pass_i
-        for part, line in zip(("melody", "pulse"), lines):
-            voice = s["layers"][part]["voice"]
+        for part, line in zip(("melody", "pulse", "third"), lines):
+            voice = s["layers"][part]["voice"] if part != "third" else c.band.third
             idiom = breaks.IDIOMS.get(voice, breaks.ANY)
             lo, hi = REACH.get(voice, (idiom.lo, idiom.hi))
             for n in line:

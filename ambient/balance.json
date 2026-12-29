@@ -32,7 +32,12 @@
   "Dobro": -16.6,
   "Harmonica (model)": 8.7,
   "Harmonica": -14.5,
-  "Acid": 8.9
+  "Acid": 8.9,
+  "Trumpet (model)": 9.4,
+  "Trumpet": -9.6,
+  "Clarinet (model)": 13.0,
+  "Clarinet": -3.5,
+  "Trombone": -4.4
  },
  "pad": {
   "Warm": 6.4,
@@ -65,7 +70,9 @@
   "Upright": -17.8,
   "808": 6.7,
   "Reese": 11.9,
-  "Moog": -4.3
+  "Moog": -4.3,
+  "Tuba (model)": 10.9,
+  "Tuba": -7.8
  },
  "pulse": {
   "Short pluck": -4.1,
@@ -83,7 +90,11 @@
   "Acoustic guitar": -14.3,
   "Harmonica (model)": 8.6,
   "Harmonica": -14.6,
-  "Guitar": -3.1
+  "Guitar": -3.1,
+  "Clarinet (model)": 12.9,
+  "Clarinet": -3.8,
+  "Trumpet (model)": 9.0,
+  "Trombone": -4.7
  },
  "drums": {
   "Hat": -1.0,
@@ -94,7 +105,10 @@
   "Acoustic hat": -2.9,
   "Acoustic kick": 3.8,
   "Acoustic snare": 2.5,
-  "Cross-stick": -0.3
+  "Cross-stick": -0.3,
+  "Press roll": 1.3,
+  "Woodblock": 2.5,
+  "Cymbal": -0.6
  },
  "texture": {
   "Wind": 7.5,

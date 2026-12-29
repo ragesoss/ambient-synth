@@ -76,6 +76,7 @@ class Idiom:
 DOUBLE = (3, 4, 8, 9)  # semitones under a note a double stop may add
 LEGATO = {"slide": (-5, 5), "hammer": (1, 4), "pull": (-4, -1)}  # how far from the note before each is played
 _GUITAR = Idiom(40, 79, weights=(("slide-in", 2), ("hammer", 3), ("pull", 2), ("double", 1), ("triplet", 1)))
+_HORN = (("slide-in", 3), ("hammer", 2), ("pull", 2), ("triplet", 1.5))  # one note at a time
 IDIOMS = {  # by the melody's voice
     "Dobro": Idiom(43, 77, (1, 2, 3), (43, 47, 50, 55, 59, 62), True, True,
                    (("slide-in", 3), ("hammer", 2), ("pull", 1), ("double", 2), ("triplet", 1.5))),
@@ -83,6 +84,7 @@ IDIOMS = {  # by the melody's voice
     "Mandolin": Idiom(55, 88, (1,), weights=(("slide-in", 1), ("hammer", 2), ("pull", 2), ("double", 2), ("triplet", 2))),
     "Banjo": Idiom(50, 81, roll=True, weights=(("slide-in", 2), ("hammer", 3), ("pull", 3), ("double", 1), ("triplet", 1))),
     "Guitar": _GUITAR, "Acoustic guitar": _GUITAR, "Nylon guitar": _GUITAR,
+    "Trumpet": Idiom(54, 84, weights=_HORN), "Clarinet": Idiom(50, 91, weights=_HORN), "Trombone": Idiom(40, 70, (1, 2, 3), weights=_HORN),
 }
 ANY = Idiom(55, 88)  # every other voice
 

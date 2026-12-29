@@ -8,7 +8,8 @@ where a line leaps, who is left when the band stops. The notes are those that ar
 way from the first beat to the second, without what the swing and the hand add. A note of a line that lasts a beat or more says
 how long (`3 E5:6.9`), and the notes of a chord are there where they change. A band can say how a note goes through the mixing desk
 (genres.Desk): `~` thrown into the echo, `*` into the reverb, `/2k` cut away under 2 kHz; and how a 303 has it (genres.Turn): `!` leant on, `_` held,
-so that the next one slides from it. An `x` after a note is a hand that lies on the string (genres.Amp). Bars are the tune's: a tune that is laid in two has two of them in
+so that the next one slides from it. An `x` after a note is a hand that lies on the string (genres.Amp). A horn (genres.Breath): `-` slurred onto from the note
+before, `/3` come up to from three semitones below, slowly if it is `//3` (`\\` from above), `>` falls off at its end, `%` growls. Bars are the tune's: a tune that is laid in two has two of them in
 one of the synth's. What comes before its first bar counts backwards from 0. Needs what tools/hear.py needs.
 """
 
@@ -18,12 +19,14 @@ import sys
 
 import hear
 from ambient import genres, music, tunes
-from ambient.conductor import KITS, SWUNG, bar_seconds
-from ambient.genres import OWN, Desk
+from ambient.conductor import KITS, SWUNG, TRAPS, bar_seconds
+from ambient.genres import OWN, Breath, Desk
 from ambient.state import MOODS, merge
 
-PARTS = ("melody", "pulse", "pad", "bass", "drums")
+PARTS = ("melody", "pulse", "third", "pad", "bass", "drums")
 DRUMS = {(i, length): (name, hz) for kit in KITS.values() for name, (i, _, length, _, hz) in kit.items()}
+DRUMS |= {(i, length): (name, hz) for name, (i, _, length, _, hz, _) in TRAPS.items()}
+ROLL = TRAPS["roll"][0]
 CLOSE = 0.03  # s: what begins this near together is one stroke
 
 
@@ -48,8 +51,18 @@ def step(turn: list) -> str:
     return ("!" if turn[2] >= 0.5 else "") + ("_" if turn[3] else "") if turn else ""
 
 
+def blown(breath: list) -> str:
+    """How a horn has a note."""
+    if not breath:
+        return ""
+    (_, bend, _), b = breath[:3], Breath(*breath[3:])
+    return "-" * bool(b.slur) + (("/" if bend < 0 else "\\") * (1 + (b.slide > 0)) + f"{abs(bend):g}" if bend else "") + ">" * (b.fall > 0) + "%" * (b.growl > 0)
+
+
 def drum(instrument: int, length: float, *p: float) -> str:
-    """Which of the kit's a stroke is (a kick at another pitch is a tom), and how it goes through the desk."""
+    """Which of the kit's a stroke is (a kick at another pitch is a tom), and how it goes through the desk; and how long a roll is, s."""
+    if instrument == ROLL:
+        return f"roll:{p[1]:.1f}" + way(p[OWN:])
     name, hz = DRUMS[instrument, length]
     return ("tom" if hz != p[2] else name) + way(p[OWN:])
 
@@ -64,8 +77,8 @@ def bars_of(state: dict, first: int, bars: int, seed: int) -> tuple[list[str], l
     names = music.spell(state["key"], music.slots_of(state["tones"]))
     chords = [music.chord_symbol(list(c), names) for c in tunes.by_beat(state, tune)[0]] if tune else []
     did = hear.played(state, start + (first - 1 + bars) * bar_s, seed)
-    how = lambda n: "x" * bool(n.get("muted")) + step(n.get("turn")) + way(n.get("desk", []))
-    notes = [(n["part"], n["at"], n["seconds"], music.note_name(round(n["midi"]), names) + how(n)) for n in hear.listed(did) if "midi" in n]
+    how = lambda n: "x" * bool(n.get("muted")) + step(n.get("turn")) + way(n.get("desk", [])) + blown(n.get("breath"))
+    notes = [(n["part"], n["at"] + n.get("speaks", 0), n["seconds"], music.note_name(round(n["midi"]), names) + how(n)) for n in hear.listed(did) if "midi" in n]
     notes += [("drums", n[0], 0, drum(*n[1:])) for n, part in zip(did["notes"], did["parts"]) if part == "drums"]
     strokes: dict[str, list[list]] = {}  # part -> [[at, seconds, what] of the notes that begin together]
     for part, at, seconds, what in sorted(notes, key=lambda n: n[1]):
@@ -87,7 +100,7 @@ def bars_of(state: dict, first: int, bars: int, seed: int) -> tuple[list[str], l
             same, held = part == "pad" and set(what) <= held, held if set(what) <= held else set(what)
             said = "" if same else f"[{' '.join(what)}]" if part == "pad" else "+".join(what)
             if row is not None:
-                row.setdefault(part, []).append(f"{round(beat % metre + 1, 2):g} {said}".strip() + (f":{long:.1f}" if long >= 1 and part in PARTS[:2] else ""))
+                row.setdefault(part, []).append(f"{round(beat % metre + 1, 2):g} {said}".strip() + (f":{long:.1f}" if long >= 1 and part in PARTS[:3] else ""))
     return [p for p in PARTS if any(p in r for r in rows.values())], list(rows.values())
 
 
@@ -103,7 +116,8 @@ def main() -> int:
         raise SystemExit(f"No preset is called {given.preset!r}. There are: {', '.join(MOODS)}")
     state = merge(MOODS[given.preset], given.change)
     parts, rows = bars_of(state, given.first, given.bars, given.seed)
-    voices = state["layers"]
+    voices, tune = state["layers"], tunes.playing(state)
+    voices = voices | {"third": {"voice": genres.of(tune).band.third if genres.of(tune) else None}}
     table = [["bar", "chords", *(f"{p}: {voices[p]['voice']}" for p in parts)]]
     table += [[str(r["bar"]), r["chords"], *("  ".join(r.get(p, [])) for p in parts)] for r in rows]
     wide = [max(len(r[i]) for r in table) for i in range(len(table[0]))]

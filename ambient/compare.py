@@ -20,7 +20,8 @@ OF_STRING = {"Dobro (string)": ("string", "open", "pick")}  # and these only wit
 # And its seed only with a voice that has chance in its sound: the others are the same with any (tests/test_offline.py listens to them all)
 BY_CHANCE = {"Pluck", "Flute", "Felt", "Harp", "Guitar", "Fiddle (model)", "Banjo (model)", "Acoustic guitar (model)", "Dobro (model)", "Harmonica (model)",
              "Warm", "Glass", "Choir", "Air", "String section", "Upright (model)", "Short pluck", "Wind", "Rain", "Vinyl", "Kick", "Snare", "Clap", "Hat", "Rim",
-             "Acoustic kick", "Acoustic snare", "Acoustic hat", "Cross-stick", "Dobro (string)"}
+             "Acoustic kick", "Acoustic snare", "Acoustic hat", "Cross-stick", "Press roll", "Woodblock", "Cymbal",
+             "Dobro (string)"}
 
 
 def compare(one: dict, other: dict, voices: dict) -> dict:

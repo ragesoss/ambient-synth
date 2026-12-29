@@ -42,13 +42,14 @@ copyright, that does not change it.
 
 Each is one file in `tunes/`. Without it, and its preset in `ambient/presets.py`, the tune is gone.
 
-Each can be played in another genre: choose a tune and a genre under "Tune & genre". There are six, each with a band
+Each can be played in another genre: choose a tune and a genre under "Tune & genre". There are seven, each with a band
 that knows the tune: who has the lead, when to answer, when to stop. Here is Mode Collapse as
 [gypsy jazz](https://modecollapse.ragesoss.com/#mode-collapse-gypsy-jazz), as a
 [tango](https://modecollapse.ragesoss.com/#mode-collapse-tango), as [dub](https://modecollapse.ragesoss.com/#mode-collapse-dub),
 as [bossa nova](https://modecollapse.ragesoss.com/#mode-collapse-bossa-nova), as
-[acid techno](https://modecollapse.ragesoss.com/#mode-collapse-acid-techno) and as
-[techno punk](https://modecollapse.ragesoss.com/#mode-collapse-techno-punk).
+[acid techno](https://modecollapse.ragesoss.com/#mode-collapse-acid-techno), as
+[techno punk](https://modecollapse.ragesoss.com/#mode-collapse-techno-punk) and as
+[New Orleans jazz](https://modecollapse.ragesoss.com/#mode-collapse-new-orleans-jazz).
 Cedar Point Reel is in all of them in the spirit of the folk process, and keeps its credit. [How a genre is made, and how to make another](genres.md).
 
 ## A score of your own
@@ -135,7 +136,7 @@ up all sound for as long as a second, and many more can stop it altogether.
 
 `synth.stop()` lets go of everything that sounds within a few milliseconds and drops what is still to come.
 
-`voices` lists what there is: `{ name, about, recorded, pitched }` each, 69 in all. The recorded ones are downloads: name them
+`voices` lists what there is: `{ name, about, recorded, pitched }` each, 79 in all. The recorded ones are downloads: name them
 in `open()`. Opening the same context again gives the same synth with the voices added, so a page can fetch one when it is
 chosen. "(model)" after a name is the synthesised version of a recorded instrument, which needs no download. `Dobro (string)` is
 one too, made of what was measured in the recordings: six strings, each with its stiffness and its losses, on one body
@@ -180,7 +181,7 @@ step.changes;   // [{ path: "shape.notes", from: 0.83, to: 0.9, text: "Notes 0.8
 
 | `compose.` | is |
 | --- | --- |
-| `presets` | the 87 presets: `{ name, about, energy, brightness, tune, genre, credit }` each. `tune`: it plays one of the tunes above; `genre`: in this genre, or `null` if as it was written |
+| `presets` | the 95 presets: `{ name, about, energy, brightness, tune, genre, credit }` each. `tune`: it plays one of the tunes above; `genre`: in this genre, or `null` if as it was written |
 | `settings` | the 42 settings of a state that can be locked: `{ path, name, evolves }` each. `evolves`: Evolve can change it |
 | `version` | the version of the composer that answers |
 | `preset(name)` | a preset's state |

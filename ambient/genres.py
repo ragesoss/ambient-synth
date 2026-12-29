@@ -6,8 +6,8 @@ pattern of one bar cannot: which time through it is, who has the lead, where the
 answer, and where everyone stops.
 
 A band writes two lines a pass at a time, the lead (the melody part) and the second (the rhythm part, pattern "Second
-line"), as notes that say how they are played (`Play`). The rest of the band are patterns like any others
-(ambient/sounds.py), which ask it about the form.
+line"), as notes that say how they are played (`Play`). One that has a third player says who that is (`Band.third`) and writes a third
+line, which goes by the rhythm part's level. The rest of the band are patterns like any others (ambient/sounds.py), which ask it about the form.
 """
 
 import itertools
@@ -51,6 +51,15 @@ class Amp(NamedTuple):
     place: float = 0.5  # where it stands, 0 on the left to 1
 
 
+class Breath(NamedTuple):
+    """How a horn is blown, if it is a recorded one (samples.Horn). With this the values of its vibrato are for where that is widest: at the end."""
+    hard: float = 0.5  # 0 to 1: the harder, the brighter
+    slur: bool = False  # on from the note before with no tongue
+    slide: float = 0.0  # how many of the tune's beats it takes to come from `bend`; 0: it is quick about it
+    fall: float = 0.0  # the semitones that it falls off at its end
+    growl: float = 0.0  # 0 to 1
+
+
 @dataclass(frozen=True)
 class Play:
     """A note of a band's line, in the tune's beats from the top of the pass, and how it is played."""
@@ -68,6 +77,7 @@ class Play:
     turn: Turn | None = None  # how a 303 has it
     amp: Amp | None = field(default=None, repr=False)  # how a guitar with an amplifier of its own has it, which takes `bend` too (not in what a Play is printed
     # as, so that the lines of the genres that were there before are printed as they were, and can be compared)
+    breath: Breath | None = field(default=None, repr=False)  # how a horn has it (nor is this)
 
     @property
     def end(self) -> float:
@@ -171,6 +181,7 @@ class Band:
 
     intro = 0  # the synth's bars before the tune begins
     over_the_end = False  # whether these have the chords that the tune ends with (else they have its first one)
+    third: str | None = None  # who has the third line, if there is one: a voice of the rhythm part (another than the one that is chosen there)
     echo_right = 1.5  # how many times as long the echo takes on the right as on the left, where that is three quarters of a beat
 
     def __init__(self, tune: breaks.Tune, chords: list[tuple[int, ...]], scales: list[frozenset], pull: float, seed, k: int):
@@ -180,14 +191,15 @@ class Band:
         self.reset()
 
     def reset(self) -> None:
-        self.passes: dict[int, tuple[list[Play], list[Play]]] = {}
+        self.passes: dict[int, tuple[list[Play], ...]] = {}
         self.plan: dict[int, list] = {}  # the synth's sixteenth -> what the lead plays in it
         self.second: dict[int, list] = {}
+        self.thirds: dict[int, list] = {}  # and the third
 
     # What a genre says
 
-    def write(self, pass_i: int, rng: random.Random) -> tuple[list[Play], list[Play]]:
-        """The lead and the second line, one time through."""
+    def write(self, pass_i: int, rng: random.Random) -> tuple[list[Play], ...]:
+        """The lead and the second line, one time through, and the third if the band has one."""
         raise NotImplementedError
 
     def silent(self, pass_i: int, t: float) -> bool:
@@ -196,7 +208,7 @@ class Band:
 
     # As the conductor asks
 
-    def lines(self, pass_i: int) -> tuple[list[Play], list[Play]]:
+    def lines(self, pass_i: int) -> tuple[list[Play], ...]:
         if pass_i not in self.passes:
             for old in [p for p in self.passes if p < pass_i - 1]:
                 del self.passes[old]
@@ -208,7 +220,7 @@ class Band:
         """The synth's bar `a` of the tune (its sixteenths from `step0`)."""
         span = self.tune.bar * self.k
         t0 = a * span
-        for line, plan in zip(self.lines(pass_i), (self.plan, self.second)):
+        for line, plan in zip(self.lines(pass_i), (self.plan, self.second, self.thirds)):
             for n in line:
                 if t0 - EPS <= n.t < t0 + span - EPS:
                     at = step0 + (n.t - t0) * 4 / self.k
@@ -225,17 +237,30 @@ class Band:
         return self.chords[int(math.floor(t + EPS)) % len(self.chords)]
 
 
-BLOWN = {"Flute": (0.12, 0.07)}  # models that can be told how to play a note, too: how slow they are to speak, and how long one takes to end, s
+def besides(state: dict) -> tuple:
+    """Who else plays in the band of the tune that is playing than the voices that are chosen: a part and a voice each."""
+    genre = of(tunes.playing(state))
+    return (("pulse", genre.band.third),) if genre and genre.band.third and state["beat"]["pulse"] == "Second line" else ()
+
+
+# models that can be told how to play a note, too: how slow they are to speak, and how long one takes to end, s
+BLOWN = {"Flute": (0.12, 0.07), "Trumpet": (0.03, 0.05), "Clarinet": (0.035, 0.05), "Trombone": (0.045, 0.06)}
+ON, JOINT = 0.03, 0.012  # s: so much longer than it is written does a horn's note take to end, and so much sooner does one begin that has no tongue: between them they are one
 TOLD = {"Acid": 19}  # and one that takes a Turn, by an instrument of its own: whoever does not say how gets the one that there was
 AMPED = {"Guitar": 20}  # and one that takes an Amp, in the same way
 
 
-def play(c, layer: str, at: float, seconds: float, midi: int, level: float, n: Play | None = None, place: float = 0.0) -> None:
-    """A note of a part, played as it says: by its recording if that is in, else as any other note is. (The bass's only if it is in.)"""
-    voice = c.voice(layer)
+def play(c, layer: str, at: float, seconds: float, midi: int, level: float, n: Play | None = None, place: float = 0.0, voice: str | None = None) -> None:
+    """A note of a part, played as it says: by its recording if that is in, else as any other note is. (The bass's only if it is in.) `voice`: another
+    than the part's own."""
+    voice = voice or c.voice(layer)
     name, who, desk = samples.sampled(layer, voice), LEVEL[layer], n.desk if n else None
     hz = c.hz(midi, n.over if n else None)
-    if name and c.bands:
+    if name and c.bands and n and n.breath and samples.SAMPLES[name].horn:  # a horn: heard when it is meant to be, so it begins to speak before that
+        b, early = n.breath, JOINT if n.breath.slur else samples.slow(name, midi) * (1 - n.quick)
+        c.engine.note(at - early, samples.BREATH + samples.INDEX[name], seconds + early + ON,
+                      *through(desk or Desk(0), hz, level, who + place, n.quick, n.bend, n.vibrato), *b._replace(slur=int(b.slur), slide=b.slide * 4 * c.step_s() / c.laid_in()))
+    elif name and c.bands:
         how = (n.quick, n.bend, n.vibrato) if n else (0, 0, 0)
         c.engine.note(at, samples.SAID + samples.INDEX[name], seconds, *through(desk, hz, level, who + place, *how))
     elif layer == "pad" and kind("pad", voice) == HELD:  # told how soon it is there and gone, as a chord that is struck is
@@ -253,15 +278,25 @@ def play(c, layer: str, at: float, seconds: float, midi: int, level: float, n: P
         c.engine.note(at, instr(layer, voice), seconds, *through(desk, hz, level, who, *([0.5 * seconds] if layer == "pad" else [])))
 
 
-def play_line(c, layer: str, items: list[tuple], t: float, level: float, place: float, swung: float) -> None:
-    """What a band's line has in this sixteenth, which begins at t, `swung` late."""
+def in_swing(c, n: Play) -> float:
+    """How much longer a horn's note is than it is written, s, since the swing moves its end and its beginning: or it would run into the next one, or stop short of it.
+    (The other bands' notes ring on, and are as long as they always were.)"""
+    def late(t: float) -> float:
+        k, part = divmod(t * 4 / c.laid_in() + EPS, 1)
+        return (1 - part) * c.swung(int(k)) + part * c.swung(int(k) + 1)
+    return late(n.end) - late(n.t)
+
+
+def play_line(c, layer: str, items: list[tuple], t: float, level: float, place: float, swung: float, voice: str | None = None) -> None:
+    """What a band's line has in this sixteenth, which begins at t, `swung` late. `voice`: whose it is, if not the part's."""
+    voice = voice or c.voice(layer)
     if c.voice(layer) == OFF:
         return
     for midi, length, vel, frac, _, n in items:
         c.written = length
         at = t + frac * c.step_s() + n.late + (-swung if n.straight else 0.0)
-        seconds = max(0.05, length * c.step_s())
-        play(c, layer, at, seconds, midi, level * trim(layer, c.voice(layer)) * (0.3 + 0.7 * vel), n, place)
+        seconds = max(0.05, length * c.step_s() + (in_swing(c, n) if n.breath and not n.straight else 0.0))
+        play(c, layer, at, seconds, midi, level * trim(layer, voice) * (0.3 + 0.7 * vel), n, place, voice)
         c.emit(at, "melody" if layer == "melody" else "arp", dur=round(seconds, 3), **c.pitch_of(midi, n.over))
 
 

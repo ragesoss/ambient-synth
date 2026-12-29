@@ -15,7 +15,7 @@ import math
 import random
 from collections import deque
 
-from . import acid, bossa, breaks, dub, genres, gypsy, music, samples, tango, technopunk, tunes
+from . import acid, bossa, breaks, dub, genres, gypsy, music, neworleans, samples, tango, technopunk, tunes
 from .dice import Throw
 from .harmony import (Harmonist, at_step, bar_steps, chord_bars, chord_scale, item_slot, loop_chord, numeral as
                       degree_numeral, played, restarts, timeline)
@@ -35,7 +35,8 @@ MELODY_DUR = {"Bell": (4, 7), "Pluck": (2.5, 4), "Kalimba": (2, 3.5), "Flute": (
               "E. piano": (2, 4), "Vibes": (3, 5), "Strings": (1.5, 4), "Marimba": (1, 1.6), "Steel drum": (1.2, 2),
               "Harp": (2, 4), "Voice": (1.5, 3.5), "Organ lead": (1, 3), "Guitar": (1.5, 3),
               "Fiddle": (1, 3), "Mandolin": (0.8, 2), "Banjo": (0.6, 1.5), "Acoustic guitar": (1.5, 3),
-              "Dobro": (1.5, 3.5), "Harmonica": (1, 3), "Nylon guitar": (1.5, 3)}
+              "Dobro": (1.5, 3.5), "Harmonica": (1, 3), "Nylon guitar": (1.5, 3),
+              "Trumpet": (1, 3), "Clarinet": (1, 3), "Trombone": (1.2, 3.5)}
 MELODY_STEPS = {"Lead": (2, 6), "Synth pluck": (2, 4), "Chip": (1, 4), "Brass": (2, 6), "Sync lead": (2, 6),
                 "Saw stack": (2, 6), "Acid": (1, 4)}  # rhythmic voices: lengths in steps
 # Shaped melody: struck and plucked voices ring at least this long, whatever the note's length
@@ -74,14 +75,19 @@ KITS = {
                  "hat": (94, 0.3, 0.15, 0.05, 0), "ohat": (94, 0.28, 0.7, 0.45, 0), "rim": (96, 0.45, 0.15, 0, 0)},
 }
 
+# What a drummer had besides, before there were hi-hats, whatever the kit is: as in KITS, and what the page shows it as
+TRAPS = {"boom": (91, 0.9, 0.6, 0.42, 47, "kick"), "roll": (93, 0.5, 0.4, 0.3, 0, "snare"), "block": (95, 0.4, 0.15, 0, 880, "rim"),
+         "choke": (97, 0.34, 0.16, 0, 0, "ohat"), "crash": (97, 0.34, 1.9, 1.3, 0, "ohat")}
+
 ATTACK = {"Supersaw": 0.15}  # how fast a pad voice swells, against the usual
 
 # The patterns of the genres' bands (ambient/genres.py): each plays a sixteenth, or plans the bass's bar
 BAND_CHORDS = {"La pompe": gypsy.pompe, "Marcato": tango.marcato, "Skank": dub.skank, "Bossa nova": bossa.batida,
-               "Acid techno": acid.drone, "Techno punk": technopunk.downstrokes}
+               "Acid techno": acid.drone, "Techno punk": technopunk.downstrokes, "New Orleans": neworleans.four_to_the_bar}
 BAND_BASS = {"Swing two": gypsy.swing_bass, "Marcato": tango.marcato_bass, "Riddim": dub.riddim_bass, "Bossa nova": bossa.surdo,
-             "Acid techno": acid.line, "Techno punk": technopunk.roots}
-BAND_DRUMS = {"Riddim": dub.riddim, "Bossa nova": bossa.kit, "Acid techno": acid.machine, "Techno punk": technopunk.bash}
+             "Acid techno": acid.line, "Techno punk": technopunk.roots, "New Orleans": neworleans.tuba}
+BAND_DRUMS = {"Riddim": dub.riddim, "Bossa nova": bossa.kit, "Acid techno": acid.machine, "Techno punk": technopunk.bash,
+              "New Orleans": neworleans.kit}
 
 
 def lerp(a: float, b: float, x: float) -> float:
@@ -901,10 +907,15 @@ class Conductor:
                 continue
             self.strike(t, k, part, v * self.luck("level", part).uniform(0.9, 1.0))
 
-    def strike(self, t: float, k: int, part: str, v: float, hz: float = 0.0, desk: genres.Desk | None = None) -> None:
-        """A stroke on the kit, `v` how hard. A kick at another pitch (Hz) is a tom."""
-        i, level, length, decay, pitch = KITS[self.voice("drums")][part]
+    def strike(self, t: float, k: int, part: str, v: float, hz: float = 0.0, desk: genres.Desk | None = None, seconds: float = 0.0) -> None:
+        """A stroke on the kit, `v` how hard. A kick at another pitch (Hz) is a tom. `seconds`: how long, if it is a roll."""
         g = gain("drums", self.pattern("drums")) * trim("drums", self.voice("drums"))
+        if part in TRAPS:
+            i, level, length, decay, pitch, seen = TRAPS[part]
+            self.engine.note(t, i, seconds + 0.05 if seconds else length, *genres.through(desk, level * v * g, seconds or decay, hz or pitch))
+            self.emit(t, "drum", part=seen, v=round(v, 2), k=k)
+            return
+        i, level, length, decay, pitch = KITS[self.voice("drums")][part]
         self.engine.note(t, i, length, *genres.through(desk, level * v * g, decay, hz or pitch))
         self.emit(t, "drum", part="tom" if hz else part, v=round(v, 2), k=k)
 
@@ -917,6 +928,7 @@ class Conductor:
         if pat == "Second line":
             if self.band is not None:
                 genres.play_line(self, "pulse", self.band.second.pop(self.steps, []), tp, 0.1 * gain("pulse", pat), 0.58, self.swung(k))
+                genres.play_line(self, "pulse", self.band.thirds.pop(self.steps, []), tp, 0.1 * gain("pulse", pat), 0.32, self.swung(k), self.band.third)
                 return
             pat = "Arp"  # (no one has written one)
         dens, beat, i = s["shape"]["notes"], self.beat(), instr("pulse", v)

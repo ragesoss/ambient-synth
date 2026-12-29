@@ -21,7 +21,7 @@ from .score import BALANCE, FORM, MELT, START, VOICES
 from .sounds import OFF, instr
 from .strings import HAMMER_MAX
 
-DRUMS = {61: "kick", 91: "kick", 62: "snare", 92: "snare", 63: "clap", 64: "hat", 94: "hat", 66: "rim", 96: "rim"}
+DRUMS = {61: "kick", 91: "kick", 62: "snare", 92: "snare", 63: "clap", 64: "hat", 94: "hat", 66: "rim", 96: "rim", 93: "roll", 95: "block", 97: "cymbal"}
 TICK = 1e-7
 
 

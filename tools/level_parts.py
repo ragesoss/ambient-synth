@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 import notes  # noqa: E402
 from ambient import samples, score, sounds  # noqa: E402
+from ambient.conductor import TRAPS  # noqa: E402
 from ambient.engine import GAIN_DB, orchestra  # noqa: E402
 from ambient.state import DEFAULT, MOODS  # noqa: E402
 from level_notes import BLOCK, RATE, UNCHANGING, csound, powers, sound_of  # noqa: E402
@@ -104,8 +105,22 @@ def loudness(x: np.ndarray) -> float:
     return -0.691 + 10 * np.log10(power[power > power.mean() / 10].mean())
 
 
+def struck(part: str) -> list[tuple[str, str, float, float]]:
+    """The drums that are only heard with a genre's band (conductor.TRAPS), each by itself: four strokes, a second apart."""
+    s, found = phrases(part, "Acoustic", "Rock", False)[0], []
+    for number, level, length, decay, hz, _ in {i: x for x in TRAPS.values() for i in x[:1]}.values():
+        v = score.VOICES[number]
+        raw = [(float(i), number, length, level, decay, hz) for i in range(4)]
+        single = [{"voice": v["name"], "start": float(i), "duration": decay + 0.01 if decay else length, "gain": level * s["layers"][part]["level"], "pan": 0,
+                   "brightness": s["shape"]["bright"], "motion": s["shape"]["motion"], "seed": 1 + i, **({"frequency": hz} if hz else {})} for i in range(4)]
+        found.append((part, v["name"], loudness(in_the_synth(s, raw, 4.0, None)) - loudness(alone(single, 4.0, None)), 0.0))
+    return found
+
+
 def measure(job: tuple) -> list[tuple[str, str, float]]:
     part, voice, patterns, recordings = job
+    if patterns == TRAPS:
+        return struck(part)
     found: dict[str, list] = {}
     for pattern in patterns:
         s, raw, single, seconds = phrases(part, voice, pattern, recordings)
@@ -125,13 +140,14 @@ if __name__ == "__main__":
             p = PATTERNS.get(part, (None,))
             p = p[sounds.kind("pad", voice)] if part == "pad" else ("Heartbeat",) if voice == "Thump" else p
             jobs += [(part, voice, p, r) for r in ((False, True) if (part, voice) in samples.VOICES else (False,))]
+    jobs.append(("drums", "Traps", TRAPS, False))
     only = sys.argv[1:]
     jobs = [j for j in jobs if not only or j[1] in only]
     levels: dict[str, dict] = {part: {} for part in score.PARTS}
     with ProcessPoolExecutor(4) as pool:
         for found in pool.map(measure, jobs):
             for part, name, dB, spread in found:
-                levels[part][name] = round(dB, 1)
+                levels[part].setdefault(name, round(dB, 1))
                 print(f"{part:8} {name:26} {dB:6.1f}  {spread:.1f} apart", flush=True)
     if not only:
         OUT.write_text(json.dumps(levels, indent=1, ensure_ascii=False) + "\n")
