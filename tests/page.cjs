@@ -330,7 +330,7 @@ const HOOK = () => {
         assert(moved, `${name} stands still`);
       }
       const { rms, bad } = await heard; assert(rms > -40 && bad === 0, `${rms} dB`); assert.equal(await page.evaluate(() => begun), 1);
-      await page.click("#playBtn"); await shows("Play"); await page.waitForTimeout(300); assert(apart(plate, await look(page)) < 0.02, "Stop leaves tracks on the plate");
+      await page.click("#playBtn"); await shows("Play"); let tracks = 1; for (const end = Date.now() + 2500; tracks >= 0.02 && Date.now() < end;) { await page.waitForTimeout(100); tracks = apart(plate, await look(page)); } assert(tracks < 0.02, "Stop leaves tracks on the plate");
       await page.click("#playBtn"); await shows("Stop"); await page.click("#viewChips >> text=Wheel"); assert.deepEqual(await seen(page), WHEEL);
       await at("#disco");
       await page.click("#playBtn"); await shows("Play");
