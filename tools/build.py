@@ -108,7 +108,7 @@ def shared(presets: list[dict]) -> int:
             title = " · ".join(name for name in (preset and preset["id"], art and view) if name)
             play = f"{preset['about'][0].upper()}{preset['about'][1:]}." if preset else "Music that plays itself."
             credit = f"{preset['credit']['text']}. " if preset and preset["credit"] else ""
-            about = (f"The notes draw {view}, {its['by']}. " if art else "") + credit + play  # whose they are first: the end is often cut off
+            about = (f"{its.get('drawn', 'The notes draw')} {view}, {its['by']}. " if art else "") + credit + play  # whose they are first: the end is often cut off
             up, asks = "../" * path.count("/"), json.dumps(view if art else None)
             to = f"{up}{'?study=' + view.replace(' ', '+') if art else ''}{'#' + slug(preset['id']) if preset else ''}"
             folder = SITE / path

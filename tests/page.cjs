@@ -30,7 +30,7 @@ const HOOK = () => {
   const context = await b.newContext({ viewport: { width: 1280, height: 800 } }), said = [], elsewhere = [];
   await context.addInitScript(HOOK);
   const watch = (page) => {
-    page.on("console", (m) => { if (page.url() !== "about:blank") said.push(`${m.type()} ${m.text()}`); });  // (Chrome asks for the tab's icon again when the address changes, and a blank page may not have it)
+    page.on("console", (m) => { if (page.url() !== "about:blank" && !/GPU stall due to ReadPixels/.test(m.text())) said.push(`${m.type()} ${m.text()}`); });  // (Chrome asks for the tab's icon again when the address changes, and a blank page may not have it. And without a graphics card it says of each picture that is drawn with WebGL that it has to be read back)
     page.on("pageerror", (e) => said.push(`error ${e.message}`));
     page.on("request", (r) => { if (!/^(data|blob):/.test(r.url()) && !r.url().startsWith(ours.origin)) elsewhere.push(r.url()); });
     return page;
@@ -349,7 +349,7 @@ const HOOK = () => {
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#artChips button")].map((b) => b.dataset.value)), all);
       for (const name of all) {
         await pick(page, name); assert.deepEqual(await seen(page), ART(name));
-        assert.match(await page.innerText("#artCredit"), new RegExp(`^${name}\\s+After [^;]+; (made anew and )?set in motion by Stray Signals, BSD 2-Clause( and MIT)?\\.$`));
+        assert.match(await page.innerText("#artCredit"), name === "Spectrogram" ? /^Spectrogram\s+After Chrome Music Lab’s Spectrogram, by Jeramy Morrill, Boris Smus and Use All Five; made anew here, and drawn from the sound itself\.$/ : new RegExp(`^${name}\\s+After [^;]+; (made anew and )?set in motion by Stray Signals, BSD 2-Clause( and MIT)?\\.$`));
       }
       await page.click("#mixBtn"); await page.click("#mix >> text=Bass"); await pick(page, "SF12");  // what is chosen holds for the next picture, which has the parts that it takes
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#mix button")].map((b) => b.textContent + b.getAttribute("aria-pressed"))), ["Bassfalse", "Melodytrue", "Arptrue"]);
@@ -380,7 +380,7 @@ const HOOK = () => {
       await page.goto("about:blank"); await page.goto(ours.url + "#disco"); await ready(); await lab();
       const wrong = await page.evaluate(async (half) => {
         const { box, failed, wrong, art, small, look, until, EVENTS, names } = lab();
-        for (const name of pictures.studies.filter((_, i) => i % 2 === half)) {
+        for (const name of pictures.studies.filter((n, i) => i % 2 === half && pictures.studyInfo(n).inputs.length)) {
           art.show(name); art.frame(0, []); await until(`${name} is not drawn`, () => look() && small.getImageData(48, 48, 1, 1).data[3]);  // (look() wipes the one before off)
           await new Promise((r) => setTimeout(r, 100)); const rest = look();
           art.frame(1, EVENTS); art.frame(1.4, []); await until(`${name} is not moved`, () => look() !== rest);
@@ -397,7 +397,7 @@ const HOOK = () => {
       await page.goto("about:blank"); await page.goto(ours.url + "#disco"); await ready(); await lab();
       const wrong = await page.evaluate(async (half) => {
         const { box, failed, wrong, art, small, look, until, EVENTS, names } = lab();
-        for (const name of pictures.studies.filter((_, i) => i % 2 === half)) {
+        for (const name of pictures.studies.filter((n, i) => i % 2 === half && pictures.studyInfo(n).inputs.length)) {
           art.show(name); art.frame(0, []); await until(`${name} is not drawn`, () => look() && small.getImageData(48, 48, 1, 1).data[3]);  // (look() wipes the one before off)
           await new Promise((r) => setTimeout(r, 100)); const rest = look();
           art.frame(1, EVENTS); art.frame(1.4, []); await until(`${name} is not moved`, () => look() !== rest);
@@ -408,6 +408,39 @@ const HOOK = () => {
         }
         box.remove(); return [...wrong, ...failed];
       }, 1);
+      assert.deepEqual(wrong, []);
+    },
+    "what is in a sound is found at its pitch, as loud as it is, and as soon as it begins": async () => {
+      await page.goto("about:blank"); await page.goto(ours.url); const wrong = await page.evaluate(async () => {
+        const { Spectrum, clear, COLUMNS, FINE, FLOOR, HOP, LOW } = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/spectrum.js`, document.baseURI)), RATE = 48000, wrong = [], places = new Float32Array(COLUMNS);
+        const hear = (sound, rows = 60, seen = () => {}) => { const its = new Spectrum(RATE); for (let i = 0; i < rows; i++) seen(its.add(Float32Array.from({ length: HOP }, (_, n) => sound((i * HOP + n) / RATE)), i * HOP / RATE), its.levels); return its.levels; }, tone = (midi, amount, from = 0) => (t) => (t < from ? 0 : amount * Math.sin(2 * Math.PI * 440 * 2 ** ((midi - 69) / 12) * t));
+        for (const [midi, amount] of [[28, 0.5], [40, 0.1], [57.1, 0.02], [69, 1], [83.2, 0.1], [96.12, 0.01], [105, 0.3], [121.1, 0.1]]) {
+          const db = 20 * Math.log10(amount), at = Math.round((midi - LOW) * FINE); let first = null; const levels = hear(tone(midi, amount, 0.5), 60, (t, its) => { if (its[at] > db - 26) first ??= t; }), top = levels.indexOf(Math.max(...levels));
+          if (Math.abs(top - at) > 1 || Math.abs(levels[top] - db) > 3 || Math.abs(first - 0.5) > 0.03 || clear(levels, places)[top] < 0.99 || levels.some((x, c) => Math.abs(c - at) > 3 * FINE + (midi < 45 ? 8 : 0) && x > db - 50)) wrong.push(`${midi} at ${db} dB is ${LOW + top / FINE} at ${levels[top]}, from ${first}`);
+        }
+        const [a, b] = [tone(45, 0.2), tone(47, 0.2)], two = hear((t) => a(t) + b(t), 90), [low, between, high] = [45, 46, 47].map((midi) => two[(midi - LOW) * FINE]); if (between > Math.min(low, high) - 6) wrong.push(`two notes are one: ${[low, between, high]}`);
+        const noise = clear(hear(() => Math.random() - 0.5), places).slice(0, 12 * FINE).reduce((sum, x) => sum + x, 0) / (12 * FINE); if (hear(() => 0).some((x) => x !== FLOOR)) wrong.push("there is something in silence"); if (!(noise < 1)) wrong.push(`noise is as clear as a tone: ${noise}`);
+        return wrong;
+      });
+      assert.deepEqual(wrong, []);
+    },
+    "Spectrogram draws the sound, each pitch in its place, when it is heard and not before; and it stands still when that has rung out": async () => {
+      await page.goto("about:blank"); await page.goto(ours.url); await ready(); await lab();
+      const wrong = await page.evaluate(async () => {  // an engine that is only a clock, and what it makes is heard 0.4 s later
+        const RATE = 48000, HOP = 1024, LATE = 0.4, wrong = [], failed = [], box = document.createElement("div"); box.style.cssText = "position:fixed;left:0;top:0;width:480px;height:360px"; document.body.append(box);
+        let port = null, midi = null, made = 0; const began = performance.now(), context = { sampleRate: RATE, get currentTime() { return (performance.now() - began) / 1000; } }, tone = (t) => (midi ? 0.1 * Math.sin(2 * Math.PI * 440 * 2 ** ((midi - 69) / 12) * t) : 0);
+        const makes = setInterval(() => { for (; (made + HOP) / RATE <= context.currentTime; made += HOP) port?.postMessage({ at: made / RATE, sound: Float32Array.from({ length: HOP }, (_, n) => tone((made + n) / RATE)) }); }, 10);
+        const art = new pictures.Art(box, (name) => failed.push(name), { context, offset: 0, latency: () => LATE, tap: (p) => { port = p; } }), small = Object.assign(document.createElement("canvas"), { width: 96, height: 72 }).getContext("2d", { willReadFrequently: true });
+        art.settings.Spectrogram = { tilt: 0.6, height: 0 }; art.show("Spectrogram");  // flat, and from above: a map, with the pitches across, and what sounds now at the foot
+        const look = (playing) => { art.frame(playing ? 1 : null, [], { key: 9 }); small.drawImage(box.querySelector("canvas"), 0, 0, 96, 72); return small.getImageData(0, 0, 96, 72).data; };
+        const run = async (seconds, playing = true) => { let its; for (const end = performance.now() + 1000 * seconds; performance.now() < end; await new Promise(requestAnimationFrame)) its = look(playing); return its; };
+        const now = (its) => { let most = 0, where = 0; for (let y = 63; y < 70; y++) for (let x = 0; x < 96; x++) { const i = 4 * (96 * y + x), light = its[i] + its[i + 1] + its[i + 2]; if (light > most) { most = light; where = x; } } return [most, where]; };  // how bright it is at the foot, and how far to the right
+        const [rest] = now(look(false)); if (rest < 250) wrong.push(`there is nothing to see at rest: ${rest}`);
+        const [silence] = now(await run(1.5)); midi = 45; const [early] = now(await run(LATE - 0.15)), [heard, low] = now(await run(0.6)); if (!(silence < 250 && early < 250 && heard > 350)) wrong.push(`before the tone it is ${silence}, before that is heard ${early}, and then ${heard}`);
+        midi = 93; const [, high] = now(await run(1.4)); if (!(low > 15 && low < 35 && high > 50 && high < 70)) wrong.push(`A2 is at ${low} of 96, and A6 at ${high}`);
+        midi = null; await run(1, false); const stands = look(false).join(); await run(0.3, false); if (look(false).join() !== stands) wrong.push("it goes on without a sound");
+        art.show(null); if (port) wrong.push("it is sent the sound, and is not seen"); clearInterval(makes); box.remove(); return [...wrong, ...failed];
+      });
       assert.deepEqual(wrong, []);
     },
     "a picture is given each note, but for the parts that are kept from it": async () => {
@@ -568,8 +601,8 @@ const HOOK = () => {
       const is = async (its, whole, turned = false) => { await tablet.waitForFunction(([w, t]) => { const { classList } = document.getElementById("art"); return classList.contains("filled") === w && classList.contains("turned") === t; }, [whole, turned]); assert.deepEqual(await now(), { its, whole, turned, rest: whole, quiet: false }); };
       const swipe = (x0, y0, x1, y1) => tablet.evaluate(([x0, y0, x1, y1]) => { const at = (type, clientX, clientY) => document.querySelector("#art canvas").dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, clientX, clientY })); at("pointerdown", x0, y0); at("pointerup", x1, y1); }, [x0, y0, x1, y1]);
       await is("SF12", false); await tablet.tap("#art canvas"); await is("SF12", true); assert((await tablet.innerText("#fillCredit")).includes("Igor")); assert.equal(await tablet.evaluate(() => [...document.querySelectorAll(".phoneonly")].some((e) => e.offsetParent)), false);
-      await swipe(100, 400, 300, 410); await is("Harmonium", true); await swipe(100, 400, 300, 410); await is("Systems", true, true);  // a wide one is turned, so that it is seen large
-      await swipe(300, 400, 100, 410); await is("Harmonium", true); await tablet.tap('#art [data-step="1"]'); await is("SF12", true); await swipe(200, 200, 205, 500); await is("SF12", false);  // down: back to the page
+      await swipe(100, 400, 300, 410); await is("Spectrogram", true); await swipe(100, 400, 300, 410); await is("Harmonium", true); await swipe(100, 400, 300, 410); await is("Systems", true, true);  // a wide one is turned, so that it is seen large
+      await swipe(300, 400, 100, 410); await is("Harmonium", true); await tablet.tap('#art [data-step="1"]'); await is("Spectrogram", true); await tablet.tap('#art [data-step="1"]'); await is("SF12", true); await swipe(200, 200, 205, 500); await is("SF12", false);  // down: back to the page
       await tablet.tap("#fillBtn"); await is("SF12", true); await tablet.waitForTimeout(700); await tablet.keyboard.press("Escape"); await is("SF12", false);
       await tablet.tap("#fillBtn"); await tablet.waitForTimeout(700); await is("SF12", true); await tablet.tap("#fillOut"); await is("SF12", false);  // at once again: what the browser says of the first time does not close it
       await context.close();
@@ -585,6 +618,27 @@ const HOOK = () => {
         else { await its.setViewportSize({ width: 390, height: 844 }); await its.waitForTimeout(200); assert.deepEqual(await its.evaluate(() => ["wheel", "nowBtn", "musicBtn", "fillPlay", "artBtn"].map((x) => getComputedStyle(document.getElementById(x)).visibility)), ["visible", "visible", "visible", "visible", "hidden"]); await its.click("#fillPlay"); await its.waitForFunction(() => document.getElementById("fillPlay").textContent === "Play"); }
         await its.context().close();
       }])),
+    "Spectrogram is turned by a drag, and a quick one goes to the next picture; the music goes on as it was, and that it is turned is in the link": async () => {
+      const context = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, ...(which === "firefox" ? {} : { isMobile: true }) }); await context.addInitScript(HOOK); const phone = watch(await context.newPage()); phone.setDefaultTimeout(9000);
+      await phone.goto(ours.url + "red-wing/spectrogram/"); await phone.waitForFunction(() => document.querySelector("#art canvas[data-ready]") && document.getElementById("status").textContent === "stopped"); const its = () => phone.evaluate(() => document.querySelector("#artChips .sel").dataset.value), rest = await phone.screenshot();
+      const drag = (x0, y0, x1, y1, ms) => phone.evaluate(async ([x0, y0, x1, y1, ms]) => {
+        const c = document.querySelector("#art canvas"), at = (type, k) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, pointerType: "touch", clientX: x0 + k * (x1 - x0), clientY: y0 + k * (y1 - y0) }));
+        at("pointerdown", 0); for (const k of [0.3, 0.7, 1]) { await new Promise((r) => setTimeout(r, ms / 3)); at("pointermove", k); } at("pointerup", 1); c.click();
+      }, [x0, y0, x1, y1, ms]);
+      await phone.tap("#fillPlay"); await phone.waitForFunction(() => document.getElementById("playBtn").textContent === "Stop"); await phone.waitForTimeout(1500); assert(!rest.equals(await phone.screenshot()));
+      await drag(300, 300, 210, 330, 700); assert.equal(await its(), "Spectrogram"); await phone.waitForFunction(() => location.search === "?turn=-30&tilt=10");
+      const { rms, bad } = await phone.evaluate(() => listen(1)); assert(rms > -45 && bad === 0, `${rms} dB`);
+      await drag(300, 300, 150, 310, 60); assert.equal(await its(), "SF12"); await drag(150, 300, 300, 310, 60); assert.equal(await its(), "Spectrogram"); await phone.waitForFunction(() => location.search === "?turn=-30&tilt=10");  // as it was before that swipe
+      await phone.tap("#artBtn"); await phone.tap('#artTabs [value="about"]'); assert.deepEqual(await phone.evaluate(() => [...document.querySelectorAll("#mix label")].map((l) => l.firstChild.textContent.trim())), ["Height", "Soft sounds", "Time"]); assert.equal(await phone.locator("#mix button").count(), 0);  // no part of the music can be kept from it
+      await context.close();
+    },
+    "where Spectrogram cannot be drawn, or not any more, there is the wheel": async () => {
+      for (const never of [true, false]) {
+        const its = await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage(); if (never) await its.addInitScript(() => { const { getContext } = HTMLCanvasElement.prototype; HTMLCanvasElement.prototype.getContext = function (kind, ...a) { return kind === "webgl2" ? null : getContext.call(this, kind, ...a); }; });
+        await its.goto(ours.url + "?study=Spectrogram#disco"); if (!never) { await its.waitForSelector("#art canvas[data-ready]"); await its.evaluate(() => document.querySelector("#art canvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext()); }
+        await its.waitForFunction(() => /^Spectrogram could not be/.test(document.getElementById("toast").textContent), null, { timeout: 9000 }); assert.equal((await seen(its)).wheel, true); await its.context().close();
+      }
+    },
     "a page that is open when there is a newer version, and its files are gone, still has its art": async () => {
       const its = watch(await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage()), kept = its.waitForResponse(/stray-signals-worker/);
       await its.goto(ours.url + "#disco"); await its.waitForFunction(() => document.getElementById("status").textContent === "stopped"); await (await kept).finished(); await its.waitForTimeout(200);

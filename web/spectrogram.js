@@ -25,13 +25,13 @@ const ROWS = 2048, A_ROW = HOP / 48000;  // ROWS: how many are kept, 43 s
 const WIDE = 10, HIGH = 2.6;  // the surface: all the pitches, and the loudest
 const TILT = 2;  // dB an octave: so much are the higher ones raised, as in nearly all music they are softer
 const RANGE = [66, 30], OVER = 2;  // dB, from the highest to the ground, by "Soft sounds"; and how much room there is over the loudest
-const TALLEST = [-18, -46], SINKS = 1.5;  // dB: what the loudest is taken to be at first, and at least; and by how much in a second that goes down while there is nothing as loud. So soft music has its mountains too
-const SILENT = -75, REST = 0.3;  // dB; and seconds of nothing between what was seen and what comes after it, if some of the sound was missed
+const TALLEST = [-18, -56], SINKS = 1.5;  // dB: what the loudest is taken to be at first, and at least; and by how much in a second that goes down while there is nothing as loud. So soft music has its mountains too
+const SILENT = -75, RINGS = [36, 20], REST = 0.3;  // dB; how far under the loudest the sound has to go after a stop to have rung out, and to come again to be seen; and seconds of nothing between what was seen and what comes after it, if some of the sound was missed
 const SILENCE = new Float32Array(COLUMNS).fill(FLOOR);
 
 // How it is looked at, by its shape: [as wide as twice its height, or wider; as high as twice its width]. Between them it is in between
 const VIEW = { deep: [10, 31], seconds: [8, 16], tilt: [28, 47], turn: [-9, -3] }, SHAPES = [2, 0.5], ANGLE = 20;  // degrees, but for `deep`, that is as WIDE
-const TILTS = [5, 90];
+const TILTS = [5, 90], NEARER = 1.25;
 const viewOf = (shape) => { const x = Math.min(1, Math.max(0, Math.log(SHAPES[0] / shape) / Math.log(SHAPES[0] / SHAPES[1]))); return Object.fromEntries(Object.entries(VIEW).map(([k, [a, b]]) => [k, a > 0 ? a * (b / a) ** x : a + (b - a) * x])); };
 
 const GROUND = [8, 13, 17].map((x) => x / 255);
@@ -61,7 +61,7 @@ void main() {
   }
   float ends = smoothstep(1.0, 0.72, back); y *= ends; level *= ends;
   if (front == 1 && side == 1) { y = -0.35 * float(1 - sweep); foot = 1.0; }
-  gl_Position = view * vec4((column / float(COLUMNS - 1) - 0.5) * ${WIDE}.0, y, 0.01 * float(front) - back * deep, 1.0);
+  gl_Position = view * vec4((column / float(COLUMNS - 1) - 0.5) * ${WIDE}.0, y, 0.01 * foot - back * deep, 1.0);
 }`;
 const FRAGMENT = `${SHARED}
 in float level, pitched, lit, back, bar, column, foot; flat in float key, root; out vec4 color;
@@ -84,15 +84,21 @@ void main() {
 }`;
 
 const times = (a, b) => Float32Array.from({ length: 16 }, (_, i) => { let sum = 0; for (let k = 0; k < 4; k++) sum += a[4 * k + i % 4] * b[4 * (i >> 2) + k]; return sum; });
-// The matrix for a view from so many degrees round and up, from as far away as it takes for all of it to be seen, and no farther
-function viewed(shape, turn, tilt, deep, high) {
+// From where so much of its depth is seen, `part`, and all that is in front of that, when it is looked at from so many degrees round and up: how far off, and what is in the middle
+function fitted(shape, turn, tilt, deep, high, part = 1) {
   const [t, u] = [turn, tilt].map((x) => x * Math.PI / 180), [ct, st, cu, su] = [Math.cos(t), Math.sin(t), Math.cos(u), Math.sin(u)], f = 1 / Math.tan(ANGLE * Math.PI / 360), corners = [];
-  for (const x of [-WIDE / 2, WIDE / 2]) for (const z of [deep / 2, -deep / 2]) for (const y of [-0.2, high * (z > 0 ? 0.75 : 0.25)]) { const X = ct * x + st * z, Z = ct * z - st * x; corners.push([X, cu * y - su * Z, su * y + cu * Z]); }
+  for (const x of [-WIDE / 2, WIDE / 2]) for (const z of [deep / 2, deep * (0.5 - part)]) for (const y of [-0.2, high * (z === deep / 2 ? 0.75 : 0.25)]) { const X = ct * x + st * z, Z = ct * z - st * x; corners.push([X, cu * y - su * Z, su * y + cu * Z]); }
   let far = 60, x = 0, y = 0;
   for (let i = 0; i < 30; i++) {
     const across = corners.map((c) => f / shape * (c[0] - x) / (far - c[2])), upward = corners.map((c) => f * (c[1] - y) / (far - c[2])), [l, r, b, t] = [Math.min(...across), Math.max(...across), Math.min(...upward), Math.max(...upward)];
     x += (l + r) / 2 * far * shape / f; y += (b + t) / 2 * far / f; far *= Math.max((r - l) / 1.96, (t - b) / 1.94) * 0.9 + 0.1;
   }
+  return { ct, st, cu, su, f, far, x, y };
+}
+// The matrix for that. A long one, as it is on an upright phone, would be small when it is turned across. So then what is farthest back is left out of the frame. usual: how far off it is when it is not turned
+function viewed(shape, turn, tilt, deep, high, usual) {
+  let part = 1, its; do { its = fitted(shape, turn, tilt, deep, high, part); part *= 0.92; } while (its.far > NEARER * usual && part > 0.2);
+  const { ct, st, cu, su, f, far, x, y } = its;
   const [near, end] = [Math.max(1, far - deep - WIDE), far + deep + WIDE];
   return times([f / shape, 0, 0, 0, 0, f, 0, 0, 0, 0, (end + near) / (near - end), -1, 0, 0, 2 * end * near / (near - end), 0], times([ct, su * st, -cu * st, 0, 0, cu, su, 0, st, -su * ct, cu * ct, 0, -x, -y, -far, 1], [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, deep / 2, 1]));
 }
@@ -155,19 +161,19 @@ class Surface {  // what is on the graphics card: the rows, and how they are dra
   dispose() { this.#gl.getExtension("WEBGL_lose_context")?.loseContext(); }
 }
 
-const FLICK = 350, MOVED = 8, TWICE = 350, A_PIXEL = 1 / 300, A_KEY = 1 / 18;  // a finger that is off again within so many ms has swiped, to the next picture; one that stays on turns this one. MOVED: px, from where it is a drag. TWICE: ms between two taps. How far a pixel and a key turn it, in right angles
-const JUMP = 0.25, SETTLES = 1, WAITS = 0.2;  // s: when the clock is set anew, as it is so far out; how long it takes to put right what is less; and how long the picture waits for the sound at most
+const FLICK = 450, MOVED = 8, TWICE = 450, A_PIXEL = 1 / 300, A_KEY = 1 / 18;  // a finger that is off again within so many ms has swiped, to the next picture; one that stays on turns this one. MOVED: px, from where it is a drag. TWICE: ms between two taps. How far a pixel and a key turn it, in right angles
+const JUMP = 0.25, SETTLES = 1, WAITS = 0.2, CATCHES = 0.03;  // s: when the clock is set anew, as it is so far out; how long it takes to put right what is less; how long the picture waits for the sound at most, if the page is busy; and how much of that it makes good in a second
 const SHARP = [2, 1.5, 1], SLOW = 1 / 45, MANY = 90;  // points of the screen to a pixel at most, by how much is left out: more is, when so many frames in a row take longer than SLOW on average
 const between = (x, a, b) => Math.min(b, Math.max(a, x));
 
 // root: the element that it fills. sound: the engine (engine.js); without it this stays at rest. still: whoever looks has asked for less motion. Then nothing goes by: see `sweep`
 export function mount(root, { onError = console.error, sound = null, still = false } = {}) {
   const canvas = document.createElement("canvas"), surface = new Surface(canvas), spectrum = new Spectrum(sound?.context?.sampleRate ?? 48000), over = new AbortController(), on = (what, does, of = canvas) => of.addEventListener(what, does, { signal: over.signal });
-  Object.assign(canvas, { tabIndex: 0 }); canvas.setAttribute("role", "img"); canvas.setAttribute("aria-label", "The sound of the last seconds as a mountain range: low pitches at the left, what sounds now in front, what is loud is high. The arrow keys turn it");
-  canvas.style.cssText = "display:block;width:100%;height:100%;cursor:grab;touch-action:pan-y pinch-zoom"; root.append(canvas);
+  Object.assign(canvas, { tabIndex: 0, className: "turns" }); canvas.setAttribute("role", "img"); canvas.setAttribute("aria-label", "The sound of the last seconds as a mountain range: low pitches at the left, what sounds now in front, what is loud is high. The arrow keys turn it");
+  canvas.style.cssText = "display:block;width:100%;height:100%"; root.append(canvas);
   let values = {}, music = { key: 0, beat: 0.5, metre: 4, scale: [] }, playing = false, looked = false, begun = false, gone = false, drawn = null, coarse = 0, slow = [0, 0], frames = 0;  // looked: whether there has been a frame; begun: whether there has been music
   // Its own time. `shift` is from the sound's clock to it; `front`, what is seen in front; `clock`, from the page's clock to what is heard, by the sound's; `late`, how much later than that it is seen
-  let shift = 0, front = 0, clock = null, late = 0, came = -1, top = TALLEST[0], missed = null, bar = { at: 0, bars: 0, long: 0 }, tonic = null, over_ = 0, ticked = 0;  // tonic: the key of the chord that sounds, if one has; over_: its root, above that
+  let shift = 0, front = 0, clock = null, late = 0, came = -1, top = TALLEST[0], missed = null, bar = { at: 0, bars: -0.5, long: 0 }, tonic = null, over_ = 0, ticked = 0;  // tonic: the key of the chord that sounds, if one has; over_: its root, above that
   const page = () => performance.now() / 1000, barsAt = (at) => bar.bars + (bar.long ? (at - bar.at) / bar.long : 0), chord = () => (tonic ?? music.key) + over_ / 16;
 
   function look() {  // how it is looked at now
@@ -177,7 +183,7 @@ export function mount(root, { onError = console.error, sound = null, still = fal
   function rest() {  // before there is music: the phrase, or nothing if the music goes on already
     const levels = new Float32Array(COLUMNS).fill(FLOOR), many = Math.min(ROWS - 8, Math.ceil(look().seconds / A_ROW)) + !still, third = (root) => (music.scale.some((x) => Math.abs(((x - 100 * root) % 1200 + 1200) % 1200 - 400) < 45) || !music.scale.length ? 4 : 3);
     surface.count = 0; front = 0;
-    for (let i = many - 1; i >= 0; i--) { const age = i * A_ROW, ago = Math.floor(age / BAR); if (!playing) phrase(age, third, music.key, levels); surface.add(-age, levels, playing ? 0 : -age / BAR, playing ? chord() : music.key + ROOTS[ago % 4] / 16); }
+    for (let i = many - 1; i >= 0; i--) { const age = i * A_ROW, ago = Math.floor(age / BAR); if (!playing) phrase(age, third, music.key, levels); surface.add(-age, levels, playing ? -0.5 : -age / BAR, playing ? chord() : music.key + ROOTS[ago % 4] / 16); }
   }
   let resting = null;
 
@@ -185,11 +191,11 @@ export function mount(root, { onError = console.error, sound = null, still = fal
   function heard({ at, sound: its }) {
     if (gone || !looked) return;
     tick(); const when = spectrum.add(its, at), { levels } = spectrum; let most = FLOOR; for (let c = 0; c < COLUMNS; c++) most = Math.max(most, levels[c] + TILT * (c / FINE / 12 - 3));
-    if (!playing && most < SILENT) { came = -1; return; }  // it has rung out: here it stands still
+    if (!playing && most < top - RINGS[came < 0 ? 1 : 0]) { came = -1; return; }  // it has rung out: here it stands still
     if (!begun && surface.count === 0) rest(); begun = true;
     if (came < 0 || when - came > 1.5 * A_ROW) {  // it goes on from where it stands; and if some was missed, as nobody was looking, there is a gap
       if (came >= 0 || missed) { const from = surface.last; for (let t = A_ROW; t < REST; t += A_ROW) surface.add(from + t, SILENCE, barsAt(from), chord(), 0); front = surface.last; }
-      shift = Math.max(front - (clock + page()), surface.last + A_ROW - when); late = Math.max(0, clock + page() + shift - front); bar = { at: 0, bars: Math.ceil(barsAt(front)), long: 0 }; missed = null;
+      shift = Math.max(front - (clock + page()), surface.last + A_ROW - when); late = Math.max(0, clock + page() + shift - front); bar = { at: 0, bars: Math.ceil(barsAt(front)) + 0.5, long: 0 }; missed = null;
     }
     came = when; top = most > top ? top + (most - top) * 0.3 : most > SILENT ? Math.max(TALLEST[1], most, top - SINKS * A_ROW) : top;
     surface.add(when + shift, levels, barsAt(when + shift), chord());
@@ -209,15 +215,19 @@ export function mount(root, { onError = console.error, sound = null, still = fal
   on("webglcontextlost", () => fail(new Error("The graphics card gave up")));
 
   // It is turned with a drag, or with the arrow keys, and put back with two taps. A quick swipe is let through, as is a tap: those are the page's, that goes to the next picture or shows its buttons (buildFill in page.js)
-  let grip = null, swiped = null, turned = false, tapped = -Infinity;
+  let grip = null, turned = false, tapped = -Infinity;
   const turnTo = (turn, tilt) => { const at = viewOf(canvas.width / canvas.height).tilt; values.turn = (turn + 6) % 4 - 2; values.tilt = between(tilt, (TILTS[0] - at) / 90, (TILTS[1] - at) / 90); };
-  on("pointerdown", (e) => { swiped = null; turned = false; if (e.isPrimary && !e.button) grip = { x: e.clientX, y: e.clientY, at: e.timeStamp, turn: values.turn ?? 0, tilt: values.tilt ?? 0 }; });
+  on("pointerdown", (e) => { turned = false; if (e.isPrimary && !e.button) grip = { x: e.clientX, y: e.clientY, at: e.timeStamp, turn: values.turn ?? 0, tilt: values.tilt ?? 0 }; });
   on("pointermove", (e) => {
     if (!grip || !e.isPrimary) return; const dx = e.clientX - grip.x, dy = e.clientY - grip.y; if (!turned && Math.hypot(dx, dy) < MOVED) return;
     if (!turned) { turned = true; canvas.style.cursor = "grabbing"; try { canvas.setPointerCapture(e.pointerId); } catch {} }
     turnTo(grip.turn + dx * A_PIXEL, grip.tilt + dy * A_PIXEL);
   });
-  const letGo = (e) => { const was = grip; grip = null; canvas.style.cursor = "grab"; if (was && turned) { if (e.type === "pointerup" && e.pointerType !== "mouse" && e.timeStamp - was.at < FLICK) swiped = was; else e.stopPropagation(); } };
+  const letGo = (e) => {
+    const was = grip, { clientWidth } = root; grip = null; canvas.style.cursor = ""; if (!was || !turned) return;
+    if (e.type !== "pointerup" || e.pointerType === "mouse" || e.timeStamp - was.at > FLICK) { e.stopPropagation(); return; }
+    const its = values; setTimeout(() => { if (gone || root.clientWidth !== clientWidth) Object.assign(its, { turn: was.turn, tilt: was.tilt }); });  // the page took it for a swipe: then it is as it was before that
+  };
   on("pointerup", letGo); on("pointercancel", letGo);
   on("click", (e) => { if (turned) { turned = false; e.stopPropagation(); return; } if (e.timeStamp - tapped < TWICE) { delete values.turn; delete values.tilt; } tapped = e.timeStamp; });
   on("keydown", (e) => { const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!way || e.altKey || e.ctrlKey || e.metaKey) return; e.preventDefault(); e.stopPropagation(); turnTo((values.turn ?? 0) + way[0] * A_KEY, (values.tilt ?? 0) + way[1] * A_KEY); });
@@ -233,19 +243,18 @@ export function mount(root, { onError = console.error, sound = null, still = fal
       // A chord and a beat have their moment, to which some rows that are there already come after
       for (const e of events) {
         if (e.kind !== "chord" && !(e.kind === "step" && e.k != null)) continue;
-        const at = e.t + (sound?.offset ?? 0) + shift; if (e.kind === "chord") { over_ = e.root; tonic = e.key ?? tonic; } else bar = { at, bars: (e.k ? Math.floor(barsAt(at) - e.k / 4 / its.metre + 0.5) : Math.round(barsAt(at)) + (bar.long ? 0 : 1)) + e.k / 4 / its.metre, long: its.beat * its.metre };
+        const at = e.t + (sound?.offset ?? 0) + shift; if (e.kind === "chord") { over_ = e.root; tonic = e.key ?? tonic; } else { const k = e.k / 4 / its.metre; bar = { at, bars: (bar.long ? Math.floor(barsAt(at) - k + 0.5) : Math.ceil(barsAt(at))) + k, long: its.beat * its.metre }; };
         for (const i of surface.since(at)) surface.tell(i, barsAt(surface.at[i % ROWS]), chord());
       }
-      if (came >= 0) { const due = clock + page() + shift; late = between(Math.max(late - 0.0002, due - surface.last), 0, WAITS); front = between(due - late, front, surface.last); }
+      if (came >= 0) { const due = clock + page() + shift; late = between(Math.max(late - CATCHES * Math.min(0.1, page() - (drawn?.t ?? 0)), due - surface.last), 0, WAITS); front = between(due - late, front, surface.last); }
       const v = look(), t = page(), says = [front, still && surface.count, top, v.seconds, v.turn, v.tilt, v.high, v.range, wide, tall].join(); if (says === drawn?.says || t - drawn?.t < 0.0105) return;
       if (drawn && playing && !still && t - drawn.t < 0.5) { slow = [slow[0] + t - drawn.t, slow[1] + 1]; if (slow[1] === MANY) { if (slow[0] / MANY > SLOW && coarse < SHARP.length - 1) coarse++; slow = [0, 0]; } }
-      const at = `${v.shape} ${v.turn} ${v.tilt} ${v.deep} ${v.high}`, matrix = drawn?.at === at ? drawn.matrix : viewed(v.shape, v.turn, v.tilt, v.deep, v.high); drawn = { says, t, at, matrix };
+      const at = `${v.shape} ${v.turn} ${v.tilt} ${v.deep} ${v.high}`, matrix = drawn?.at === at ? drawn.matrix : viewed(v.shape, v.turn, v.tilt, v.deep, v.high, fitted(v.shape, viewOf(v.shape).turn, viewOf(v.shape).tilt, v.deep, v.high).far); drawn = { says, t, at, matrix };
       surface.draw({ ...v, now: still ? surface.last : front, top: top + OVER, matrix, width: wide, height: tall, sweep: still, coarse }); if (!canvas.dataset.ready) canvas.dataset.ready = "true";
     } catch (e) { fail(e); }
   }
   function dispose() {
     if (gone) return; gone = true; listen(false); over.abort(); canvas.remove(); surface.dispose();
-    if (swiped) { values.turn = swiped.turn; values.tilt = swiped.tilt; }  // the swipe that went on to the next picture had begun to turn this one
   }
   awake();
   return { canvas, frame, dispose, get state() { return { front, last: surface.last, count: surface.count, late, top, coarse, latency: sound?.latency?.() }; } };

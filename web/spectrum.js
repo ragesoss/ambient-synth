@@ -1,6 +1,6 @@
 // What is in a sound: how loud each pitch is, 47 times a second. The window that is listened through is the longer the lower the pitch is. A plain FFT is as fine
-// everywhere in hertz, and so too coarse in the bass, where a half step is 2 or 3 Hz, or else too slow in the treble. Here a half step can be told from the next from
-// about 100 Hz up. Under that the window would have to be longer than a third of a second, and one note would run into the next.
+// everywhere in hertz, and so too coarse in the bass, where a half step is 2 or 3 Hz, or else too slow in the treble. Here two notes a whole step
+// apart can be told from each other from about 80 Hz up. Under that the window would have to be longer than a third of a second, and one note would run into the next.
 // One FFT does for all of them: each pitch is the sum of a few of its bins, weighed so that it is what a window of its own would have given (Brown and Puckette, 1992).
 // Numbers in and numbers out: about 0.2 ms for a row, on a desktop computer.
 

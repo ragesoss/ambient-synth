@@ -450,6 +450,11 @@ each move arrives on one, and only a melody note on a beat and outside the scale
 controls, gives it the scale and the beat, and has the credit under each picture, which it makes from what the collection says of it; a new picture needs a line in `web/about.html` and one in
 `licences/index.html`, a preview ([Links](#links)) with a small one for the gallery, and a text in `web/placards.js`. Beside a picture one of three is open (`openSide` in `web/page.js`): the gallery, which has every picture with its artist's name, and has room for many more; the placard, which is what the collection says of the picture, and then ours, how the music draws it here; and the controls. What one artist made is side by side in the gallery (`studies` in `web/art.js`), and ‹, › and a swipe go through it in that order. Voices, in a picture's corner, says which parts of the music move it; the sound stays as it is. A phone opens on a picture, that has all of the screen (`whole` in `web/page.js`): a swipe goes to the next, a tap shows and hides what there is to press, and the music's controls, and the gallery with what there is of the picture, come up from below (`openSheet`). Upright a picture is cut at its sides, or drawn long (`LONG`). On a tablet a tap on the picture has it fill the screen (`fill`), and a swipe down goes back; a wide one is turned while the tablet is upright.
 
+Spectrogram is our own, after [Chrome Music Lab's](https://musiclab.chromeexperiments.com/Spectrogram/), with none of its code, and it is drawn from the sound and not from the notes. The guard (`web/guard.js`), the last that
+the sound goes through, sends what the speakers get to the page, 1024 samples at a time, while the picture is seen; nothing is connected anew, so what is heard stays as it is. `web/spectrum.js` works out how loud each pitch is
+in it, 47 times a second, and `web/spectrogram.js` draws that at the moment when it is heard: the browser takes longer to bring the sound to the speakers than it takes to see what is in it. Another picture of our own goes beside it: a module with
+its `INFO` and a `mount`, in the list `OWN` in `web/art.js`.
+
 ### Links
 
 The page's address says what is set and what is seen, as in
@@ -464,6 +469,7 @@ the wheel; and what is different from the preset. `ambient/link.py` makes that a
 | `without=drum+pluck` | the parts that do not move the picture: `bass`, `chord`, `melody`, `pluck` (the arpeggio), `drum` |
 | `pattern=Halo`, `tonic=Halo` | in Entropy and Flow, the pattern that stays (or `shuffled`: in random order); in Entropy, the tonic's |
 | `drift=60` | a picture's own controls, in percent: `breadth`, `drift`, `lens`, `pigment` or `swell`; and in Entropy `response`, how far the music takes it from how it is at rest, and `melodyDepth` |
+| `turn=-20`, `tilt=30`, `height=60`, `soft=80`, `span=200` | in Spectrogram, how far it is turned, in percent of a right angle, and its controls |
 | `set=q1Yq…` | everything else, packed |
 
 What is not known here is left out, and the rest is as it says. The volume and the locks are not in it, and whoever opens a link keeps their own; what they have locked stays as it is.

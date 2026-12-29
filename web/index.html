@@ -250,7 +250,7 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 .tile.sel img { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--home); } .tile.sel b { color: var(--home); } @media (hover: hover) { .tile:not(.sel):hover img { box-shadow: 0 0 0 2px var(--muted); } }
 .stagebody.show-art > :not(.look) { visibility: hidden; pointer-events: none; } .stagebody:not(.show-art) :is(.art, #artCredit, #stepper) { display: none; }
 .art { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; border-radius: 10px; background: radial-gradient(ellipse at center, #102024, #080d11 74%); }
-.art canvas { position: absolute; inset: 0; } .look .credit { margin: 0; }
+.art canvas { position: absolute; inset: 0; } .art canvas.turns { cursor: grab; touch-action: pan-y pinch-zoom; } :is(#art.filled, #app.phone .art) canvas.turns { touch-action: pinch-zoom; } .look .credit { margin: 0; }
 .artmix { position: absolute; inset: 6px; z-index: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; } .artmix > * { pointer-events: auto; }
 .artmix .chip { font-size: 13px; padding: 5px 10px; } #mix:not([hidden]) { display: flex; flex-direction: column; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
 /* a picture that fills the screen. A wide one is turned while the phone is upright, so that all of it is seen, and large */
