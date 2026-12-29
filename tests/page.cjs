@@ -272,7 +272,9 @@ const HOOK = () => {
       const heard = page.evaluate(() => listen(3));
       for (const name of ["Flow", "Substrate", "SF12"]) {
         await page.click(`#artChips >> text=${name}`); assert.deepEqual(await seen(page), ART(name));
-        await page.waitForTimeout(400); const before = await look(page); await page.waitForTimeout(400); assert(apart(before, await look(page)) > 0.05, `${name} stands still`);
+        await page.waitForTimeout(400); const before = await look(page); let moved = false;  // in a rest of the melody, up to a second here, Substrate does stand still
+        for (const end = Date.now() + 4000; !moved && Date.now() < end;) { await page.waitForTimeout(200); moved = apart(before, await look(page)) > 0.05; }
+        assert(moved, `${name} stands still`);
       }
       const { rms, bad } = await heard; assert(rms > -40 && bad === 0, `${rms} dB`); assert.equal(await page.evaluate(() => begun), 1);
       await page.click("#playBtn"); await shows("Play"); await page.waitForTimeout(300); assert(apart(plate, await look(page)) < 0.02, "Stop leaves tracks on the plate");
