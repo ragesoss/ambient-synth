@@ -257,13 +257,13 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 .look ~ .corner.tr { top: 42px; }
 .stagebody.stacked:not(.narrow) .look ~ .toprow { overflow: visible; } .stagebody.stacked:not(.narrow) .look ~ .toprow .tr { margin-top: 38px; min-width: 124px; }
 .views { align-self: flex-end; display: flex; flex-direction: row-reverse; gap: 6px 18px; } .views .chip { white-space: nowrap; text-align: center; }
-#viewChips { flex: none; align-self: flex-start; } #artChips { justify-content: flex-end; }
+#viewChips { flex: none; align-self: flex-start; } #artChips { justify-content: flex-end; gap: 4px; } #artChips .chip { font-size: 13px; padding: 5px 7px; }
 .stagebody.show-art > :not(.look) { visibility: hidden; pointer-events: none; } .stagebody:not(.show-art) :is(.art, #artCredit, #artChips) { display: none; }
 .art { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; border-radius: 10px; background: radial-gradient(ellipse at center, #102024, #080d11 74%); }
 .art canvas { position: absolute; inset: 0; } .look .credit { margin: 0; }
 .artmix { position: absolute; top: 6px; right: 6px; left: 6px; z-index: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; } .artmix > * { pointer-events: auto; }
 .artmix .chip { font-size: 13px; padding: 5px 10px; } #mix:not([hidden]) { display: flex; flex-direction: column; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
-#mix .chips { justify-content: center; gap: 5px; } #mix label { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 13px; } #mix input { width: 110px; accent-color: var(--home); } #mix output { min-width: 4.5ch; }
+#mix .chips { justify-content: center; gap: 5px; } #mix label { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 13px; } #mix input { width: 110px; accent-color: var(--home); } #mix select { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px; } #mix output { min-width: 4.5ch; }
 .stagebody.narrow .look ~ .corner.tr { top: 0; }
 .stagebody.narrow:not(.show-art) .look { justify-content: flex-end; padding-bottom: 84px; }
 .stagebody.narrow:not(.show-art) #viewChips [data-value=""], .stagebody.narrow.show-art #viewChips [data-value="art"] { display: none; }

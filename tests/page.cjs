@@ -250,7 +250,7 @@ const HOOK = () => {
       await page.click("#playBtn"); await shows("Stop"); await page.waitForTimeout(1500);
       assert(apart(plate, await look(page)) > 0.5, "SF12 is as it was before the music");
       const heard = page.evaluate(() => listen(3));
-      for (const name of ["Tidal", "Substrate", "SF12"]) {
+      for (const name of ["Flow", "Substrate", "SF12"]) {
         await page.click(`#artChips >> text=${name}`); assert.deepEqual(await seen(page), ART(name));
         await page.waitForTimeout(400); const before = await look(page); await page.waitForTimeout(400); assert(apart(before, await look(page)) > 0.05, `${name} stands still`);
       }
@@ -266,10 +266,14 @@ const HOOK = () => {
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#artChips button")].map((b) => b.textContent)), all);
       for (const name of all) {
         await page.click(`#artChips >> text=${name}`); assert.deepEqual(await seen(page), ART(name));
-        assert.match(await page.innerText("#artCredit"), new RegExp(`^${name}\\s+(After a print by Igor Spasić, from Gȧrt; set in motion|After ${name}, by Jared S Tarbell; made anew and set in motion|An original study) by Stray Signals, BSD 2-Clause\\.$`));
+        assert.match(await page.innerText("#artCredit"), new RegExp(`^${name}\\s+After [^;]+; (made anew and )?set in motion by Stray Signals, BSD 2-Clause( and MIT)?\\.( Protonk's own licence is still to come\\.)?$`));
       }
-      await page.click("#mixBtn"); await page.click("#mix >> text=Bass"); await page.click("#artChips >> text=Tidal");  // what is chosen holds for the next picture, which has the parts that it takes
-      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#mix button")].map((b) => b.textContent + b.getAttribute("aria-pressed"))), ["Bassfalse", "Melodytrue"]);
+      await page.click("#mixBtn"); await page.click("#mix >> text=Bass"); await page.click("#artChips >> text=SF12");  // what is chosen holds for the next picture, which has the parts that it takes
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#mix button")].map((b) => b.textContent + b.getAttribute("aria-pressed"))), ["Bassfalse", "Melodytrue", "Arptrue"]);
+      await page.click("#artChips >> text=Substrate"); assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#mix button")].map((b) => b.textContent)), ["Melody"]);
+      await page.click("#artChips >> text=Flow"); const choice = () => page.evaluate(() => [document.querySelector("#mix select").value, document.querySelector("#mix input").value]);
+      assert.deepEqual(await choice(), ["", "100"]); await page.selectOption("#mix select", "Echoes"); await page.fill("#mix input", "40"); await page.click("#artChips >> text=Entropy"); assert.deepEqual(await choice(), ["", "100"]);  // each has its own settings,
+      await page.click("#artChips >> text=Flow"); assert.deepEqual(await choice(), ["Echoes", "40"]);  // and keeps them
       assert.deepEqual(await page.evaluate(() => pictures.signals([{ kind: "step", t: 1, k: 0 }, { kind: "chord", t: 1, root: 7, dur: 2 }, { kind: "bass", t: 1, at: 0, v: 0.4, dur: 1 }, { kind: "melody", t: 1.1, at: 386, dur: 1 },
         { kind: "melody", t: 1.3, at: 386, ghost: 1 }, { kind: "drum", t: 1.2, part: "hat", v: 0.3 }]).map((s) => [s.name, s.t, s.beats ?? s.amount, s.pitch ?? null, s.source ?? null])),
       [["clock", 1, 0.25, null, null], ["chord", 1, 0.8, 700, "chord"], ["bass", 1, 0.4, 0, "bass"], ["melody", 1.1, 0.8, 386, "melody"], ["drum", 1.2, 0.3, null, "hat"]]);
@@ -289,9 +293,18 @@ const HOOK = () => {
           art.frame(2.98, []); art.frame(null, []); await new Promise((r) => setTimeout(r, 300)); if (look() !== drawn) wrong.push("the drawing is gone, by the clock or by Stop");
           art.frame(0, []); await until("a new drawing is not begun with the music", () => look() === rest);
         }
-        for (const [name, most] of [["Substrate", 3], ["Tidal", 100]]) {  // the one whose lines stay is given only some of a hundred notes in ten seconds
-          art.show(name); art.frame(0, []); const some = art.frame(10, Array.from({ length: 100 }, (_, i) => ({ kind: "melody", t: i / 10, at: 0 }))).length; if (some > most || some < 2) wrong.push(`${name} is given ${some} of 100 notes`);
+        for (const [name, parts, strengths] of [["Substrate", "melody", "1,0.6"], ["SF12", "bass,melody,pluck", "0.8,0.8"]]) {  // the first is drawn by the melody alone: by every note, however fast, and those on the beat are the stronger
+          art.show(name); art.frame(0, []); const fast = art.frame(10, Array.from({ length: 100 }, (_, i) => ({ kind: "melody", t: i / 10, at: 0 }))).length; if (fast !== 100) wrong.push(`${name} is given ${fast} of 100 notes`);
+          const of = (t, k) => art.frame(t, [...EVENTS, { kind: "step", k }].map((e) => ({ ...e, t }))), beat = of(11, 4), off = of(11.2, 5), strong = (given) => given.find((s) => s.name === "melody").amount;
+          if (!parts.split(",").every((p) => names(beat).includes(p)) || (name === "Substrate" && names(beat) !== parts) || `${strong(beat)},${strong(off)}` !== strengths) wrong.push(`${name} is given ${names(beat)}, ${strong(beat)} on the beat and ${strong(off)} off it`);
         }
+        // Glider's moves are laid on the beat, two beats each here, and arrive 50 ms after it. Every fourth is a meeting, of two moves; a note from outside turns the next, and then there are none until another such note
+        const pace = new pictures.Pace("Glider"), at = [], long = { 1.74: 0 }; let was = 0;
+        for (let i = 0; i <= 26 * 64; i++) { const now = 0.1 + i / 128, t = pace.time(now, i % 64 ? [] : [{ kind: "step", k: 4 * (i / 64 % 4), t: now }], 0.5, 4); if (i === 64 * 10 + 1 || i === 64 * 20 + 1) pace.its.outside = true; if (t < was) wrong.push("time goes back"); was = t; if (i % 128 === 7) at.push(+(t - 0.0047 * 1.18).toFixed(2)); }
+        if (at.join() !== "0.56,1.74,2.92,4.1,5.28,6.45,7.62,8.8,9.98,11.16,12.33,13.5,14.67") wrong.push(`Glider arrives at ${at}`);
+        // It is a note of the melody, on a beat and outside the scale, that turns it, and nothing else
+        const flown = async (kind, pitch, late) => { art.show("Glider"); art.frame(0, []); for (let i = 1; i < 30 * 12; i++) { const t = i / 30, due = i % 15 ? [] : [{ kind: "step", k: 4 * (i / 15 % 4), t }]; if (i === 45 + late) due.push({ kind, t, at: pitch, dur: 1, v: 1e-6 }); art.frame(t, due, { scale: [0, 200, 400, 500, 700, 900, 1100], beat: 0.5, metre: 4 }); } return look(); };
+        const pair = await flown("melody", 400, 0); for (const [other, ...how] of [[true, "melody", 600, 0], [false, "melody", 600, 7], [false, "bass", 600, 0], [false, "melody", 1910, 0]]) if ((await flown(...how) !== pair) !== other) wrong.push(`Glider and ${how}`);
         art.muted.add("drum"); if (names(art.frame(12, EVENTS.map((e) => ({ ...e, t: 12 })))) !== "bass,chord,melody,pluck") wrong.push("a part that is kept from it is not");
         box.remove(); return [...wrong, ...failed];
       });
@@ -299,13 +312,14 @@ const HOOK = () => {
     },
     "a link can open on the art, on a phone too; one to art that there is not opens on the wheel": async () => {
       const phone = watch(await (await b.newContext({ viewport: { width: 360, height: 640 }, reducedMotion: "reduce" })).newPage());
-      await phone.goto(ours.url + "?study=Epicycle#disco"); await phone.waitForSelector("#art canvas");
-      assert.deepEqual(await seen(phone), ART("Epicycle")); assert.equal(await phone.innerText("#playBtn"), "Play");
+      await phone.goto(ours.url + "?study=Reflections#disco"); await phone.waitForSelector("#art canvas");
+      assert.deepEqual(await seen(phone), ART("Reflections")); assert.equal(await phone.innerText("#playBtn"), "Play");
       const inSight = () => phone.evaluate(() => { const at = document.querySelector('#viewChips [data-value=""]').getBoundingClientRect(); return document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2)?.textContent; });
       assert.equal(await inSight(), "Wheel");
       const focused = () => phone.evaluate(() => document.activeElement.textContent);  // each of the two is there only while it has something to change, so the focus goes on to the other
-      await phone.click("#viewChips >> text=Wheel"); assert.equal(await focused(), "Art"); await phone.keyboard.press("Enter"); assert.equal(await focused(), "Epicycle"); assert.equal((await seen(phone)).art, "Epicycle");
-      await phone.setViewportSize({ width: 1280, height: 800 }); await phone.waitForTimeout(200); assert.deepEqual(await seen(phone), ART("Epicycle")); assert.equal(await inSight(), "Wheel");
+      await phone.click("#viewChips >> text=Wheel"); assert.equal(await focused(), "Art"); await phone.keyboard.press("Enter"); assert.equal(await focused(), "Reflections"); assert.equal((await seen(phone)).art, "Reflections");
+      await phone.setViewportSize({ width: 1280, height: 800 }); await phone.waitForTimeout(200); assert.deepEqual(await seen(phone), ART("Reflections")); assert.equal(await inSight(), "Wheel");
+      await phone.goto(ours.url + "?study=Epicycle#trance"); await phone.waitForSelector("#art canvas"); assert.deepEqual(await seen(phone), ART("In Passing"));  // one that has another name now
       await phone.goto(ours.url + "?study=Nothing#disco"); await phone.waitForSelector("#viewChips >> text=Art", { state: "attached" });
       assert.equal((await seen(phone)).art, null); await phone.waitForFunction(() => document.title === "Disco · Mode Collapse", null, { timeout: 9000 }); await phone.context().close();
     },

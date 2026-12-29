@@ -1582,7 +1582,7 @@ async function buildArt() {
   }
   for (const name of gallery.studies) $("artChips").append(chip(name, name, "", () => { if (art.study !== name) see(name); }));
   $("mixBtn").onclick = () => { $("mix").hidden = !$("mix").hidden; press($("mixBtn"), !$("mix").hidden); };
-  see(gallery.studies.includes(linked) ? linked : null);
+  const its = gallery.studyInfo(linked)?.name; see(gallery.studies.includes(its) ? its : null);  // one that has another name now is still found by its old one
 }
 const press = (b, on) => { b.classList.toggle("sel", on); b.setAttribute("aria-pressed", on); };
 function see(name) {
@@ -1594,21 +1594,27 @@ function see(name) {
   if (name) asked.set("study", name); else asked.delete("study");
   history.replaceState(null, "", location.pathname + (`${asked}` && `?${asked}`) + location.hash);
 }
-// Whose it is. The artist is "name · collection", if it is adapted from the artist's own code
+// Whose it is, as the collection says: a picture that is adapted from the artist's own code, or made anew after the artist's
 function artCredit(name) {
   const link = (to, text) => `<a href="${esc(to)}" target="_blank" rel="noopener">${esc(text)}</a>`, ours = link("https://github.com/ragesoss/stray-signals", "Stray Signals"), { credit } = gallery.studyInfo(name);
-  const [who, from] = credit?.artist.split(" · ") || [];
-  return `<b>${esc(name)}</b> ${!who ? `An original study by ${ours}` : from ? `After ${link(credit.href, `a print by ${who}`)}, from ${esc(from)}; set in motion by ${ours}`
-    : `After ${link(credit.href, `${name}, by ${who}`)}; made anew and set in motion by ${ours}`}, ${link("licences/stray-signals.txt", "BSD 2-Clause")}.`;
+  const theirs = credit.sourceLicense?.spdx, terms = ["BSD 2-Clause", ...(theirs && theirs !== "BSD-2-Clause" ? [theirs] : [])];
+  const open = credit.sourceLicense?.status === "pending" ? ` ${esc(credit.artist)}'s own licence is still to come.` : "";
+  return `<b>${esc(name)}</b> ${link(credit.href, credit.text)}; ${credit.relation === "interpretation" ? "made anew and " : ""}set in motion by ${ours}, ${link("licences/stray-signals.txt", terms.join(" and "))}.${open}`;
 }
-// Which parts of the music move it, and its own setting. The sound stays as it is
+// Which parts of the music move it, and its own settings. The sound stays as it is
 function buildMix(name) {
-  const { inputs, control } = gallery.studyInfo(name), voices = el("div", "chips");
-  for (const v of Object.keys(gallery.VOICES).filter((v) => inputs.includes(v))) {
+  const { inputs, control, patterns } = gallery.studyInfo(name), voices = el("div", "chips");
+  for (const v of Object.keys(gallery.VOICES).filter((v) => inputs.includes(v) && v === (gallery.LEADS[name] ?? v))) {
     const b = chip(v, gallery.VOICES[v], "", () => { if (!art.muted.delete(v)) art.muted.add(v); press(b, !art.muted.has(v)); });
     press(b, !art.muted.has(v)); voices.append(b);
   }
   $("mix").replaceChildren(voices);
+  if (patterns) {  // it goes from one to the next with the music, unless one is chosen
+    const row = el("label", "", "Pattern <select></select>"), all = row.lastChild;
+    all.append(new Option("One after another", ""), ...patterns.map((p) => new Option(p, p)));
+    all.value = art.values.pattern ?? ""; all.onchange = () => { if (all.value) art.values.pattern = all.value; else delete art.values.pattern; };
+    $("mix").append(row);
+  }
   if (!control) return;
   const { key, label, min, max, initial } = control, row = el("label", "", `${esc(label)} <input type="range" min="${100 * min}" max="${100 * max}"> <output></output>`), [range, says] = row.children;
   range.value = 100 * (art.values[key] ?? initial);
@@ -1631,7 +1637,7 @@ function frame() {
       const e = queue.shift();
       if (now - e.t < 1.5) { spawn(e, e.ghost || 0); heard.push(e); }  // skip what is long past (a hidden tab)
     }
-    if (art?.study) lightMix(art.frame(status.playing && clockOffset != null ? now : null, heard));
+    if (art?.study) lightMix(art.frame(status.playing && clockOffset != null ? now : null, heard, { scale: Object.entries(status.state.tones).map(([slot, its]) => centsOf(+slot, its[0])), beat: 60 / (50 + 100 * status.state.shape.tempo), metre: status.state.harmony.metre }));
     const L = look();
     const g = wheelGeo;
     if (g && g.steady && g.lanes) {

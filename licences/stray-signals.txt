@@ -1,4 +1,4 @@
-Stray Signals 0.2.0
+Stray Signals 0.4.0-swirl.1
 Original project code · BSD-2-Clause
 
 SF12 · Igor Spasić · Gȧrt
@@ -8,11 +8,19 @@ https://github.com/igr/gart/blob/b1d72bb12787bf58975272a1e7d43d32d7f31dc3/arts/s
 Adaptation · Stray Signals
 Canvas port with a continuous beam, collisions timed to notes, red families and fading tracks. Neutral pair decays are omitted.
 
-Tidal · Stray Signals
+Glider · Protonk · Swirl
 Stray Signals code · BSD-2-Clause
+Upstream · Pending · whatever license Protonk chooses
+https://github.com/Protonk/swirl/tree/5d8e8c7cd163cd7fe1533a09995ae74bd493f072/site/glider
+Adaptation · Stray Signals
+The original queue, ruler and drawing follow host time. The two parts light the travellers. With stable pitches configured, an outside pitch can turn a guest or split a survivor.
 
-Epicycle · Stray Signals
+In Passing · Protonk · Swirl
 Stray Signals code · BSD-2-Clause
+Upstream · Pending · whatever license Protonk chooses
+https://github.com/Protonk/swirl/tree/5d8e8c7cd163cd7fe1533a09995ae74bd493f072/site
+Adaptation · Stray Signals
+Composite four surfaces on one canvas and accent the two ends of every pencil. With stable pitches configured, an outside pitch shifts one pencil off the shared clock.
 
 Overtone · Igor Spasić · Gȧrt
 Stray Signals code · BSD-2-Clause
@@ -24,7 +32,7 @@ Canvas port with five visual voices, a sun that orbits every 24 beats and adjust
 Substrate · Jared S Tarbell · Substrate (2003)
 Stray Signals code · BSD-2-Clause
 https://www.jaredstarbell.com/algorithms/substrate/
-Stray Signals independently implemented the published perpendicular growth rule with new brushes, palette, musical gestures and a renewing sheet. No Tarbell or XScreenSaver code or images are included.
+Stray Signals independently implemented the published perpendicular growth rule with new brushes and palette. One stroke per note, local flashes and age-based fading draw on Mode Collapse’s prototype in issue #1. No Tarbell or XScreenSaver code or images are included.
 
 Aestus Lagoon · Igor Spasić · Gȧrt
 Stray Signals code · BSD-2-Clause
@@ -32,6 +40,27 @@ Upstream · BSD-2-Clause
 https://github.com/igr/gart/blob/b1d72bb12787bf58975272a1e7d43d32d7f31dc3/arts/pixelmania/src/pixelmania/aestus/Aestus.kt
 Adaptation · Stray Signals
 Canvas port of the Lagoon palette and stippled bands with seeded grain spacing, a beat-driven current, travelling wakes and spray from five voices.
+
+Entropy · Akshay Nair · Entropy
+Stray Signals code · BSD-2-Clause
+Upstream · MIT
+https://git.ediblemonad.dev/art-playground-love/tree/art/entropy?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f
+Adaptation · Stray Signals
+Ten compute shaders reinterpreted as one Canvas study with seeded contour ink, independent circle packing, timed waves, harmonic changes, reduced motion and optional transitions between patterns.
+
+Flow · Akshay Nair
+Stray Signals code · BSD-2-Clause
+Upstream · MIT
+https://git.ediblemonad.dev/art-playground-love/tree/art/flow?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f
+Adaptation · Stray Signals
+Eight Fennel particle studies adapted to Canvas with interpolated fields, sampled trails, a moving current, pitch responses and transitions between any two patterns.
+
+Reflections · Akshay Nair · Circles
+Stray Signals code · BSD-2-Clause
+Upstream · MIT
+https://git.ediblemonad.dev/art-playground-love/tree/art/circles/p6.fnl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f
+Adaptation · Stray Signals
+Canvas port of the 2,000 rays and six specular reflections with a moving source, grouped ray accents and a sequence of illuminated bounces.
 
 LICENSE
 BSD 2-Clause License
@@ -86,3 +115,40 @@ SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
 CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+upstream/swirl/NOTICE
+Swirl · Glider and In Passing
+Artist and source code · Protonk
+https://github.com/Protonk/swirl/tree/5d8e8c7cd163cd7fe1533a09995ae74bd493f072/site
+
+Licence pending · whatever license Protonk chooses
+This is a working placeholder. The project's BSD licence covers the
+Stray Signals contributions only. No licence for Protonk's code is
+asserted here.
+
+upstream/entropy/LICENSE
+Copyright 2026 Akshay Nair
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+upstream/flow/LICENSE
+Copyright 2026 Akshay Nair
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+upstream/reflections/LICENSE
+Copyright 2026 Akshay Nair
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
