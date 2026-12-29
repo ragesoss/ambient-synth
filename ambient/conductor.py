@@ -572,7 +572,8 @@ class Conductor:
         """For the page: the chord as it is heard, and a held bass under it."""
         s, slots, root = self.state, self.slots(), self.pcs[0]
         degs, pos = self.harmonist.view(s, self.slot)
-        self.emit(t, "chord", dur=round(hold, 3), root=(root - music.KEYS.index(s["key"])) % 12,
+        key = music.KEYS.index(s["key"])
+        self.emit(t, "chord", dur=round(hold, 3), root=(root - key) % 12, key=key,
                   notes=[self.pitch_of(n) for n in self.voicing],
                   # the progression it belongs to: items, numerals, roots, where this chord is
                   slot=self.slot, degs=degs, pos=pos, style=s["harmony"]["style"],

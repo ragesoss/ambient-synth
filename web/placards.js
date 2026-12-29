@@ -24,7 +24,8 @@ export const OURS = {
     "The chord moves the whole sea: the chord on the home note raises the water, one a tritone from it lowers it, and those in between tilt it to one side or the other."],
   "Entropy": [
     "It goes from one pattern to another with the harmony, and each new pattern has fully arrived just as the chord changes. There are two ways, under Voices.",
-    "<b>One for each chord:</b> every chord has a pattern of its own, that is there whenever the chord is. So from one chord to another it is always the same change, and you can see a progression come round. The tonic's is another each time the music begins, by chance, or the one that you choose.",
+    "<b>One for each chord:</b> every chord has a pattern of its own, that is there whenever the chord is. So from one chord to another it is always the same change, and you can see a progression come round. The first tonic's is another each time the music begins, by chance, or the one that you choose.",
+    "<b>In another key:</b> a pattern belongs to the chord that you hear, not to its place in the key. So if you change the key, at the top, there is another pattern for the tonic; and if the old tonic is a chord of the new key, it still has its own. Go back, and all is as it was.",
     "<b>In random order:</b> a change takes most of the time that a chord has. All 90 changes that there can be, from each pattern to each of the others, are seen once before any is seen again.",
     "In between, the bass sends out ripples, the melody twists the lines, the arpeggio combs them, and the drums shake the finest rings."],
   "Flow": [

@@ -363,10 +363,13 @@ const HOOK = () => {
         // Where the next chord cannot be told, as the progression is only as long as what has been heard, it begins with the chord
         const made = through(new pictures.Changes("Entropy"), [[0, chord(0, "I", 6, ["I"])], [5.9], [6, chord(6, "IV", 6, ["I", "IV"])], [8.4], [10.8]]); if (made !== [`${order.indexOf(order.at(-1))}>0 1.00`, `${order.indexOf(order.at(-1))}>0 1.00`, arrow(1, "0.00"), arrow(1, "0.50"), still(1)].join()) wrong.push(`Entropy changes at ${made}`);
         // The other way each chord has its own, always the same; an eleventh has that of the chord heard the longest ago
-        const each = new pictures.ByChord("Entropy", rotation[0]), hear = (t, name, tonic) => { each.between(t, [{ kind: "chord", t, prog: [name], pos: 0, root: name === "a" ? 0 : 5, dur: 1 }]); const { to, mix } = each.between(t + 0.5, [], tonic); return mix === 1 ? (rotation.indexOf(to) + 9) % 10 : "late"; };  // the tonic's is by chance, and here the second, as it is not the one that is seen already: so its place is 0
+        const each = new pictures.ByChord("Entropy", rotation[0]), hear = (t, name, tonic, key = 0, root = name === "a" ? 0 : 5) => { each.between(t, [{ kind: "chord", t, prog: [name], pos: 0, root, roots: [root], key, dur: 1 }]); const { to, mix } = each.between(t + 0.5, [], { 0: tonic }); return mix === 1 ? (rotation.indexOf(to) + 9) % 10 : "late"; };  // the tonic's is by chance, and here the second, as it is not the one that is seen already: so its place is 0
         const heard = [..."bcabbca", ..."defghijbklb"].map((name, t) => hear(t, name)).join(" ");  // the tonic, a, has the first, whenever it comes, and keeps it
         if (heard !== "1 2 0 1 1 2 0 3 4 5 6 7 8 9 1 2 3 1") wrong.push(`Entropy's patterns for the chords: ${heard}`);
         const chosen = [..."agba"].map((name, t) => hear(30 + t, name, rotation[7])).join(" "); if (chosen !== "6 0 1 6") wrong.push(`Entropy's patterns, with another for the tonic: ${chosen}`);  // the two change places
+        // It is the chord's as it sounds. In G there is another for the tonic, and that is not the one that the chosen is for; C is the IV of G, and has what it had; so has D minor, and D has not. In C again the tonic has its own again
+        const keys = new pictures.ByChord("Entropy", rotation[0]), inKey = (key, ...all) => all.map(([name, root], i) => { const t = 10 * key + i, e = { kind: "chord", t, prog: [name], pos: 0, root, roots: [root], key, dur: 1 }; keys.between(t, [e]); return (rotation.indexOf(keys.between(t + 0.5, []).to) + 9) % 10; }).join(" ");
+        const moved = [inKey(0, ["I", 0], ["ii", 2], ["V7", 7]), inKey(7, ["I", 0], ["IV", 5], ["v", 7], ["V", 7]), inKey(12, ["I", 0])].join(" | "); if (moved !== "0 1 2 | 3 0 1 4 | 0") wrong.push(`Entropy's patterns, in C, G and C: ${moved}`);
         // From what is seen to the tonic's, with the first chord; and then each is there as its chord is, by way of the last half of the one before; also if it is another chord than was told
         const by = new pictures.ByChord("Entropy", "Halo"), R = (i) => rotation[i], said = (x) => `${x.from}>${x.to} ${x.mix.toFixed(2)}`;
         const chords = [[0], [1, chord(1, "I", 4)], [3], [4], [5, chord(5, "IV", 1)], [5.5], [5.75], [6, chord(6, "I", 4)], [8]].map(([t, ...due]) => said(by.between(t, due))).join(), want = [`Halo>Halo 1.00`, `Halo>${R(0)} 0.00`, `${R(0)}>${R(1)} 0.00`, `${R(0)}>${R(1)} 0.50`, `${R(0)}>${R(1)} 1.00`, `${R(1)}>${R(2)} 0.00`, `${R(1)}>${R(2)} 0.50`, `${R(2)}>${R(0)} 0.00`, `${R(0)}>${R(1)} 0.00`].join();
@@ -374,7 +377,7 @@ const HOOK = () => {
         art.show("Entropy"); art.values.pattern = pictures.SHUFFLED; art.frame(0, [chord(0, "I", 10, ["I", "IV"])]);
         for (let i = 1; i < 4; i++) { art.frame(10 * i, [chord(10 * i, i % 2 ? "IV" : "I", 10, ["I", "IV"])]); await until(`Entropy's change ${i} is not to ${order[i]}`, () => box.querySelector("canvas").dataset.pattern === order[i]); }
         Math.random = random;
-        delete art.values.pattern; art.values.tonic = "Halo"; art.show("Entropy"); art.frame(0, [chord(0, "I", 4)]); art.frame(2, []); await until("the tonic has not the pattern that is chosen for it", () => box.querySelector("canvas").dataset.pattern === "Halo");
+        delete art.values.pattern; art.values.tonics = { 0: "Halo" }; art.show("Entropy"); art.frame(0, [{ ...chord(0, "I", 4), key: 0 }]); art.frame(2, []); await until("the tonic has not the pattern that is chosen for it", () => box.querySelector("canvas").dataset.pattern === "Halo");
         box.remove(); return [...wrong, ...failed];
       });
       assert.deepEqual(wrong, []);
@@ -410,8 +413,7 @@ const HOOK = () => {
       await phone.goto(ours.url + "?study=Nothing#disco"); await phone.waitForSelector("#viewChips >> text=Art", { state: "attached" });
       assert.equal((await seen(phone)).art, null); await phone.waitForFunction(() => document.title === "Disco · Mode Collapse", null, { timeout: 9000 }); await phone.context().close();
     },
-    "without the art, or if it fails, there is the wheel, and it plays": async () => {
-      for (const [cut, there] of [[/stray-signals\.js/, false], [/stray-signals-worker/, true]]) {
+    ...Object.fromEntries([["without the art there is the wheel, and it plays", /stray-signals\.js/, false], ["if the art fails there is the wheel, and it plays", /stray-signals-worker/, true]].map(([name, cut, there]) => [name, async () => {
         ours.cut = cut; const its = await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
         await its.goto(ours.url + "?study=SF12#disco"); await its.waitForFunction(() => /^(The art|SF12) could not be/.test(document.getElementById("toast").textContent), null, { timeout: 9000 }); ours.cut = null;
         assert.deepEqual(await seen(its), { ...WHEEL, link: there ? null : "SF12" });  // if none could be loaded, to load the page again is to try again
@@ -419,8 +421,7 @@ const HOOK = () => {
         await its.waitForFunction(() => document.getElementById("status").textContent === "stopped"); await its.click("#playBtn"); await its.waitForFunction(() => document.getElementById("playBtn").textContent === "Stop");
         if (there) { await its.click("#viewChips >> text=Art"); await its.waitForSelector("#art canvas[data-ready]"); assert.equal((await seen(its)).art, "SF12"); }  // and it can be tried again
         await its.context().close();
-      }
-    },
+      }])),
     "a page that is open when there is a newer version, and its files are gone, still has its art": async () => {
       const its = watch(await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage()), kept = its.waitForResponse(/stray-signals-worker/);
       await its.goto(ours.url + "#disco"); await its.waitForFunction(() => document.getElementById("status").textContent === "stopped"); await (await kept).finished(); await its.waitForTimeout(200);

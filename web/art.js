@@ -87,11 +87,13 @@ export function everyChange(names, first) {
 }
 // And both go with the harmony: the new pattern has fully arrived as the chord changes. So a change has to begin before, and it can, as a chord says how long it is and
 // which progression it is in. Where the next cannot be told, as the harmony is made up on the way, the change begins with the chord
-const called = (e) => e.prog?.[e.pos] ?? e.root;  // a chord's name, as it is in any key
+// A chord's name, as it sounds: its root, from C, and its kind, from its numeral. So the V of C and the I of G are one
+const named = (numeral, root, key = 0) => `${(root + key) % 12}${numeral.replace(/^[♭♯]+|\/.*$/g, "").replace(/^[IV]+|^[iv]+/, (x) => (x < "a" ? "" : "m"))}`;
+const called = (e) => named(e.prog?.[e.pos] ?? "", e.root, e.key);
 // The chord after `e`, or null. From the last of a progression it is the first, if that is known to come round: `before` is the progression there was at the last chord
 function following(e, before) {
   if (!e.prog || (e.pos + 1 === e.prog.length && before !== e.prog.join())) return null;
-  const i = (e.pos + 1) % e.prog.length; return { chord: e.prog[i], root: e.roots?.[i] };
+  const i = (e.pos + 1) % e.prog.length; return { chord: named(e.prog[i], e.roots?.[i], e.key), root: e.roots?.[i] };
 }
 const eased = (now, at, long) => { const x = long ? Math.min(1, Math.max(0, (now - at) / long)) : 1; return x * x * (3 - 2 * x); };
 
@@ -119,44 +121,54 @@ export class Changes {
   }
 }
 
-// A pattern for each chord, that is there whenever the chord is, so that from one chord to another it is always the same change. The tonic's is another each time, by
-// chance, or the one that is chosen for it, `tonic`. The others are given out as the chords come for the first time; there are few tunes with more chords than there are
-// patterns, and in those a new one has that of the chord that was heard the longest ago, but never the tonic's. A change takes the last half of the chord before, and not
-// more than 2.4 s
+// A pattern for each chord, that is there whenever the chord is, so that from one chord to another it is always the same change. It is the chord's as it sounds, whatever
+// it is in the key: so another key has another for its tonic, and with the key the tonic has its own again. The first tonic's is another each time, by chance; or it is
+// chosen, `tonics`, for each key. The others are given out as the chords come for the first time. There are few tunes with more chords than there are
+// patterns; but then, or after some keys, a new chord has that of the one that was heard the longest ago, though never that of the tonic there is, and those of other
+// tonics last. A change takes the last half of the chord before, and not more than 2.4 s
 export class ByChord {
-  #seen; #names; #home = null; #free; #of = new Map(); #from = null; #to = null; #at = 0; #long = 0; #due = null; #prog = null;  // patterns by their place in #names, the tonic's (#home) the first; null: the one that was seen before, #seen; #of: of each other chord, the one heard last at the end; #due: the next change, if it is known
+  #seen; #names; #of = new Map(); #homes = new Map(); #home = null; #key = null;  // patterns by their place in #names; #of: of each chord, the one heard last at the end; #homes: of each that has been the tonic, for good; #home: the tonic there is, in #key
+  #from = null; #to = null; #at = 0; #long = 0; #due = null; #prog = null;  // #from: null for the one that was seen before, #seen; #due: the next change, if it is known
   constructor(name, seen) {
     const { rotation } = studyInfo(name), others = rotation.filter((n) => n !== seen), first = rotation.indexOf(others[Math.floor(Math.random() * others.length)]);
-    this.#seen = seen ?? rotation[0]; this.#names = [...rotation.slice(first), ...rotation.slice(0, first)]; this.#free = this.#names.map((_, i) => i).slice(1);
+    this.#seen = seen ?? rotation[0]; this.#names = [...rotation.slice(first), ...rotation.slice(0, first)];
   }
-  #place(chord, root) {
-    if (root === 0) this.#home ??= chord;  // there may be others on the same note, as a I6 beside a I
-    if (chord === this.#home) return 0;
-    const [oldest] = this.#of.keys(), its = this.#of.get(chord) ?? this.#free.shift() ?? this.#of.get(oldest);
-    if (!this.#of.has(chord) && its === this.#of.get(oldest)) this.#of.delete(oldest);
-    this.#of.delete(chord); this.#of.set(chord, its);
+  #free(home) {  // the first is kept for the first tonic
+    const used = new Set(this.#of.values()), kept = new Set(this.#homes.values()), all = this.#names.map((_, i) => i).filter((i) => i || home || this.#homes.size);
+    const oldest = [...this.#of].filter(([chord]) => chord !== this.#home).map(([, its]) => its);
+    return all.find((i) => !used.has(i) && !kept.has(i)) ?? oldest.find((i) => !kept.has(i)) ?? all.find((i) => !used.has(i)) ?? oldest[0];
+  }
+  #place(chord, root, key) {
+    if (key !== this.#key) { this.#key = key; this.#home = null; }
+    const home = root === 0 && this.#home == null;  // there may be others on the same note, as a I6 beside a I
+    if (home) this.#home = chord;
+    const its = this.#homes.get(chord) ?? this.#of.get(chord) ?? this.#free(home);
+    if (chord === this.#home) this.#homes.set(chord, its);
+    for (const [other, one] of this.#of) if (one === its) this.#of.delete(other);
+    this.#of.set(chord, its);
     return its;
   }
   #begin(to, at, long) { this.#from = this.#to; this.#to = to; this.#at = at; this.#long = long; this.#due = null; }
-  between(now, events, tonic = this.#names[0]) {
+  between(now, events, tonics) {
     const due = (t) => { if (this.#due && t >= this.#due.at) this.#begin(this.#due.to, this.#due.at, this.#due.long); };
     for (const e of events) {
       if (e.kind !== "chord") continue;
       due(e.t); this.#due = null;
-      const chord = called(e), its = this.#place(chord, e.root), after = following(e, this.#prog), long = Math.min(2.4, 0.5 * e.dur); this.#prog = e.prog?.join();
+      const chord = called(e), its = this.#place(chord, e.root, e.key), after = following(e, this.#prog), long = Math.min(2.4, 0.5 * e.dur); this.#prog = e.prog?.join();
       if (its !== this.#to) this.#begin(its, e.t, long);  // it was not told, or this is the first
-      if (after && after.chord !== chord) this.#due = { to: this.#place(after.chord, after.root), at: e.t + e.dur - long, long };
+      if (after && after.chord !== chord) this.#due = { to: this.#place(after.chord, after.root, e.key), at: e.t + e.dur - long, long };
     }
     due(now);
-    const pattern = (place) => { if (place == null) return this.#seen; const its = this.#names[place]; return place === 0 ? tonic : its === tonic ? this.#names[0] : its; };  // two that change places
-    return { from: pattern(this.#from), to: pattern(this.#to), mix: eased(now, this.#at, this.#long) };
+    const names = this.#names, home = this.#homes.get(this.#home), other = names.indexOf(tonics?.[this.#key]);
+    if (home != null && other >= 0 && other !== home) [names[home], names[other]] = [names[other], names[home]];  // the two change places
+    return { from: names[this.#from] ?? this.#seen, to: names[this.#to] ?? this.#seen, mix: eased(now, this.#at, this.#long) };
   }
 }
 
 export class Art {
   study = null;           // what is seen, one of `studies`, or null
   muted = new Set();      // the signals that are kept from it
-  settings = {};          // each one's own, by its name: studyInfo(name).control and .patterns; and `tonic`, its pattern ByChord
+  settings = {};          // each one's own, by its name: studyInfo(name).control and .patterns; and `tonics`, their patterns ByChord, for each key, from C, that one was chosen in
   #still = matchMedia("(prefers-reduced-motion: reduce)");  // then a picture stays at one pattern
   #root; #failed; #view = null; #last = null; #k = 0; #pace = null; #changes = null; #way;  // #last: the time it was given last, or null at rest; #k: the step that sounds; #way: the pattern that is chosen, or how they change
 
@@ -193,7 +205,7 @@ export class Art {
     const way = this.values.pattern ?? "";
     if (way !== this.#way) { this.#changes = null; this.#way = way; }
     if ((!way || way === SHUFFLED) && LED.has(this.study) && !this.#still.matches) this.#changes ??= new (way ? Changes : ByChord)(this.study, this.pattern);
-    const pattern = this.#changes?.between(now, this.muted.has("chord") ? events.filter((e) => e.kind !== "chord") : events, this.values.tonic);
+    const pattern = this.#changes?.between(now, this.muted.has("chord") ? events.filter((e) => e.kind !== "chord") : events, this.values.tonics);
     if (!this.#pace) { this.#view.frame(now, given, pattern ? { ...this.values, pattern } : this.values); return given; }
     // These two go another way at a note from outside the scale. That is for what is heard as one: a note of the melody, on the beat. The rest is without its pitch, and only lights them
     const t = this.#pace.time(now, events, beat, metre);

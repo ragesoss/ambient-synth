@@ -1661,16 +1661,21 @@ function buildMix(name) {
   if (patterns) {  // it goes from one to the next with the music, unless one is chosen
     const row = el("label", "", "Pattern <select></select>"), all = row.lastChild;
     all.append(...(gallery.LED.has(name) ? [new Option("One for each chord", ""), new Option("In random order", gallery.SHUFFLED)] : [new Option("One after another", "")]), ...patterns.map((p) => new Option(p, p)));
-    const home = el("label", "", "Tonic <select></select>"), its = home.lastChild; its.append(new Option("Random each time", ""), ...patterns.map((p) => new Option(p, p)));  // with a pattern for each chord, that of the tonic can be chosen
-    its.value = art.values.tonic ?? ""; its.onchange = () => { art.values.tonic = its.value || undefined; };
+    const home = el("label", "", "<span></span> <select></select>"), its = home.lastChild; home.id = "tonicMix"; its.append(new Option("Random each time", ""), ...patterns.map((p) => new Option(p, p)));  // with a pattern for each chord, that of the tonic can be chosen
+    its.onchange = () => { (art.values.tonics ??= {})[KEY_PC[status.state.key]] = its.value || undefined; };
     all.value = art.values.pattern ?? ""; all.onchange = () => { if (all.value) art.values.pattern = all.value; else delete art.values.pattern; home.hidden = !gallery.LED.has(name) || all.value !== ""; };
-    all.onchange(); $("mix").append(row, home);
+    all.onchange(); $("mix").append(row, home); sayTonic();
   }
   if (!control) return;
   const { key, label, min, max, initial } = control, row = el("label", "", `${esc(label)} <input type="range" min="${100 * min}" max="${100 * max}"> <output></output>`), [range, says] = row.children;
   range.value = 100 * (art.values[key] ?? initial);
   range.oninput = () => { art.values[key] = range.value / 100; says.textContent = `${range.value}%`; };
   range.oninput(); $("mix").append(row);
+}
+let tonicKey = null;
+function sayTonic() {  // the pattern belongs to the chord, as it sounds: so each key has another for its tonic, and its own choice
+  const home = $("tonicMix"); tonicKey = status?.state.key; if (!home || !tonicKey) return;
+  home.firstChild.textContent = `Tonic, ${tonicKey.replace("b", "♭").replace("#", "♯")}`; home.lastChild.value = art.values.tonics?.[KEY_PC[tonicKey]] ?? "";
 }
 function lightMix(given) {  // a part's chip lights when it moves the picture
   if (!$("mix").hidden) for (const v of new Set(given.map((s) => s.name))) $("mix").querySelector(`[data-value="${v}"]`)?.animate([{ boxShadow: "0 0 0 3px var(--home)" }, { boxShadow: "0 0 0 3px transparent" }], 350);
@@ -1689,6 +1694,7 @@ function frame() {
       if (now - e.t < 1.5) { spawn(e, e.ghost || 0); heard.push(e); }  // skip what is long past (a hidden tab)
     }
     if (art?.study) sayPattern();
+    if (art?.study && tonicKey !== status.state.key) sayTonic();
     if (art?.study) lightMix(art.frame(status.playing && clockOffset != null ? now : null, heard, { scale: Object.entries(status.state.tones).map(([slot, its]) => centsOf(+slot, its[0])), beat: 60 / (50 + 100 * status.state.shape.tempo), metre: status.state.harmony.metre }));
     const L = look();
     const g = wheelGeo;
