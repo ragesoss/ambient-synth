@@ -4,7 +4,7 @@
 // speakers (guard.js), a row of numbers for each 21 ms of it (spectrum.js), and draws it when it is heard.
 //
 // It has a time of its own, in seconds, that stands still while there is nothing to show. Each row has its place in that for good; what moves is the time that is seen in front
-import { clear, COLUMNS, FINE, FLOOR, HOP, LOW, OCTAVES, Spectrum } from "./spectrum.js";
+import { clear, COLUMNS, FINE, FLOOR, HOP, LOW, Spectrum } from "./spectrum.js";
 
 const LAB = "https://github.com/googlecreativelab/chrome-music-lab/tree/e54bb414908da2b6286a6ad6431a5fcf8b68dc3f/spectrogram", THEIRS = [["visualizer.js", "javascripts/3D", 469], ["sonogram-vertex.shader", "bin/shaders", 73], ["sonogram-fragment.shader", "bin/shaders", 41]];
 // As studyInfo() of the collection gives it. `inputs`: none of the notes. A control with no label is set on the picture itself, and is in its link
@@ -163,7 +163,7 @@ class Surface {  // what is on the graphics card: the rows, and how they are dra
 
 const FLICK = 450, MOVED = 8, TWICE = 450, A_PIXEL = 1 / 300, A_KEY = 1 / 18;  // a finger that is off again within so many ms has swiped, to the next picture; one that stays on turns this one. MOVED: px, from where it is a drag. TWICE: ms between two taps. How far a pixel and a key turn it, in right angles
 const JUMP = 0.25, SETTLES = 1, WAITS = 0.2, CATCHES = 0.03;  // s: when the clock is set anew, as it is so far out; how long it takes to put right what is less; how long the picture waits for the sound at most, if the page is busy; and how much of that it makes good in a second
-const SHARP = [2, 1.5, 1], SLOW = 1 / 45, MANY = 90;  // points of the screen to a pixel at most, by how much is left out: more is, when so many frames in a row take longer than SLOW on average
+const SHARP = [2, 1.5, 1], SLOW = 1 / 45, MANY = 90;  // points of the screen to a pixel at most, by how much is left out: more is, when so many frames take longer than SLOW on average
 const between = (x, a, b) => Math.min(b, Math.max(a, x));
 
 // root: the element that it fills. sound: the engine (engine.js); without it this stays at rest. still: whoever looks has asked for less motion. Then nothing goes by: see `sweep`
@@ -171,7 +171,8 @@ export function mount(root, { onError = console.error, sound = null, still = fal
   const canvas = document.createElement("canvas"), surface = new Surface(canvas), spectrum = new Spectrum(sound?.context?.sampleRate ?? 48000), over = new AbortController(), on = (what, does, of = canvas) => of.addEventListener(what, does, { signal: over.signal });
   Object.assign(canvas, { tabIndex: 0, className: "turns" }); canvas.setAttribute("role", "img"); canvas.setAttribute("aria-label", "The sound of the last seconds as a mountain range: low pitches at the left, what sounds now in front, what is loud is high. The arrow keys turn it");
   canvas.style.cssText = "display:block;width:100%;height:100%"; root.append(canvas);
-  let values = {}, music = { key: 0, beat: 0.5, metre: 4, scale: [] }, playing = false, looked = false, begun = false, gone = false, drawn = null, coarse = 0, slow = [0, 0], frames = 0;  // looked: whether there has been a frame; begun: whether there has been music
+  let values = {}, music = { key: 0, beat: 0.5, metre: 4, scale: [] }, playing = false, flat = null, begun = false, gone = false, resting = null, drawn = null, coarse = 0, slow = { sum: 0, many: 0, was: null, tried: false };
+  // flat: whether there was music already in the first frame, so that nothing is seen of what was before; null until then. begun: whether it has had any of the sound. resting: for what the picture at rest was made
   // Its own time. `shift` is from the sound's clock to it; `front`, what is seen in front; `clock`, from the page's clock to what is heard, by the sound's; `late`, how much later than that it is seen
   let shift = 0, front = 0, clock = null, late = 0, came = -1, top = TALLEST[0], missed = null, bar = { at: 0, bars: -0.5, long: 0 }, tonic = null, over_ = 0, ticked = 0;  // tonic: the key of the chord that sounds, if one has; over_: its root, above that
   const page = () => performance.now() / 1000, barsAt = (at) => bar.bars + (bar.long ? (at - bar.at) / bar.long : 0), chord = () => (tonic ?? music.key) + over_ / 16;
@@ -180,19 +181,18 @@ export function mount(root, { onError = console.error, sound = null, still = fal
     const shape = canvas.width / canvas.height, view = viewOf(shape), { height = 1, soft = 0.5, span = 1, turn = 0, tilt = 0 } = values;
     return { shape, deep: view.deep, seconds: view.seconds * span, turn: view.turn + 90 * turn, tilt: between(view.tilt + 90 * tilt, ...TILTS), high: Math.max(0.001, HIGH * height), range: RANGE[0] + (RANGE[1] - RANGE[0]) * (1 - soft) };
   }
-  function rest() {  // before there is music: the phrase, or nothing if the music goes on already
+  function rest() {  // before it has any sound: the phrase, or nothing if the music goes on already
     const levels = new Float32Array(COLUMNS).fill(FLOOR), many = Math.min(ROWS - 8, Math.ceil(look().seconds / A_ROW)) + !still, third = (root) => (music.scale.some((x) => Math.abs(((x - 100 * root) % 1200 + 1200) % 1200 - 400) < 45) || !music.scale.length ? 4 : 3);
     surface.count = 0; front = 0;
-    for (let i = many - 1; i >= 0; i--) { const age = i * A_ROW, ago = Math.floor(age / BAR); if (!playing) phrase(age, third, music.key, levels); surface.add(-age, levels, playing ? -0.5 : -age / BAR, playing ? chord() : music.key + ROOTS[ago % 4] / 16); }
+    for (let i = many - 1; i >= 0; i--) { const age = i * A_ROW, ago = Math.floor(age / BAR); if (!flat) phrase(age, third, music.key, levels); surface.add(-age, levels, flat ? -0.5 : -age / BAR, flat ? chord() : music.key + ROOTS[ago % 4] / 16); }
   }
-  let resting = null;
 
   // The sound, as it is made: a little before it is heard. Each time it is a row
   function heard({ at, sound: its }) {
-    if (gone || !looked) return;
+    if (gone || flat == null) return;
     tick(); const when = spectrum.add(its, at), { levels } = spectrum; let most = FLOOR; for (let c = 0; c < COLUMNS; c++) most = Math.max(most, levels[c] + TILT * (c / FINE / 12 - 3));
     if (!playing && most < top - RINGS[came < 0 ? 1 : 0]) { came = -1; return; }  // it has rung out: here it stands still
-    if (!begun && surface.count === 0) rest(); begun = true;
+    begun = true;
     if (came < 0 || when - came > 1.5 * A_ROW) {  // it goes on from where it stands; and if some was missed, as nobody was looking, there is a gap
       if (came >= 0 || missed) { const from = surface.last; for (let t = A_ROW; t < REST; t += A_ROW) surface.add(from + t, SILENCE, barsAt(from), chord(), 0); front = surface.last; }
       shift = Math.max(front - (clock + page()), surface.last + A_ROW - when); late = Math.max(0, clock + page() + shift - front); bar = { at: 0, bars: Math.ceil(barsAt(front)) + 0.5, long: 0 }; missed = null;
@@ -232,30 +232,33 @@ export function mount(root, { onError = console.error, sound = null, still = fal
   on("click", (e) => { if (turned) { turned = false; e.stopPropagation(); return; } if (e.timeStamp - tapped < TWICE) { delete values.turn; delete values.tilt; } tapped = e.timeStamp; });
   on("keydown", (e) => { const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!way || e.altKey || e.ctrlKey || e.metaKey) return; e.preventDefault(); e.stopPropagation(); turnTo((values.turn ?? 0) + way[0] * A_KEY, (values.tilt ?? 0) + way[1] * A_KEY); });
 
+  function tryLess(took) {  // so many frames took so long. If that is too long, less is drawn; and if it did not help, as it is the screen that is slow, or a phone that saves its battery, all is drawn again
+    if (took > SLOW && !slow.tried) { if (slow.was && took > 0.9 * slow.was) { coarse--; slow.tried = true; } else if (coarse < SHARP.length - 1) { coarse++; slow.was = took; } }
+    slow.sum = slow.many = 0;
+  }
+
   // Once a frame. now: null if there is no music; events: the conductor's, that have come due; its: of the music, `key`, from C, `root`, of the chord, above that, `beat`, in seconds, `metre`, and `scale`, in cents; given: its settings, which a drag changes too
   function frame(now, events, its, given) {
     if (gone) return;
     try {
-      values = given; const was = music, wide = Math.round(root.clientWidth * Math.min(devicePixelRatio || 1, SHARP[coarse])), tall = Math.round(root.clientHeight * Math.min(devicePixelRatio || 1, SHARP[coarse])); music = { ...music, ...its }; if (!wide || !tall) return;
+      values = given; const wide = Math.round(root.clientWidth * Math.min(devicePixelRatio || 1, SHARP[coarse])), tall = Math.round(root.clientHeight * Math.min(devicePixelRatio || 1, SHARP[coarse])); music = { ...music, ...its }; if (!wide || !tall) return;
       if (canvas.width !== wide || canvas.height !== tall) { canvas.width = wide; canvas.height = tall; drawn = null; }
-      if (now != null && !playing && its.root != null) over_ = its.root; playing = now != null; looked = true; tick();
-      const want = !begun && JSON.stringify([music.key, music.scale, still ? look().seconds : look().seconds > A_ROW * surface.count, playing]); if (want && want !== resting) { rest(); resting = JSON.stringify([music.key, music.scale, still ? look().seconds : false, playing]); drawn = null; }
+      if (now != null && !playing && its.root != null) over_ = its.root; playing = now != null; flat ??= playing; tick();
+      const { seconds } = look(), of = JSON.stringify([music.key, music.scale]); if (!begun && (resting?.of !== of || (still ? seconds !== resting.seconds : seconds > resting.seconds))) { rest(); resting = { of, seconds }; drawn = null; }
       // A chord and a beat have their moment, to which some rows that are there already come after
       for (const e of events) {
         if (e.kind !== "chord" && !(e.kind === "step" && e.k != null)) continue;
-        const at = e.t + (sound?.offset ?? 0) + shift; if (e.kind === "chord") { over_ = e.root; tonic = e.key ?? tonic; } else { const k = e.k / 4 / its.metre; bar = { at, bars: (bar.long ? Math.floor(barsAt(at) - k + 0.5) : Math.ceil(barsAt(at))) + k, long: its.beat * its.metre }; };
+        const at = e.t + (sound?.offset ?? 0) + shift; if (e.kind === "chord") { over_ = e.root; tonic = e.key ?? tonic; } else { const k = e.k / 4 / its.metre; bar = { at, bars: (bar.long ? Math.floor(barsAt(at) - k + 0.5) : Math.ceil(barsAt(at))) + k, long: its.beat * its.metre }; }
         for (const i of surface.since(at)) surface.tell(i, barsAt(surface.at[i % ROWS]), chord());
       }
       if (came >= 0) { const due = clock + page() + shift; late = between(Math.max(late - CATCHES * Math.min(0.1, page() - (drawn?.t ?? 0)), due - surface.last), 0, WAITS); front = between(due - late, front, surface.last); }
       const v = look(), t = page(), says = [front, still && surface.count, top, v.seconds, v.turn, v.tilt, v.high, v.range, wide, tall].join(); if (says === drawn?.says || t - drawn?.t < 0.0105) return;
-      if (drawn && playing && !still && t - drawn.t < 0.5) { slow = [slow[0] + t - drawn.t, slow[1] + 1]; if (slow[1] === MANY) { if (slow[0] / MANY > SLOW && coarse < SHARP.length - 1) coarse++; slow = [0, 0]; } }
+      if (drawn && playing && !still && t - drawn.t < 0.5) { slow.sum += t - drawn.t; if (++slow.many === MANY) tryLess(slow.sum / MANY); }
       const at = `${v.shape} ${v.turn} ${v.tilt} ${v.deep} ${v.high}`, matrix = drawn?.at === at ? drawn.matrix : viewed(v.shape, v.turn, v.tilt, v.deep, v.high, fitted(v.shape, viewOf(v.shape).turn, viewOf(v.shape).tilt, v.deep, v.high).far); drawn = { says, t, at, matrix };
       surface.draw({ ...v, now: still ? surface.last : front, top: top + OVER, matrix, width: wide, height: tall, sweep: still, coarse }); if (!canvas.dataset.ready) canvas.dataset.ready = "true";
     } catch (e) { fail(e); }
   }
-  function dispose() {
-    if (gone) return; gone = true; listen(false); over.abort(); canvas.remove(); surface.dispose();
-  }
+  function dispose() { if (!gone) { gone = true; listen(false); over.abort(); canvas.remove(); surface.dispose(); } }
   awake();
-  return { canvas, frame, dispose, get state() { return { front, last: surface.last, count: surface.count, late, top, coarse, latency: sound?.latency?.() }; } };
+  return { frame, dispose };
 }

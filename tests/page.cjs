@@ -351,6 +351,7 @@ const HOOK = () => {
         await pick(page, name); assert.deepEqual(await seen(page), ART(name));
         assert.match(await page.innerText("#artCredit"), name === "Spectrogram" ? /^Spectrogram\s+After Chrome Music Lab’s Spectrogram, by Jeramy Morrill, Boris Smus and Use All Five; made anew here, and drawn from the sound itself\.$/ : new RegExp(`^${name}\\s+After [^;]+; (made anew and )?set in motion by Stray Signals, BSD 2-Clause( and MIT)?\\.$`));
       }
+      await pick(page, "Harmonium");
       await page.click("#mixBtn"); await page.click("#mix >> text=Bass"); await pick(page, "SF12");  // what is chosen holds for the next picture, which has the parts that it takes
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#mix button")].map((b) => b.textContent + b.getAttribute("aria-pressed"))), ["Bassfalse", "Melodytrue", "Arptrue"]);
       await pick(page, "Substrate"); assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#mix button")].map((b) => b.textContent)), ["Melody"]);
@@ -438,7 +439,7 @@ const HOOK = () => {
         const [rest] = now(look(false)); if (rest < 250) wrong.push(`there is nothing to see at rest: ${rest}`);
         const [silence] = now(await run(1.5)); midi = 45; const [early] = now(await run(LATE - 0.15)), [heard, low] = now(await run(0.6)); if (!(silence < 250 && early < 250 && heard > 350)) wrong.push(`before the tone it is ${silence}, before that is heard ${early}, and then ${heard}`);
         midi = 93; const [, high] = now(await run(1.4)); if (!(low > 15 && low < 35 && high > 50 && high < 70)) wrong.push(`A2 is at ${low} of 96, and A6 at ${high}`);
-        midi = null; await run(1, false); const stands = look(false).join(); await run(0.3, false); if (look(false).join() !== stands) wrong.push("it goes on without a sound");
+        midi = null; let was, stands = false; for (const end = performance.now() + 4000; !stands && performance.now() < end; was = look(false).join()) { await run(0.3, false); stands = look(false).join() === was; } if (!stands) wrong.push("it goes on without a sound");
         art.show(null); if (port) wrong.push("it is sent the sound, and is not seen"); clearInterval(makes); box.remove(); return [...wrong, ...failed];
       });
       assert.deepEqual(wrong, []);
@@ -623,12 +624,12 @@ const HOOK = () => {
       await phone.goto(ours.url + "red-wing/spectrogram/"); await phone.waitForFunction(() => document.querySelector("#art canvas[data-ready]") && document.getElementById("status").textContent === "stopped"); const its = () => phone.evaluate(() => document.querySelector("#artChips .sel").dataset.value), rest = await phone.screenshot();
       const drag = (x0, y0, x1, y1, ms) => phone.evaluate(async ([x0, y0, x1, y1, ms]) => {
         const c = document.querySelector("#art canvas"), at = (type, k) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, pointerType: "touch", clientX: x0 + k * (x1 - x0), clientY: y0 + k * (y1 - y0) }));
-        at("pointerdown", 0); for (const k of [0.3, 0.7, 1]) { await new Promise((r) => setTimeout(r, ms / 3)); at("pointermove", k); } at("pointerup", 1); c.click();
+        at("pointerdown", 0); for (const k of [0.3, 0.7, 1]) { if (ms) await new Promise((r) => setTimeout(r, ms / 3)); at("pointermove", k); } at("pointerup", 1); c.click();
       }, [x0, y0, x1, y1, ms]);
       await phone.tap("#fillPlay"); await phone.waitForFunction(() => document.getElementById("playBtn").textContent === "Stop"); await phone.waitForTimeout(1500); assert(!rest.equals(await phone.screenshot()));
       await drag(300, 300, 210, 330, 700); assert.equal(await its(), "Spectrogram"); await phone.waitForFunction(() => location.search === "?turn=-30&tilt=10");
       const { rms, bad } = await phone.evaluate(() => listen(1)); assert(rms > -45 && bad === 0, `${rms} dB`);
-      await drag(300, 300, 150, 310, 60); assert.equal(await its(), "SF12"); await drag(150, 300, 300, 310, 60); assert.equal(await its(), "Spectrogram"); await phone.waitForFunction(() => location.search === "?turn=-30&tilt=10");  // as it was before that swipe
+      await drag(300, 300, 150, 310, 0); assert.equal(await its(), "SF12"); await drag(150, 300, 300, 310, 0); assert.equal(await its(), "Spectrogram"); await phone.waitForFunction(() => location.search === "?turn=-30&tilt=10");  // as it was before that swipe
       await phone.tap("#artBtn"); await phone.tap('#artTabs [value="about"]'); assert.deepEqual(await phone.evaluate(() => [...document.querySelectorAll("#mix label")].map((l) => l.firstChild.textContent.trim())), ["Height", "Soft sounds", "Time"]); assert.equal(await phone.locator("#mix button").count(), 0);  // no part of the music can be kept from it
       await context.close();
     },

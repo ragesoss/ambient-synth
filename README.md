@@ -452,7 +452,7 @@ controls, gives it the scale and the beat, and has the credit under each picture
 
 Spectrogram is our own, after [Chrome Music Lab's](https://musiclab.chromeexperiments.com/Spectrogram/), with none of its code, and it is drawn from the sound and not from the notes. The guard (`web/guard.js`), the last that
 the sound goes through, sends what the speakers get to the page, 1024 samples at a time, while the picture is seen; nothing is connected anew, so what is heard stays as it is. `web/spectrum.js` works out how loud each pitch is
-in it, 47 times a second, and `web/spectrogram.js` draws that at the moment when it is heard: the browser takes longer to bring the sound to the speakers than it takes to see what is in it. Another picture of our own goes beside it: a module with
+in it, 47 times a second, and `web/spectrogram.js` draws that when it is heard, or some 30 ms later: about as long as it takes to see what is in it, the browser takes to bring it to the speakers. Another picture of our own goes beside it: a module with
 its `INFO` and a `mount`, in the list `OWN` in `web/art.js`.
 
 ### Links
