@@ -393,7 +393,7 @@ def pompe(c, t: float, k: int) -> None:
     c.written = per
     if isinstance(c.band, HotClub) and where[1] >= 0 and abs(where[1] - c.band.stop()) < EPS:  # the last one before they stop
         strum(c, t, shape, [1.0, 1.0, 1.0, 0.95], 0.004, 0.16, level * 1.15)
-    elif b % 2 == 0 and not (c.metre() == 3 and b == 2):
+    elif b % 2 == 0 and not (c.metre() % 2 and b == c.metre() - 1):
         if beat > 0.2:
             strum(c, t - min(0.06, 0.2 * beat), shape[1:], [0.3, 0.36, 0.42], 0.004, 0.045, level, up=True)
         strum(c, t, shape, [0.95, 0.78, 0.66, 0.58], 0.005, dice.uniform(0.5, 0.6) * beat, level)

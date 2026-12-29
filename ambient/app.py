@@ -15,7 +15,7 @@ import base64
 import json
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from . import evolve, explain, genres, music, samples, tunes
+from . import evolve, explain, genres, harmony, metres, music, samples, tunes
 from .engine import Engine
 from .presets import ASPECTS, BANDS, CREDITS, FIRST, WHOLE
 from .room import NOT_KEPT, STOP_FADE_S, Room
@@ -30,10 +30,11 @@ class Refused(Exception):
 
 def options() -> dict:
     """Everything the page builds itself from: the controls, and the presets, calm to energetic, each with where it
-    sits on the compass, which tune it plays, in which genre if not as it was written, and who made that; and the genres."""
+    sits on the compass, which tune it plays, in which genre if not as it was written, and who made that; and the genres and the metres."""
     o, plays = explain.options(), {k: tunes.playing(m) for k, m in MOODS.items()}
-    o["genres"] = [{"id": b.NAME, "name": b.NAME.capitalize(), "about": genres.GENRES[b.NAME].about} for b in BANDS]
-    o["tunes"] = sorted(({"id": t, "in": {p.genre or "": k for k, p in plays.items() if p and p.of == t}} for t in tunes.TUNES if t not in tunes.OWN),
+    o["genres"] = [{"id": b.NAME, "name": b.NAME.capitalize(), "about": genres.GENRES[b.NAME].about, "metres": genres.GENRES[b.NAME].metres} for b in BANDS]
+    o["metres"] = [{"id": m, "word": word, "name": f"{m}/4", "about": harmony.METRES[m]} for m, word in metres.WORDS.items()]  # a tune can be in any of them
+    o["tunes"] = sorted(({"id": t, "beats": tunes.TUNES[t].metre, "in": {p.genre or "": k for k, p in plays.items() if p and p.of == t}} for t in tunes.TUNES if t not in tunes.OWN),
                         key=lambda t: t["id"] != FIRST)  # what each is called in each genre ("": as it was written)
     o["presets"] = sorted(({"id": k, "about": WHOLE[k][0], "pos": evolve.position(m), "tune": plays[k] and plays[k].of,
                             "genre": plays[k] and plays[k].genre, "credit": CREDITS.get(k),

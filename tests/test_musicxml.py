@@ -202,7 +202,7 @@ def test_a_bar_that_a_repeat_has_cut_in_two_is_one():
 @pytest.mark.parametrize("time, tempo, bar, k, bpm, first", [
     ("4/4", 120, 4, 1, 120, [0, 1]), ("3/4", 140, 3, 1, 140, [0, 1]), ("2/4", 100, 4, 1, 100, [0, 1]), ("2/2", None, 4, 2, 100, [0, 1]),
     ("4/4", 200, 4, 2, 100, [0, 1]), ("6/8", 165, 4, 2, 55, [0, 2 / 3]), ("6/8", 105, 4, 1, 70, [0, 2 / 3]), ("6/8", 60, 3, 1, 120, [0, 2]),
-    ("9/8", 165, 3, 1, 110, [0, 2 / 3]), ("12/8", 105, 4, 1, 70, [0, 2 / 3]), ("3/8", 60, 3, 1, 120, [0, 2]), ("3/2", 180, 3, 1, 90, [0, 0.5]), ("6/4", 120, 3, 1, 120, [0, 1])])
+    ("5/4", 140, 5, 1, 140, [0, 1]), ("7/4", None, 7, 1, 130, [0, 1]), ("9/8", 165, 3, 1, 110, [0, 2 / 3]), ("12/8", 105, 4, 1, 70, [0, 2 / 3]), ("3/8", 60, 3, 1, 120, [0, 2]), ("3/2", 180, 3, 1, 90, [0, 0.5]), ("6/4", 120, 3, 1, 120, [0, 1])])
 def test_metres(time, tempo, bar, k, bpm, first):
     beats, kind = map(int, time.split("/"))
     quarters = beats * 4 // kind if beats * 4 % kind == 0 else beats * 4 / kind
@@ -214,13 +214,13 @@ def test_metres(time, tempo, bar, k, bpm, first):
     assert sum(e["beats"] for e in t.loop) * t.k == pytest.approx(t.melody.beats)
 
 
-def test_a_bar_that_is_shorter_than_the_others_waits_and_a_tune_in_five_is_refused():
+def test_a_bar_that_is_shorter_than_the_others_waits_and_a_tune_in_seven_eighths_is_refused():
     bars = simple(3)
     bars[1] = "<attributes><time><beats>2</beats><beat-type>4</beat-type></time></attributes>" + line("F4 A4", 2)
     bars[2] = "<attributes><time><beats>4</beats><beat-type>4</beat-type></time></attributes>" + line(FOUR[2], 2)
     assert [t for t, *_ in said(musicxml.read(score(bars)))] == [0, 1, 2, 3, 4, 5, 8, 9, 10, 11]
-    with pytest.raises(Invalid, match="5/4"):
-        musicxml.read(score([head("5/4") + line("C4 D4 E4 F4 G4", 2)] * 4))
+    with pytest.raises(Invalid, match="7/8"):
+        musicxml.read(score([head("7/8") + line("C4 D4 E4 F4 G4 A4 B4", 1)] * 4))
 
 
 # its key

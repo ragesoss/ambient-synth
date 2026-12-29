@@ -35,6 +35,13 @@ A tune in three goes into four with `in_four` (`ambient/genres.py`): the first b
 run on with it. Tango, dub, bossa nova and acid techno each have a way of their own, `into_four`. It need not go into four: in
 techno punk it stays in three.
 
+**Or in any other metre.** `ambient/metres.py` puts a tune in 3, 4, 5 or 7, before a genre has it: "Red Wing in three", "Red Wing in three, techno punk". A genre says
+which of them its band can play: `Genre(..., metres=(3, 4))`. Then `arrange` gets the tune in that metre, with its chart in it, and the page offers it. A genre that says
+nothing has one metre of its own for everything. `metres.recast(melody, cycle, changes)` takes bars of any lengths, over and over, of whole beats and halves: `(3.5, 3.5)` makes two bars
+of four into two of 7/8, which are one bar of seven here. It gives the melody, and a function that says where each beat of the old one is now.
+In five a bar leans on its first beat and its fourth, in seven on its first and its fifth (`breaks.strong_beats`, `patterns.GROUPS`). The synth's own patterns have
+all four metres; a pattern that a band brings has to have them as well, for anyone can pick it.
+
 ## A small one
 
 This is a whole genre, `ambient/ballad.py`:

@@ -224,6 +224,21 @@ const HOOK = () => {
       await tap("genres", "acid techno"); await at("#solventless-hop-acid-techno");  // while something else plays, a genre is for the last tune
       await page.click("#moodsClose");
     },
+    "a tune can be had in another time signature, as it was written and in a genre whose band has it": async () => {
+      const lit = () => page.evaluate(() => ["pickTune", "pickMetre", "pickGenre"].map((row) => document.querySelector(`#${row} .sel`)?.dataset.value ?? null));
+      const off = () => page.evaluate(() => [...document.querySelectorAll("#pickMetre :disabled")].map((b) => b.textContent));
+      await page.click('[data-tab="tune"]');
+      await tap("pickGenre", ""); await tap("pickTune", "Red Wing"); await at("#red-wing"); await page.click('#keys [data-value="Eb"]'); await at("");
+      await tap("pickMetre", "3"); await page.waitForFunction(() => document.querySelector("#pickMetre .sel").dataset.value === "3"); assert.deepEqual([await lit(), await off()], [["Red Wing", "3", ""], []]);  // it stays in the key that it is in
+      assert.equal(await page.evaluate(() => document.querySelector("#keys .sel").dataset.value), "Eb");
+      await tap("pickTune", "Big Sciota"); await at("#big-sciota-in-three");  // the next tune is in it too
+      await tap("pickGenre", "techno punk"); await at("#big-sciota-in-three-techno-punk"); assert.deepEqual([await lit(), await off()], [["Big Sciota", "3", "techno punk"], ["5/4", "7/4"]]);
+      await tap("pickMetre", "4"); await at("#big-sciota-techno-punk"); await tap("pickMetre", "3"); await at("#big-sciota-in-three-techno-punk");
+      await tap("pickGenre", "tango"); await at("#big-sciota-tango"); assert.deepEqual([await lit(), await off()], [["Big Sciota", "4", "tango"], ["3/4", "5/4", "7/4"]]);
+      await page.evaluate(() => { location.hash = "#mode-collapse-in-five"; }); await page.waitForFunction(() => document.title === "Mode Collapse in five"); assert.deepEqual(await lit(), ["Mode Collapse", "5", ""]);
+      await page.evaluate(() => { location.hash = "#dawn"; }); await page.waitForFunction(() => document.title.startsWith("Dawn"));  // with no tune the music that is made up is in it
+      await tap("pickMetre", "7"); await page.waitForFunction(() => document.querySelector("#pickMetre .sel").dataset.value === "7"); assert.deepEqual(await lit(), [null, "7", null]);
+    },
     "once something is changed the address is plain, and opening it again keeps the change": async () => {
       await page.click('#keys [data-value="Eb"]'); await at("");
       await page.reload(); await ready(); await page.waitForTimeout(300);

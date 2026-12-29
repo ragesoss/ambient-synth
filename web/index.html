@@ -353,7 +353,7 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
       <input type="file" id="bringFile" accept=".musicxml,.xml,.mxl,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml" hidden>
       <p class="what"><b>What it takes:</b> MusicXML (.musicxml, .xml or .mxl), up to 12 MB. MuseScore, Sibelius, Finale, Dorico and others
         export it. A PDF, a picture or a MIDI file cannot be read.</p>
-      <p class="what"><b>Which music:</b> anything with a melody, in 2, 3 or 4, or in 6/8, 9/8 or 12/8; not in 5 or 7. Up to 128 bars are played.</p>
+      <p class="what"><b>Which music:</b> anything with a melody, in 2, 3 or 4, in 5/4 or 7/4, or in 6/8, 9/8 or 12/8; not in 5/8 or 7/8. Up to 128 bars are played.</p>
       <p class="what"><b>What is made of it:</b> the melody is taken from one part, and you can choose another afterwards. The chords are the score's
         symbols; if it has none, they are found from what all its parts play.</p>
       <p class="what"><b>Then</b> it is one of the tunes: as written or in any genre, and Evolve and every control work on it. The file is read
@@ -361,6 +361,11 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
     </div>
     <p class="what" id="pickTuneAbout">None now: the music is made up as it goes.</p>
     <p class="what" id="pickOwn" hidden></p>
+    <div class="sect">
+      <h2>Time signature</h2>
+      <div class="chips" id="pickMetre"></div>
+      <p class="what" id="pickMetreAbout" style="margin-top:6px"></p>
+    </div>
     <div class="sect">
       <h2>Genre</h2>
       <div class="picks" id="pickGenre"></div>

@@ -11,8 +11,8 @@ import random
 from . import asked, breaks, evolve as evolution, harmony, material, music, score, tunes
 from .asked import OWN
 from .conductor import bpm
-from .presets import CREDITS, WHOLE
-from .state import MOODS, Invalid, merge
+from .presets import CREDITS, WHOLE, credit as tune_credit
+from .state import MOODS, Invalid, merge, whole
 
 FURTHEST = 999  # the last phrase to ask for where no tune plays: everything before it is composed first
 
@@ -21,9 +21,9 @@ FURTHEST = 999  # the last phrase to ask for where no tune plays: everything bef
 
 def preset(name) -> dict:
     """A preset's state."""
-    if not isinstance(name, str) or name not in MOODS:
+    if not isinstance(name, str) or whole(name) is None:
         raise Invalid(f"there is no preset {asked.said(name)}: there are {', '.join(MOODS)}")
-    return copy.deepcopy(MOODS[name])
+    return copy.deepcopy(whole(name))
 
 
 def position(state) -> dict:
@@ -70,7 +70,7 @@ def tune(state) -> dict | None:
         chords.append({"beat": at, "beats": e["beats"] * t.k, "name": music.chord_symbol(pcs, names), "pitches": pcs})
         at += e["beats"] * t.k
     return {
-        "name": t.name, "credit": CREDITS[t.name], "key": state["key"], "scale": material.scale_name(slots), "metre": t.metre,
+        "name": t.name, "credit": tune_credit(t), "key": state["key"], "scale": material.scale_name(slots), "metre": t.metre,
         "tempo": round(60 / beat, 3), "swing": state["shape"]["swing"], "in_two": t.k == 2,
         "bars": here.bars, "beats": here.beats, "duration": _s(here.beats * beat),
         "parts": [{"name": letters[i], **stretch(*p), "repeats": here.again(parts, i),
@@ -137,7 +137,8 @@ def _melody(state: dict, t: tunes.Tune) -> breaks.Tune:
 def credit(state: dict) -> dict | None:
     """Whose tune or chords a state plays, if they are a credited preset's."""
     form = lambda s: [s["harmony"][k] for k in ("style", "metre", "loop")]
-    return next((credit for name, credit in CREDITS.items() if form(MOODS[name]) == form(state)), None)
+    t = tunes.playing(state)
+    return next((credit for name, credit in CREDITS.items() if form(MOODS[name]) == form(state)), tune_credit(t) if t else None)
 
 
 def _names(state: dict) -> dict[int, str]:

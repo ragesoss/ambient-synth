@@ -424,9 +424,10 @@ def machine(c, t: float, k: int) -> None:
         for part, v, desk in c.band.strokes("drums", *c.place_in_tune(k)):
             c.strike(t, k, part, v, desk=desk)
         return
+    more, i = max(0, c.steps_in_bar() - STEPS), k % STEPS  # in a bar of five or seven the fill is at its end, too
     ends, fill = SMALL[1] if c.bar % 8 == 7 else (STEPS, ())
-    its = [(part, int(line[k]) / 10) for part, line in LINES.items() if part != "rim" and line[k] != "." and not (part == "hat" and OPEN[k] != ".")]
-    for part, v in its if k < ends else [(part, v) for at, part, v in fill if at == k]:
+    its = [(part, int(line[i]) / 10) for part, line in LINES.items() if part != "rim" and line[i] != "." and not (part == "hat" and OPEN[i] != ".")]
+    for part, v in its if k < ends + more else [(part, v) for at, part, v in fill if at + more == k]:
         c.strike(t, k, part, v * MUCH.get(part, 1.0) * c.luck("level", part).uniform(0.94, 1.0))
 
 

@@ -21,7 +21,7 @@ import hear
 from ambient import genres, music, tunes
 from ambient.conductor import KITS, SWUNG, TRAPS, bar_seconds
 from ambient.genres import OWN, Breath, Desk
-from ambient.state import MOODS, merge
+from ambient.state import MOODS, merge, whole
 
 PARTS = ("melody", "pulse", "third", "pad", "bass", "drums")
 DRUMS = {(i, length): (name, hz) for kit in KITS.values() for name, (i, _, length, _, hz) in kit.items()}
@@ -112,9 +112,9 @@ def main() -> int:
     ask.add_argument("--seed", type=int, default=1, help="another number, other solos")
     ask.add_argument("--change", type=json.loads, default={}, help="settings that differ from the preset's, as JSON")
     given = ask.parse_args()
-    if given.preset not in MOODS:
-        raise SystemExit(f"No preset is called {given.preset!r}. There are: {', '.join(MOODS)}")
-    state = merge(MOODS[given.preset], given.change)
+    if whole(given.preset) is None:
+        raise SystemExit(f"No preset is called {given.preset!r}. There are: {', '.join(MOODS)}; and any tune \"in three\", \"in four\", \"in five\" or \"in seven\"")
+    state = merge(whole(given.preset), given.change)
     parts, rows = bars_of(state, given.first, given.bars, given.seed)
     voices, tune = state["layers"], tunes.playing(state)
     voices = voices | {"third": {"voice": genres.of(tune).band.third if genres.of(tune) else None}}

@@ -347,6 +347,7 @@ class Genre:
     arrange: object  # Tune -> Tune
     band: type[Band]
     preset: tuple  # (melody, beat, sound, set apart), as in ambient/presets.py
+    metres: tuple = ()  # those that its band can play in, whatever the tune's own is; none: it has one of its own for them all (or the tune's)
 
 
 GENRES: dict[str, Genre] = {}
@@ -361,9 +362,9 @@ def add(genre: Genre, *names: str) -> None:
 
 
 def put(genre: Genre, tune: tunes.Tune) -> None:
-    """A tune in a genre, among the others that are."""
-    t = brought(genre, tune) if tune.name in tunes.OWN else arranged(genre, tune)
-    tunes.ARRANGED[t.name] = t
+    """A tune in a genre, among the others that are; or among those in other metres, if it is in one."""
+    t = brought(genre, tune) if tune.of in tunes.OWN or tune.put else arranged(genre, tune)
+    (tunes.PUT if tune.put else tunes.ARRANGED)[t.name] = t
 
 
 LEAST = 16  # bars: a tune of somebody's own that is shorter goes round until it has as many, for a band to have something to do with it

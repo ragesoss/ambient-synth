@@ -390,7 +390,7 @@ def _voice(notes: list[Sound]) -> list[Sound]:
 class Metre:
     said: str
     unit: Fraction  # quarters to a beat
-    size: int  # beats in a bar of the score's: 2 (two make one here), or 3 or 4 (one here, or more)
+    size: int  # beats in a bar of the score's: 2 (two make one here), or 3, 4, 5 or 7 (one here, or more)
     bar: int  # beats in a bar here
     k: int  # 2: felt in two, two bars laid in one of the synth's
     bpm: float
@@ -412,8 +412,10 @@ def _metre(time: tuple[int, int], tempo: float | None) -> Metre:
         beats = 3
     if (beats, kind) == (2, 2) or (beats, kind) == (8, 8):  # in cut time a quarter is still what a beat is here
         quarter, beats, tempo = Fraction(1), 4, tempo or (200 if kind == 2 else None)
+    if (beats, kind) in ((5, 4), (7, 4)):
+        return Metre(said, quarter, beats, beats, 1, tempo or 130)
     if beats not in (2, 3, 4):
-        raise Invalid(f"this score is in {said}. What can be played so far is in 2, 3 or 4, or in 6/8, 9/8 or 12/8")
+        raise Invalid(f"this score is in {said}. What can be played so far is in 2, 3 or 4, in 5/4 or 7/4, or in 6/8, 9/8 or 12/8")
     bpm = tempo / float(quarter) if tempo else 130 if beats == 3 else 110
     return Metre(said, quarter, beats, 3 if beats == 3 else 4, 2 if beats != 3 and bpm > 150 else 1, bpm)
 

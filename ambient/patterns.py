@@ -1,4 +1,5 @@
-"""What the parts in time play: a bar of each pattern, in sixteenths, for four beats to the bar and for three.
+"""What the parts in time play: a bar of each pattern, in sixteenths, for four beats to the bar and for three. A bar of five
+is a bar of three and half a bar of four, and a bar of seven is one of four and one of three (at the end).
 
 Each table here is {beats: {pattern: ...}}. A row of hits is a string, a character to a sixteenth: a digit is a hit's
 strength (1-9), "." a rest.
@@ -103,6 +104,45 @@ PICKED = {
 # note), M the middle finger (its top); in four a half bar of sixteenths, in three a bar of eighths
 ROLLS = {4: {"Roll": "TIMTIMTM", "Alternating roll": "TITMTITM"},
          3: {"Roll": "T.I.M.T.I.M.", "Alternating roll": "T.I.T.M.T.M."}}
+
+
+# Bars of five and of seven, put together from those
+
+GROUPS = {3: (3,), 4: (4,), 5: (3, 2), 7: (4, 3)}  # how a bar's beats go together: it leans on the first of each
+
+
+def _pieces(metre: int) -> list[tuple[int, int, int]]:
+    """What a bar is put together from: [the metre that a piece is a bar of, how many sixteenths of it, from which one on it is]."""
+    out, at = [], 0
+    for beats in GROUPS[metre]:
+        out.append((beats if beats > 2 else 4, 4 * beats, at))
+        at += 4 * beats
+    return out
+
+
+def _row(rows: dict, metre: int) -> str:
+    return "".join(rows[of][:n] for of, n, _ in _pieces(metre))
+
+
+def _steps(tables: dict, metre: int) -> dict:
+    return {at + k: v for of, n, at in _pieces(metre) for k, v in tables[of].items() if k < n}
+
+
+for _m in (5, 7):
+    _by = lambda table, name: {of: table[of][name] for of in (3, 4)}
+    DRUMS[_m] = {name: {part: _row({of: DRUMS[of][name].get(part, "." * 4 * of) for of in (3, 4)}, _m) for part in {**DRUMS[4][name], **DRUMS[3][name]}} for name in DRUMS[4]}
+    BASS_LINES[_m] = {name: [(at + k, tone, min(long, n - k), v) for of, n, at in _pieces(_m) for k, tone, long, v in BASS_LINES[of][name] if k < n] for name in BASS_LINES[4]}
+    STABS[_m], COMPS[_m] = ([_row({3: three, 4: four}, _m) for three, four in zip(table[3], table[4])] for table in (STABS, COMPS))
+    CHORD_HITS[_m] = {name: _row(_by(CHORD_HITS, name), _m) for name in CHORD_HITS[4]}
+    STRUM[_m] = _steps(STRUM, _m)
+    PICKED[_m] = {name: _steps(_by(PICKED, name), _m) for name in PICKED[4]}
+# where a waltz has the root in one bar and the fifth in the next, there is room for both in one of these
+BASS_LINES[5]["Root–fifth"] = [(0, "R", 12, 1.0), (12, "-5", 8, 0.85)]
+BASS_LINES[7]["Root–fifth"] = [(0, "R", 8, 1.0), (8, "-5", 8, 0.85), (16, "R", 12, 0.9)]
+PICKED[5]["Boom-chick"] |= {0: ("low", 1.0, 3), 12: ("fifth", 0.9, 3)}
+PICKED[7]["Boom-chick"] |= {16: ("low", 0.95, 3)}
+ROLLS[5] = {"Roll": "T.I.M.T.I.M.T.M.T.M.", "Alternating roll": "T.I.T.M.T.I.T.M.T.M."}
+ROLLS[7] = {"Roll": "T.I.M.T.I.M.T.M.T.I.M.T.I.M.", "Alternating roll": "T.I.T.M.T.I.T.M.T.I.T.M.T.M."}
 
 
 def hits(pattern: str, k: int) -> float:

@@ -377,6 +377,9 @@ def tune_parts(t) -> tuple:
     genre = genres.of(t)
     if genre:
         melody, beat, sound, apart = genre.preset
+    elif t.put and t.of in WHOLE:  # its own players go with it into another metre, and strike as that has it
+        melody, _, sound, apart = WHOLE[t.of][3:]
+        beat = ("Waltz" if t.tempo >= 0.6 else "Slow waltz") if t.metre == 3 else "Bluegrass in two" if t.k == 2 else "Bluegrass"
     elif t.metre == 3:
         melody, beat, sound, apart = "The tune in three", *(("Waltz", "String band") if t.tempo >= 0.6 else ("Slow waltz", "Folk")), {}
     else:

@@ -1007,7 +1007,7 @@ def tuba(c, k0: int, root: int) -> None:
                 c.bass_plan[k] = (m, long * per, hard, Play(where[1], long, m, hard, quick=its.tongue, late=late / 1000, breath=Breath(min(1.0, 0.1 + 0.6 * hard))))
         elif k % per == 0 and not (c.band and c.band.silent(*where)):
             beat, pcs = k // per % c.metre(), c.chord_in_bar(k)
-            if beat % 2 == 0 and not (c.metre() == 3 and beat):
+            if beat % 2 == 0 and not (c.metre() % 2 and beat == c.metre() - 1):
                 low = near(pcs[:1], 38, 28, 48)
                 m = low if beat == 0 else near([pcs[2] if len(pcs) > 2 else pcs[0] + 7], low - 4, 28, 48)
                 c.bass_plan[k] = (m, 0.9 * per, 1.0 if beat == 0 else 0.88)
@@ -1024,8 +1024,9 @@ def kit(c, t: float, k: int) -> None:
     if k % per or c.band and c.band.silent(*c.place_in_tune(k)):
         return
     x, dice = k // per % c.metre(), c.luck("level", "snare")
-    c.strike(t, k, "boom", (0.5, 0.26, 0.44 if c.metre() == 4 else 0.26, 0.3)[x])
-    if x == 0 or x == 2 and c.metre() == 4:
+    leans = x in breaks.strong_beats(c.metre())
+    c.strike(t, k, "boom", 0.5 if x == 0 else 0.44 if leans else 0.3 if x == 3 and c.metre() == 4 else 0.26)
+    if leans:
         c.strike(t, k, "snare", 0.25 * dice.uniform(0.9, 1.1))
     else:
         c.strike(t, k, "roll", 0.48 * dice.uniform(0.9, 1.05), seconds=1.05 * beat)

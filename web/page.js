@@ -225,30 +225,40 @@ function renderMelodyShape(s) {
 }
 
 /* ---------- the tune and the genre ---------- */
-const GENRES = [{ id: "", name: "As written", about: "the tune as it was written, with a string band" }, ...options.genres.map((g) => ({ ...g, name: g.id[0].toUpperCase() + g.id.slice(1) }))];
-const PICKED = {};  // a tune's name, or its name in a genre -> [the tune, its genre]
-const known = (t) => { for (const [genre, name] of Object.entries(t.in)) PICKED[name] = [t.id, genre]; };
+const GENRES = [{ id: "", name: "As written", about: "the tune as it was written, with a string band", metres: options.metres.map((m) => m.id) }, ...options.genres.map((g) => ({ ...g, name: g.id[0].toUpperCase() + g.id.slice(1) }))];
+const PICKED = {};  // a tune's name, or its name in a genre or in another metre or in both -> [the tune, its genre, the metre if it is not its own]
+// What a tune is called in a genre and in a metre (0: its own). A band that has not got the metre plays it as it plays everything
+const nameOf = (t, genre, metre) => {
+  const m = metre !== t.beats && GENRES.find((g) => g.id === genre).metres.includes(metre) && options.metres.find((x) => x.id === metre);
+  return m ? `${t.id} in ${m.word}${genre && `, ${genre}`}` : t.in[genre];
+};
+const known = (t) => { for (const g of GENRES) for (const m of [...g.metres, 0]) { const name = nameOf(t, g.id, m); if (name) PICKED[name] = [t.id, g.id, name === t.in[g.id] ? 0 : m]; } };
 options.tunes.forEach(known);
 const tuneOf = (id) => [...options.tunes, ...status.own].find((t) => t.id === id);
 let picked = null;  // what was tapped last, until it is set: the other row can be tapped at once
 const pickedNow = () => picked || PICKED[status.explain.harmony.tune] || [];
-// The tune in that genre. The same tune in another genre stays in the key that it is in
-async function pick(tune, genre) {
-  const [was, had] = pickedNow(), stays = tune === was && genre !== had;
-  const aspects = options.aspects.map((a) => a.id).filter((a) => !(stays && a === "key"));
-  const its = picked = [tune, genre];
-  await send("POST", `/api/preset/${encodeURIComponent(tuneOf(tune).in[genre])}`, { aspects });
+// The tune in that genre and that metre. The same tune in another genre stays in the key that it is in, and in another metre it is played as it was, too
+async function pick(tune, genre, metre = 0) {
+  const [was, had, before] = pickedNow(), stays = tune === was && genre !== had, name = nameOf(tuneOf(tune), genre, metre);
+  const only = tune === was && genre === had && PICKED[name][2] !== before;
+  const aspects = options.aspects.map((a) => a.id).filter((a) => (only ? a === "harmony" || a === "beat" : !(stays && a === "key")));
+  const its = picked = PICKED[name];
+  await send("POST", `/api/preset/${encodeURIComponent(name)}`, { aspects });
   if (picked === its) picked = null;
 }
-// in the genre that is chosen; the one that is lit begins again as it was
-const tuneChip = (t, cls) => chip(t.id, t.id, "", () => pick(t.id, pickedNow()[1] || ""), cls);
+// in the genre that is chosen, and in the metre if that is not the last tune's own; the one that is lit begins again as it was
+const tuneChip = (t, cls) => chip(t.id, t.id, "", () => pick(t.id, pickedNow()[1] || "", pickedNow()[2]), cls);
 // who plays: a genre's band; as it was written, whoever each tune has
 const whoPlays = (tune, g) => { const a = (!g.id && options.presets.find((p) => p.id === tune)?.about) || g.about; return `${a[0].toUpperCase()}${a.slice(1)}.`; };
 function buildPick() {
   for (const t of options.tunes) $("pickTune").append(tuneChip(t));
   for (const g of GENRES) {  // with no tune chosen, the first
-    const b = chip(g.id, g.name, "", () => pick(pickedNow()[0] || options.tunes[0].id, g.id));
+    const b = chip(g.id, g.name, "", () => pick(pickedNow()[0] || options.tunes[0].id, g.id, pickedNow()[2]));
     b.title = g.about; $("pickGenre").append(b);
+  }
+  for (const m of options.metres) {  // with no tune chosen, the music that is made up is in it
+    const b = chip(String(m.id), m.name, "", () => { const [tune, genre] = pickedNow(); if (tune) pick(tune, genre, m.id); else patch({ harmony: { metre: m.id } }); });
+    b.title = m.about; $("pickMetre").append(b);
   }
   $("bringBtn").onclick = () => showBring($("bringBox").hidden);
   $("bringChoose").onclick = () => $("bringFile").click();
@@ -273,13 +283,13 @@ async function bringFile(f) {
   } catch (e) { toast(e.message); }
 }
 async function bring(score, more = {}) {
-  const genre = pickedNow()[1] || "";
+  const [, genre = "", metre] = pickedNow();
   try {
     const s = await api("POST", "/api/tunes", { ...score, ...more });
     scores[s.brought] = score;
     render(s);
     openTune(); showBring(false);  // where it says what was read
-    pick(s.brought, genre);
+    pick(s.brought, genre, metre);
   } catch (e) { toast(e.message); }
 }
 function renderOwn(s) {
@@ -304,12 +314,18 @@ function renderOwn(s) {
 }
 function renderPick(s) {
   renderOwn(s);
-  const [tune, genre] = PICKED[s.explain.harmony.tune] || [], its = GENRES.find((g) => g.id === genre);
-  for (const e of document.querySelectorAll(".picknow")) write(e, tune ? `${tune} · ${its.name}` : "");
-  if (!changed("pick", [tune, genre])) return;
+  const [tune, genre, put] = PICKED[s.explain.harmony.tune] || [], its = GENRES.find((g) => g.id === genre);
+  const now = options.metres.find((m) => m.id === s.state.harmony.metre), named = (id) => options.metres.find((m) => m.id === id).name;
+  for (const e of document.querySelectorAll(".picknow")) write(e, tune ? [tune, put && now.name, (genre || !put) && its.name].filter(Boolean).join(" · ") : "");
+  if (!changed("pick", [tune, genre, now.id])) return;
+  select($("pickMetre"), String(now.id));
+  for (const b of $("pickMetre").children) b.disabled = !!tune && !its.metres.includes(+b.dataset.value) && +b.dataset.value !== now.id;
+  const own = tune && tuneOf(tune).beats, few = tune && its.metres.length < options.metres.length;
+  write($("pickMetreAbout"), `${now.about[0].toUpperCase()}${now.about.slice(1)}.${tune && own !== now.id ? ` It was written in ${named(own)}.` : ""}`
+    + (few ? ` So far, ${its.id} goes in ${its.metres.map(named).join(" or ") || now.name} only.` : ""));
   select($("pickTune"), tune); select($("pickGenre"), genre);
   $("pickTuneAbout").hidden = !!tune;
-  write($("pickGenreAbout"), tune ? whoPlays(tune, its) : "A tune can be played in any of these, each with a band of its own.");
+  write($("pickGenreAbout"), tune ? (put && !genre ? "The players that it has as it was written." : whoPlays(tune, its)) : "A tune can be played in any of these, each with a band of its own.");
 }
 
 /* ---------- the presets window: what a preset brings ---------- */

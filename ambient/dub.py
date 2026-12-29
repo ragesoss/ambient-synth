@@ -159,7 +159,8 @@ def riddim(c, t: float, k: int) -> None:
         strokes = c.band.strokes("drums", *c.place_in_tune(k))
     else:
         rng = random.Random(f"kit {c.bar}")
-        strokes = kit("o", rng, rng.choice(SMALL) if c.bar % 4 == 3 else ()).get(k, [])
+        its = kit("o", rng, rng.choice(SMALL) if c.bar % 4 == 3 else ())
+        strokes = its.get(k, []) if k < 16 else kit("o", rng, ()).get(k - 16, [])  # a bar of five or seven begins another one
     for what, v, hz, late, desk in strokes:
         c.strike(t + late * c.step_s(), k, what, v, hz, desk if c.bands and c.band else None)
 

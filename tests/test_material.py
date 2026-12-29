@@ -288,7 +288,7 @@ NOTES = [[0, 1, 60], [1, 1, 62], [2, 2, 64]]
     ({"key": "C", "notes": NOTES, "phrases": [{"beat": 0, "arrival": 1.5}]}, "no note of its melody begins there"), ({"key": "C", "notes": NOTES, "bars": 2, "phrases": [{"beat": 0}, {"beat": 3}]}, "begin where a bar does"),
     ({"key": "C", "notes": [[0, 1, 60], [0, 1, 60]]}, "are the same"), ({"key": "C", "notes": [{"beat": 0, "midi": 60, "id": "x"}]}, "a note's id"),
     ({"key": "C", "sections": {"A": {"notes": NOTES}}, "form": "AC"}, 'has a section "C"'), ({"key": "C", "sections": {"A": {"notes": NOTES}}, "notes": NOTES}, "not both"), ({"key": "C", "form": "A", "notes": NOTES}, "it has none"),
-    ({"key": "C", "sections": {"A": {"notes": NOTES, "chords": "C"}, "B": {"notes": NOTES}}}, "section B has none"), ({"key": "C", "metre": 5, "notes": NOTES}, "a bar that is longer or shorter is said in bars"),
+    ({"key": "C", "sections": {"A": {"notes": NOTES, "chords": "C"}, "B": {"notes": NOTES}}}, "section B has none"), ({"key": "C", "metre": 6, "notes": NOTES}, "a bar that is longer or shorter is said in bars"),
     ({"key": "C", "chords": [{"beat": 0.3, "name": "C"}]}, "half way to the next"), ({"key": "C", "in_two": True, "metre": 3, "notes": NOTES}, "only a tune in four"),
 ])
 def test_what_makes_no_sense_is_refused_in_words(tune, words):

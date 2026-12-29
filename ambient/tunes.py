@@ -38,11 +38,13 @@ class Tune:
     source: str | None  # where it was published
     open: str | None = None  # why it can be put in other genres, if that is not in its terms
     genre: str | None = None  # the one that it was put in (ambient/genres.py); none: it is as it was written
+    put: int | None = None  # the metre that it was put in (ambient/metres.py); none: its own
 
     @property
     def of(self) -> str:
-        """The name of the tune, whatever genre it is in."""
-        return self.name.removesuffix(f", {self.genre}") if self.genre else self.name
+        """The name of the tune, whatever genre and whatever metre it is in."""
+        name = self.name.removesuffix(f", {self.genre}") if self.genre else self.name
+        return name.rpartition(" in ")[0] if self.put else name
 
     def in_key(self, key: str, idiom: breaks.Idiom) -> breaks.Tune:
         """The melody in a key (the nearest way to it) and in an instrument's range."""
@@ -68,18 +70,41 @@ def _read(path: Path) -> Tune:
 
 TUNES = {t.name: t for t in map(_read, sorted(FOLDER.glob("*.json")))}
 ARRANGED: dict[str, Tune] = {}  # the same in other genres (ambient/genres.py puts them here)
+PUT: dict[str, Tune] = {}  # and in other metres, as they were written or in a genre: each made when it is first wanted (`named`)
 OWN: dict[str, dict] = {}  # those that somebody has brought (ambient/musicxml.py), as they are kept. They are in TUNES too
 
 
 def named(name) -> Tune | None:
-    """The tune of that name, as it was written or in a genre. One that somebody has brought is put in a genre when it is first wanted there."""
-    if name not in TUNES and name not in ARRANGED and isinstance(name, str):
-        own, _, genre = name.rpartition(", ")
-        if own in OWN:
-            from . import genres
-            if genre in genres.GENRES:
-                genres.put(genres.GENRES[genre], TUNES[own])
-    return TUNES.get(name) or ARRANGED.get(name)
+    """The tune of that name, as it was written, or in another metre ("Red Wing in three"), or in a genre, or both ("Red Wing in three, techno punk"). One that
+    somebody has brought is put in a genre when it is first wanted there, and any tune in another metre."""
+    if name not in TUNES and name not in ARRANGED and name not in PUT and isinstance(name, str):
+        from . import genres, metres
+        its, _, genre = name.rpartition(", ")
+        if name in OWN or genre not in genres.GENRES:
+            its, genre = name, None
+        own, _, word = its.rpartition(" in ")
+        metre = next((m for m, w in metres.WORDS.items() if w == word), None)
+        if its in TUNES:
+            if its in OWN and genre:
+                genres.put(genres.GENRES[genre], TUNES[its])
+        elif own in TUNES and metres.can(TUNES[own], metre, genre):
+            if its not in PUT:
+                PUT[its] = metres.put(TUNES[own], metre)
+            if genre:
+                genres.put(genres.GENRES[genre], PUT[its])
+    return TUNES.get(name) or ARRANGED.get(name) or PUT.get(name)
+
+
+def in_metre(t: Tune | None, metre: int) -> Tune | None:
+    """The same tune in that metre, in the genre that it is in. None: it cannot be."""
+    if t is None:
+        return None
+    from . import genres, metres
+    its = TUNES[t.of]
+    if t.genre and metre not in genres.GENRES[t.genre].metres:
+        return None
+    word = "" if metre == its.metre else f" in {metres.WORDS.get(metre)}"
+    return named(f"{t.of}{word}" + (f", {t.genre}" if t.genre else ""))
 
 
 def bring(t: Tune, says: dict) -> None:
@@ -92,8 +117,9 @@ def bring(t: Tune, says: dict) -> None:
 def forget(name: str) -> None:
     if name in OWN:
         del OWN[name], TUNES[name]
-        for n in [n for n in ARRANGED if n.rpartition(", ")[0] == name]:
-            del ARRANGED[n]
+        for made in (ARRANGED, PUT):
+            for n in [n for n, t in made.items() if t.of == name]:
+                del made[n]
 
 
 KEPT = ("name", "key", "scale", "metre", "k", "tempo", "swing", "loop", "credit")

@@ -10,7 +10,7 @@ import copy
 import functools
 import random
 
-from . import tunes
+from . import harmony, tunes
 from .harmony import LONGEST, METRES, PRESETS as LOOPS, STYLES as HARMONY_STYLES, parse_chart, valid_chord
 from .melody import STYLES as MELODY_STYLES
 from .music import ET, FAMILIES, KEYS, SCALES, check_tones, default_tones, preset_slots, slots_of
@@ -161,9 +161,14 @@ def merge(state: dict, change: dict) -> dict:
             v = dict(_dict(v, k))
             metre = v.pop("metre", s["harmony"]["metre"])
             if isinstance(metre, bool) or metre not in METRES:
-                raise Invalid(f"the metre is {' or '.join(str(m) for m in METRES)} beats to the bar")
+                raise Invalid(f"the metre is {harmony.SAID} beats to the bar")
             if metre != s["harmony"]["metre"]:
-                if "loop" not in v and "chart" not in v:  # the loop keeps its bars
+                was = None if "loop" in v or "chart" in v else tunes.playing(s)
+                if tune := tunes.in_metre(was, metre):  # the tune that plays goes on, in that metre, and as much faster or slower than it is played by itself
+                    s["harmony"]["loop"] = [dict(e) for e in tune.loop]
+                    much = (50 + 100 * s["shape"]["tempo"]) / (50 + 100 * was.tempo)
+                    s["shape"]["tempo"] = tune.tempo if s["shape"]["tempo"] == was.tempo else max(0.0, min(1.0, round((much * (50 + 100 * tune.tempo) - 50) / 100, 4)))
+                elif "loop" not in v and "chart" not in v:  # the loop keeps its bars
                     s["harmony"]["loop"] = [_in_metre(e, metre / s["harmony"]["metre"]) for e in s["harmony"]["loop"]]
                 s["harmony"]["metre"] = metre
             for name, x in v.items():

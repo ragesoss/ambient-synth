@@ -28,7 +28,7 @@ from .strings import Hand
 LOOKAHEAD = 1.0
 # how many swing delays late each sixteenth of a beat comes: in four the off sixteenths, in three the off eighths (and
 # the sixteenths around them)
-SWUNG = {4: (0, 1, 0, 1), 3: (0, 1, 2, 1)}
+SWUNG = {4: (0, 1, 0, 1), 3: (0, 1, 2, 1), 5: (0, 1, 2, 1), 7: (0, 1, 2, 1)}
 
 # Scattered melody: how long each voice's notes last, in seconds
 MELODY_DUR = {"Bell": (4, 7), "Pluck": (2.5, 4), "Kalimba": (2, 3.5), "Flute": (1.2, 3.5), "Felt": (3, 5),
@@ -367,7 +367,7 @@ class Conductor:
         return 60.0 / bpm(self.state["shape"]["tempo"])
 
     def metre(self) -> int:
-        """Beats to the bar: four, or three."""
+        """Beats to the bar: three, four, five or seven."""
         return self.state["harmony"]["metre"]
 
     def steps_in_bar(self) -> int:
@@ -702,12 +702,12 @@ class Conductor:
     def walk_ups(self, k0: int, root: int) -> None:
         """Root on 1, the fifth below on 3 (in three, the root or the fifth on 1); in a bar before a new
         chord (one chord the whole bar), the last two beats walk by step into the new root."""
-        three = self.metre() == 3
+        three, beats = self.metre() == 3, self.metre()
         for k, tone, length, v in BASS_LINES[self.metre()]["Root–fifth"]:
             if k >= k0:
                 self.bass_plan[k] = (self._tone("R" if k == k0 and not (three and k0 == 0) else tone, root), length, v)
-        walk_at = (4, 8) if three else (8, 12)
-        if k0 > 0 or self.chord_in_bar(8) != self.pcs or (three and self.chord_in_bar(4) != self.pcs):
+        walk_at = (4 * beats - 8, 4 * beats - 4)
+        if k0 > 0 or any(self.chord_in_bar(k) != self.pcs for k in ((8, 4) if three else (8,) if beats == 4 else range(4, 4 * beats, 4))):
             return
         new, nxt = self.bar_ahead()
         if not new or nxt is None or nxt == self.pcs[0] % 12:
@@ -723,6 +723,9 @@ class Conductor:
         if len(walk) == 2:
             if three:
                 self.bass_plan[0] = (root, 4, 1.0)
+            last = max(k for k in self.bass_plan if k < walk_at[0])
+            if last + self.bass_plan[last][1] > walk_at[0]:  # what is there lets go
+                self.bass_plan[last] = (self.bass_plan[last][0], walk_at[0] - last, self.bass_plan[last][2])
             self.bass_plan[walk_at[0]] = (walk[0], 4, 0.8)
             self.bass_plan[walk_at[1]] = (walk[1], 4, 0.85)
             throw.settle(True, *([0] if three else []), *walk_at)
@@ -749,7 +752,7 @@ class Conductor:
         approach = target + rng.choice([-1, 1]) if rng.random() < 0.6 or not steps else rng.choice(steps)
         # between: on the way from the first note to the approach, chord tones preferred
         notes, a = [first], first
-        for frac in ((1 / 3, 2 / 3) if self.metre() == 4 else (1 / 2,)):
+        for frac in (i / (self.metre() - 1) for i in range(1, self.metre() - 1)):
             goal = first + (approach - first) * frac
             choices = [n for n in scale if n not in (a, approach)] or scale
             a = min(choices, key=lambda n: abs(n - goal) + (0 if n % 12 in pcs else 0.7) + rng.random() * 0.6)

@@ -98,6 +98,9 @@ BEATS = {
         "g": {"kick": "8.8.8.8.8.8.", "snare": "757575757575"},
         "*": {"kick": "9..8..9..8..", "snare": "..9..9..9..9", "hat": "7.67.67.67.6"}},
 }
+for _m, (_a, _b) in {5: (3, 4), 7: (4, 3)}.items():  # and for whoever picks the drums without the band, in five and in seven: each bar one of the one and what fits of the other
+    BEATS[_m] = {"v": {what: "".join(BEATS[_a]["v"][what][2 * _a * i:2 * _a * (i + 1)] + BEATS[_b]["v"][what][2 * _b * i:2 * _b * i + 2 * (_m - _a)] for i in (0, 1))
+                       for what in BEATS[4]["v"]}}
 TOMS = (165.0, 125.0, 92.0)  # Hz: a kick tuned up
 # Fills, (how many eighths before the end, what, how hard): in two beats, and in three
 SMALL = (((4, "snare", 0.8), (3, "snare", 0.6), (2, "snare", 0.8), (1.5, "snare", 0.55), (1, "snare", 0.75), (0.5, "snare", 0.6)),
@@ -471,4 +474,4 @@ def bash(c, t: float, k: int) -> None:
 
 
 PRESET = ("The tune in two", "Techno punk", "Techno punk band", {})
-add(Genre(NAME, "three overdriven guitars, a bass and drums, fast", arrange, FourPiece, PRESET))
+add(Genre(NAME, "three overdriven guitars, a bass and drums, fast", arrange, FourPiece, PRESET, metres=(3, 4)))

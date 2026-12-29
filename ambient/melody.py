@@ -1,6 +1,6 @@
 """Melody with a shape: phrases and motifs in bars, aware of the chords.
 
-Time is the conductor's grid: 16 sixteenths to a bar of four beats, 12 to one of three. A motif is a bar
+Time is the conductor's grid: 16 sixteenths to a bar of four beats, 12 to one of three, 20 and 28 to those of five and seven. A motif is a bar
 (sometimes two) of rhythm made from beat-sized cells (a quarter, two
 eighths, a dotted eighth and a sixteenth ...), with a contour: steps and
 leaps in the scale. Phrases are bars in a form, such as the sentence
@@ -82,11 +82,14 @@ def busyness(notes: float) -> tuple[float, float]:
     return 1.0, (notes - 0.75) / 0.25
 
 
+HALF = {12: None, 16: 8, 20: 12, 28: 16}  # where a bar's other strong beat is, by its sixteenths
+
+
 def accent(onset: int, length: int, steps: int = 16) -> float:
-    """The metre's weight on a note: beat 1, beat 3 (of four), the other beats, offbeats."""
+    """The metre's weight on a note: beat 1, the other strong beat (3 of four), the other beats, offbeats."""
     if onset % steps == 0:
         return 1.0
-    if steps == 16 and onset % 8 == 0:
+    if onset % steps == HALF[steps]:
         return 0.88
     if onset % 4 == 0:
         return 0.78
@@ -163,7 +166,7 @@ class Melodist:
             if len(rhythm) >= 2:
                 break
         else:
-            cells = ["q", "q", "h"] if s["harmony"]["metre"] == 4 else ["h", "q"]
+            cells = {4: ["q", "q", "h"], 3: ["h", "q"], 5: ["h", "q", "h"], 7: ["q", "q", "h", "h", "q"]}[s["harmony"]["metre"]]
             rhythm = self._rhythm(cells)
         direction = rng.choice([1, -1]) if contrast is None else -contrast["direction"]
         steps, last = [0], 0
@@ -269,11 +272,11 @@ class Melodist:
                 n, up = len(beat), 1 if a["direction"] > 0 else -1
                 parts[label] = {**a, "rhythm": [(o + 4 * b, l) for b in range(3) for o, l in beat],
                                 "steps": (a["steps"][:n] + ([up] + a["steps"][1:n]) * 2)[:3 * n]}
-            elif label == "c":  # a fragment: the first half of the idea, twice
+            elif label == "c":  # a fragment: the first half of the idea (its first two beats), twice, or as often as there is room for
                 half = [(o, l) for o, l in a["rhythm"] if o < 8]
                 n = len(half)
-                rhythm = half + [(o + 8, l) for o, l in half]
-                steps = a["steps"][:n] + [1 if a["direction"] > 0 else -1] + a["steps"][1:n]
+                rhythm = half + [(o + at, l if steps_in_bar == 16 else min(l, steps_in_bar - o - at)) for at in range(8, steps_in_bar, 8) for o, l in half if o + at < steps_in_bar]
+                steps = a["steps"][:n] + ([1 if a["direction"] > 0 else -1] + a["steps"][1:n]) * (steps_in_bar // 8)
                 parts[label] = {**a, "rhythm": rhythm, "steps": steps[:len(rhythm)]}
             elif label == "cad":  # the idea's head, then a long note on beat 3, held to the bar's end
                 x = busyness(s["shape"]["notes"])[1]  # a fast line runs on: more of the head, the long note later
@@ -283,9 +286,9 @@ class Melodist:
                 if steps_in_bar == 12:
                     at = self.rng.choices([4, 6, 8] if x > 0.5 else [0, 4, 8], weights=[1, 1, 2] if x > 0.5 else [3, 2, 1])[0]
                 elif x > 0.5:
-                    at = self.rng.choices([8, 10, 11, 12], weights=[1, 1, 1, 3])[0]
+                    at = HALF[steps_in_bar] - 8 + self.rng.choices([8, 10, 11, 12], weights=[1, 1, 1, 3])[0]
                 else:
-                    at = 8 + self.rng.choices([-2, 0, 2], weights=[1, 3, 1])[0]
+                    at = HALF[steps_in_bar] + self.rng.choices([-2, 0, 2], weights=[1, 3, 1])[0]
                 head = [(o, min(l, at - o)) for o, l in a["rhythm"] if o < at][:3 + int(12 * x)] or ([(0, 4)] if at else [])
                 rhythm = head + [(at, steps_in_bar - at)]
                 parts[label] = {**a, "rhythm": rhythm, "steps": a["steps"][:len(rhythm) - 1] + [0]}
@@ -386,7 +389,7 @@ class Melodist:
             if idx < lo or idx > hi:  # bounce off the edges of the range
                 idx = max(lo, min(hi, idx - 2 * step))
             last = j == len(part["rhythm"]) - 1
-            strong = onset % (8 if steps_in_bar == 16 else 12) == 0 or length >= 4
+            strong = onset % steps_in_bar in (0, HALF[steps_in_bar]) or length >= 4
             if cad and last and kind == "answer" and roots:
                 idx = min(roots, key=lambda k: abs(k - idx))
             elif cad and last and tones:  # a question: any chord tone but the home note (the root of IV or V too)

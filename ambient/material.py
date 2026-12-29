@@ -119,11 +119,11 @@ def read(given) -> Brought:
         raise Invalid(f"a tuning is one of {', '.join(music.FAMILIES)}, not {said(given['tuning'])}")
     metre = given.get("metre", 4)
     if isinstance(metre, bool) or metre not in harmony.METRES:
-        raise Invalid(f"a tune's metre is {' or '.join(map(str, harmony.METRES))} beats to the bar, not {said(metre)}: a bar that is longer or shorter is said in bars")
+        raise Invalid(f"a tune's metre is {harmony.SAID} beats to the bar, not {said(metre)}: a bar that is longer or shorter is said in bars")
     bpm = given.get("tempo") if given.get("tempo") is None else asked.number(given["tempo"], "a tune's tempo", 20, 600)
     in_two = given.get("in_two")
     in_two = metre == 4 and (bpm or 0) > 150 if in_two is None else asked.yes_or_no(in_two, "in_two")
-    if in_two and metre == 3:
+    if in_two and metre != 4:
         raise Invalid("only a tune in four can be felt in two")
     whole = Whole(metre)
     if "sections" in given:

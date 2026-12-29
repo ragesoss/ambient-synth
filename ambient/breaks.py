@@ -90,8 +90,8 @@ ANY = Idiom(55, 88)  # every other voice
 
 
 def strong_beats(bar: int) -> tuple[int, ...]:
-    """The strong beats of the tune's bar: 1 and 3 of four, 1 of three."""
-    return (0, 2) if bar == 4 else (0,)
+    """The strong beats of the tune's bar: 1 and 3 of four, 1 of three, 1 and 4 of five, 1 and 5 of seven."""
+    return {4: (0, 2), 5: (0, 3), 7: (0, 4)}.get(bar, (0,))
 
 
 def strong(t: float, bar: int) -> bool:

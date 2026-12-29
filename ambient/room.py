@@ -12,7 +12,7 @@ from collections import deque
 from dataclasses import replace
 from itertools import count
 
-from . import evolve, explain, genres, musicxml, tunes
+from . import evolve, explain, genres, metres, musicxml, tunes
 from .conductor import Conductor
 from .music import FAMILIES, default_tones, slots_of
 from .presets import ASPECTS
@@ -68,7 +68,7 @@ class Room:
                             for h in list(self.history)[-10:]][::-1],
                 "trail": [h["pos"] for h in list(self.history)[-24:]],
             },
-            "own": [{"id": name, "in": {"": name, **{g: f"{name}, {g}" for g in genres.GENRES}}, **t["says"]} for name, t in tunes.OWN.items()],
+            "own": [{"id": name, "beats": tunes.TUNES[name].metre, "in": {"": name, **{g: f"{name}, {g}" for g in genres.GENRES}}, **t["says"]} for name, t in tunes.OWN.items()],
             "saved": [{"name": k, "parts": v["parts"]} for k, v in self.saved.items()],
             "explain": explain.describe(self.state, self.conductor if self.engine.running else None,
                                         self.engine.time()),
@@ -127,7 +127,7 @@ class Room:
         if instead in tunes.OWN:
             tunes.forget(instead)
         same = lambda name: name in tunes.OWN and [n[:3] for n in tunes.OWN[name]["notes"]] == [[n.t, n.dur, n.midi] for n in it.tune.melody.notes]
-        taken = lambda name: name.lower() in {n.lower() for n in (*MOODS, *tunes.TUNES, *tunes.ARRANGED)} or any(name.endswith(f", {g}") for g in genres.GENRES)
+        taken = lambda name: name.lower() in {n.lower() for n in (*MOODS, *tunes.TUNES, *tunes.ARRANGED)} or any(name.endswith(f", {g}") for g in genres.GENRES) or any(name.endswith(f" in {w}") for w in metres.WORDS.values())
         name = next(n for n in (it.tune.name if i == 1 else f"{it.tune.name} {i}" for i in count(1)) if same(n) or not taken(n))
         tunes.bring(replace(it.tune, name=name), {**it.says, "parts": it.parts, "part": it.part})
         self.version += 1

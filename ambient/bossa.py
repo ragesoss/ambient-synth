@@ -387,7 +387,7 @@ def kit(c, t: float, k: int) -> None:
     if k % 2:
         return
     if there(c, "brush", k):
-        c.strike(t, k, "snare", int(BRUSH[k // 2]) / 10 * c.luck("level", "snare").uniform(0.85, 1.0))
+        c.strike(t, k, "snare", int(BRUSH[k // 2 % len(BRUSH)]) / 10 * c.luck("level", "snare").uniform(0.85, 1.0))
     if eighth(c, k) / 2 in STICK and there(c, "stick", k):
         c.strike(t, k, "rim", 0.75 * c.luck("level", "rim").uniform(0.9, 1.0))
 

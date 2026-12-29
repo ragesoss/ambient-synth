@@ -94,7 +94,8 @@ SAME_JOB = {1: [6, 3], 2: [4, 6], 3: [6, 5], 4: [2, 6], 5: [7, 3], 6: [3, 4], 7:
 MAX_LOOP = 64  # chords: up to there a loop grows, by hand or by itself
 LONGEST = 256  # and a chart that someone has written can be as long as this
 MOST_BEATS = 64  # that one of its chords lasts
-METRES = {4: "four beats to the bar", 3: "three beats to the bar, as in a waltz"}
+METRES = {4: "four beats to the bar", 3: "three beats to the bar, as in a waltz", 5: "five beats to the bar: three and two", 7: "seven beats to the bar: four and three"}
+SAID = "3, 4, 5 or 7"  # the same, in words
 RHYTHM_BARS = [16, 8, 4, 2, 1]  # the harmonic rhythm control's stops: bars a chord
 
 
@@ -261,14 +262,15 @@ def chord_item(name: str, key: str, slots):
 
 def parse_chart(text: str, key: str, slots, metre: int = 4) -> list:
     """A chart in letter names, bar by bar: "| C / | F G | C / |". A bar's
-    chords share it evenly (two: two beats each; in three, two and one); "/"
+    chords share it evenly (two: two beats each; in three two and one, in five three and two, in seven four and three); "/"
     carries the chord on. Returns loop entries with their lengths in beats."""
     out = []
     for bar in text.replace("\n", "|").split("|"):
         toks = bar.split()
         if not toks:
             continue
-        lengths = [2, 1] if metre == 3 and len(toks) == 2 else [metre / len(toks)] * len(toks)
+        n = len(toks)
+        lengths = [metre / n] * n if metre == 4 or metre == 3 and n != 2 else [metre * (i + 1) // n - metre * i // n for i in range(n)][::-1]  # the longer ones first
         for tok, b in zip(toks, lengths):
             if tok in ("/", "%", "-", "."):
                 if not out:

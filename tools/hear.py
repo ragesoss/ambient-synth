@@ -38,7 +38,7 @@ from ambient.conductor import Conductor  # noqa: E402
 from ambient.engine import Engine, orchestra  # noqa: E402
 from ambient.genres import AMPED, JOINT, OWN, TOLD, Breath, Desk  # noqa: E402
 from ambient.sounds import instr  # noqa: E402
-from ambient.state import MOODS, merge  # noqa: E402
+from ambient.state import MOODS, merge, whole  # noqa: E402
 
 RATE, BLOCK = 48000, 128
 DESK, VALUES = OWN + len(Desk()), OWN + len(Desk()) + len(Breath())  # up to where a note carries its way through the desk, and all that it carries, as in web/engine.js
@@ -197,10 +197,10 @@ def main() -> int:
     ask.add_argument("--parts", action="store_true", help="a file for each part, too")
     ask.add_argument("--change", type=json.loads, default={}, help="settings that differ from the preset's, as JSON")
     given = ask.parse_args()
-    if given.preset not in MOODS:
-        raise SystemExit(f"No preset is called {given.preset!r}. There are: {', '.join(MOODS)}")
+    if whole(given.preset) is None:
+        raise SystemExit(f"No preset is called {given.preset!r}. There are: {', '.join(MOODS)}; and any tune \"in three\", \"in four\", \"in five\" or \"in seven\"")
     end = given.start + given.seconds
-    did = between(played(merge(MOODS[given.preset], given.change), end, given.seed), given.start, end)
+    did = between(played(merge(whole(given.preset), given.change), end, given.seed), given.start, end)
     jobs = {"all": did}
     if given.parts:
         jobs |= {part: between(did, 0, math.inf, part) for part in sorted(set(did["parts"]))}
