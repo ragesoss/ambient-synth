@@ -426,7 +426,7 @@ const HOOK = () => {
       assert.deepEqual(wrong, []);
     },
     "Spectrogram draws the sound, each pitch in its place, when it is heard and not before; and it stands still when that has rung out": async () => {
-      await page.goto("about:blank"); await page.goto(ours.url); await ready(); await lab();
+      await page.goto("about:blank"); await page.goto(ours.url); await lab();
       const wrong = await page.evaluate(async () => {  // an engine that is only a clock, and what it makes is heard 0.4 s later
         const RATE = 48000, HOP = 1024, LATE = 0.4, wrong = [], failed = [], box = document.createElement("div"); box.style.cssText = "position:fixed;left:0;top:0;width:480px;height:360px"; document.body.append(box);
         let port = null, midi = null, made = 0; const began = performance.now(), context = { sampleRate: RATE, get currentTime() { return (performance.now() - began) / 1000; } }, tone = (t) => (midi ? 0.1 * Math.sin(2 * Math.PI * 440 * 2 ** ((midi - 69) / 12) * t) : 0);
