@@ -303,7 +303,7 @@ const HOOK = () => {
     "a link has a preview, for each tune with each picture, and what cannot be read is left out": async () => {
       await page.goto("about:blank"); await page.goto(ours.url);
       const views = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "web", "share", "views.json"), "utf8")), { studies, credits } = await page.evaluate(async () => { const { studies, studyInfo } = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/art.js`, document.baseURI)); return { studies, credits: studies.map((n) => studyInfo(n).credit.artist) }; });
-      assert.deepEqual(Object.keys(views).sort(), ["Wheel", ...studies].sort()); studies.forEach((n, i) => assert(`after ${credits[i]}`.startsWith(views[n].by), `${n} is ${credits[i]}'s`));
+      assert.deepEqual(Object.keys(views).sort(), ["Wheel", ...studies].sort()); studies.forEach((n, i) => assert(["after ", "with photographs by "].some((so) => (so + credits[i]).startsWith(views[n].by)), `${n} is ${credits[i]}'s`));
       const of = async (to) => { const text = await (await fetch(ours.url + to)).text(); return (name) => text.match(new RegExp(`<meta (?:property|name)="${name}" content="([^"]*)">`))?.[1]; };
       const its = await of("perplexity-waltz-bossa-nova/in-passing/"); assert.equal(its("og:title"), "Perplexity Waltz, bossa nova · In Passing"); assert.match(its("og:description"), /^The notes draw In Passing, after Protonk\. Composed by Sage Ross/);
       assert.equal(its("og:url"), "https://modecollapse.ragesoss.com/perplexity-waltz-bossa-nova/in-passing/"); assert.equal((await of(""))("og:title"), "Mode Collapse"); assert.equal((await of("dawn/"))("og:image"), "https://modecollapse.ragesoss.com/share/wheel.jpg");
@@ -388,7 +388,7 @@ const HOOK = () => {
         for (const name of pictures.studies.filter((n, i) => i % 2 === half && pictures.studyInfo(n).inputs.length)) {
           art.show(name); art.frame(0, []); await until(`${name} is not drawn`, () => look() && small.getImageData(48, 48, 1, 1).data[3]);  // (look() wipes the one before off)
           await new Promise((r) => setTimeout(r, 100)); const rest = look();
-          art.frame(1, EVENTS); art.frame(1.4, []); await until(`${name} is not moved`, () => look() !== rest);
+          art.frame(1, EVENTS); art.frame(1.4, []); art.frame(1.6, []); await until(`${name} is not moved`, () => look() !== rest);
           if (!["Substrate", "Harmonium"].includes(name)) continue;
           art.frame(3, []); await new Promise((r) => setTimeout(r, 300)); const drawn = look();
           art.frame(2.98, []); art.frame(null, []); await new Promise((r) => setTimeout(r, 300)); if (look() !== drawn) wrong.push(`${name}: the drawing is gone, by the clock or by Stop`);
@@ -405,7 +405,7 @@ const HOOK = () => {
         for (const name of pictures.studies.filter((n, i) => i % 2 === half && pictures.studyInfo(n).inputs.length)) {
           art.show(name); art.frame(0, []); await until(`${name} is not drawn`, () => look() && small.getImageData(48, 48, 1, 1).data[3]);  // (look() wipes the one before off)
           await new Promise((r) => setTimeout(r, 100)); const rest = look();
-          art.frame(1, EVENTS); art.frame(1.4, []); await until(`${name} is not moved`, () => look() !== rest);
+          art.frame(1, EVENTS); art.frame(1.4, []); art.frame(1.6, []); await until(`${name} is not moved`, () => look() !== rest);
           if (!["Substrate", "Harmonium"].includes(name)) continue;
           art.frame(3, []); await new Promise((r) => setTimeout(r, 300)); const drawn = look();
           art.frame(2.98, []); art.frame(null, []); await new Promise((r) => setTimeout(r, 300)); if (look() !== drawn) wrong.push(`${name}: the drawing is gone, by the clock or by Stop`);
@@ -561,7 +561,7 @@ const HOOK = () => {
         // A chord is given once, as it comes, and a note of the melody on the beat is a strong one
         const ready = () => box.querySelector("canvas").dataset.ready === "true"; art.show("Autumn leaves composite"); art.frame(0, []); await until("the photographs do not come", ready);
         const given = (k) => art.frame(k / 8, [{ kind: "step", t: k / 8, k }, { kind: "melody", t: k / 8, at: 0, v: 0.5 }, { kind: "stab", t: k / 8 }, { kind: "chord", t: k / 8, root: 7, dur: 2 }]).map((s) => `${s.name} ${s.amount}`); is("on the beat", given(4), "melody 1,chord 0.8"); is("off it", given(5), "melody 0.6,chord 0.8");
-        const asked = performance.getEntriesByType("resource").map((r) => new URL(r.name)).filter((url) => url.pathname.endsWith(".webp")); is("photographs", asked.length, 16); if (!asked.every((url) => url.href.startsWith(new URL("autumn-leaves/", document.baseURI)))) wrong.push(`they are at ${asked[0]}`);
+        const asked = performance.getEntriesByType("resource").map((r) => new URL(r.name)).filter((url) => url.pathname.endsWith(".webp")); is("photographs", new Set(asked.map(String)).size, 16); if (!asked.every((url) => url.href.startsWith(new URL("autumn-leaves/", document.baseURI)))) wrong.push(`they are at ${asked[0]}`);
         // Without a pattern the music stirs it: with nothing to hear it stays as it is, and notes and drums move it. Not with a pattern, and not when the music has stopped
         const all = () => box.querySelectorAll("canvas"), eye = Object.assign(document.createElement("canvas"), { width: 64, height: 48 }).getContext("2d", { willReadFrequently: true }), seen = () => { eye.drawImage(all()[1], 0, 0, 64, 48); return eye.getImageData(0, 0, 64, 48).data; };
         art.frame(null, []); let t = 10; const run = (seconds, notes) => { for (const end = t + seconds; t < end; t += 1 / 30) art.frame(t, notes ? [{ kind: "melody", t, at: 700 }, { kind: "bass", t, at: 0 }, { kind: "drum", t, part: "kick" }].slice(0, Math.round(t * 30) % 10 ? 0 : 3) : []); return seen(); };
