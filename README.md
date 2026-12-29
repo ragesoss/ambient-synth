@@ -450,7 +450,7 @@ pictures that take signals, by name, and the time; it knows nothing of this musi
 here: `web/art.js` says which of the conductor's notes is which signal (`KINDS`), which part draws a picture by itself (`LEADS`), what it does when the music stops, and how Glider and In Passing go with the beat (`MOVES`:
 each move arrives on one, and only a melody note on a beat and outside the scale sends them another way), and how Entropy goes from pattern to pattern with the chords (`Changes`, `ByChord`), and `web/page.js` has the
 controls, gives it the scale and the beat, and has the credit under each picture, which it makes from what the collection says of it; a new picture needs a line in `web/about.html` and one in
-`licences/index.html`, and a text in `web/placards.js`: About, in a picture's corner, opens its placard, which is what the collection says of it, and then ours, how the music draws it here. Voices, in a picture's corner, says which parts of the music move it; the sound stays as it is.
+`licences/index.html`, and a text in `web/placards.js`: beside a picture, in the place of the controls until it is folded, is its placard, which is what the collection says of it, and then ours, how the music draws it here. Voices, in a picture's corner, says which parts of the music move it; the sound stays as it is.
 A link can open on the art: [`?study=SF12#disco`](https://modecollapse.ragesoss.com/?study=SF12#disco).
 
 ```

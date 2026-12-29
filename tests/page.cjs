@@ -376,16 +376,19 @@ const HOOK = () => {
     "each picture has a placard, that says how it is made and how our music draws it": async () => {
       await page.goto("about:blank"); await page.goto(ours.url + "?study=Substrate#disco"); await ready(); await page.waitForSelector("#art canvas");
       const all = await page.evaluate(async () => { window.pictures = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/art.js`, location.href)); return pictures.studies; });
-      // About has a placard for each, with a part of our own, and stays open from one to the next; the tunes that it names are there; and of a pattern that is chosen there is more to say
-      await page.click("#placardBtn"); assert.deepEqual(await page.evaluate(() => [document.getElementById("placard").hidden, document.getElementById("mix").hidden]), [false, true]);
+      // It is in the place of the controls, and folded they are back; with a part of our own for each; the tunes that it names are there; and of a pattern that is chosen there is more to say
+      const side = () => page.evaluate(() => ["#placardBtn", "#placard", "#controlsBtn", ".tabhead", '[data-id="tune"]'].map((x) => !!document.querySelector(x).offsetParent).map(Number).join(""));
+      assert.equal(await side(), "11100"); await page.click("#controlsBtn"); assert.equal(await side(), "10011"); await page.click("#artChips >> text=SF12"); assert.equal(await side(), "10011");
+      await page.click("#viewChips >> text=Wheel"); assert.equal(await side(), "00011"); await page.click("#viewChips >> text=Art"); assert.equal(await side(), "10011"); await page.click("#placardBtn"); assert.equal(await side(), "11100");
+      await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(100); assert.equal(await page.evaluate(() => document.getElementById("placardBox").parentElement.dataset.id), "stage"); await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForTimeout(100); assert.equal(await side(), "11100");
       for (const name of all) {
-        await page.click(`#artChips >> text=${name}`); const [title, ...parts] = await page.evaluate(() => [...document.querySelectorAll("#placard h3, #placard h4")].map((x) => x.textContent)), text = await page.innerText("#placard");
-        assert.deepEqual([title, parts.slice(0, 2), parts.at(-1)], [name, ["How it is made", "How the music draws it here"], "Code"]); assert(!/undefined|null|NaN/.test(text) && text.length > 600, `${name}: ${text}`);
+        await page.click(`#artChips >> text=${name}`); const [title, ...parts] = await page.evaluate(() => [...document.querySelectorAll("#placardBtn, #placard h4")].map((x) => x.textContent)), text = await page.innerText("#placard");
+        assert.deepEqual([title, parts.slice(0, 2), parts.at(-1)], [`About ${name}`, ["How it is made", "How the music draws it here"], "Code"]); assert(!/undefined|null|NaN/.test(text) && text.length > 600, `${name}: ${text}`);
       }
       const [named, there] = await page.evaluate(async () => [[...Object.values(pictures.OURS).flat().join("").matchAll(/href="#([^"]+)"/g)].map(([, x]) => x),
         (await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/presets.js`, location.href))).presets.map((p) => p.name.toLowerCase().replace(/\W+/g, "-"))]);
       assert(named.length > 3); assert.deepEqual(named.filter((x) => !there.includes(x)), []);
-      await page.click("#artChips >> text=Entropy"); await page.click("#mixBtn"); await page.selectOption("#mix select >> nth=0", "Halo"); await page.click("#placardBtn"); await page.click("#playBtn"); await shows("Stop");
+      await page.click("#artChips >> text=Entropy"); await page.click("#mixBtn"); await page.selectOption("#mix select >> nth=0", "Halo"); await page.click("#playBtn"); await shows("Stop");
       await page.waitForFunction(() => /^Halo: \S+/.test(document.querySelector("#placard .pattern").textContent), null, { timeout: 9000 }); await page.click("#playBtn"); await shows("Play");
     },
     "a link can open on the art, on a phone too; one to art that there is not opens on the wheel": async () => {

@@ -35,7 +35,7 @@ const LAYOUTS = {
   narrow: { cols: "1fr", items: [{ tabs: ["tune", "stage", "harmony", "melody", "beat", "sound", "flow"], bottom: true }] },
 };
 const panels = {};
-for (const p of document.querySelectorAll("#panels .panel")) panels[p.dataset.id] = p;
+for (const p of document.querySelectorAll("#panels .panel[data-id]")) panels[p.dataset.id] = p;
 const activeTab = {};
 const linked = new URLSearchParams(location.search).get("study");  // art to see in the wheel's place: a link like ?study=Tidal#disco opens on it
 let mode = null;
@@ -55,7 +55,7 @@ function tabGroup(ids, key, bottom) {
   const row = el("div", "tabrow");  // all but the tune and the genre, which have a row of their own
   for (const id of ids) {
     const b = el("button", "", esc(panels[id].dataset.title) + (id === "tune" ? `<span class="picknow"></span>` : ""));
-    b.onclick = () => { activeTab[key] = id; clearTab(id); showTabs(); };
+    b.onclick = () => { activeTab[key] = id; clearTab(id); if (!bottom) foldPlacard(true); showTabs(); };
     b.dataset.tab = id; b.dataset.group = key;
     (id === "tune" ? head : row).append(b);
     panels[id].style.flex = "";
@@ -70,7 +70,7 @@ function layout() {
   if (m === mode) return;
   mode = m;
   const main = $("layout"), bar = $("tabbar");
-  for (const p of Object.values(panels)) $("panels").append(p);
+  $("panels").append(...Object.values(panels), $("placardBox"), $("controlsBtn"));
   main.innerHTML = ""; bar.innerHTML = ""; bar.classList.remove("show");
   main.style.gridTemplateColumns = LAYOUTS[m].cols;
   LAYOUTS[m].items.forEach((c, i) => {
@@ -84,6 +84,7 @@ function layout() {
     });
     main.append(col);
   });
+  placePlacard();
   showTabs();
   if (status) renderPick(status);
 }
@@ -1598,8 +1599,9 @@ async function buildArt() {
     b.title = title; $("viewChips").append(b);
   }
   for (const name of gallery.studies) $("artChips").append(chip(name, name, "", () => { if (art.study !== name) see(name); }));
-  const panels = [["placardBtn", "placard"], ["mixBtn", "mix"]];  // one at a time; it stays open for the next picture
-  for (const [b, its] of panels) $(b).onclick = () => { for (const [button, panel] of panels) { $(panel).hidden = panel !== its || !$(panel).hidden; press($(button), !$(panel).hidden); } };
+  $("mixBtn").onclick = () => { $("mix").hidden = !$("mix").hidden; press($("mixBtn"), !$("mix").hidden); };
+  $("placardBtn").onclick = () => foldPlacard(!folded);
+  $("controlsBtn").onclick = () => { foldPlacard(true); $("placardBtn").focus({ preventScroll: true }); };
   const its = gallery.studyInfo(linked)?.name; see(gallery.studies.includes(its) ? its : null);  // one that has another name now is still found by its old one
 }
 const press = (b, on) => { b.classList.toggle("sel", on); b.setAttribute("aria-pressed", on); };
@@ -1608,6 +1610,7 @@ function see(name) {
   $("stagebody").classList.toggle("show-art", !!name);
   for (const b of $("views").querySelectorAll("button")) press(b, [name || "", name && "art"].includes(b.dataset.value));
   if (name) { $("artCredit").innerHTML = artCredit(name); buildPlacard(name); buildMix(name); }
+  placePlacard();
   const asked = new URLSearchParams(location.search);  // the address says what is seen, as it says what is played
   if (name) asked.set("study", name); else asked.delete("study");
   history.replaceState(null, "", location.pathname + (`${asked}` && `?${asked}`) + location.hash);
@@ -1619,11 +1622,21 @@ function artCredit(name) {
   const open = credit.sourceLicense?.status === "pending" ? ` ${esc(credit.artist)}'s own licence is still to come.` : "";
   return `<b>${esc(name)}</b> ${link(credit.href, credit.text)}; ${credit.relation === "interpretation" ? "made anew and " : ""}set in motion by ${ours}, ${link("licences/stray-signals.txt", terms.join(" and "))}.${open}`;
 }
-// Its placard: how it is made, as Stray Signals says, and how our music draws it (placards.js)
+// Its placard has the place of the controls beside it, while there is a picture, until it is folded; where there is nothing beside it, on a phone, it is under it
+let folded = false;
+function foldPlacard(yes) { folded = yes; placePlacard(); }
+function placePlacard() {
+  const box = $("placardBox"), bar = $("controlsBtn"), on = !!art?.study, side = document.querySelector(".tabhead")?.parentElement;
+  if (side) { if (side.firstChild !== box) side.prepend(box); if (side.lastChild !== bar) side.append(bar); } else if (box.parentElement !== panels.stage) panels.stage.append(box);
+  box.hidden = !on; bar.hidden = !on || folded || !side; side?.classList.toggle("folded", on && !folded);
+  $("placard").hidden = folded; $("placardBtn").setAttribute("aria-expanded", !folded);
+}
+// It says how it is made, as Stray Signals does, and how our music draws it (placards.js)
 function buildPlacard(name) {
   const p = gallery.placardFor(name), { credit } = gallery.studyInfo(name), of = p.collection && gallery.collectionInfo(p.collection)?.placard, link = (to, text) => `<a href="${esc(to)}" target="_blank" rel="noopener">${esc(text)}</a>`;
   const size = ({ byLanguage }) => Object.entries(byLanguage).map(([language, lines], i) => `${lines} ${i ? "" : "lines "}of ${esc(language)}`).join(" and "), { original, adaptation, shared } = p.code;
-  $("placard").innerHTML = `<h3>${esc(p.title)}</h3><p class="small">${esc(p.artist)}${p.date ? `, ${link(p.date.href, p.date.kind === "source" ? `revision of ${p.date.value}` : p.date.value)}` : ""}</p>
+  $("placardBtn").textContent = `About ${p.title}`;
+  $("placard").innerHTML = `<p class="small">${esc(p.artist)}${p.date ? `, ${link(p.date.href, p.date.kind === "source" ? `revision of ${p.date.value}` : p.date.value)}` : ""}</p>
     <h4>How it is made</h4><p>${esc(p.description)}</p><p class="pattern" hidden></p><p>${esc(p.response)}</p>
     <h4>How the music draws it here</h4>${gallery.OURS[name].map((x) => `<p>${x}</p>`).join("")}
     ${of ? `<h4>${esc(p.collection)}</h4><p>${esc(of.description)}</p>` : ""}
