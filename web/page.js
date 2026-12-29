@@ -368,9 +368,10 @@ function renderOwn(s) {
   const parts = $("pickOwn").querySelector("select");
   if (parts) parts.onchange = () => bring(scores[t.id], { part: parseInt(parts.value), instead: t.id });
 }
+let named = null;  // what plays, by name: the tune, in whichever genre, or else the preset
 function sayNow(s, metre) {  // on a phone, over the picture: what plays, or will when it is loaded
   const [tune, genre, put] = PICKED[following || s.explain.harmony.tune] || [];
-  const now = over.querySelector("#nowBtn");
+  const now = over.querySelector("#nowBtn"); named = (PICKED[s.explain.harmony.tune] ?? PICKED[s.link?.preset])?.[0] || s.link?.preset || null;
   write(now.firstChild, tune || following || s.link?.preset || "Made up as it goes");
   write(now.lastChild, !tune ? "Choose a tune" : [(genre || !put) && GENRES.find((g) => g.id === genre).name, !following && (put || !genre) && metre.name].filter(Boolean).join(" · "));
 }
@@ -1682,7 +1683,7 @@ function see(name) {
   // The wheel keeps its beat while hidden. Don't leave the old trail frozen on it.
   if (name && !art.study && wheelGeo?.trail) wheelGeo.trail.clearRect(0, 0, wheelGeo.size, wheelGeo.size);
   if (!name) { fill(false); stir(); }
-  art.show(name); last = name || last; groundAt = 0;
+  art.tune = named; art.show(name); last = name || last; groundAt = 0;
   if (name && onPhone()) try { localStorage.setItem(LAST_KEY, name); } catch (e) {}
   $("stagebody").classList.toggle("show-art", !!name);
   for (const b of [...$("viewChips").children, ...$("wall").querySelectorAll("button")]) press(b, [name || "", name && "art"].includes(b.dataset.value));
@@ -1789,6 +1790,8 @@ function buildPlacard(name) {
 }
 let patternSaid = null;  // the pattern that is seen, of a picture that has them: by its name, as they come and go; and all that there is to say of it, if it is chosen
 function sayPattern() {
+  const isle = !$("placard").hidden && art.island;
+  if (isle) { const says = `${isle.name}: ${isle.phase}`; if (says !== patternSaid) { const p = $("placard").querySelector(".pattern"); patternSaid = says; p.hidden = false; p.innerHTML = `The island now: <b>${esc(isle.name)}</b> · ${esc(isle.phase)}`; } return; }
   const now = art.pattern, chosen = now && art.values.pattern === now; if ($("placard").hidden || !now) return;
   const all = art.blend.map(({ pattern, weight }) => [pattern, 5 * Math.round(20 * weight)]).filter(([, some]) => some).sort((a, b) => b[1] - a[1]), says = `${all.join()} ${now} ${chosen}`;  // how much there is of each, to the nearest 5%
   if (says === patternSaid) return;
@@ -1839,6 +1842,7 @@ function frame() {
       const e = queue.shift();
       if (now - e.t < 1.5) { spawn(e, e.ghost || 0); heard.push(e); }  // skip what is long past (a hidden tab)
     }
+    if (art) art.tune = named;
     if (art?.study) sayPattern();
     if (art) tendFill(tnow);
     if (art?.study && tonicKey !== status.state.key) sayTonic();

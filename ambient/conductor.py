@@ -575,10 +575,10 @@ class Conductor:
         key = music.KEYS.index(s["key"])
         self.emit(t, "chord", dur=round(hold, 3), root=(root - key) % 12, key=key,
                   notes=[self.pitch_of(n) for n in self.voicing],
-                  # the progression it belongs to: items, numerals, roots, where this chord is
+                  # the progression it belongs to: items, numerals, roots, where this chord is; and of a loop of whole bars, this bar's place in it, and its bars
                   slot=self.slot, degs=degs, pos=pos, style=s["harmony"]["style"],
                   prog=[degree_numeral(s["key"], slots, d) for d in degs], roots=[item_slot(slots, d) for d in degs],
-                  tones=[item_tones(slots, d) for d in degs])
+                  tones=[item_tones(slots, d) for d in degs], form=self.chart_bar())
         if bass:
             self.emit(t, "bassheld", dur=round(hold, 3), voice=bass, **self.pitch_of(music.bass_note(root)))
 

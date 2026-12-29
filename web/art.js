@@ -57,7 +57,8 @@ export const LONG = new Set(["Licium Waves"]);
 // The only parts that are given to a picture. Substrate is drawn by the melody: a line for every note, so that a fast passage is seen to be one. A line is the stronger if
 // its note is on the beat. Licium Waves has a thread for every pitch, two octaves down and more than two up: so each note that is heard has its own, those of a chord too,
 // and the drums, that have no pitch, have none. Harmonium goes without the arpeggio, which would fill the sheet within seconds, and hide what the bass and the melody draw
-export const LEADS = { Substrate: ["melody"], "Licium Waves": ["bass", "chord", "melody", "pluck", "clock"], Harmonium: ["bass", "chord", "melody", "drum", "clock"] };  // these two go by the beat
+export const LEADS = { Substrate: ["melody"], "Licium Waves": ["bass", "chord", "melody", "pluck", "clock"], Harmonium: ["bass", "chord", "melody", "drum", "clock"],  // these two go by the beat
+  Soundings: ["bass", "chord", "melody", "pluck", "drum"] };  // and this one by the phrase, as Voyage says
 // Those that are given each note of a chord, as they have a place for each; the others have its root
 const EACH_NOTE = new Set(["Licium Waves", "Pale Circles", "Rects Over", "Autobiography"]);
 // Those that have a place for a note as it sounds, and not for what it is in the key: from middle C. So in another key all is somewhere else
@@ -90,6 +91,50 @@ const MOVES = { "In Passing": { first: 0.8265, move: 1.45, next: () => [1.45, 1]
     its.calls = 0; return [2.34, 2];
   } } };
 const AFTER = 0.05;
+
+// Soundings raises an island, step by step, and takes it down again, and then there is the next. Each is made from a name, and the first is made from that of the tune: so a tune has an island of
+// its own, that is there when the music begins, whatever the genre; and those after it are always the same ones too. It would take 22 seconds to raise one, and as many to take it down. Here it
+// goes by the phrase: an island is finished just as one ends, is whole for the first bar of the next, and is gone at the end of that. A phrase is the part of the tune, a half or a quarter or
+// whichever has whole bars, that comes nearest to the 22 seconds, or to what Pace makes of them. So most tunes have an island for each time through
+// A melody note goes down one of the rivers, from left to right by where it is in the octave. A phone that is held upright shows the middle of the island, and then they are those that are there
+const midmost = (pitch) => 1200 * (0.23 + 0.54 * ((pitch / 1200 % 1 + 1) % 1));
+const ISLANDS = "Soundings", STEPS = [22, 1.5, 22], PHRASES = [2, 4, 8, 16, 32, 64];  // in the picture's own seconds: up, whole, and down. In bars: the phrases, where the music has no form
+// How fast it can go: its Pace is 1.5 at the most, and it goes by a clock too, up to 2.4 times as fast as it would. So it is given one that has it do that all the time: QUICK beats in a second
+const SLIDER = 1.5, BY_CLOCK = 2.4, QUICK = 4.8, FASTEST = SLIDER * BY_CLOCK;
+export class Voyage {
+  #bar = 0; #since = null; #last = null; #frames = 0; #gone = 0; #step = 0; #to = STEPS[0]; #end = null;  // #since: when the bar began; #gone: how far the picture is, and #to: how far it will be in bar #end
+  #top = 0; #form = null;  // the bar that the tune began in, and how many it has
+  // What it is to be given for the time since the last frame: its Pace, and a clock
+  pace(now, events, beat, metre, wanted = 1) {
+    const long = beat * metre, at = (t) => this.#bar + (t - this.#since) / long;
+    for (const e of events) if (e.kind === "step" && (e.k === 0 || this.#since == null)) { if (this.#since != null) this.#bar++; this.#since = e.t - e.k * beat / 4; }
+    for (const { kind, t, form, pos } of events) {
+      if (kind !== "chord" || this.#since == null) continue;
+      const bars = form?.[1] ?? null;
+      if (bars !== this.#form) { this.#form = bars; this.#end = null; }
+      const top = Math.round(at(t)); if (bars && pos === 0 && form[0] === 0 && (top - this.#top) % bars) { this.#top = top; this.#end = null; }
+    }
+    const passed = this.#last == null ? 0 : now - this.#last; this.#last = now; this.#frames++;
+    const clock = passed ? [{ name: "clock", t: now, beats: QUICK * passed }] : [];
+    if (!wanted) this.#end = null;
+    if (!wanted || !passed) return { drift: 0, clock };
+    const quick = this.#frames > 3 ? BY_CLOCK : 1;  // it knows how fast a clock is from its second beat on
+    if (this.#since == null) { this.#gone += wanted * passed; return { drift: Math.min(SLIDER, wanted / quick), clock }; }  // no beat yet
+    const here = at(now);
+    if (this.#end == null) this.#plan(here - passed / long, long, wanted);
+    const drift = Math.max(0, Math.min(SLIDER, (this.#to - this.#gone) / Math.max(1e-6, (this.#end - here) * long + passed) / quick));
+    this.#gone += drift * quick * passed;
+    if (here >= this.#end) { this.#end = null; if (this.#to - this.#gone < 0.5) this.#to += STEPS[++this.#step % 3]; }
+    return { drift, clock };
+  }
+  #plan(here, long, wanted) {
+    const least = (this.#to - this.#gone) / FASTEST / long, off = (n) => Math.abs(Math.log(n * long * wanted / STEPS[0]));  // in bars
+    if (this.#step % 3 === 1) { this.#end = Math.round(here) + Math.ceil(least); return; }
+    const form = this.#form, all = form ? [...Array.from({ length: form }, (_, i) => i + 1).filter((n) => n > 1 && form % n === 0), 2 * form, 4 * form, 8 * form] : PHRASES;
+    const phrase = all.filter((n) => (n - 1) * long * FASTEST >= STEPS[0]).sort((a, b) => off(a) - off(b))[0] ?? all.at(-1);
+    this.#end = this.#top + phrase * Math.ceil((here + least - 0.02 - this.#top) / phrase);
+  }
+}
 
 // Harmonium turns the next stroke through a right angle at a drum, so that it makes a fan and not a ring. If it had every drum, nearly all would be turned; and most of the
 // tunes have none. So here a stroke is turned if its note is on the backbeat: with a strong snare, clap or rim shot; or, while nobody plays the drums, with a chord that the
@@ -256,7 +301,13 @@ export class Art {
   muted = new Set();      // the signals that are kept from it
   settings = {};          // each one's own, by its name: studyInfo(name).control and .patterns; and `tonics`, their patterns ByChord, for each key, from C, that one was chosen in
   #still = matchMedia("(prefers-reduced-motion: reduce)");  // then a picture stays at one pattern
-  #root; #failed; #view = null; #last = null; #k = 0; #pace = null; #backbeat = null; #changes = null; #way; #chord = null; #held = 0;  // #last: the time it was given last, or null at rest; #k: the step that sounds; #way: the pattern that is chosen, or how they change; #held: when the chord was last given
+  #root; #failed; #view = null; #last = null; #k = 0; #pace = null; #backbeat = null; #changes = null; #way; #chord = null; #held = 0; #tune; #voyage = null;  // #last: the time it was given last, or null at rest; #k: the step that sounds; #way: the pattern that is chosen, or how they change; #held: when the chord was last given
+  // What plays, by name. Another tune is another island
+  set tune(name) {
+    if (name === this.#tune) return;
+    this.#tune = name;
+    if (this.study === ISLANDS) this.show(ISLANDS);
+  }
 
   // root: the element that it fills. failed(name): it could not be drawn
   constructor(root, failed) {
@@ -268,8 +319,10 @@ export class Art {
     this.#view = this.#last = null; this.study = name;
     if (!name) return;
     const onError = () => { if (this.study === name) this.#failed(name); };
-    try { this.#view = mount(this.#root, name, { onError, quality: "playback" }); } catch (e) { queueMicrotask(onError); }
+    try { this.#view = mount(this.#root, name, { onError, quality: "playback", values: this.#named }); } catch (e) { queueMicrotask(onError); }
   }
+  get #named() { return this.study === ISLANDS && this.#tune ? { seed: this.#tune } : {}; }
+  get island() { const { seed, phase, loading } = (this.study === ISLANDS && this.#root.querySelector("canvas")?.dataset) || {}; return seed && !loading ? { name: seed, phase } : null; }  // the one that is seen, and what is being done to it
   get pattern() { return this.#root.querySelector("canvas")?.dataset.pattern; }  // the one that is seen, or most of it, in a picture that has patterns
   get blend() { return this.#view?.blend ?? []; }  // all that are, and how much of it each is
   get values() { return this.settings[this.study] ??= {}; }
@@ -282,7 +335,7 @@ export class Art {
       this.#last = null;
       return [];
     }
-    if (this.#last == null) { this.#changes = null; this.#backbeat = this.study === "Harmonium" ? new Backbeat() : null; this.#view.frame(null); this.#pace = MOVES[this.study] ? new Pace(this.study) : null; if (this.#pace) this.#view.frame(0); }
+    if (this.#last == null) { this.#changes = null; this.#backbeat = this.study === "Harmonium" ? new Backbeat() : null; this.#view.frame(null); this.#voyage = this.study === ISLANDS ? new Voyage() : null; this.#pace = MOVES[this.study] ? new Pace(this.study) : null; if (this.#pace) this.#view.frame(0); }
     else if (now < this.#last && this.#last - now < 1) now = this.#last;  // the page's clock is put right now and then, by a little; to a picture an earlier time is a new beginning
     this.#last = now;
     const lead = LEADS[this.study];
@@ -290,7 +343,9 @@ export class Art {
     let given = signals(events, this.#chord, EACH_NOTE.has(this.study)).filter(({ name }) => !this.muted.has(name) && (!lead || lead.includes(name)));
     this.#chord = events.findLast((e) => e.kind === "chord") ?? this.#chord;
     if (AS_IT_SOUNDS.has(this.study)) given = given.map((s) => asItSounds(s, this.#chord?.key));
-    if (this.study === IN_COLUMNS && this.#root.clientWidth < UPRIGHT * this.#root.clientHeight) given = given.map((s) => (s.pitch == null ? s : { ...s, pitch: inSix(s.pitch) }));
+    const upright = this.#root.clientWidth < UPRIGHT * this.#root.clientHeight;
+    if (this.study === IN_COLUMNS && upright) given = given.map((s) => (s.pitch == null ? s : { ...s, pitch: inSix(s.pitch) }));
+    if (this.#voyage && upright) given = given.map((s) => (s.name === "melody" && s.pitch != null ? { ...s, pitch: midmost(s.pitch) } : s));
     const soft = !this.muted.has("melody") && SOFT[this.study];
     if (soft) given = given.map((s) => ({ ...s, amount: s.amount * (soft[s.name] ?? 1) }));
     if (this.study === HELD && this.#chord && !this.muted.has("chord")) {
@@ -308,6 +363,7 @@ export class Art {
       pattern = this.#changes.live(pattern); const { notes } = this.#changes;
       if (pattern.chords) given = given.flatMap((s) => (s.name === "chord" ? notes.map((n) => ({ ...s, pitch: 100 * n })).reverse() : s));  // the root is the last
     }
+    if (this.#voyage) { const { drift, clock } = this.#voyage.pace(now, events, beat, metre, this.values.drift); this.#view.frame(now, [...given, ...clock], { ...this.#named, drift }); return given; }
     if (!this.#pace) { this.#view.frame(now, given, pattern ? { ...this.values, pattern } : this.values); return given; }
     // These two go another way at a note from outside the scale. That is for what is heard as one: a note of the melody, on the beat. The rest is without its pitch, and only lights them
     const t = this.#pace.time(now, events, beat, metre);

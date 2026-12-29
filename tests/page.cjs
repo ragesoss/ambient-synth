@@ -447,6 +447,28 @@ const HOOK = () => {
       });
       assert.deepEqual(wrong, []);
     },
+    "a tune has an island of its own, that is finished as a phrase ends and gone as the tune comes round": async () => {
+      await page.goto("about:blank"); await page.goto(ours.url + "?study=Soundings#red-wing-dub"); await ready(); const isle = () => page.evaluate(() => { const { seed, position } = document.querySelector("#art canvas").dataset; return `${seed} ${+position}`; });
+      await page.waitForFunction(() => document.querySelector("#art canvas").dataset.seed === "Red Wing"); assert.equal(await isle(), "Red Wing 22");  // whole, at rest; and named for the tune, whatever the genre
+      await page.click("#controlsBtn"); await choose("Down Yonder"); await page.waitForFunction(() => document.querySelector("#art canvas").dataset.seed === "Down Yonder"); assert.equal(await isle(), "Down Yonder 22");
+      await lab();
+      const wrong = await page.evaluate(async () => {
+        const { box, failed, wrong, art, until, EVENTS } = lab(), is = (what, got, wanted) => { if (`${got}` !== `${wanted}`) wrong.push(`${what}: ${got}`); };
+        // How far it is, in its own time, at the end of each bar of 2 s: 22 when it is whole, 23.5 a bar later, and 45.5 when it is gone. It knows what a clock's speed is from the third time on
+        const go = (bars, { form, wanted = 1, from = 0 }) => { const v = new pictures.Voyage(), out = []; let gone = 0, clocks = 0; for (let i = 0; i <= bars * 60; i++) { const t = i / 30, bar = i / 60, events = [];
+            if (i % 60 === 0) events.push({ kind: "step", t, k: 0 }, { kind: "chord", t, pos: form && (bar - from) % form ? 1 : 0, form: form && [((bar - from) % form + form) % form, form] });
+            const { drift, clock } = v.pace(t, events, 0.5, 4, wanted); gone += drift / 30 * (clocks > 1 ? 2.4 : 1); clocks += clock.length; if (i % 60 === 0) out.push(Math.round(gone * 10) / 10); } return out; };
+        const marks = (all) => [22, 23.5, 45.5, 67.5].map((x) => all.indexOf(x)).join();
+        is("a tune of 16 bars", marks(go(24, { form: 16 })), "8,9,16,24"); is("one of 20", marks(go(30, { form: 20 })), "10,11,20,30"); is("one of 9", marks(go(27, { form: 9 })), "9,10,18,27"); is("without a form", marks(go(33, { form: null })), "8,9,16,24");
+        is("one that begins again two bars late", marks(go(26, { form: 16, from: 2 })), "10,11,18,26"); is("at half the pace", marks(go(32, { form: 16, wanted: 0.5 })), "16,17,32,-1"); is("at none", go(9, { form: 16, wanted: 0 }).at(-1), 0);
+        // Another tune, while it plays, is another island, from its first points; and on an upright phone the melody has the rivers in the middle
+        const canvas = () => box.querySelector("canvas").dataset, steps = (t) => [{ kind: "step", t, k: 0 }]; art.tune = "Red Wing"; art.show("Soundings"); await until("the first island", () => canvas().seed === "Red Wing" && +canvas().position === 22);
+        art.frame(0, steps(0)); for (let t = 0.1; t < 6; t += 0.1) art.frame(t, []); await until("it does not rise", () => +canvas().position > 5 && +canvas().position < 9); art.tune = "Big Sciota"; art.frame(6, []); await until("another tune is not another island", () => canvas().seed === "Big Sciota" && +canvas().position < 1);
+        const note = [{ kind: "melody", t: 6.1, at: 0 }, { kind: "melody", t: 6.1, at: 700, octave: 1 }], given = () => art.frame(6.1, note).map((s) => Math.round(s.pitch)); is("wide", given(), "0,1900"); box.style.height = "900px"; is("upright", given(), "276,654");
+        box.remove(); return [...wrong, ...failed];
+      });
+      assert.deepEqual(wrong, []);
+    },
     "Glider goes with the beat, and Entropy with the chords": async () => {
       await page.goto("about:blank"); await page.goto(ours.url + "#disco"); await ready(); await lab();
       const wrong = await page.evaluate(async () => {
@@ -590,8 +612,8 @@ const HOOK = () => {
       const is = async (its, whole, turned = false) => { await tablet.waitForFunction(([w, t]) => { const { classList } = document.getElementById("art"); return classList.contains("filled") === w && classList.contains("turned") === t; }, [whole, turned]); assert.deepEqual(await now(), { its, whole, turned, rest: whole, quiet: false }); };
       const swipe = (x0, y0, x1, y1) => tablet.evaluate(([x0, y0, x1, y1]) => { const at = (type, clientX, clientY) => document.querySelector("#art canvas").dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, clientX, clientY })); at("pointerdown", x0, y0); at("pointerup", x1, y1); }, [x0, y0, x1, y1]);
       await is("SF12", false); await tablet.tap("#art canvas"); await is("SF12", true); assert((await tablet.innerText("#fillCredit")).includes("Igor")); assert.equal(await tablet.evaluate(() => [...document.querySelectorAll(".phoneonly")].some((e) => e.offsetParent)), false);
-      await swipe(100, 400, 300, 410); await is("Harmonium", true); await swipe(100, 400, 300, 410); await is("Systems", true, true);  // a wide one is turned, so that it is seen large
-      await swipe(300, 400, 100, 410); await is("Harmonium", true); await tablet.tap('#art [data-step="1"]'); await is("SF12", true); await swipe(200, 200, 205, 500); await is("SF12", false);  // down: back to the page
+      await swipe(100, 400, 300, 410); await is("Soundings", true); await swipe(100, 400, 300, 410); await is("Harmonium", true); await swipe(100, 400, 300, 410); await is("Systems", true, true);  // a wide one is turned, so that it is seen large
+      await swipe(300, 400, 100, 410); await is("Harmonium", true); await swipe(300, 400, 100, 410); await is("Soundings", true); await tablet.tap('#art [data-step="1"]'); await is("SF12", true); await swipe(200, 200, 205, 500); await is("SF12", false);  // down: back to the page
       await tablet.tap("#fillBtn"); await is("SF12", true); await tablet.waitForTimeout(700); await tablet.keyboard.press("Escape"); await is("SF12", false);
       await tablet.tap("#fillBtn"); await tablet.waitForTimeout(700); await is("SF12", true); await tablet.tap("#fillOut"); await is("SF12", false);  // at once again: what the browser says of the first time does not close it
       await context.close();

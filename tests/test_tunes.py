@@ -221,3 +221,10 @@ def test_the_chords_of_three_change_on_the_bar():
     changes = [e["t"] - 0.1 for e in c.events if e["kind"] == "chord"]
     bar = 3 * 60 / 100
     assert len(changes) > 8 and all(abs(t / bar - round(t / bar)) < 1e-6 for t in changes)
+
+
+def test_a_chord_says_where_in_the_form_it_is():
+    """So that a picture can go with the tune: which bar this is, of how many; and nothing where there is no form."""
+    form = lambda name, seconds: [e["form"] for e in play(MOODS[name], seconds)[0].events if e["kind"] == "chord"]
+    assert form("Down Yonder", 3)[0] == (0, 20) and form("Down Yonder", 42)[-2:] == [(0, 20), (1, 20)]  # and round again, after 40 s
+    assert set(form("Dawn", 10)) == {None}
