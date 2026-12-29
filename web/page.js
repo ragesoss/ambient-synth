@@ -1640,7 +1640,7 @@ async function buildArt() {
   $("mixBtn").onclick = () => { $("mix").hidden = !$("mix").hidden; press($("mixBtn"), !$("mix").hidden); };
   buildFill(); $("placardBtn").onclick = () => foldPlacard(!folded);
   $("controlsBtn").onclick = () => { foldPlacard(true); $("placardBtn").focus({ preventScroll: true }); };
-  const info = gallery.studyInfo(linked), its = gallery.studies.includes(info?.name) ? info.name : null;  // one that has another name now is still found by its old one
+  const info = gallery.studyInfo(gallery.INSTEAD[linked] ?? linked), its = gallery.studies.includes(info?.name) ? info.name : null;  // one that has another name now is still found by its old one
   if (its) { setAsOpened(art, info, gallery.LED.has(its) ? [gallery.SHUFFLED] : []); followed.then(() => { setTonic(art, info, KEY_PC[status.state.key]); sayTonic(); }); }
   looked = true; see(its);
 }

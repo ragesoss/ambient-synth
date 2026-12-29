@@ -95,7 +95,7 @@ def shared(presets: list[dict]) -> int:
     for view in views:
         shutil.copy(ROOT / "web" / "share" / f"{slug(view)}.jpg", SITE / "share")
     taken = {p.name for p in SITE.iterdir()}
-    names = [slug(p["id"]) for p in presets] + [slug(v) for v in views]
+    names = [slug(p["id"]) for p in presets] + [slug(v) for view, its in views.items() for v in (view, *its.get("was", ()))]
     assert len(set(names)) == len(names) and not taken & set(names), "two pages with one address"
     made = 0
     for preset in (None, *presets):
@@ -131,6 +131,9 @@ location.replace("{up}" + (`${{q}}` && `?${{q}}`) + (location.hash || "{'#' + sl
 </html>
 """, encoding="utf-8")
             made += 1
+            for old in its.get("was", ()):  # a link to a picture that has given way to this one
+                (folder.parent / slug(old)).mkdir()
+                shutil.copy(folder / "index.html", folder.parent / slug(old))
     return made
 
 

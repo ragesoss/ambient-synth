@@ -1,8 +1,11 @@
 // Pictures that the music moves. They are from Stray Signals (stray-signals.js; the README says which version, and how to take a newer one), which draws them and
 // knows nothing of this music: a picture takes signals, by name, and the time. Here is which of our notes is which signal, and when one is given.
 // The notes are the conductor's events (ambient/conductor.py), and the time is that of what is heard, in seconds, from its beginning.
-import { mountStudy, studies, studyInfo, placardFor, collectionInfo } from "./stray-signals.js";
-export { studies, studyInfo, placardFor, collectionInfo };
+import { mountStudy, studies as all, studyInfo, placardFor, collectionInfo } from "./stray-signals.js";
+export { studyInfo, placardFor, collectionInfo };
+// Those of the collection that are not shown here, and the one that a link to such a one opens now (web/share/views.json, `was`, has its page do so too)
+export const INSTEAD = { Licium: "Licium Waves" };
+export const studies = all.filter((name) => !Object.hasOwn(INSTEAD, name));
 export { OURS } from "./placards.js";  // what is said there is how it is done here
 
 // Most pictures are drawn by a worker, from a file beside this one, that Stray Signals asks for whenever one is begun. But a page may be open for days, and when there is
@@ -26,7 +29,9 @@ const KINDS = {
   melody: ["melody", 0.8], arp: ["pluck", 0.65], glint: ["pluck", 0.5], drum: ["drum", 0.8],
 };
 const centsOf = ({ at, octave = 0 }) => at == null ? undefined : at + 1200 * octave;  // above the home note that is under middle C
-// chord: the last there was; one that is struck again is on its root too. each: a chord is each of its notes, and what has no pitch is left out
+// chord: the last there was; one that is struck again is on its root too. each: a chord is each of its notes, and what has no pitch is left out. Then it is
+// softer each time that it is struck again, or there would be so much of it that nothing else is seen
+const AGAIN = 0.4;
 export function signals(events, chord = null, each = false) {
   const out = [];
   for (const e of events) {
@@ -37,7 +42,7 @@ export function signals(events, chord = null, each = false) {
     const [name, strong] = KINDS[kind];
     if (kind === "chord") chord = e;
     const its = { name, t, amount: v ?? strong, pitch: name !== "chord" ? centsOf(e) : chord ? 100 * chord.root : undefined, duration: dur, source: part ?? kind };
-    if (!each) out.push(its); else if (name === "chord") out.push(...(chord?.notes ?? []).map((n) => ({ ...its, pitch: centsOf(n) }))); else if (its.pitch != null) out.push(its);
+    if (!each) out.push(its); else if (name === "chord") out.push(...(chord?.notes ?? []).map((n) => ({ ...its, amount: its.amount * (kind === "stab" ? AGAIN : 1), pitch: centsOf(n) }))); else if (its.pitch != null) out.push(its);
   }
   return out;
 }
@@ -47,7 +52,7 @@ const STAYS = new Set(["Substrate", "Harmonium"]);
 // The only parts that are given to a picture. Substrate is drawn by the melody: a line for every note, so that a fast passage is seen to be one. A line is the stronger if
 // its note is on the beat. Licium Waves has a thread for every pitch, two octaves down and more than two up: so each note that is heard has its own, those of a chord too,
 // and the drums, that have no pitch, have none. Harmonium goes without the arpeggio, which would fill the sheet within seconds, and hide what the bass and the melody draw
-export const LEADS = { Substrate: ["melody"], "Licium Waves": ["bass", "chord", "melody", "pluck"], Harmonium: ["bass", "chord", "melody", "drum", "clock"] };  // it draws at the pace of the beat
+export const LEADS = { Substrate: ["melody"], "Licium Waves": ["bass", "chord", "melody", "pluck", "clock"], Harmonium: ["bass", "chord", "melody", "drum", "clock"] };  // these two go by the beat
 const EACH_NOTE = "Licium Waves";
 const ON_THE_BEAT = [1, 0.6, 0.8, 0.6];  // by the sixteenth of the beat
 
