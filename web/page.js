@@ -1658,7 +1658,7 @@ async function buildArt() {
   try { gallery = await import("./art.js"); }
   catch (e) { looked = true; $("look").remove(); $("app").classList.remove("waiting"); if (linked) toast("The art could not be loaded, so here is the wheel."); return; }
   last = onPhone() ? kept() ?? FIRST : gallery.studies[0];
-  art = new gallery.Art($("art"), (name) => { see(null); toast(`${name} could not be drawn here, so this is the wheel again.`); });
+  art = new gallery.Art($("art"), (name) => { see(null); toast(`${name} could not be drawn here, so this is the wheel again.`); }, synth.engine);
   for (const [id, label, title] of [["", "Wheel", "The notes, by what they are to the home note"], ["art", "Art", "Pictures that the music draws"]]) {
     const b = chip(id, label, "", () => { if (!id !== !art.study) see(id ? last : null); });
     b.title = title; $("viewChips").append(b);
@@ -1762,6 +1762,7 @@ function buildFill() {
 
 function artCredit(name) {
   const link = (to, text) => `<a href="${esc(to)}" target="_blank" rel="noopener">${esc(text)}</a>`, ours = link("https://github.com/ragesoss/stray-signals", "Stray Signals"), { credit } = gallery.studyInfo(name);
+  if (credit.implementation !== "Stray Signals") return `<b>${esc(name)}</b> ${link(credit.href, credit.text)}, by ${esc(credit.by)}; made anew here, and drawn from the sound itself.`;  // one of our own
   const theirs = credit.sourceLicense?.spdx, terms = ["BSD 2-Clause", ...(theirs && theirs !== "BSD-2-Clause" ? [theirs] : [])];
   return `<b>${esc(name)}</b> ${link(credit.href, credit.text)}; ${credit.relation === "interpretation" ? "made anew and " : ""}set in motion by ${ours}, ${link("licences/stray-signals.txt", terms.join(" and "))}.`;
 }
@@ -1780,12 +1781,13 @@ function placeSide() {
 function buildPlacard(name) {
   const p = gallery.placardFor(name), { credit } = gallery.studyInfo(name), of = p.collection && gallery.collectionInfo(p.collection)?.placard, link = (to, text) => `<a href="${esc(to)}" target="_blank" rel="noopener">${esc(text)}</a>`;
   const size = ({ byLanguage }) => Object.entries(byLanguage).map(([language, lines], i) => `${lines} ${i ? "" : "lines "}of ${esc(language)}`).join(" and "), { original, adaptation, shared } = p.code;
+  const made = adaptation ? `${credit.relation === "interpretation" ? "Made anew" : "Adapted"} by Stray Signals: ${size(adaptation)}${shared ? ", for this and others" : ""} (${link("licences/stray-signals-source.zip", "source")})` : `Made anew here, with none of that code (${link(credit.source, "source")})`;
   $("placardBtn").textContent = `About ${p.title}`;
-  $("placard").innerHTML = `<p class="small">${esc(p.artist)}${p.date ? `, ${link(p.date.href, p.date.kind === "source" ? `revision of ${p.date.value}` : p.date.value)}` : ""}</p>
+  $("placard").innerHTML = `<p class="small">${esc(credit.by ?? p.artist)}${p.date ? `, ${link(p.date.href, p.date.kind === "source" ? `revision of ${p.date.value}` : p.date.value)}` : ""}</p>
     <h4>How it is made</h4><p>${esc(p.description)}</p><p class="pattern" hidden></p><p>${esc(p.response)}</p>
     <h4>How the music draws it here</h4>${gallery.OURS[name].map((x) => `<p>${x}</p>`).join("")}
     ${of ? `<h4>${esc(p.collection)}</h4><p>${esc(of.description)}</p>` : ""}
-    <h4>Code</h4><p class="small">${esc(p.artist)}: ${original.files.length ? `${size(original)} (${original.files.map((f) => link(f.href, f.name)).join(", ")})` : `none published, but ${link(p.href, "how it is made")}`}. ${credit.relation === "interpretation" ? "Made anew" : "Adapted"} by Stray Signals: ${size(adaptation)}${shared ? ", for this and others" : ""} (${link("licences/stray-signals-source.zip", "source")}).</p>`;
+    <h4>Code</h4><p class="small">${esc(p.artist)}: ${original.files.length ? `${size(original)} (${original.files.map((f) => link(f.href, f.name)).join(", ")})` : `none published, but ${link(p.href, "how it is made")}`}. ${made}.</p>`;
   $("placard").scrollTop = 0; patternSaid = null;
 }
 let patternSaid = null;  // the pattern that is seen, of a picture that has them: by its name, as they come and go; and all that there is to say of it, if it is chosen
@@ -1800,12 +1802,14 @@ function sayPattern() {
 }
 // Which parts of the music move it, and its own settings. The sound stays as it is
 function buildMix(name) {
-  const { inputs, controls, patterns } = gallery.studyInfo(name), voices = el("div", "chips");
+  const { inputs, controls, patterns } = gallery.studyInfo(name), voices = el("div", "chips"), heard = !inputs.length;  // heard: it is drawn from the sound, all of it, and no part can be kept from it
+  Object.assign($("mixBtn"), { textContent: heard ? "View" : "Voices", title: `${heard ? "How the sound is drawn" : "Which parts of the music move the picture"}; the sound stays as it is` });
+  $("mix").setAttribute("aria-label", heard ? "How the sound is drawn" : "What moves the picture"); $("mix").dataset.says = heard ? "How it is drawn" : "Voices: what moves it";
   for (const v of Object.keys(gallery.VOICES).filter((v) => inputs.includes(v) && (gallery.LEADS[name] ?? [v]).includes(v))) {
     const b = chip(v, gallery.VOICES[v], "", () => { if (!art.muted.delete(v)) art.muted.add(v); press(b, !art.muted.has(v)); });
     press(b, !art.muted.has(v)); voices.append(b);
   }
-  $("mix").replaceChildren(voices);
+  $("mix").replaceChildren(...(heard ? [] : [voices]));
   if (patterns) {  // it goes from one to the next with the music, unless one is chosen
     const row = el("label", "", "Pattern <select></select>"), all = row.lastChild;
     all.append(...(gallery.LED.has(name) ? [new Option(gallery.byChord(name), ""), new Option("In random order", gallery.SHUFFLED)] : [new Option("One after another", "")]), ...patterns.map((p) => new Option(p, p)));
@@ -1814,7 +1818,7 @@ function buildMix(name) {
     all.value = art.values.pattern ?? ""; all.onchange = () => { if (all.value) art.values.pattern = all.value; else delete art.values.pattern; home.hidden = !gallery.LED.has(name) || all.value !== ""; };
     all.onchange(); $("mix").append(row, home); sayTonic();
   }
-  for (const { key, label, min, max, initial } of controls) {
+  for (const { key, label, min, max, initial } of controls.filter((c) => c.label)) {  // (one without is set on the picture itself)
     const row = el("label", "", `${esc(label)} <input type="range" min="${100 * min}" max="${100 * max}"> <output></output>`), [range, says] = row.children;
     range.value = 100 * (art.values[key] ?? initial);
     range.oninput = () => { art.values[key] = range.value / 100; says.textContent = `${range.value}%`; };
@@ -1846,7 +1850,7 @@ function frame() {
     if (art?.study) sayPattern();
     if (art) tendFill(tnow);
     if (art?.study && tonicKey !== status.state.key) sayTonic();
-    if (art?.study) lightMix(art.frame(status.playing && clockOffset != null ? now : null, heard, { scale: Object.entries(status.state.tones).map(([slot, its]) => centsOf(+slot, its[0])), beat: 60 / (50 + 100 * status.state.shape.tempo), metre: status.state.harmony.metre }));
+    if (art?.study) lightMix(art.frame(status.playing && clockOffset != null ? now : null, heard, { scale: Object.entries(status.state.tones).map(([slot, its]) => centsOf(+slot, its[0])), beat: 60 / (50 + 100 * status.state.shape.tempo), metre: status.state.harmony.metre, key: KEY_PC[status.state.key], root: heardChord?.root }));
     if (art?.study) {
       // Keep only live wheel effects, so a switch back can pick them up.
       for (let i = sparks.length - 1; i >= 0; i--) if (now - sparks[i].t0 > sparks[i].life) sparks.splice(i, 1);

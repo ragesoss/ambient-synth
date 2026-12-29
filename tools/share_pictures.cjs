@@ -20,6 +20,7 @@ const TAKES = {
   Soundings: ["red-wing", 20.3, FITS],
   Constraints: ["mode-collapse", 14, , "pattern=p7"], Kaleidoblot: ["red-wing", 9, , "pattern=p2"],
   Fractals: ["red-wing", 9, "#00231f", "pattern=Candle+flame"], Systems: ["mode-collapse-dub", 9, , "pattern=Electronics"],
+  Spectrogram: ["red-wing", 10.5, FITS],
 };
 (async () => {
   const args = process.argv.slice(2), only = args.filter((x) => x !== "--small"), ours = await site(), b = await browser("chromium"), all = Object.entries(TAKES).filter(([name]) => !only.length || only.includes(name));
@@ -41,7 +42,7 @@ const TAKES = {
   if (!args.includes("--small")) for (let i = 0; i < all.length; i += 3) await Promise.all(all.slice(i, i + 3).map(take));  // three at a time
   const page = await b.newPage({ viewport: { width: 240, height: 210 } }); fs.mkdirSync(path.join(TO, "small"), { recursive: true });
   for (const [name] of all) {
-    const zoom = name === "Constraints" ? 1.14 : 1;  // (it has a dark edge)
+    const zoom = { Constraints: 1.14, Spectrogram: 1.4 }[name] ?? 1;  // (they have a dark edge)
     await page.setContent(`<style>body { margin: 0; } img { display: block; width: 240px; height: 210px; object-fit: cover; transform: scale(${zoom}); }</style><img src="data:image/jpeg;base64,${fs.readFileSync(path.join(TO, `${slug(name)}.jpg`)).toString("base64")}">`);
     await page.evaluate(() => document.querySelector("img").decode()); await page.screenshot({ path: path.join(TO, "small", `${slug(name)}.jpg`), type: "jpeg", quality: 72 });
   }

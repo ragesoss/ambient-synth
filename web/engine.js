@@ -67,6 +67,12 @@ export class Engine {
   // Seconds from computing a sound to hearing it
   latency() { return this.offset == null ? 0 : this.context.outputLatency || this.context.baseLatency || 0; }
 
+  // A MessagePort that is sent all that goes to the speakers, as it is made, for a picture of it (guard.js); or null, and then nothing is
+  tap(port) {
+    const its = this.tapped = {};
+    this.loaded.then(() => { if (this.tapped === its) this.guard.port.postMessage({ tap: port }, port ? [port] : []); }, () => {});
+  }
+
   // What the conductor sent: {start, set: {channel: value}, notes: [[at, instrument, length, ...values]], stop}, in
   // that order, after everything sent before
   send(batch) {
