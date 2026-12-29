@@ -3,7 +3,6 @@
 // The notes are the conductor's events (ambient/conductor.py), and the time is that of what is heard, in seconds, from its beginning.
 import { mountStudy, studies as theirs, studyInfo as theirInfo, placardFor as theirPlacard, collectionInfo } from "./stray-signals.js";
 import * as spectrogram from "./spectrogram.js";
-import { Swirl } from "./swirl.js";
 export { collectionInfo };
 // Pictures of our own, that are not in the collection. Each has its INFO, as studyInfo() of the collection says it, and a mount(). They are given the sound, and what the notes are in
 const OWN = new Map([spectrogram].map((its) => [its.INFO.name, its])), all = [...theirs, ...OWN.keys()];
@@ -13,9 +12,26 @@ export const studyInfo = (name) => { const its = OWN.get(name)?.INFO ?? theirInf
 export const placardFor = (name, pattern) => OWN.get(name)?.INFO.placard ?? theirPlacard(name, pattern);
 // Those of the collection that are not shown here, and the one that a link to such a one opens now (web/share/views.json, `was`, has its page do so too)
 export const INSTEAD = { Licium: "Licium Waves" };
+// Entropy and Flow are drawn by the graphics card, if there is one. Where there is none a browser may do its work in software, and not say that it is slow: then the page
+// comes to a crawl, with seven pictures a second, and without WebGL there are forty (see mountStudy, `renderer`). So it is asked for its name. But Safari's is always the
+// same, and a card may be slow too: so it is also seen how many pictures a second there are (`#keepUp`)
+const BY_CARD = new Set(["Entropy", "Flow"]);
+let software = null, webgl = false;
+function inSoftware() {
+  if (software == null) {
+    const gl = document.createElement("canvas").getContext("webgl2"), its = gl?.getExtension("WEBGL_debug_renderer_info");
+    software = /swiftshader|llvmpipe|softpipe|basic render/i.test(gl?.getParameter(its?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER) ?? "");
+    webgl = !!gl; gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  }
+  return software;
+}
+// Autumn leaves composite cannot do without: it is sixteen photographs, laid over each other in each frame, and in software there are two pictures a second. So then it is not shown
+export const NEEDS_CARD = new Set([LEAVES]);
+export const missing = (name) => NEEDS_CARD.has(name) && (inSoftware() || !webgl);
+
 // The gallery: what one artist made is side by side, and the artists are in the order in which they came
 export const artistOf = (name) => placardFor(name).artist;
-const shown = all.filter((name) => !Object.hasOwn(INSTEAD, name)), artists = [...new Set(shown.map(artistOf))];
+const shown = all.filter((name) => !Object.hasOwn(INSTEAD, name) && !missing(name)), artists = [...new Set(shown.map(artistOf))];
 export const studies = artists.flatMap((artist) => shown.filter((name) => artistOf(name) === artist));
 export { OURS } from "./placards.js";  // what is said there is how it is done here
 
@@ -35,20 +51,6 @@ function mount(...given) {
   else if (kept && Worker) globalThis.Worker = class extends Worker { constructor(url, how) { super(String(url) === FILE ? kept : url, how); } };
   globalThis.fetch = (url, how) => fetch(String(url).startsWith(LEAF) ? new URL(`../autumn-leaves/${String(url).slice(LEAF.length)}`, import.meta.url) : url, how);
   try { return mountStudy(...given); } finally { Object.assign(globalThis, { Worker, fetch }); }
-}
-
-// Entropy and Flow are drawn by the graphics card, if there is one. Where there is none a browser may do its work in software, and not say that it is slow: then the page
-// comes to a crawl, with seven pictures a second, and without WebGL there are forty (see mountStudy, `renderer`). So it is asked for its name. But Safari's is always the
-// same, and a card may be slow too: so it is also seen how many pictures a second there are (`#keepUp`)
-const BY_CARD = new Set(["Entropy", "Flow"]);
-let software = null;
-function inSoftware() {
-  if (software == null) {
-    const gl = document.createElement("canvas").getContext("webgl2"), its = gl?.getExtension("WEBGL_debug_renderer_info");
-    software = /swiftshader|llvmpipe|softpipe|basic render/i.test(gl?.getParameter(its?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER) ?? "");
-    gl?.getExtension("WEBGL_lose_context")?.loseContext();
-  }
-  return software;
 }
 
 // The signals that are parts of the music, as listeners know them. There is one more, "clock": the beat goes on through a rest
@@ -177,12 +179,20 @@ export class Voyage {
 // Autumn leaves composite has seven patterns, that are not seven pictures but seven ways in which the photographs answer the notes. So one is there for long enough to be known: for a time through
 // the tune, or a half or a quarter of a long one, or more than one of a short one, that takes from 30 seconds to a minute. The next has fully arrived as that ends, after a change of some
 // eight seconds. The first shows a photograph for each note; then it goes to and fro between those that show them and those that show their colours
-// But unless one of them is chosen, or IN_TURN, it is none of the seven: then all of the photographs are there alike, so that none can be made out, with some more of those on the chord's side of
-// the colour circle, and the music stirs them (swirl.js)
-export const IN_TURN = "in-turn";
-const OFTEN = 1 / 15, SELDOM = 0.5;  // how long the print under the paint stays as it is, in seconds, with a graphics card and without: it changes slowly, and it is sixteen photographs each time
-const STIRRED = { hang: 0, lean: 0.35, key: 0, thin: 0, focus: 0, every: 0, soft: 0 };
+// But unless one is chosen, or IN_TURN, it is in "Equal parts" all the time: all sixteen are there alike, and so none can be made out, and each goes a way of its own
+export const IN_TURN = "in-turn", EVEN = "Equal parts";
 const ROUND = 30, TURN = 8, WAYS = ["Surfacing", "Embers", "Ensemble", "Sixteenths", "Focus", "Siblings", "Equal parts"];
+// In "Equal parts" a note gives one of the photographs a push, and a chord bends them all. But they are slow: some go to and fro once in a minute and a half. So here their time goes faster, the
+// more is played, against what there was in the last while: with each note, and most with a bass or a drum. With nothing to hear it goes as it does by itself. In the other patterns it always does
+const PUSH = { bass: 1, drum: 0.8, chord: 0.8, melody: 0.7, pluck: 0.35 }, SPENT = 0.2, WHILE = 12, FASTER = 3;  // how much each counts, for how long, and how long the while is, in seconds
+export class Sway {
+  #at = 0; #level = 0; #usual = 1;
+  time(passed, given, even) {
+    this.#level *= Math.exp(-passed / SPENT); for (const { name, amount = 1 } of given) this.#level += amount * (PUSH[name] ?? 0);
+    this.#usual += (this.#level - this.#usual) * (1 - Math.exp(-passed / WHILE));
+    return this.#at += passed * (even ? 1 + FASTER * Math.min(2, this.#level / Math.max(0.3, this.#usual)) : 1);
+  }
+}
 export class Rounds {
   #bars = new Bars(); #i = 0; #end = null; #long = 0; #mix = 0; #last = null;  // #end: the bar in which the next has arrived, and #long: how many this one has
   between(now, events, beat, metre) {
@@ -244,7 +254,7 @@ export const LED = new Set(["Entropy", "Flow", "Harmongraph", "Constraints", "Ka
 // (V, vii° and the ♭II that can take the V's place), or away (the others)
 const DOES = [..."HBAHHAABAHAB"].map((x) => ({ H: "home", A: "away", B: "back" })[x]);  // by the root, from the home note
 const FEW = new Set(["Fractals"]);
-export const waysOf = (name) => (name === LEAVES ? [["", "Stirred by the music"], [IN_TURN, "One after another"]] : LED.has(name) ? [["", byChord(name)], [SHUFFLED, "In random order"]] : [["", "One after another"]]);  // what can be chosen beside its patterns; the first if nothing is
+export const waysOf = (name) => (name === LEAVES ? [["", EVEN], [IN_TURN, "One after another"]] : LED.has(name) ? [["", byChord(name)], [SHUFFLED, "In random order"]] : [["", "One after another"]]);  // what can be chosen beside its patterns; the first if nothing is
 export const byChord = (name) => (FEW.has(name) ? "Home, away and back" : "One for each chord");
 
 // By chance, and so that every change that there can be, from each to each of the others, is seen once before any is seen again: a way through all of them
@@ -367,7 +377,7 @@ export class Art {
   muted = new Set();      // the signals that are kept from it
   settings = {};          // each one's own, by its name: studyInfo(name).control and .patterns; and `tonics`, their patterns ByChord, for each key, from C, that one was chosen in
   #still = matchMedia("(prefers-reduced-motion: reduce)");  // then a picture stays at one pattern
-  #root; #failed; #sound; #view = null; #last = null; #k = 0; #pace = null; #backbeat = null; #changes = null; #way; #chord = null; #held = 0; #tune; #voyage = null; #rounds = null; #swirl = null; #dry = false; #fed = -1; #kept = []; #timed = null;  // #last: the time it was given last, or null at rest; #k: the step that sounds; #way: the pattern that is chosen, or how they change; #held: when the chord was last given; #timed: since when, and how many pictures there were
+  #root; #failed; #sound; #view = null; #last = null; #k = 0; #pace = null; #backbeat = null; #changes = null; #way; #chord = null; #held = 0; #tune; #voyage = null; #rounds = null; #sway = null; #timed = null;  // #last: the time it was given last, or null at rest; #k: the step that sounds; #way: the pattern that is chosen, or how they change; #held: when the chord was last given; #timed: since when, and how many pictures there were
   // What plays, by name. Another tune is another island
   set tune(name) {
     if (name === this.#tune) return;
@@ -381,25 +391,25 @@ export class Art {
     this.#still.addEventListener("change", () => this.show(this.study));
   }
   show(name) {
-    this.#calm(); this.#dry = false; this.#view?.dispose();
+    this.#view?.dispose();
     this.#view = this.#last = null; this.study = name;
     if (!name) return;
     this.#mount();
   }
   #mount() {
-    const name = this.study; this.#timed = null; this.#fed = -1;
-    const onError = () => { if (this.study !== name) return; if (name !== LEAVES || onPage) { this.#failed(name); return; } onPage = true; this.#calm(); this.#mount(); };
+    const name = this.study; this.#timed = null;
+    const onError = () => { if (this.study !== name) return; if (name !== LEAVES || onPage) { this.#failed(name); return; } onPage = true; this.#mount(); };
     try { this.#view = OWN.get(name)?.mount(this.#root, { onError, sound: this.#sound, still: this.#still.matches }) ?? mount(this.#root, name, { onError, quality: "playback", ...(BY_CARD.has(name) && inSoftware() ? { renderer: "canvas" } : {}), values: this.#named }); } catch (e) { queueMicrotask(onError); }
     this.#edge = null; if (this.beside && this.#byCard) this.#look();
   }
   get #byCard() { return this.#root.querySelector("canvas")?.dataset.renderer === "webgl2"; }
   // Once a frame, while there is music: with fewer than twenty pictures a second, for two seconds, it goes on without the card, and so do those that are seen after it
   #keepUp() {
-    if (software || !(this.#swirl || (BY_CARD.has(this.study) && this.#byCard))) return;
+    if (!BY_CARD.has(this.study) || software || !this.#byCard) return;
     const now = performance.now(), its = this.#timed;
     if (!its || now - its.last > 1000) { this.#timed = { from: now, last: now, n: 0 }; return; }  // (the page was not in front)
     its.last = now; its.n++; if (now - its.from < 2000) return;
-    if (1000 * its.n < 20 * (now - its.from)) { software = true; if (this.#swirl) this.#calm(); else { this.#view.dispose(); this.#view = null; this.#mount(); } } else this.#timed = null;
+    if (1000 * its.n < 20 * (now - its.from)) { software = true; this.#view.dispose(); this.#view = null; this.#mount(); } else this.#timed = null;
   }
   // The colour at the picture's edge, as [red, green, blue], for what is beside it. What the card has drawn can be read only until it is on the screen: so then it is read
   // as it is drawn, when the picture begins, when the music stops, and in between if somebody has asked since. That holds the page up a little: so only if there is something `beside` it
@@ -412,10 +422,9 @@ export class Art {
       const [r, green, b, there] = g.getImageData(0, 0, 1, 1).data; if (there === 255) this.#edge = [r, green, b];
     } catch (e) {}
   }
-  #calm() { this.#swirl?.dispose(); this.#swirl = null; }
   get #named() { return this.study === ISLANDS && this.#tune ? { seed: this.#tune } : {}; }
   get island() { const { seed, phase, loading } = (this.study === ISLANDS && this.#root.querySelector("canvas")?.dataset) || {}; return seed && !loading ? { name: seed, phase } : null; }  // the one that is seen, and what is being done to it
-  get stirred() { return this.study === LEAVES && !this.values.pattern; }  // then it is in none of its patterns
+  get even() { return this.study === LEAVES && !this.values.pattern; }  // then no part of it is more than another
   get pattern() { return this.#root.querySelector("canvas")?.dataset.pattern; }  // the one that is seen, or most of it, in a picture that has patterns
   get blend() { return this.#view?.blend ?? []; }  // all that are, and how much of it each is
   get values() { return this.settings[this.study] ??= {}; }
@@ -427,10 +436,10 @@ export class Art {
     if (OWN.has(this.study)) { this.#view.frame(now, events, { scale, beat, metre, key, root }, this.values); return []; }
     if (now == null) {
       if (this.#last != null && !STAYS.has(this.study)) { this.#view.frame(null); if (this.beside && this.#byCard) this.#look(); }
-      this.#last = null; this.#calm();
+      this.#last = null;
       return [];
     }
-    if (this.#last == null) { this.#changes = null; this.#backbeat = this.study === "Harmonium" ? new Backbeat() : null; this.#view.frame(null); this.#voyage = this.study === ISLANDS ? new Voyage() : null; this.#rounds = this.study === LEAVES ? new Rounds() : null; this.#fed = -1; this.#kept = [];  this.#pace = MOVES[this.study] ? new Pace(this.study) : null; if (this.#pace) this.#view.frame(0); }
+    if (this.#last == null) { this.#changes = null; this.#backbeat = this.study === "Harmonium" ? new Backbeat() : null; this.#view.frame(null); this.#voyage = this.study === ISLANDS ? new Voyage() : null; this.#rounds = this.study === LEAVES ? new Rounds() : null; this.#sway = this.#rounds && new Sway(); this.#pace = MOVES[this.study] ? new Pace(this.study) : null; if (this.#pace) this.#view.frame(0); }
     else if (now < this.#last && this.#last - now < 1) now = this.#last;  // the page's clock is put right now and then, by a little; to a picture an earlier time is a new beginning
     const passed = this.#last == null ? 0 : now - this.#last; this.#last = now; this.#keepUp(); if (!this.#view) return [];
     const lead = LEADS[this.study];
@@ -461,10 +470,9 @@ export class Art {
     }
     if (this.#voyage) { const { drift, clock } = this.#voyage.pace(now, events, beat, metre, this.values.drift); this.#view.frame(now, [...given, ...clock], { ...this.#named, drift }); return given; }
     if (this.#rounds) {
-      const { from, to, mix } = this.#rounds.between(now, events, beat, metre), tune = { ...(way ? {} : STIRRED), photos: this.values.photos ?? PHOTOS.initial }, { drift = 1 } = this.values;
-      const stirs = !way && !this.#still.matches && !this.#dry, often = !stirs || now - this.#fed >= (inSoftware() ? SELDOM : OFTEN) || now < this.#fed; this.#kept.push(...given);
-      if (often) { this.#view.frame(now, this.#kept, { drift, tune, pattern: !way ? "Equal parts" : way !== IN_TURN ? way : this.#still.matches ? WAYS[0] : mix ? { from, to, mix } : from }); this.#kept = []; this.#fed = now; }
-      if (!stirs) this.#calm(); else if (this.#view.canvas.dataset.ready) { try { (this.#swirl ??= new Swirl(this.#view.canvas, inSoftware())).frame(passed, given, drift, often); } catch (e) { this.#calm(); this.#dry = true; } }
+      const { from, to, mix } = this.#rounds.between(now, events, beat, metre), t = this.#sway.time(passed, given, !way);
+      const pattern = !way ? EVEN : way !== IN_TURN ? way : this.#still.matches ? WAYS[0] : mix ? { from, to, mix } : from;
+      this.#view.frame(t, given.map((s) => ({ ...s, t })), { drift: this.values.drift, tune: { photos: this.values.photos ?? PHOTOS.initial }, pattern });
       return given;
     }
     if (!this.#pace) { this.#view.frame(now, given, pattern ? { ...this.values, pattern } : this.values); return given; }
