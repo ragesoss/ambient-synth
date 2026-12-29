@@ -441,6 +441,16 @@ asks the same Python, by way of `ambient/compose.py`; for a phrase, the synth pl
 (`ambient/dice.py`). Musicians who hear each other (`web/ensemble.js`, `ambient/ensemble.py`) play from such a performance, each by its own
 clock (`ambient/musician.py`), and work out what it is that they hear (`ambient/listening.py`), and which chord (`ambient/changes.py`).
 
+The art that can take the wheel's place is [Stray Signals](https://github.com/ragesoss/stray-signals)
+[0.2.0](https://github.com/ragesoss/stray-signals/releases/tag/v0.2.0), its files as they were released
+(the ZIP's SHA-256 is `da9099bc4a7fc7aa87657cd4129e63e8f0deb9067f786eda6c043b5b6b6e5744`): `web/stray-signals.js`, `web/stray-signals-worker.js`,
+`licences/stray-signals.txt` and `licences/stray-signals-source.zip`. For a newer version replace the four together, and build. It is a collection of
+pictures that take signals, by name, and the time; it knows nothing of this music, makes no sound and asks for nothing from elsewhere. The rest is
+here: `web/art.js` says which of the conductor's notes is which signal (`KINDS`), how many of them a picture can take (`SPARSE`) and what it does when the music stops, and `web/page.js` has the
+controls, and the credit under each picture, which it makes from what the collection says of it; a new picture needs a line in `web/about.html` and one in
+`licences/index.html`. Voices, in a picture's corner, says which parts of the music move it; the sound stays as it is.
+A link can open on the art: [`?study=SF12#disco`](https://modecollapse.ragesoss.com/?study=SF12#disco).
+
 ```
 python3 tools/build.py                 # makes the site in _site/; needs only Python 3.10 or later
 python3 -m http.server -d _site 8000   # and serves it at http://localhost:8000
@@ -464,5 +474,5 @@ that are kept here (`recordings/`, `tools/strings.json`, `tools/levels.json`, `a
 ## Licences
 
 The code is under the GNU General Public License, version 3 or later (`LICENSE`). The tunes are not: see above. The
-recordings have their own terms (`recordings/README.md`). The site also serves Csound and Pyodide, unmodified, under theirs
+recordings have their own terms (`recordings/README.md`). The site also serves Csound, Pyodide and Stray Signals, unmodified, under theirs
 (`licences/`).

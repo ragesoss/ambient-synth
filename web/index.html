@@ -248,13 +248,33 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 .wheel .bandlab { font-size: 10px; fill: #5d6578; }
 .sline { font-size: 12.5px; margin-top: 4px; }
 .sline .k { color: var(--muted); }
-#legendBtn { position: absolute; left: 50%; transform: translateX(-50%); bottom: 0; z-index: 3; font-size: 12px; padding: 3px 10px; min-height: 26px; }
-.stagebody.stacked #legendBtn { left: 0; bottom: 116px; transform: none; }
+.onwheel { position: absolute; left: 50%; transform: translateX(-50%); bottom: 0; z-index: 3; }
+.onwheel .chip { font-size: 12px; padding: 3px 10px; min-height: 26px; }
+.stagebody.stacked .onwheel { left: 0; bottom: 116px; transform: none; }
+/* what is seen: the wheel, or art in its place (art.js), and which. By the controls, over the scale; on a stage narrower than 480 px, "Art" at the wheel's foot, and then all
+   of them under the art. Whose it is stands under it, and in its corner what moves it */
+.look { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; gap: 8px; pointer-events: none; } .look > * { pointer-events: auto; }
+.look ~ .corner.tr { top: 42px; }
+.stagebody.stacked:not(.narrow) .look ~ .toprow { overflow: visible; } .stagebody.stacked:not(.narrow) .look ~ .toprow .tr { margin-top: 38px; min-width: 124px; }
+.views { align-self: flex-end; display: flex; flex-direction: row-reverse; gap: 6px 18px; } .views .chip { white-space: nowrap; text-align: center; }
+#viewChips { flex: none; align-self: flex-start; } #artChips { justify-content: flex-end; }
+.stagebody.show-art > :not(.look) { visibility: hidden; pointer-events: none; } .stagebody:not(.show-art) :is(.art, #artCredit, #artChips) { display: none; }
+.art { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; border-radius: 10px; background: radial-gradient(ellipse at center, #102024, #080d11 74%); }
+.art canvas { position: absolute; inset: 0; } .look .credit { margin: 0; }
+.artmix { position: absolute; top: 6px; right: 6px; left: 6px; z-index: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; } .artmix > * { pointer-events: auto; }
+.artmix .chip { font-size: 13px; padding: 5px 10px; } #mix:not([hidden]) { display: flex; flex-direction: column; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
+#mix .chips { justify-content: center; gap: 5px; } #mix label { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 13px; } #mix input { width: 110px; accent-color: var(--home); } #mix output { min-width: 4.5ch; }
+.stagebody.narrow .look ~ .corner.tr { top: 0; }
+.stagebody.narrow:not(.show-art) .look { justify-content: flex-end; padding-bottom: 84px; }
+.stagebody.narrow:not(.show-art) #viewChips [data-value=""], .stagebody.narrow.show-art #viewChips [data-value="art"] { display: none; }
+.stagebody.narrow.show-art .views { order: 1; align-self: stretch; flex-flow: row wrap; justify-content: center; gap: 4px; } .stagebody.narrow.show-art .views .chips { display: contents; }
+.stagebody.narrow.show-art .views .chip { font-size: 13px; padding: 5px 9px; } .stagebody.narrow #mix .chip { padding: 5px 7px; }
+#stagebody.show-art { min-height: 300px; }  /* what is under it stays in sight on a small phone */
 /* narrower than 480 px: the progression on one line, the chord's notes on one row */
 .stagebody.tight { min-height: 412px; }
 .stagebody.tight .prog { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .stagebody.tight .prog .c { flex: none; }
-.stagebody.stacked.tight .toprow { height: 112px; } .stagebody.stacked.tight .botrow { height: 80px; } .stagebody.stacked.tight #legendBtn { bottom: 84px; }
+.stagebody.stacked.tight .toprow { height: 112px; } .stagebody.stacked.tight .botrow { height: 80px; } .stagebody.stacked.tight .onwheel { bottom: 84px; }
 .stagebody.tight .notes { flex-wrap: nowrap; overflow: hidden; }
 .stagebody.tight .notes .note { padding: 2px 5px; font-size: 11px; }
 #legend { position: absolute; z-index: 4; left: 50%; bottom: 32px; transform: translateX(-50%); width: min(560px, 96%);
@@ -334,12 +354,17 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
     <p class="credit" id="credit" hidden></p>
     <div class="stagebody" id="stagebody">
       <canvas id="field"></canvas>
+      <div class="look" id="look">
+        <div class="views" id="views"><div class="chips" id="viewChips" role="group" aria-label="What to see"></div><div class="chips" id="artChips" role="group" aria-label="Which art"></div></div>
+        <div class="art" id="art"><div class="artmix"><button class="chip" id="mixBtn" title="Which parts of the music move the picture; the sound stays as it is" aria-pressed="false">Voices</button><div id="mix" role="group" aria-label="What moves the picture" hidden></div></div></div>
+        <p class="credit" id="artCredit"></p>
+      </div>
       <div class="corner tl" id="cTL"></div>
       <div class="corner tr" id="cTR"></div>
       <div class="corner bl" id="cBL"></div>
       <div class="corner br" id="cBR"><div class="cap">Time</div><div id="timeText"></div></div>
       <div class="legendside" id="legendSide"></div>
-      <button class="chip" id="legendBtn">Legend</button>
+      <div class="onwheel" id="onWheel"><button class="chip" id="legendBtn">Legend</button></div>
       <div id="legend"></div>
       <div class="wheel" id="wheel"></div>
     </div>

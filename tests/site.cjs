@@ -33,10 +33,22 @@ async function site() {
   return Object.assign(ours, server, { url: server.origin + BASE });
 }
 
+// Only Chrome can be started with its sound off. In another browser's pages whatever goes to the speakers goes there by way of a gain of nothing
+const SILENT = () => {
+  const connect = AudioNode.prototype.connect;
+  AudioNode.prototype.connect = function (to, ...a) {
+    if (!(to instanceof AudioDestinationNode)) return connect.call(this, to, ...a);
+    if (!to.silent) { to.silent = new GainNode(this.context, { gain: 0 }); connect.call(to.silent, to); }
+    connect.call(this, to.silent, ...a); return to;
+  };
+};
+
 async function browser(which) {
-  return playwright[which].launch(which === "chromium"
-    ? { args: ["--mute-audio", "--autoplay-policy=document-user-activation-required"], channel: process.env.CHROME_CHANNEL || undefined,
-        ignoreDefaultArgs: ["--autoplay-policy=no-user-gesture-required"] } : {});
+  if (which === "chromium") return playwright.chromium.launch({ args: ["--mute-audio", "--autoplay-policy=document-user-activation-required"],
+    channel: process.env.CHROME_CHANNEL || undefined, ignoreDefaultArgs: ["--autoplay-policy=no-user-gesture-required"] });
+  const b = await playwright[which].launch(), open = b.newContext.bind(b);
+  b.newContext = async (...a) => { const context = await open(...a); await context.addInitScript(SILENT); return context; };
+  return b;
 }
 
 // The same calls, [name, [what is given], {options}] each, answered by Python here, one after another

@@ -45,6 +45,13 @@ const HOOK = () => {
     o.observe(document.body, { subtree: true, childList: true }); await new Promise((r) => setTimeout(r, 1000 * seconds)); o.disconnect();
     return [...found];
   }, seconds);
+  // What the stage shows: which art, by its chip and by the address, and whether the wheel is in sight
+  const seen = (page) => page.evaluate(() => { const art = document.querySelector("#art canvas"), chip = document.querySelector("#artChips .sel")?.textContent ?? null;
+    return { art: art && chip, link: new URLSearchParams(location.search).get("study"), wheel: getComputedStyle(document.getElementById("wheel")).visibility === "visible" }; });
+  const [WHEEL, ART] = [{ art: null, link: null, wheel: true }, (name) => ({ art: name, link: name, wheel: false })];
+  // The art, small; and how far two of those are apart, 0 to 255
+  const look = (page) => page.evaluate(() => { const c = document.createElement("canvas"); c.width = c.height = 96; const d = c.getContext("2d"); d.drawImage(document.querySelector("#art canvas"), 0, 0, 96, 96); return [...d.getImageData(0, 0, 96, 96).data]; });
+  const apart = (a, b) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length;
   const tap = (row, value) => page.click(`#${row} [data-value="${value}"]`);
   const choose = async (tune, genre = "") => { await page.click('[data-tab="tune"]'); await tap("pickTune", tune); await tap("pickGenre", genre); };  // one straight after the other
 
@@ -246,6 +253,90 @@ const HOOK = () => {
       await page.click('#keys [data-value="Eb"]'); await at(""); await page.waitForFunction(() => document.querySelector("#keys .sel").dataset.value === "Eb");
       await page.reload(); await ready(); await page.waitForTimeout(300);
       assert.equal(await page.evaluate(() => document.querySelector("#keys .sel").dataset.value + location.hash), "Eb");
+    },
+    "while it plays, art can take the wheel's place and give it back, and the music goes on; Stop puts the plate back": async () => {
+      await page.goto(ours.url + "#disco"); await ready(); await at("#disco"); await page.waitForSelector("#viewChips >> text=Art");
+      assert.deepEqual(await seen(page), WHEEL);  // the wheel is what there is to see at first
+      const place = () => page.evaluate(() => { const [art, stage, scale] = ["#viewChips [data-value=art]", "#stagebody", "#cTR"].map((x) => document.querySelector(x).getBoundingClientRect()); return { right: stage.right - art.right, top: art.top - stage.top, clear: scale.top >= art.bottom }; });
+      const at0 = await place(); assert.deepEqual(at0, { right: 0, top: 0, clear: true });  // by the controls, over the scale; and it stays there
+      await page.click("#viewChips >> text=Art"); assert.deepEqual(await seen(page), ART("SF12")); assert.deepEqual(await place(), at0);
+      await page.waitForSelector("#art canvas[data-ready]"); const plate = await look(page);
+      await page.evaluate(async () => {  // whether the music is begun again
+        const { Engine } = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/engine.js`, location.href)), { apply } = Engine.prototype;
+        window.begun = 0; Engine.prototype.apply = function (batch) { if (batch.start) begun++; return apply.call(this, batch); };
+      });
+      await page.click("#playBtn"); await shows("Stop"); await page.waitForTimeout(1500);
+      assert(apart(plate, await look(page)) > 0.5, "SF12 is as it was before the music");
+      const heard = page.evaluate(() => listen(3));
+      for (const name of ["Tidal", "Substrate", "SF12"]) {
+        await page.click(`#artChips >> text=${name}`); assert.deepEqual(await seen(page), ART(name));
+        await page.waitForTimeout(400); const before = await look(page); await page.waitForTimeout(400); assert(apart(before, await look(page)) > 0.05, `${name} stands still`);
+      }
+      const { rms, bad } = await heard; assert(rms > -40 && bad === 0, `${rms} dB`); assert.equal(await page.evaluate(() => begun), 1);
+      await page.click("#playBtn"); await shows("Play"); await page.waitForTimeout(300); assert(apart(plate, await look(page)) < 0.02, "Stop leaves tracks on the plate");
+      await page.click("#playBtn"); await shows("Stop"); await page.click("#viewChips >> text=Wheel"); assert.deepEqual(await seen(page), WHEEL);
+      assert.equal(await page.evaluate(() => location.search + location.hash), "#disco");
+      await page.click("#playBtn"); await shows("Play");
+    },
+    "each picture says whose it is; the notes move it, but for the parts that are kept from it; and it is not begun again when the clock is put right": async () => {
+      await page.goto(ours.url + "?study=Substrate#disco"); await ready(); await page.waitForSelector("#art canvas");
+      const all = await page.evaluate(async () => { window.pictures = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/art.js`, location.href)); return pictures.studies; });
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#artChips button")].map((b) => b.textContent)), all);
+      for (const name of all) {
+        await page.click(`#artChips >> text=${name}`); assert.deepEqual(await seen(page), ART(name));
+        assert.match(await page.innerText("#artCredit"), new RegExp(`^${name}\\s+(After a print by Igor Spasić, from Gȧrt; set in motion|After ${name}, by Jared S Tarbell; made anew and set in motion|An original study) by Stray Signals, BSD 2-Clause\\.$`));
+      }
+      await page.click("#mixBtn"); await page.click("#mix >> text=Bass"); await page.click("#artChips >> text=Tidal");  // what is chosen holds for the next picture, which has the parts that it takes
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#mix button")].map((b) => b.textContent + b.getAttribute("aria-pressed"))), ["Bassfalse", "Melodytrue"]);
+      assert.deepEqual(await page.evaluate(() => pictures.signals([{ kind: "step", t: 1, k: 0 }, { kind: "chord", t: 1, root: 7, dur: 2 }, { kind: "bass", t: 1, at: 0, v: 0.4, dur: 1 }, { kind: "melody", t: 1.1, at: 386, dur: 1 },
+        { kind: "melody", t: 1.3, at: 386, ghost: 1 }, { kind: "drum", t: 1.2, part: "hat", v: 0.3 }]).map((s) => [s.name, s.t, s.beats ?? s.amount, s.pitch ?? null, s.source ?? null])),
+      [["clock", 1, 0.25, null, null], ["chord", 1, 0.8, 700, "chord"], ["bass", 1, 0.4, 0, "bass"], ["melody", 1.1, 0.8, 386, "melody"], ["drum", 1.2, 0.3, null, "hat"]]);
+      const wrong = await page.evaluate(async () => {
+        const box = document.createElement("div"), failed = [], wrong = []; box.style.cssText = "position:fixed;left:0;top:0;width:400px;height:300px"; document.body.append(box);
+        const art = new pictures.Art(box, (name) => failed.push(name)), small = document.createElement("canvas").getContext("2d", { willReadFrequently: true }); small.canvas.width = small.canvas.height = 96;
+        const look = () => { small.clearRect(0, 0, 96, 96); small.drawImage(box.querySelector("canvas"), 0, 0, 96, 96); return small.getImageData(0, 0, 96, 96).data.join(); };
+        const until = async (what, is) => { for (const end = performance.now() + 4000; !is(); await new Promise((r) => setTimeout(r, 30))) if (performance.now() > end) { wrong.push(what); return; } };
+        const EVENTS = ["bass", "bassheld", "melody", "stab", "arp", "glint"].map((kind, i) => ({ kind, t: 1, at: 200 * i, dur: 0.5 })).concat({ kind: "chord", t: 1, root: 0, dur: 2 }, { kind: "drum", t: 1, part: "kick", v: 0.9 });
+        const names = (given) => [...new Set(given.map((s) => s.name))].sort().join();
+        for (const name of pictures.studies) {
+          art.show(name); art.frame(0, []); await until(`${name} is not drawn`, () => { const [, , , alpha] = small.drawImage(box.querySelector("canvas"), 0, 0, 96, 96) ?? small.getImageData(48, 48, 1, 1).data; return alpha; });
+          await new Promise((r) => setTimeout(r, 100)); const rest = look();
+          art.frame(1, EVENTS); art.frame(1.4, []); await until(`${name} is not moved`, () => look() !== rest);
+          if (name !== "Substrate") continue;
+          art.frame(3, []); await new Promise((r) => setTimeout(r, 300)); const drawn = look();
+          art.frame(2.98, []); art.frame(null, []); await new Promise((r) => setTimeout(r, 300)); if (look() !== drawn) wrong.push("the drawing is gone, by the clock or by Stop");
+          art.frame(0, []); await until("a new drawing is not begun with the music", () => look() === rest);
+        }
+        for (const [name, most] of [["Substrate", 3], ["Tidal", 100]]) {  // the one whose lines stay is given only some of a hundred notes in ten seconds
+          art.show(name); art.frame(0, []); const some = art.frame(10, Array.from({ length: 100 }, (_, i) => ({ kind: "melody", t: i / 10, at: 0 }))).length; if (some > most || some < 2) wrong.push(`${name} is given ${some} of 100 notes`);
+        }
+        art.muted.add("drum"); if (names(art.frame(12, EVENTS.map((e) => ({ ...e, t: 12 })))) !== "bass,chord,melody,pluck") wrong.push("a part that is kept from it is not");
+        box.remove(); return [...wrong, ...failed];
+      });
+      assert.deepEqual(wrong, []);
+    },
+    "a link can open on the art, on a phone too; one to art that there is not opens on the wheel": async () => {
+      const phone = watch(await (await b.newContext({ viewport: { width: 360, height: 640 }, reducedMotion: "reduce" })).newPage());
+      await phone.goto(ours.url + "?study=Epicycle#disco"); await phone.waitForSelector("#art canvas");
+      assert.deepEqual(await seen(phone), ART("Epicycle")); assert.equal(await phone.innerText("#playBtn"), "Play");
+      const inSight = () => phone.evaluate(() => { const at = document.querySelector('#viewChips [data-value=""]').getBoundingClientRect(); return document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2)?.textContent; });
+      assert.equal(await inSight(), "Wheel");
+      const focused = () => phone.evaluate(() => document.activeElement.textContent);  // each of the two is there only while it has something to change, so the focus goes on to the other
+      await phone.click("#viewChips >> text=Wheel"); assert.equal(await focused(), "Art"); await phone.keyboard.press("Enter"); assert.equal(await focused(), "Epicycle"); assert.equal((await seen(phone)).art, "Epicycle");
+      await phone.setViewportSize({ width: 1280, height: 800 }); await phone.waitForTimeout(200); assert.deepEqual(await seen(phone), ART("Epicycle")); assert.equal(await inSight(), "Wheel");
+      await phone.goto(ours.url + "?study=Nothing#disco"); await phone.waitForSelector("#viewChips >> text=Art", { state: "attached" });
+      assert.equal((await seen(phone)).art, null); await phone.waitForFunction(() => document.title === "Disco · Mode Collapse", null, { timeout: 9000 }); await phone.context().close();
+    },
+    "without the art, or if it fails, there is the wheel, and it plays": async () => {
+      for (const [cut, there] of [[/stray-signals\.js/, false], [/stray-signals-worker/, true]]) {
+        ours.cut = cut; const its = await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+        await its.goto(ours.url + "?study=SF12#disco"); await its.waitForFunction(() => /^(The art|SF12) could not be/.test(document.getElementById("toast").textContent), null, { timeout: 9000 }); ours.cut = null;
+        assert.deepEqual(await seen(its), { ...WHEEL, link: there ? null : "SF12" });  // if none could be loaded, to load the page again is to try again
+        assert.equal(await its.locator("#viewChips >> text=Art").count(), +there);
+        await its.waitForFunction(() => document.getElementById("status").textContent === "stopped"); await its.click("#playBtn"); await its.waitForFunction(() => document.getElementById("playBtn").textContent === "Stop");
+        if (there) { await its.click("#viewChips >> text=Art"); await its.waitForSelector("#art canvas[data-ready]"); assert.equal((await seen(its)).art, "SF12"); }  // and it can be tried again
+        await its.context().close();
+      }
     },
     "every link within the site leads somewhere": async () => {
       const found = [];
