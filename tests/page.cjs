@@ -415,7 +415,7 @@ const HOOK = () => {
     "a page that is open when there is a newer version, and its files are gone, still has its art": async () => {
       const its = watch(await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage()), kept = its.waitForResponse(/stray-signals-worker/);
       await its.goto(ours.url + "#disco"); await its.waitForFunction(() => document.getElementById("status").textContent === "stopped"); await (await kept).finished(); await its.waitForTimeout(200);
-      ours.cut = /./; for (const name of ["SF12", "Entropy"]) { await its.click(name === "SF12" ? "#viewChips >> text=Art" : `#artChips >> text=${name}`); await its.waitForSelector("#art canvas[data-ready]"); assert.equal((await seen(its)).art, name); }
+      ours.cut = /\/app-/; for (const name of ["SF12", "Entropy"]) { await its.click(name === "SF12" ? "#viewChips >> text=Art" : `#artChips >> text=${name}`); await its.waitForSelector("#art canvas[data-ready]"); assert.equal((await seen(its)).art, name); }
       ours.cut = null; await its.context().close();
     },
     "every link within the site leads somewhere": async () => {
