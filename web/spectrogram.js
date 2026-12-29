@@ -4,7 +4,7 @@
 // speakers (guard.js), a row of numbers for each 21 ms of it (spectrum.js), and draws it when it is heard.
 //
 // It has a time of its own, in seconds, that stands still while there is nothing to show. Each row has its place in that for good; what moves is the time that is seen in front
-import { clear, COLUMNS, FINE, FLOOR, HOP, LOW, Spectrum } from "./spectrum.js";
+import { clear, COLUMNS, FINE, FLOOR, HOP, LOW, PARTS, Spectrum } from "./spectrum.js";
 
 const LAB = "https://github.com/googlecreativelab/chrome-music-lab/tree/e54bb414908da2b6286a6ad6431a5fcf8b68dc3f/spectrogram", THEIRS = [["visualizer.js", "javascripts/3D", 469], ["sonogram-vertex.shader", "bin/shaders", 73], ["sonogram-fragment.shader", "bin/shaders", 41]];
 // As studyInfo() of the collection gives it. `inputs`: none of the notes. A control with no label is set on the picture itself, and is in its link
@@ -27,7 +27,7 @@ const TILT = 2;  // dB an octave: so much are the higher ones raised, as in near
 const RANGE = [66, 30], OVER = 2;  // dB, from the highest to the ground, by "Soft sounds"; and how much room there is over the loudest
 const TALLEST = [-18, -56], SINKS = 1.5;  // dB: what the loudest is taken to be at first, and at least; and by how much in a second that goes down while there is nothing as loud. So soft music has its mountains too
 const SILENT = -75, RINGS = [36, 20], REST = 0.3;  // dB; how far under the loudest the sound has to go after a stop to have rung out, and to come again to be seen; and seconds of nothing between what was seen and what comes after it, if some of the sound was missed
-const SILENCE = new Float32Array(COLUMNS).fill(FLOOR);
+const SILENCE = new Float32Array(COLUMNS).fill(FLOOR), NOBODY = new Float32Array(PARTS.length * COLUMNS);
 
 // How it is looked at, by its shape: [as wide as twice its height, or wider; as high as twice its width]. Between them it is in between
 const VIEW = { deep: [10, 31], seconds: [8, 16], tilt: [28, 47], turn: [-9, -3] }, SHAPES = [2, 0.5], ANGLE = 20;  // degrees, but for `deep`, that is as WIDE
@@ -36,14 +36,17 @@ const viewOf = (shape) => { const x = Math.min(1, Math.max(0, Math.log(SHAPES[0]
 
 const GROUND = [8, 13, 17].map((x) => x / 255);
 const SHARED = `#version 300 es
-precision highp float; precision highp int; precision highp sampler2D;
+precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DArray;
 uniform float now, seconds, deep, top, range, high; uniform int sweep;
 `;
 const VERTEX = `${SHARED}
-uniform sampler2D cells, rows; uniform mat4 view; uniform int head, last, front, near, step_, fine, around; uniform float part;
+uniform sampler2D cells, rows; uniform sampler2DArray parts; uniform mat4 view; uniform int head, last, front, near, step_, fine, around; uniform float part;
 out float level, pitched, lit, back, bar, column, foot; flat out float key, root;
 const int COLUMNS = ${COLUMNS};
 vec2 cell(int row, int c) { return texelFetch(cells, ivec2(clamp(c, 0, COLUMNS - 1), row & ${ROWS - 1}), 0).rg; }
+// Whose that is: 0 the melody, 1 the rhythm part, 2 the chords, 3 the bass, 4 the atmosphere, 5 the drums, as PARTS has them. How much of its power is that part's, 0 to 1: they make 1 together, or 0 where nobody has
+// played yet. So a part is as loud there as cell(row, c).r + 10 log10 of this, in dB
+float whose(int part, int row, int c) { float x = texelFetch(parts, ivec3(clamp(c, 0, COLUMNS - 1), row & ${ROWS - 1}, part >> 2), 0)[part & 3]; return x * x; }
 vec4 told(int row) { return texelFetch(rows, ivec2(row & ${ROWS - 1}, 0), 0); }  // when it is; its bar; its key, and the root of its chord; how much of it there is
 float loud(float db, int c) { return clamp((db + ${TILT}.0 * (float(c) / ${12 * FINE}.0 - 3.0) - top) / range + 1.0, 0.0, 1.15); }
 float up(float db, int c) { return high * pow(loud(db, c), 1.7); }
@@ -104,27 +107,28 @@ function viewed(shape, turn, tilt, deep, high, usual) {
   return times([f / shape, 0, 0, 0, 0, f, 0, 0, 0, 0, (end + near) / (near - end), -1, 0, 0, 2 * end * near / (near - end), 0], times([ct, su * st, -cu * st, 0, 0, cu, su, 0, st, -su * ct, cu * ct, 0, -x, -y, -far, 1], [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, deep / 2, 1]));
 }
 
-// What there is to see before any music: a phrase that nobody plays, worked out from the notes of four chords and their overtones, the I, the IV, the V and the I again, `age` seconds ago. Into `levels`
+// What there is to see before any music: a phrase that nobody plays, worked out from the notes of four chords and their overtones, the I, the IV, the V and the I again, `age` seconds ago. Into `levels`, and into `shares`, whose it is
 const ROOTS = [0, 7, 5, 0], BAR = 2.4, PARTIALS = 14;  // the last one first
-function phrase(age, third, key, levels) {
-  levels.fill(FLOOR);
-  const strike = (began, midi, loud, dies) => {
+function phrase(age, third, key, levels, shares) {
+  levels.fill(FLOOR); shares.fill(0); const [melody, rhythm, bass] = ["melody", "pulse", "bass"].map((x) => PARTS.indexOf(x)), by = new Uint8Array(COLUMNS);
+  const strike = (who, began, midi, loud, dies) => {
     const since = began - age; if (since < 0 || since > 4 * dies) return;
     for (let n = 1; n <= PARTIALS; n++) {
       const at = midi + 12 * Math.log2(n), its = loud - 13 * Math.log10(n) - 5 * Math.abs(Math.sin(n * midi)) - 8.7 * since / dies * (0.8 + 0.12 * n), wide = Math.max(0.55, 0.55 + (50 - at) / 20);
-      for (let c = Math.max(0, Math.ceil((at - LOW - 4 * wide) * FINE)); c <= Math.min(COLUMNS - 1, (at - LOW + 4 * wide) * FINE); c++) levels[c] = Math.max(levels[c], its - 5 * ((c / FINE + LOW - at) / wide) ** 2);
+      for (let c = Math.max(0, Math.ceil((at - LOW - 4 * wide) * FINE)); c <= Math.min(COLUMNS - 1, (at - LOW + 4 * wide) * FINE); c++) { const x = its - 5 * ((c / FINE + LOW - at) / wide) ** 2; if (x > levels[c]) { levels[c] = x; by[c] = who; } }
     }
   };
   for (let ago = Math.max(0, Math.floor(age / BAR) - 1), end = ago + 3; ago < end; ago++) {
     const root = ROOTS[ago % 4], from = (ago + 1) * BAR, low = 36 + (key + root) % 12, chord = [0, 7, 12, 12 + third(root), 19, 24, 19, 12 + third(root)];
-    strike(from, low, -20, 1.1); strike(from - BAR / 2, low + 7 - 12 * (low > 43), -24, 0.9); chord.forEach((n, i) => strike(from - i * BAR / 8, low + 12 + n, -26 - 3 * (i % 2), 0.5));
-    strike(from - BAR / 4, low + 36 + 7 * (ago % 2), -25, 0.8); strike(from - BAR * 5 / 8, low + 36 + third(root), -27, 0.7);
+    strike(bass, from, low, -20, 1.1); strike(bass, from - BAR / 2, low + 7 - 12 * (low > 43), -24, 0.9); chord.forEach((n, i) => strike(rhythm, from - i * BAR / 8, low + 12 + n, -26 - 3 * (i % 2), 0.5));
+    strike(melody, from - BAR / 4, low + 36 + 7 * (ago % 2), -25, 0.8); strike(melody, from - BAR * 5 / 8, low + 36 + third(root), -27, 0.7);
   }
+  for (let c = 0; c < COLUMNS; c++) if (levels[c] > FLOOR) shares[by[c] * COLUMNS + c] = 1;
 }
 
 class Surface {  // what is on the graphics card: the rows, and how they are drawn
   count = 0; at = new Float64Array(ROWS); bar = new Float64Array(ROWS); chord = new Float64Array(ROWS); much = new Float32Array(ROWS);  // count: how many rows there have been; and of the last ones, what told() has
-  #gl; #frame = null; #where = {}; #cells = new Float32Array(2 * COLUMNS); #clear = new Float32Array(COLUMNS); #told = new Float32Array(4);
+  #gl; #frame = null; #where = {}; #cells = new Float32Array(2 * COLUMNS); #clear = new Float32Array(COLUMNS); #parts = new Uint8Array(2 * 4 * COLUMNS); #told = new Float32Array(4);
   constructor(canvas) {
     const gl = this.#gl = canvas.getContext("webgl2", { antialias: false, depth: false, powerPreference: "low-power" }); if (!gl) throw new Error("There is no WebGL here");
     const program = gl.createProgram();
@@ -134,7 +138,9 @@ class Surface {  // what is on the graphics card: the rows, and how they are dra
     [[gl.RG16F, COLUMNS, ROWS], [gl.RGBA32F, ROWS, 1]].forEach(([format, w, h], i) => {
       gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texStorage2D(gl.TEXTURE_2D, 1, format, w, h); for (const x of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, x, gl.NEAREST);
     });
-    gl.uniform1i(this.#where.cells, 0); gl.uniform1i(this.#where.rows, 1); gl.enable(gl.DEPTH_TEST); gl.clearColor(...GROUND, 1);
+    // The square root of each part's share, so that one 48 dB under the others is still there. Four parts to a layer, and in the second two places are free
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D_ARRAY, gl.createTexture()); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, COLUMNS, ROWS, 2); for (const x of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, x, gl.NEAREST);
+    gl.uniform1i(this.#where.cells, 0); gl.uniform1i(this.#where.rows, 1); gl.uniform1i(this.#where.parts, 2); gl.enable(gl.DEPTH_TEST); gl.clearColor(...GROUND, 1);
   }
   // Whether there is no graphics card, and the processor has to do it all, which is some ten times as slow
   get weak() { const gl = this.#gl, its = gl.getExtension("WEBGL_debug_renderer_info"); return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(gl.getParameter(its ? its.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); }
@@ -147,9 +153,11 @@ class Surface {  // what is on the graphics card: the rows, and how they are dra
     this.#frame = { of, to, kept }; return to;
   }
   get last() { return this.count ? this.at[(this.count - 1) % ROWS] : 0; }
-  add(at, levels, bar, chord, much = 1) {
+  add(at, levels, shares, bar, chord, much = 1) {
     const gl = this.#gl, its = this.#cells, pitched = clear(levels, this.#clear), row = this.count++ % ROWS; for (let c = 0; c < COLUMNS; c++) { its[2 * c] = levels[c]; its[2 * c + 1] = pitched[c]; }
     gl.activeTexture(gl.TEXTURE0); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, row, COLUMNS, 1, gl.RG, gl.FLOAT, its);
+    const parts = this.#parts; for (let p = 0, i = 0; p < PARTS.length; p++) for (let c = 0, to = 4 * COLUMNS * (p >> 2) + (p & 3); c < COLUMNS; c++, to += 4) parts[to] = 255 * Math.sqrt(shares[i++]) + 0.5;
+    gl.activeTexture(gl.TEXTURE2); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, row, 0, COLUMNS, 1, 2, gl.RGBA, gl.UNSIGNED_BYTE, parts);
     this.at[row] = at; this.tell(this.count - 1, bar, chord, much);
   }
   tell(i, bar, chord, much = this.much[i % ROWS]) {
@@ -194,23 +202,23 @@ export function mount(root, { onError = console.error, sound = null, still = fal
     return { shape, deep: view.deep, seconds: view.seconds * span, turn: view.turn + 90 * turn, tilt: between(view.tilt + 90 * tilt, ...TILTS), high: Math.max(0.001, HIGH * height), range: RANGE[0] + (RANGE[1] - RANGE[0]) * (1 - soft) };
   }
   function rest() {  // before it has any sound: the phrase, or nothing if the music goes on already
-    const levels = new Float32Array(COLUMNS).fill(FLOOR), many = Math.min(ROWS - 8, Math.ceil(look().seconds / A_ROW)) + !still, third = (root) => (music.scale.some((x) => Math.abs(((x - 100 * root) % 1200 + 1200) % 1200 - 400) < 45) || !music.scale.length ? 4 : 3);
+    const levels = new Float32Array(COLUMNS).fill(FLOOR), shares = new Float32Array(NOBODY), many = Math.min(ROWS - 8, Math.ceil(look().seconds / A_ROW)) + !still, third = (root) => (music.scale.some((x) => Math.abs(((x - 100 * root) % 1200 + 1200) % 1200 - 400) < 45) || !music.scale.length ? 4 : 3);
     surface.count = 0; front = 0;
-    for (let i = many - 1; i >= 0; i--) { const age = i * A_ROW, ago = Math.floor(age / BAR); if (!flat) phrase(age, third, music.key, levels); surface.add(-age, levels, flat ? -0.5 : -age / BAR, flat ? chord() : music.key + ROOTS[ago % 4] / 16); }
+    for (let i = many - 1; i >= 0; i--) { const age = i * A_ROW, ago = Math.floor(age / BAR); if (!flat) phrase(age, third, music.key, levels, shares); surface.add(-age, levels, shares, flat ? -0.5 : -age / BAR, flat ? chord() : music.key + ROOTS[ago % 4] / 16); }
   }
 
   // The sound, as it is made: a little before it is heard. Each time it is a row
-  function heard({ at, sound: its }) {
+  function heard({ at, sound: its, parts }) {
     if (gone || flat == null) return;
-    tick(); const when = spectrum.add(its, at), { levels } = spectrum; let most = FLOOR; for (let c = 0; c < COLUMNS; c++) most = Math.max(most, levels[c] + TILT * (c / FINE / 12 - 3));
+    tick(); const when = spectrum.add(its, at, parts, coarse > 0), { levels, shares } = spectrum; let most = FLOOR; for (let c = 0; c < COLUMNS; c++) most = Math.max(most, levels[c] + TILT * (c / FINE / 12 - 3));
     if (!playing && most < top - RINGS[came < 0 ? 1 : 0]) { came = -1; return; }  // it has rung out: here it stands still
     begun = true;
     if (came < 0 || when - came > 1.5 * A_ROW) {  // it goes on from where it stands; and if some was missed, as nobody was looking, there is a gap
-      if (came >= 0 || missed) { const from = surface.last; for (let t = A_ROW; t < REST; t += A_ROW) surface.add(from + t, SILENCE, barsAt(from), chord(), 0); front = surface.last; }
+      if (came >= 0 || missed) { const from = surface.last; for (let t = A_ROW; t < REST; t += A_ROW) surface.add(from + t, SILENCE, shares, barsAt(from), chord(), 0); front = surface.last; }
       shift = Math.max(front - (clock + page()), surface.last + A_ROW - when); late = Math.max(0, clock + page() + shift - front); bar = { at: 0, bars: Math.ceil(barsAt(front)) + 0.5, long: 0 }; missed = null;
     }
     came = when; top = most > top ? top + (most - top) * 0.3 : most > SILENT ? Math.max(TALLEST[1], most, top - SINKS * A_ROW) : top;
-    surface.add(when + shift, levels, barsAt(when + shift), chord());
+    surface.add(when + shift, levels, shares, barsAt(when + shift), chord());
   }
   function tick() {  // what is heard now, by the sound's clock. That goes in steps, and the picture must not
     if (!sound?.context) return;

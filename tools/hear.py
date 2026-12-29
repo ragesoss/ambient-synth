@@ -142,9 +142,9 @@ def render(did: dict, seconds: float) -> np.ndarray:
         if lines:
             cs.inputMessage("\n".join(lines) + "\n")
         cs.performKsmps()
-        out.append(cs.spout().copy())
+        out.append(cs.spout().reshape(-1, cs.nchnls())[:, :2].copy())  # (the others are for a picture)
     cs.cleanup()
-    return np.concatenate(out).reshape(-1, 2)[int(LEAD * RATE):]
+    return np.concatenate(out)[int(LEAD * RATE):]
 
 
 def _render(job) -> np.ndarray:

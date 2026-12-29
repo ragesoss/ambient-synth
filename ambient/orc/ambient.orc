@@ -17,7 +17,7 @@
 
 sr = 48000
 ksmps = 128
-nchnls = 2
+nchnls = 5  ; the two that are heard, and then each part by itself, two to a channel (gkApart)
 0dbfs = 1
 
 seed 0
@@ -39,6 +39,17 @@ gaWire1 init 0
 gaWire2 init 0
 giRig ftgen 0, 0, -32, -2, 0  ; how each of the three is set (instr 7), ten numbers to one
 
+; Each part by itself: while the page has the channel "apart" at 1, for a picture that tells them apart (web/spectrogram.js), all that goes into the mix goes into a
+; bus of its part's too: the melody, the rhythm part, the chords, the bass, the atmosphere and the drums, as loud as they are in what is heard, in mono, without the
+; echo and the reverb's tail. They leave by the output's channels from the third on, which nobody hears, at half the rate, so that two have room in one: the page
+; pays for each channel, whether there is something in it or not. These say how loud a part is: what goes in dry, what goes to the reverb, and a drum
+zakinit 6, 1
+gkApart init 0
+gkApartWet init 0
+gkApartHit init 0
+; which of them an instrument plays, 0 to 4, from this number on up to the next; -1: its p6 says so, as to Lvl
+giWhose ftgen 0, 0, -1000, -17, 0, -1, 7, 0, 8, 1, 9, 2, 10, -1, 11, 2, 19, -1, 21, 3, 31, -1, 40, 3, 41, 4, 51, 1, 70, -1, 300, 3, 400, -1
+
 chn_k "volume", 1
 chn_k "fade", 1
 chn_k "fade_s", 1
@@ -59,6 +70,7 @@ chn_k "drums", 1
 chn_k "pump", 1
 chn_k "drive", 1
 chn_k "beat", 1
+chn_k "apart", 1
 
 gkVol init 0
 gkFade init 0
@@ -186,6 +198,13 @@ opcode Send, 0, aakkk
   gaWetR += aR * kWet
   gaEchoL += aL * kEcho
   gaEchoR += aR * kEcho
+  iPart tab_i int(p1), giWhose
+  if iPart < 0 then
+    iPart = (p6 >= 1 && p6 < 4 ? int(p6) : 0)
+  endif
+  if gkApart > 0 then
+    zawm (aL + aR) * (kDry * gkApart + kWet * gkApartWet), iPart
+  endif
 endop
 
 ; The drums' way into it: their own bus, reverb send. (To the echo only what says so itself.)
@@ -207,6 +226,16 @@ opcode Hit, 0, aak
   endif
   gaWetL += aL * kWet
   gaWetR += aR * kWet
+  if gkApart > 0 then
+    zawm (aL + aR) * ((iDry + iWet + iEcho > 0 ? iDry : 1) * gkApartHit + kWet * gkApartWet), 5
+  endif
+endop
+
+; Two parts to a channel, a sample of the one and a sample of the other.
+opcode Both, a, i
+  iPart xin
+  aEven mpulse 1, 2 / sr
+  xout butterlp(zar(iPart), 9000) * aEven + butterlp(zar(iPart + 1), 9000) * (1 - aEven)
 endop
 
 ; The level a struck instrument plays at: the melody's (p6 0), the rhythm
@@ -1290,6 +1319,14 @@ instr 99 ; reverb, the pump, the drums, drive, volume, and a soft ceiling under 
   aL = tanh(aL * kDrv) * kMake
   aR = tanh(aR * kDrv) * kMake
   kG = gkVol * gkFade * gkGain
+  kApart = chnget:k("apart") * kG * kDrv * kMake / 2
+  gkApart = kApart * kDry * kDuck
+  gkApartWet = kApart * kWet * kDuck
+  gkApartHit = kApart
+  if kApart > 0 then
+    outch 3, Both(0), 4, Both(2), 5, Both(4)
+    zacl 0, 5
+  endif
   aL butterhp aL * kG, 30
   aR butterhp aR * kG, 30
   outs 0.89 * tanh(aL / 0.89), 0.89 * tanh(aR / 0.89)
