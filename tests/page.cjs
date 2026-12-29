@@ -367,7 +367,7 @@ const HOOK = () => {
       const wrong = await page.evaluate(async () => {
         const { box, failed, wrong, art, small, look, until, EVENTS, names } = lab();
         for (const name of pictures.studies) {
-          art.show(name); art.frame(0, []); await until(`${name} is not drawn`, () => { const [, , , alpha] = small.drawImage(box.querySelector("canvas"), 0, 0, 96, 96) ?? small.getImageData(48, 48, 1, 1).data; return alpha; });
+          art.show(name); art.frame(0, []); await until(`${name} is not drawn`, () => look() && small.getImageData(48, 48, 1, 1).data[3]);  // (look() wipes the one before off)
           await new Promise((r) => setTimeout(r, 100)); const rest = look();
           art.frame(1, EVENTS); art.frame(1.4, []); await until(`${name} is not moved`, () => look() !== rest);
           if (name !== "Substrate") continue;
