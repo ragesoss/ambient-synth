@@ -13,7 +13,7 @@ from ambient.state import MOODS, whole
 
 from playing import play
 
-REACH = {"Fiddle": (55, 93), "Acoustic guitar": (40, 85), "Vibes": (53, 89), "Harmonica": (52, 88)}  # (the others: breaks.IDIOMS, or ANY)
+REACH = {"Fiddle": (55, 93), "Acoustic guitar": (40, 85), "Vibes": (53, 89), "Harmonica": (52, 88), "Guitar": (40, 88)}  # (the others: breaks.IDIOMS, or ANY)
 
 
 @pytest.fixture(autouse=True)

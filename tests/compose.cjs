@@ -25,7 +25,7 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
   const failed = await run({
     "the presets and the settings are there at once, and nothing more is fetched for them": async () => {
       const { presets, settings, version } = await page.evaluate(() => ({ ...compose }));
-      assert(presets.length === 79 && settings.length === 42 && /^[0-9a-f]{12}$/.test(version), version);
+      assert(presets.length === 87 && settings.length === 42 && /^[0-9a-f]{12}$/.test(version), version);
       assert.deepEqual(presets.find((p) => p.name === "Mode Collapse").credit.text, "Composed by Sage Ross");
       assert.deepEqual(asked.filter((u) => u.startsWith(ours.origin)).map((u) => path.basename(u)), ["compose-1.js", "compose.js", "composer.js", "presets.js"]);
     },
@@ -115,7 +115,7 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
       assert.deepEqual(said, []); assert.deepEqual(ours.missing, []);
       assert.deepEqual(asked.filter((u) => ![ours.origin, other.origin, "blob:"].some((o) => u.startsWith(o))), []);
     },
-  });
+  }, 90);  // (every preset is asked about, and there are more with each genre)
   await b.close(); ours.close(); other.close();
   console.log(`${which}: ${failed ? `${failed} failed` : "all passed"}`);
   process.exit(failed ? 1 : 0);

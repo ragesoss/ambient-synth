@@ -16,11 +16,11 @@ A song is a harmony and a melody; a style is a beat and a sound; a mood is
 all four, in a key.
 """
 
-from . import acid, bossa, dub, genres, gypsy, tango
+from . import acid, bossa, dub, genres, gypsy, tango, technopunk
 from .sounds import OFF
 from .tunes import ARRANGED, TUNES
 
-BANDS = gypsy, tango, dub, bossa, acid  # each has added its tunes. A new one comes last here: the presets before it keep their places
+BANDS = gypsy, tango, dub, bossa, acid, technopunk  # each has added its tunes. A new one comes last here: the presets before it keep their places
 FIRST = "Mode Collapse"  # the tune that comes first on the page: every genre was made with it
 IN_GENRES = {t.name: t for band in BANDS for t in ARRANGED.values() if t.genre == band.NAME}
 
@@ -191,6 +191,8 @@ BEAT = {
                    _b(0.82, "Bossa nova", "Bossa nova", "Bossa nova", pulse="Second line", pump=0.0)),
     "Acid techno": ("Four on the floor and a 303 on one note; every eight bars something comes in or goes out",
                     _b(0.88, "Acid techno", "Acid techno", "Acid techno", pump=0.45)),
+    "Techno punk": ("Fast and straight: a guitar and a bass in downstroked eighths, and a kit; a second guitar goes along with the tune, and shouts",
+                  _b(0.42, "Techno punk", "Techno punk", "Techno punk", pulse="Second line", pump=0.0)),
 }
 
 SOUND = {
@@ -270,6 +272,9 @@ SOUND = {
     "Two 303s": ("Two 303s, a drum machine, and a string machine for when they are out, with a little echo",
                  _s(("Strings", 0.7), ("Acid", 0.38), ("Acid", 0.95), drums=("Electronic", 0.42),
                     space=0.25, echo=0.3, bright=0.5, motion=0.3, drive=0.2)),
+    "Techno punk band": ("Two overdriven guitars and a third with the tune, an electric bass and a drum kit in a small room",
+                  _s(("Guitar", 0.28), ("Electric", 0.38), ("Guitar", 0.75), pulse=("Guitar", 0.33), drums=("Acoustic", 0.4),
+                     space=0.1, echo=0.0, bright=0.7, motion=0.0, drive=0.45)),
     "Trap": ("An 808, dark keys, a bell lead",
              _s(("Keys", 0.45), ("808", 0.7), ("Bell", 0.5), drums=("Electronic", 0.7),
                 space=0.4, echo=0.25, bright=0.4, drive=0.35)),

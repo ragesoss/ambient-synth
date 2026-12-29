@@ -148,6 +148,8 @@ def _unzipped(data: bytes) -> bytes:
             if "META-INF/container.xml" in z.namelist() and z.getinfo("META-INF/container.xml").file_size < 100_000:
                 said = re.findall(rb"full-path\s*=\s*[\"']([^\"']+)", z.read("META-INF/container.xml"))
                 names = [n for n in (s.decode("utf-8", "replace") for s in said) if n in names] + names
+            if not names and any(n.lower().endswith(".mscx") for n in z.namelist()):
+                raise Invalid("this is MuseScore's own file. MusicXML is what is needed: in MuseScore it is under File, Export")
             if not names:
                 raise Invalid("there is no score in this file")
             if z.getinfo(names[0]).file_size > MOST_BYTES:

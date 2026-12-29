@@ -8,7 +8,7 @@ where a line leaps, who is left when the band stops. The notes are those that ar
 way from the first beat to the second, without what the swing and the hand add. A note of a line that lasts a beat or more says
 how long (`3 E5:6.9`), and the notes of a chord are there where they change. A band can say how a note goes through the mixing desk
 (genres.Desk): `~` thrown into the echo, `*` into the reverb, `/2k` cut away under 2 kHz; and how a 303 has it (genres.Turn): `!` leant on, `_` held,
-so that the next one slides from it. Bars are the tune's: a tune that is laid in two has two of them in
+so that the next one slides from it. An `x` after a note is a hand that lies on the string (genres.Amp). Bars are the tune's: a tune that is laid in two has two of them in
 one of the synth's. What comes before its first bar counts backwards from 0. Needs what tools/hear.py needs.
 """
 
@@ -64,7 +64,7 @@ def bars_of(state: dict, first: int, bars: int, seed: int) -> tuple[list[str], l
     names = music.spell(state["key"], music.slots_of(state["tones"]))
     chords = [music.chord_symbol(list(c), names) for c in tunes.by_beat(state, tune)[0]] if tune else []
     did = hear.played(state, start + (first - 1 + bars) * bar_s, seed)
-    how = lambda n: step(n.get("turn")) + way(n.get("desk", []))
+    how = lambda n: "x" * bool(n.get("muted")) + step(n.get("turn")) + way(n.get("desk", []))
     notes = [(n["part"], n["at"], n["seconds"], music.note_name(round(n["midi"]), names) + how(n)) for n in hear.listed(did) if "midi" in n]
     notes += [("drums", n[0], 0, drum(*n[1:])) for n, part in zip(did["notes"], did["parts"]) if part == "drums"]
     strokes: dict[str, list[list]] = {}  # part -> [[at, seconds, what] of the notes that begin together]

@@ -6,10 +6,11 @@ have listened to the Hot Club of France. Every tune can be had in every genre: a
 whoever wants to make another genre: a person, or an agent that a person has asked to.
 
 The synth's patterns go over any chords, a bar at a time. A genre's band knows the tune: which time through it is, who has the lead, where a
-note is long enough for someone to answer it, and where everyone stops. What all such bands share is `ambient/genres.py`. There are five:
+note is long enough for someone to answer it, and where everyone stops. What all such bands share is `ambient/genres.py`. There are six:
 `ambient/gypsy.py`, which this page goes through, `ambient/tango.py`, which does some things [otherwise](#another-one-tango),
 `ambient/dub.py`, where someone plays [the mixing desk](#a-third-dub), `ambient/bossa.py`, which is mostly about
-[what to leave out](#a-fourth-bossa-nova), and `ambient/acid.py`, which does [without the chords](#a-fifth-acid-techno).
+[what to leave out](#a-fourth-bossa-nova), `ambient/acid.py`, which does [without the chords](#a-fifth-acid-techno), and
+`ambient/technopunk.py`, which does [without their thirds](#a-sixth-techno-punk).
 
 ## What to decide
 
@@ -30,7 +31,8 @@ And say what stays, so that the tune can still be followed. Here that is every n
 form: 32 bars are still 32 bars.
 
 A tune in three goes into four with `in_four` (`ambient/genres.py`): the first beat of each bar is twice as long, and notes that run in a figure
-run on with it. Tango, dub, bossa nova and acid techno each have a way of their own, `into_four`.
+run on with it. Tango, dub, bossa nova and acid techno each have a way of their own, `into_four`. It need not go into four: in
+techno punk it stays in three.
 
 ## A small one
 
@@ -81,8 +83,8 @@ Put it after the others in `BANDS`, in `ambient/presets.py`, and there is a pres
   `self.scales[t]` its scale, and `self.pull` how much of the tune the listener wants to keep, 0 to 1.
 - A `Play` is a note: from beat `t`, `dur` beats long, `midi`, how loud (`vel`), from how many half steps away it slides in (`bend`), its
   `vibrato` in cents, how `late` it is in seconds, and how much of a recording's slow beginning it leaves out (`quick`, 0 to 1). `bend`, `vibrato`
-  and `quick` are for recordings. Of the models the flute is told the last two, and the 303 has [a `turn`](#a-fifth-acid-techno); any other knows
-  which note, how long and how loud.
+  and `quick` are for recordings. Of the models the flute is told the last two, the 303 has [a `turn`](#a-fifth-acid-techno), and the
+  overdriven guitar [an `amp`](#a-sixth-techno-punk) and `bend`; any other knows which note, how long and how loud.
 - The band is tuned as the scale is, in equal temperament until somebody chooses just intonation, and the wheel shows it: take every pitch from `c.hz`,
   as `play` does. A line's note that comes before its chord is tuned as that chord has it. A stroke that does, or a bass's note, says which chord it belongs to: `over`.
 - `silent(pass_i, t)` says where the band stops, and `intro` how many of the synth's bars there are before the tune. The page fades in over half a
@@ -97,13 +99,15 @@ Put it after the others in `BANDS`, in `ambient/presets.py`, and there is a pres
 
 ## Any other tune
 
-All five bands were made for one tune, a waltz of 32 bars with long notes and runs in threes, and that is the one that has been listened to. They
+All six bands were made for one tune, a waltz of 32 bars with long notes and runs in threes, and that is the one that has been listened to. They
 play every other in `tunes/` too, by the same rules. What a band must not take for granted:
 
 - **32 bars.** `divided(tune, 4)` gives the bars at which a tune falls into four stretches: where its parts begin, if they are long enough, or else after
-  eight bars, or four, or two. For 18 bars of eight and ten that is 0, 4, 8, 12 and 18. The tables of dub and acid techno are laid over these.
+  eight bars, or four, or two. For 18 bars of eight and ten that is 0, 4, 8, 12 and 18. The tables of dub, acid techno and techno punk are laid over these.
 - **Runs in threes.** `in_threes(tune)` says whether a tune has them. If not, accents and slides go by the beat, or by three, three and two eighths.
 - **Any runs.** In acid techno's second time through the tune's machine has only what runs, over the bass. Where nothing does, it has every other two bars.
+- **How fast it already is.** Techno punk is at least 184 beats a minute. A tune that is quicker goes at its own pace, up to 208, for this genre should
+  not slow a tune down.
 - **A long note to answer in.** Gypsy jazz's second guitar has its say in notes that are held for almost two bars, or runs along with what runs. A
   tune that has neither it answers in two beats, at the end of a note of three beats or more. In the tango the bandoneon does the same, and under a
   tune that goes on and on it holds chords, ends every eight bars with the fiddle, and marks the beat the last time.
@@ -115,7 +119,8 @@ play every other in `tunes/` too, by the same rules. What a band must not take f
   Reel is home only from the middle of its last bar. The tango looks for the bar in which it can end. Red Wing holds its last note until the end,
   and there lets go of it for the tango's last two strokes.
 - **Chords of whole bars.** They change on any beat, and in a waltz put into four on one that has to be found (`bars_of`). Dub's bass goes with them.
-  Where a beat goes by too quickly for a chord of its own, `halves=True` puts it on the half bar.
+  Where a beat goes by too quickly for a chord of its own, `halves=True` puts it on the half bar. Techno punk has one chord to half a bar in four and to a bar
+  in three, the one that has more of the tune's notes. A chart that comes with the page has no chord shorter than a beat of the synth's: a test asks for that.
 - **An even number of bars.** The bands go by two bars, and laid in two, nine of them are four and a half of the synth's. `arranged` takes such a tune
   twice through as once.
 - **Few chords.** A chart has 64 at most. If a genre makes more of them, `arranged` writes a chord that goes on only once.
@@ -226,6 +231,35 @@ from the first bar to the last; and everything, until little is left. What it ne
 - **Another way to say that the tune is heard.** Here the kick is the loudest of all, and has to be. What counts is the range that the tune is in: from 200
   to 4000 Hz it is at least 9 dB over the drums in every eight bars that have a kick, and it is the louder one in most of each kick's first 80 ms too.
 
+## A sixth: techno punk
+
+This one set out to be punk rock. Sage Ross listened to it and said that it is more like techno punk. So that is its name, and punk rock is
+still to be made. It is guitars, a bass and drums, and as few chords, notes and minutes as will do. `ambient/technopunk.py` has the tune at 200 beats a minute,
+three times through in a minute and a half: the tune, with a hand on the strings until the middle; the break; and everyone. Then the sticks count
+the next one in. What it needed that the other five did not:
+
+- **A tune in three that stays in three.** Everybody strikes eighths, six to a bar, over a kick on the first beat and a snare on the two others. Where
+  the tune runs in threes, kick and snare do too. No source says how a punk band plays a waltz. This is what seemed likely: that it is played as it is, too fast.
+- **Chords without a third.** Through an overdriven amplifier a third is a growl. So the guitar has a root, its fifth and the octave (`power`), and
+  whether that is major or minor the tune has to say. In the last bar of a line the second guitar has the whole chord, in the rhythm that
+  everybody strikes there: that is the gang, for nobody can shout.
+- **An amplifier.** The overdriven guitar that there was is overdriven a string at a time, and the page's Drive is one for the whole band. Neither
+  makes two strings one sound: the tones that an amplifier adds between a root and its fifth were 51 to 71 dB under the chord. A guitar's note can now
+  have an `amp=Amp(chord, hand, place)`: whether the fifth and the octave are struck with it and go through the same amplifier, how much of a hand
+  lies on the strings, and where it stands. With that those tones are 18 to 20 dB under the chord. It is an instrument by itself (`instr 20`, and
+  `AMPED` in `ambient/genres.py`). A guitar that is told nothing is the one that there always was.
+- **A tune over guitars, on a guitar.** It is an octave higher than elsewhere, up to the 24th fret, because in the octave of the rhythm guitar nobody could
+  tell it from that. It stands in the middle, and the others to the left and the right.
+- **A form made of how much there is.** No part of the band plays anything that is hard to follow, so `MIXES` has for every quarter of the tune who is
+  there, and how: a hand on the strings or not, drums at half the speed or at twice. The break begins with one stroke to two bars, and the
+  tune alone in between. Two bars before the end of the third time everybody stops for good but the tune.
+- **A solo of two notes,** if the listener has "The tune" low. It is after the one in "Boredom", by Buzzcocks.
+
+What it was read up in: Wikipedia on [punk rock](https://en.wikipedia.org/wiki/Punk_rock), [power chords](https://en.wikipedia.org/wiki/Power_chord),
+[Johnny Ramone](https://en.wikipedia.org/wiki/Johnny_Ramone), who struck everything down, [Blitzkrieg Bop](https://en.wikipedia.org/wiki/Blitzkrieg_Bop),
+which is at about 177, the [D-beat](https://en.wikipedia.org/wiki/D-beat) and [gang vocals](https://en.wikipedia.org/wiki/Gang_vocals); and Esa Lilja on
+[what distortion does to a chord](http://iipc.utu.fi/MHM/Lilja2.pdf).
+
 
 ## Checking it without hearing it
 
@@ -261,13 +295,14 @@ And one thing that they do not ask: `self.pull` is the page's control "The tune"
 ## What else it touches
 
 - **An instrument that the synth does not have.** Take the nearest that it has, and say so. A harmonica stands in for the tango's bandoneon, and
-  for the melodica in dub. In bossa nova a flute stands in for the singer, and a snare drum hit very softly for the brushes.
+  for the melodica in dub. In bossa nova a flute stands in for the singer, and a snare drum hit very softly for the brushes. In techno punk a guitar
+  does, another one for the gang, an open hat in the reverb for the crash cymbal, and a kick drum tuned up for the toms.
 - **A voice that is new to a part** needs its level in `ambient/balance.json`. `/usr/bin/python3 tools/level_parts.py "Harmonica"` measures it.
 - **A voice that no part had yet** needs more. Its line in `ambient/sounds.py` has a trim that makes it as loud as others of its kind, and `PHRASE` says how
   loud a tune is on it. `MELODY_STEPS` in `ambient/conductor.py` says how long its notes are where no tune does, `ambient/evolve.py` how lively it is, and
   `melodyFx` in `web/page.js` how it looks. If it is there for one band, `FOR_BANDS` keeps it out of what Evolve and Surprise pick.
-- **What is written down about all presets.** Their number is in `README.md` and in `tests/compose.cjs`. `python3 tests/test_compose.py` writes
-  `tests/compose.json` again: only the new presets' lines may change, for every other preset has to play on as it did.
+- **What is written down about all presets.** Their number is in `README.md` and in `tests/compose.cjs`, and that of the genres, with "as written", in
+  `tests/page.cjs`. `python3 tests/test_compose.py` writes `tests/compose.json` again: only the new presets' lines may change, for every other preset has to play on as it did.
 
 ## Giving it to someone to listen to
 

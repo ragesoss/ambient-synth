@@ -4,7 +4,7 @@
 ; Instrument numbers, by layer (ambient/sounds.py names them):
 ;   11-17 pad, 21-25 bass, 31-37 and 70-82 melody, 41-45 texture (held notes),
 ;   51-53 pulse, 61-66 drums, 2 sidechain, 98 echo, 99 reverb and output,
-;   19 the bass's 303 as a band has it, 3 the relay every note comes through, 4 a fresh start (ambient/engine.py), 200 up the recorded instruments
+;   19 the bass's 303 as a band has it, 20 the guitar as one has it, 3 the relay every note comes through, 4 a fresh start (ambient/engine.py), 200 up the recorded instruments
 ;   (ambient/samples.py).
 ; The drums have their own bus: not ducked, little reverb. Each kick ducks
 ; everything else (the "pump").
@@ -475,6 +475,42 @@ Slid:
   if kStep > kEnds then
     turnoff
   endif
+endin
+
+instr 20 ; Guitar, through an amplifier of its own: the strings of instr 82 as one hand strikes them, and all of them in one valve. That is what makes a root
+  ; and its fifth one big note: it adds tones that neither string has. For whoever says how it is played (an Amp, in ambient/genres.py). p4 Hz, p5 level,
+  ; p6 whose level (Lvl) and after the point its place, p7 the fifth's Hz, if that is struck with it, and the octave (0: one string), p8 how much of a hand
+  ; lies on the strings, 0 to 1, p9 from how many semitones under it slides in
+  iWho = int(p6)
+  iPlace = (frac(p6) > 0 ? frac(p6) : 0.5)
+  kSlide linseg 1, 0.05, 0, 1, 0
+  kHz = p4 * 2 ^ (-p9 * kSlide / 12)
+  if p7 == 0 && p3 > 0.5 then ; one that is held is shaken a little, once it is there
+    kHz = kHz * cent(12 * linseg:k(0, 0.3, 0, 0.3, 1, 1, 1) * sin(2 * $M_PI * 5.5 * timeinsts:k()))
+  endif
+  aS pluck 1, kHz, p4, 0, 1
+  if p7 > 0 then
+    aFifth pluck 0.9, p7, p7, 0, 1
+    aOver pluck 0.8, p4 * 2, p4 * 2, 0, 1
+    aS = aS + aFifth + aOver
+  endif
+  ; the hand: the strings are dull, and gone in a twelfth of a second
+  aS butterlp aS, 5000 - 3900 * p8
+  if p8 > 0 then
+    aS = aS * expseg:a(1, 0.09, 0.2, max(p3, 0.1), 0.1)
+  endif
+  aS = aS * linseg:a(1, max(p3 - 0.03, 0.005), 1, 0.025, 0, 1, 0)
+  ; the amplifier: little of the bottom goes in, and much of the middle; and what comes out is flat on top
+  aLow butterhp aS, 75
+  aMid butterbp aS, 900, 900
+  aG = tanh((aLow + aMid) * (p7 > 0 ? 8 : 12))
+  ; its loudspeaker: nothing over 5 kHz, a bump under that, and a chest
+  aBump butterbp aG, 2600, 1500
+  aChest butterbp aG, 140, 90
+  aG butterlp aG + aBump * 0.6 + aChest * (p7 > 0 ? 0.7 : 0), 3600 + 1800 * i(gkBright)
+  aG butterhp butterlp(aG, 5500), 85
+  aL, aR Place aG * (p7 > 0 ? 0.32 : 0.18) * (1 + 0.3 * p8) * p5 * Lvl(iWho), iPlace
+  Send aL, aR, 0.9, 0.15, 0.1
 endin
 
 instr 26 ; Electric: a fingered bass: saw and square through a filter closing as the string decays

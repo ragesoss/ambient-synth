@@ -176,7 +176,7 @@ const path = require("path"), { serve, site, browser, here, examples, example, r
       assert.deepEqual(said, []); assert.deepEqual(ours.missing, []);
       assert.deepEqual(asked.filter((u) => ![ours.origin, other.origin, "blob:"].some((o) => u.startsWith(o))), []);
     },
-  }, 40);  // (all presets, played and answered here as well)
+  }, 90);  // (all presets, played and answered here as well)
   await b.close(); ours.close(); other.close();
   console.log(`${which}: ${failed ? `${failed} failed` : "all passed"}`);
   process.exit(failed ? 1 : 0);

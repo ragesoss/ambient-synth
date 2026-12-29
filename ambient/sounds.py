@@ -109,6 +109,7 @@ LAYERS: dict[str, dict[str, tuple]] = {
         "Mandolin": (84, +24.8, "A mandolin: paired strings, picked."),
         "Acoustic guitar": (86, +10.6, "A clean picked guitar string."),
         "Harmonica": (88, -3.0, "Free reeds, for a band's second player: they speak at once and hold."),
+        "Guitar": (82, +10.0, "A plucked string through a body resonance, a little overdriven, for a band's second guitar."),
     },
     # drum kits: the instrument for each part is in ambient/conductor.py, KITS
     "drums": {
@@ -137,6 +138,7 @@ PATTERNS: dict[str, dict[str, tuple[float, str]]] = {
         "Riddim": (0.0, "Dub's kit: kick and stick together on 2 and 4, hats all through, and fills; with a band, whatever the mixing desk lets through."),
         "Bossa nova": (0.0, "Bossa nova: a brush on every eighth and a cross-stick, 3, 3, 4, 3 and 3 eighths apart over two bars. No kick."),
         "Acid techno": (0.0, "Four on the floor, sixteenth hats, claps, open hats between the beats; with a band, one part at a time, every eight bars."),
+        "Techno punk": (0.0, "Fast and straight: a kick that skips, the snare on 2 and 4 (in three, on 2 and 3); with a band, half and twice as fast, fills and stops."),
     },
     "bass": {
         "Held": (0.0, "The chord's root, held as long as the chord."),
@@ -158,6 +160,7 @@ PATTERNS: dict[str, dict[str, tuple[float, str]]] = {
         "Riddim": (0.0, "Dub's own line, two bars long: up with the scale, a rest, and an answer from under it that leads into the next chord."),
         "Bossa nova": (0.0, "Two notes a bar: the root, and the fifth under it, longer and harder; now and then an eighth into the next one."),
         "Acid techno": (0.0, "A line on one note and its octave, for a 303: some steps leant on, some sliding into the next, the filter opening for minutes."),
+        "Techno punk": (0.0, "The chord's root on every eighth; with a band, along with the guitar, and now and then two notes into the next chord."),
     },
     "chords": {
         "Held": (0.0, "The chord held for as long as it lasts (struck voices: once a bar)."),
@@ -174,6 +177,7 @@ PATTERNS: dict[str, dict[str, tuple[float, str]]] = {
         "Skank": (0.0, "Dub's organ: short chords between the beats, and quieter ones, lower, on every sixteenth between those."),
         "Bossa nova": (0.0, "Bossa nova's guitar: short chords, mostly off the beat, the next one half a beat early; with no bass, a thumb on 1 and 3."),
         "Acid techno": (0.0, "The chord's root and fifth, held low; with a band, only while the bass and the drum are out."),
+        "Techno punk": (0.0, "Power chords, the root, its fifth and the octave, struck down on every eighth; with a band, muted, open, left to ring, or stopped."),
     },
     "pulse": {
         "Arp": (0.0, "An arpeggio: the chord's notes an octave up, one per eighth note, up then down."),
@@ -197,7 +201,7 @@ MELODY_GROUPS = {
 }
 BASS_GROUPS = {
     "Held": ["Held", "Root–fifth", "Walk-ups", "Swing two", "Marcato", "Half-time"],
-    "Driving": ["Eighths", "Octaves", "Offbeat", "Rolling"],
+    "Driving": ["Eighths", "Octaves", "Offbeat", "Rolling", "Techno punk"],
     "Syncopated": ["Tresillo", "Funk", "Dub", "Riddim", "Bossa nova"],
     "Melodic": ["Walking", "Arpeggio", "Acid line", "Acid techno"],
 }
@@ -207,8 +211,8 @@ PATTERN_OFF = {"drums", "pulse"}
 # A genre's band's own patterns, and whose they are ("": any band's); and the voices that a part has for one. Evolution leaves them to it
 # (ambient/genres.py)
 OF_BANDS = {"La pompe": "gypsy jazz", "Swing two": "gypsy jazz", "Marcato": "tango", "Riddim": "dub", "Skank": "dub", "Bossa nova": "bossa nova",
-            "Acid techno": "acid techno", "Second line": ""}
-FOR_BANDS = {("pulse", "Harmonica"): "tango", ("melody", "Acid"): "acid techno"}
+            "Acid techno": "acid techno", "Techno punk": "techno punk", "Second line": ""}
+FOR_BANDS = {("pulse", "Harmonica"): "tango", ("melody", "Acid"): "acid techno", ("pulse", "Guitar"): "techno punk"}
 # The level channel a struck instrument reads (p6), when it plays another part
 LEVEL = {"melody": 0, "pulse": 1, "pad": 2, "bass": 3}
 

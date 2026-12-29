@@ -13,7 +13,7 @@ line"), as notes that say how they are played (`Play`). The rest of the band are
 import itertools
 import math
 import random
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import NamedTuple
 
 from . import breaks, harmony, music, samples, tunes
@@ -44,6 +44,13 @@ class Turn(NamedTuple):
     held: bool = False  # it does not let go of it: the next note slides on from there, with no beginning of its own
 
 
+class Amp(NamedTuple):
+    """How a guitar is played that has an amplifier to itself, if a voice that can be told that has it (AMPED)."""
+    chord: bool = False  # the fifth over the note and its octave are struck with it, and go through the same amplifier
+    hand: float = 0.0  # how much of a hand lies on the strings, 0 to 1
+    place: float = 0.5  # where it stands, 0 on the left to 1
+
+
 @dataclass(frozen=True)
 class Play:
     """A note of a band's line, in the tune's beats from the top of the pass, and how it is played."""
@@ -59,6 +66,8 @@ class Play:
     desk: Desk | None = None  # its own way through the mixing desk; none: its instrument's
     over: tuple | None = None  # the chord that it belongs to, if it comes before that one does: it is tuned as that has it
     turn: Turn | None = None  # how a 303 has it
+    amp: Amp | None = field(default=None, repr=False)  # how a guitar with an amplifier of its own has it, which takes `bend` too (not in what a Play is printed
+    # as, so that the lines of the genres that were there before are printed as they were, and can be compared)
 
     @property
     def end(self) -> float:
@@ -218,6 +227,7 @@ class Band:
 
 BLOWN = {"Flute": (0.12, 0.07)}  # models that can be told how to play a note, too: how slow they are to speak, and how long one takes to end, s
 TOLD = {"Acid": 19}  # and one that takes a Turn, by an instrument of its own: whoever does not say how gets the one that there was
+AMPED = {"Guitar": 20}  # and one that takes an Amp, in the same way
 
 
 def play(c, layer: str, at: float, seconds: float, midi: int, level: float, n: Play | None = None, place: float = 0.0) -> None:
@@ -233,6 +243,9 @@ def play(c, layer: str, at: float, seconds: float, midi: int, level: float, n: P
     elif n and n.turn and voice in TOLD:  # a machine with one voice, for the melody and for the bass each: what is held is held on that
         c.engine.note(at, TOLD[voice] + (who + 1) / 10, -seconds if n.turn.held else seconds,
                       *through(desk, hz, level, who + place, max(0.01, n.turn.opens), max(0.01, n.turn.to), n.turn.accent))
+    elif n and n.amp and voice in AMPED and c.bands:
+        fifth = c.hz(midi + 7, n.over) if n.amp.chord else 0
+        c.engine.note(at, AMPED[voice], seconds, *through(desk, hz, level, who + min(0.99, max(0.01, n.amp.place)), fifth, n.amp.hand, abs(n.bend)))
     elif n and voice in BLOWN:
         slow, ends = BLOWN[voice]
         c.engine.note(at, instr(layer, voice), seconds + ends, *through(desk, hz, level, who, slow * (1 - 0.8 * n.quick), n.vibrato, place))

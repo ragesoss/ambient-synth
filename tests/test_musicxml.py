@@ -283,6 +283,15 @@ def test_a_long_score_is_cut_and_says_so():
     assert b.tune.melody.bars == 100 and b.says["left_out"] == ["its repeats"]
 
 
+def test_musescore_s_own_file_is_told_how_to_become_one_that_can_be_read():
+    its = io.BytesIO()
+    with zipfile.ZipFile(its, "w") as z:
+        z.writestr("META-INF/container.xml", '<container><rootfiles><rootfile full-path="tune.mscx"/></rootfiles></container>')
+        z.writestr("tune.mscx", "<museScore/>")
+    with pytest.raises(Invalid, match="MuseScore's own file.*Export"):
+        musicxml.read(its.getvalue(), "tune.mscz")
+
+
 @pytest.mark.parametrize("seed", range(12))
 def test_whatever_is_in_it(seed):
     """Bars that are too long or too short, tuplets, voices at random, signs without their others: a tune, or a refusal."""

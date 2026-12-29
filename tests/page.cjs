@@ -196,9 +196,9 @@ const HOOK = () => {
       await tap("genres", "tango"); await at("#red-wing-tango"); assert.deepEqual(await lit(), ["Red Wing", "tango"]);
       await tap("tunes", "Down Yonder"); await at("#down-yonder-tango");  // the next tune stays in it
       await page.evaluate(() => { for (const [row, value] of [["tunes", "Big Sciota"], ["genres", "dub"]]) document.querySelector(`#${row} [data-value="${value}"]`).click(); });  // one straight after the other
-      await at("#big-sciota-dub"); assert.deepEqual([await lit(), await offered()], [["Big Sciota", "dub"], 6]);
+      await at("#big-sciota-dub"); assert.deepEqual([await lit(), await offered()], [["Big Sciota", "dub"], 7]);
       await tap("tunes", "Cedar Point Reel"); await at("#cedar-point-reel-dub");  // in every genre too, in the spirit of the folk process
-      assert.deepEqual([await lit(), await offered()], [["Cedar Point Reel", "dub"], 6]);
+      assert.deepEqual([await lit(), await offered()], [["Cedar Point Reel", "dub"], 7]);
       await tap("tunes", "Solventless Hop"); await at("#solventless-hop-dub");
       await tap("moods", "Dawn"); await at("#dawn"); assert.equal(await page.isVisible("#moodsPop"), false);
       await page.click("#moodsBtn"); assert.deepEqual(await lit(), ["", ""]);
