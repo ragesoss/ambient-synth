@@ -339,6 +339,7 @@ export class Art {
   #mount() {
     const name = this.study, onError = () => { if (this.study === name) this.#failed(name); }; this.#timed = null;
     try { this.#view = mount(this.#root, name, { onError, quality: "playback", ...(BY_CARD.has(name) && inSoftware() ? { renderer: "canvas" } : {}), values: this.#named }); } catch (e) { queueMicrotask(onError); }
+    this.#edge = null; if (this.beside && this.#byCard) this.#look();
   }
   get #byCard() { return this.#root.querySelector("canvas")?.dataset.renderer === "webgl2"; }
   // Once a frame, while there is music: with fewer than twenty pictures a second, for two seconds, it goes on without the card, and so do those that are seen after it
@@ -349,8 +350,17 @@ export class Art {
     its.last = now; its.n++; if (now - its.from < 2000) return;
     if (1000 * its.n < 20 * (now - its.from)) { software = true; this.#view.dispose(); this.#view = null; this.#mount(); } else this.#timed = null;
   }
-  // What the card has drawn can be read (as page.js does, for its colour) only until it is on the screen. So that is done after frame(), and at rest, when that draws nothing, after this
-  again() { if (this.#last == null && this.#byCard) this.#view?.frame(null); }
+  // The colour at the picture's edge, as [red, green, blue], for what is beside it. What the card has drawn can be read only until it is on the screen: so then it is read
+  // as it is drawn, when the picture begins, when the music stops, and in between if somebody has asked since. That holds the page up a little: so only if there is something `beside` it
+  beside = false; #edge = null; #asked = false;
+  get edge() { if (this.#byCard) this.#asked = true; else this.#look(); return this.#edge; }
+  #look() {
+    const c = this.#root.querySelector("canvas"); this.#asked = false; if (!c) return;
+    try {
+      const g = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d"); g.drawImage(c, 1, c.height / 2, 2, 2, 0, 0, 1, 1);
+      const [r, green, b, there] = g.getImageData(0, 0, 1, 1).data; if (there === 255) this.#edge = [r, green, b];
+    } catch (e) {}
+  }
   get #named() { return this.study === ISLANDS && this.#tune ? { seed: this.#tune } : {}; }
   get island() { const { seed, phase, loading } = (this.study === ISLANDS && this.#root.querySelector("canvas")?.dataset) || {}; return seed && !loading ? { name: seed, phase } : null; }  // the one that is seen, and what is being done to it
   get pattern() { return this.#root.querySelector("canvas")?.dataset.pattern; }  // the one that is seen, or most of it, in a picture that has patterns
@@ -358,10 +368,11 @@ export class Art {
   get values() { return this.settings[this.study] ??= {}; }
   // Once a frame: the time, or null if there is no music, the events that have come due since the last, and of the music: its scale, in cents above
   // the home note, how long a beat is, and how many a bar has. Returns the signals it was given
-  frame(now, events, { scale = [], beat = 0.5, metre = 4 } = {}) {
+  frame(now, events, how) { const given = this.#given(now, events, how); if (this.#asked && now != null && this.#byCard) this.#look(); return given; }
+  #given(now, events, { scale = [], beat = 0.5, metre = 4 } = {}) {
     if (!this.#view || !this.#root.clientWidth) return [];  // on a phone another tab may be in front
     if (now == null) {
-      if (this.#last != null && !STAYS.has(this.study)) this.#view.frame(null);
+      if (this.#last != null && !STAYS.has(this.study)) { this.#view.frame(null); if (this.beside && this.#byCard) this.#look(); }
       this.#last = null;
       return [];
     }

@@ -31,7 +31,7 @@ const HOOK = () => {
   await context.addInitScript(HOOK);
   await context.addInitScript(() => { const { getContext } = HTMLCanvasElement.prototype; HTMLCanvasElement.prototype.getContext = function (kind, how) { return getContext.call(this, kind, kind === "webgl2" ? { ...how, preserveDrawingBuffer: true } : how); }; });  // so that what a graphics card has drawn can be looked at here
   const watch = (page) => {
-    page.on("console", (m) => { if (page.url() !== "about:blank") said.push(`${m.type()} ${m.text()}`); });  // (Chrome asks for the tab's icon again when the address changes, and a blank page may not have it)
+    page.on("console", (m) => { if (page.url() !== "about:blank" && !/GPU stall due to ReadPixels/.test(m.text())) said.push(`${m.type()} ${m.text()}`); });  // (Chrome asks for the tab's icon again when the address changes, and a blank page may not have it. The stall is by these tests, that look at what a graphics card has drawn)
     page.on("pageerror", (e) => said.push(`error ${e.message}`));
     page.on("request", (r) => { if (!/^(data|blob):/.test(r.url()) && !r.url().startsWith(ours.origin)) elsewhere.push(r.url()); });
     return page;

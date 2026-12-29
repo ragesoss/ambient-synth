@@ -1683,7 +1683,7 @@ function see(name) {
   // The wheel keeps its beat while hidden. Don't leave the old trail frozen on it.
   if (name && !art.study && wheelGeo?.trail) wheelGeo.trail.clearRect(0, 0, wheelGeo.size, wheelGeo.size);
   if (!name) { fill(false); stir(); }
-  art.tune = named; art.show(name); last = name || last; groundAt = 0;
+  art.tune = named; art.beside = onPhone(); art.show(name); last = name || last; groundAt = 0;
   if (name && onPhone()) try { localStorage.setItem(LAST_KEY, name); } catch (e) {}
   $("stagebody").classList.toggle("show-art", !!name);
   for (const b of [...$("viewChips").children, ...$("wall").querySelectorAll("button")]) press(b, [name || "", name && "art"].includes(b.dataset.value));
@@ -1714,15 +1714,9 @@ function hush(yes) { for (const e of [$("art"), $("phone")]) e?.classList.toggle
 function stir() { hush(false); quietAt = performance.now() + 3500; }
 function step(by) { const all = gallery.studies, at = all.indexOf(art.study); see(at < 0 ? all.at(by > 0 ? 0 : -1) : all[(at + by + all.length) % all.length]); stir(); }
 let groundAt = 0;
-function matchGround(c, box) {  // what is beside a picture that is not as wide as a phone on its side: the picture's own colour, at its edge
-  if (box.classList.contains("spread")) return;
-  try {
-    const g = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d"); g.drawImage(c, 1, c.height / 2, 2, 2, 0, 0, 1, 1);
-    const [r, green, b, there] = g.getImageData(0, 0, 1, 1).data; if (there === 255) box.style.background = `rgb(${r}, ${green}, ${b})`;
-  } catch (e) {}
-}
-function tendGround(t) {  // each frame, once the picture is drawn: before that it may not be there to be read
-  const c = t > groundAt && onPhone() && whole() && $("art").querySelector("canvas"); if (c) { groundAt = t + 2000; art.again(); matchGround(c, $("art")); }
+function tendGround(t) {  // each frame: what is beside a picture that is not as wide as a phone on its side has the picture's own colour, at its edge
+  const box = $("art"); if (t < groundAt || !onPhone() || !whole() || !box.querySelector("canvas") || box.classList.contains("spread")) return;
+  const its = art.edge; groundAt = t + (its ? 2000 : 100); if (its) box.style.background = `rgb(${its})`;
 }
 function tendFill(t) {  // each frame
   const on = whole() && status.playing, box = $("art"), c = whole() && box.querySelector("canvas"), phone = onPhone();
