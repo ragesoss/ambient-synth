@@ -183,9 +183,9 @@ class Surface {  // what is on the graphics card: the rows, and how they are dra
   }
   // The rows that are not before `at`, the last first
   *since(at) { for (let i = this.count - 1; i >= Math.max(0, this.count - ROWS) && this.at[i % ROWS] >= at; i--) yield i; }
-  // coarse: 0 to 2, how much is left out, for a slow computer: with some, the parts have one line together. A map that is flat has that too
+  // coarse: 0 to 2, how much is left out, for a slow computer: at 2 the parts have one line together. A map that is flat has that too
   draw({ now, seconds, deep, top, range, high, metre, matrix, behind, width, height, sweep, coarse, color }) {
-    const gl = this.#gl, { count, at } = this, crew = color === "voice" && !coarse && high ? PARTS.map((_, p) => p).filter((p) => count - this.#there[p] <= seconds / A_ROW + 8) : [], voices = Math.max(1, crew.length), where = this.#where, last = count - 1, around = Math.min(ROWS - 8, Math.ceil(seconds / A_ROW)); let head = last; if (!sweep) while (head > 0 && last - head < ROWS / 2 && at[head % ROWS] > now) head--;
+    const gl = this.#gl, { count, at } = this, crew = color === "voice" && coarse < 2 && high ? PARTS.map((_, p) => p).filter((p) => count - this.#there[p] <= seconds / A_ROW + 8) : [], voices = Math.max(1, crew.length), where = this.#where, last = count - 1, around = Math.min(ROWS - 8, Math.ceil(seconds / A_ROW)); let head = last; if (!sweep) while (head > 0 && last - head < ROWS / 2 && at[head % ROWS] > now) head--;
     // Rows are left out where they are too close to be told apart, twice as many far away as near. They have to be the same ones each time, or the surface would tremble as it goes
     const step = sweep ? 1 : Math.max(1, Math.round(around / 480)) * (coarse > 0 ? 2 : 1), all = Math.floor(Math.min(head, around) / step), near = sweep ? ROWS : 2 * Math.ceil(all / 5) + Math.floor(head / step) % 2;
     const strips = Math.max(0, sweep ? Math.min(last, around - 1) : Math.min(all, near) + Math.floor(Math.max(0, all - near) / 2)), fine = coarse > 1 ? 2 : 1, [a, b] = [at[head % ROWS], at[(head + 1) % ROWS]];
