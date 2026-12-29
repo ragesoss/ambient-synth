@@ -1628,7 +1628,7 @@ function buildMix(name) {
   $("mix").replaceChildren(voices);
   if (patterns) {  // it goes from one to the next with the music, unless one is chosen
     const row = el("label", "", "Pattern <select></select>"), all = row.lastChild;
-    all.append(new Option(gallery.SHUFFLED.has(name) ? "In random order" : "One after another", ""), ...patterns.map((p) => new Option(p, p)));
+    all.append(...(gallery.LED.has(name) ? [new Option("In random order", ""), new Option("One for each chord", gallery.BY_CHORD)] : [new Option("One after another", "")]), ...patterns.map((p) => new Option(p, p)));
     all.value = art.values.pattern ?? ""; all.onchange = () => { if (all.value) art.values.pattern = all.value; else delete art.values.pattern; };
     $("mix").append(row);
   }
