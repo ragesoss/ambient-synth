@@ -26,13 +26,15 @@ export function signals(events) {
 
 // When the music stops a picture goes back to how it was, to rest; but one that is drawn a line at a time stays, to be looked at, until there is music again
 const STAYS = new Set(["Substrate"]);
-export const blank = (name) => STAYS.has(name);  // there is nothing to see until there is music
+// Its lines fill the sheet, and then it begins another. So it is given only some of the notes: of each signal, no two closer than so many seconds. A line then
+// answers a note every second or two, and a sheet lasts for some eight minutes; with all the notes of Trance it was full in sixteen seconds
+const SPARSE = { Substrate: { chord: 5, bass: 7, melody: 4, pluck: 9, drum: 9 } };
 
 export class Art {
   study = null;           // what is seen, one of `studies`, or null
   muted = new Set();      // the signals that are kept from it
   values = {};            // its own settings: studyInfo(name).control
-  #root; #failed; #view = null; #last = null;  // #last: the time it was given last, or null at rest
+  #root; #failed; #view = null; #last = null; #gave = {};  // #last: the time it was given last, or null at rest; #gave: when it was given each signal last, since the music began
 
   // root: the element that it fills. failed(name): it could not be drawn
   constructor(root, failed) {
@@ -54,10 +56,13 @@ export class Art {
       this.#last = null;
       return [];
     }
-    if (this.#last == null) this.#view.frame(null);
+    if (this.#last == null) { this.#view.frame(null); this.#gave = {}; }
     else if (now < this.#last && this.#last - now < 1) now = this.#last;  // the page's clock is put right now and then, by a little; to a picture an earlier time is a new beginning
     this.#last = now;
-    const given = signals(events).filter((s) => !this.muted.has(s.name));
+    const apart = SPARSE[this.study], given = signals(events).filter(({ name, t }) => {
+      if (this.muted.has(name) || (apart?.[name] && t - (this.#gave[name] ?? -Infinity) < apart[name])) return false;
+      this.#gave[name] = t; return true;
+    });
     this.#view.frame(now, given, this.values);
     return given;
   }

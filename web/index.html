@@ -261,7 +261,6 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 .stagebody.show-art > :not(.look) { visibility: hidden; pointer-events: none; } .stagebody:not(.show-art) :is(.art, #artCredit, #artChips) { display: none; }
 .art { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; border-radius: 10px; background: radial-gradient(ellipse at center, #102024, #080d11 74%); }
 .art canvas { position: absolute; inset: 0; } .look .credit { margin: 0; }
-.arthint { position: absolute; inset: 0; z-index: 1; display: grid; place-content: center; margin: 0; padding: 20px; text-align: center; color: #6b6352; pointer-events: none; } .arthint[hidden] { display: none; }
 .artmix { position: absolute; top: 6px; right: 6px; left: 6px; z-index: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; } .artmix > * { pointer-events: auto; }
 .artmix .chip { font-size: 13px; padding: 5px 10px; } #mix:not([hidden]) { display: flex; flex-direction: column; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
 #mix .chips { justify-content: center; gap: 5px; } #mix label { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 13px; } #mix input { width: 110px; accent-color: var(--home); } #mix output { min-width: 4.5ch; }
@@ -357,7 +356,7 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
       <canvas id="field"></canvas>
       <div class="look" id="look">
         <div class="views" id="views"><div class="chips" id="viewChips" role="group" aria-label="What to see"></div><div class="chips" id="artChips" role="group" aria-label="Which art"></div></div>
-        <div class="art" id="art"><p class="arthint" id="artHint" hidden>A blank sheet. Press Play, and the music draws on it.</p><div class="artmix"><button class="chip" id="mixBtn" title="Which parts of the music move the picture; the sound stays as it is" aria-pressed="false">Voices</button><div id="mix" role="group" aria-label="What moves the picture" hidden></div></div></div>
+        <div class="art" id="art"><div class="artmix"><button class="chip" id="mixBtn" title="Which parts of the music move the picture; the sound stays as it is" aria-pressed="false">Voices</button><div id="mix" role="group" aria-label="What moves the picture" hidden></div></div></div>
         <p class="credit" id="artCredit"></p>
       </div>
       <div class="corner tl" id="cTL"></div>

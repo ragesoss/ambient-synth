@@ -261,7 +261,7 @@ const HOOK = () => {
       await page.click("#playBtn"); await shows("Play");
     },
     "each picture says whose it is; the notes move it, but for the parts that are kept from it; and it is not begun again when the clock is put right": async () => {
-      await page.goto(ours.url + "?study=Substrate#disco"); await ready(); await page.waitForSelector("#artHint:not([hidden])");  // a blank sheet, which says why
+      await page.goto(ours.url + "?study=Substrate#disco"); await ready(); await page.waitForSelector("#art canvas");
       const all = await page.evaluate(async () => { window.pictures = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/art.js`, location.href)); return pictures.studies; });
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#artChips button")].map((b) => b.textContent)), all);
       for (const name of all) {
@@ -289,7 +289,10 @@ const HOOK = () => {
           art.frame(2.98, []); art.frame(null, []); await new Promise((r) => setTimeout(r, 300)); if (look() !== drawn) wrong.push("the drawing is gone, by the clock or by Stop");
           art.frame(0, []); await until("a new drawing is not begun with the music", () => look() === rest);
         }
-        art.muted.add("drum"); if (names(art.frame(5, EVENTS)) !== "bass,chord,melody,pluck") wrong.push("a part that is kept from it is not");
+        for (const [name, most] of [["Substrate", 3], ["Tidal", 100]]) {  // the one whose lines stay is given only some of a hundred notes in ten seconds
+          art.show(name); art.frame(0, []); const some = art.frame(10, Array.from({ length: 100 }, (_, i) => ({ kind: "melody", t: i / 10, at: 0 }))).length; if (some > most || some < 2) wrong.push(`${name} is given ${some} of 100 notes`);
+        }
+        art.muted.add("drum"); if (names(art.frame(12, EVENTS.map((e) => ({ ...e, t: 12 })))) !== "bass,chord,melody,pluck") wrong.push("a part that is kept from it is not");
         box.remove(); return [...wrong, ...failed];
       });
       assert.deepEqual(wrong, []);

@@ -1589,7 +1589,7 @@ function see(name) {
   art.show(name); last = name || last;
   $("stagebody").classList.toggle("show-art", !!name);
   for (const b of $("views").querySelectorAll("button")) press(b, [name || "", name && "art"].includes(b.dataset.value));
-  if (name) { $("artCredit").innerHTML = artCredit(name); buildMix(name); $("artHint").hidden = !gallery.blank(name) || !!status?.playing; }
+  if (name) { $("artCredit").innerHTML = artCredit(name); buildMix(name); }
   const asked = new URLSearchParams(location.search);  // the address says what is seen, as it says what is played
   if (name) asked.set("study", name); else asked.delete("study");
   history.replaceState(null, "", location.pathname + (`${asked}` && `?${asked}`) + location.hash);
@@ -1616,7 +1616,6 @@ function buildMix(name) {
   range.oninput(); $("mix").append(row);
 }
 function lightMix(given) {  // a part's chip lights when it moves the picture
-  if (given.length) $("artHint").hidden = true;
   if (!$("mix").hidden) for (const v of new Set(given.map((s) => s.name))) $("mix").querySelector(`[data-value="${v}"]`)?.animate([{ boxShadow: "0 0 0 3px var(--home)" }, { boxShadow: "0 0 0 3px transparent" }], 350);
 }
 
