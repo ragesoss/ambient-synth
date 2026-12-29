@@ -12,7 +12,7 @@ from collections import deque
 from dataclasses import replace
 from itertools import count
 
-from . import evolve, explain, genres, metres, musicxml, tunes
+from . import evolve, explain, genres, link, metres, musicxml, tunes
 from .conductor import Conductor
 from .music import FAMILIES, default_tones, slots_of
 from .presets import ASPECTS
@@ -46,6 +46,7 @@ class Room:
         self.history_id = 0
         self.evolve_period: float | None = None  # seconds between this change and the next
         self.saved = _checked_saved(saved)  # your own presets: name -> {parts, values}
+        self._link: tuple = (None, 0, None)  # of which state, with how many scores of your own, and what it is
         self.conductor = Conductor(engine, self.rng)
         self.conductor.apply(self.state)
 
@@ -69,6 +70,7 @@ class Room:
                 "trail": [h["pos"] for h in list(self.history)[-24:]],
             },
             "own": [{"id": name, "beats": metres.by_genre(tunes.TUNES[name]), "eighths": metres.in_eighths(tunes.TUNES[name]), "in": {"": name, **{g: f"{name}, {g}" for g in genres.GENRES}}, **t["says"]} for name, t in tunes.OWN.items()],
+            "link": self.link(),
             "saved": [{"name": k, "parts": v["parts"]} for k, v in self.saved.items()],
             "explain": explain.describe(self.state, self.conductor if self.engine.running else None,
                                         self.engine.time()),
@@ -106,6 +108,26 @@ class Room:
         self._record(self.state, new, "you", f"{'Yours' if saved else 'Preset'}: {name}{self._which(aspects)}")
         self._set(new)
         return self.status()
+
+    def link(self) -> dict | None:
+        """A link to what is set (ambient/link.py), for the page's address."""
+        if self._link[0] is not self.state or self._link[1] != len(tunes.OWN):
+            self._link = self.state, len(tunes.OWN), link.of(self.state)
+        return self._link[2]
+
+    def follow(self, name: str | None, settings: dict) -> dict:
+        """What a link is to. As with a preset, what is locked stays as it is, and so does the tuning that you chose, if the link
+        does not say. The answer says how many of its settings are not known here (`lost`)."""
+        if not isinstance(settings, dict):
+            raise ValueError("settings must be an object")
+        its, lost = link.read(name, settings, self.state)
+        values = {p: get_path(its, p) for p in (*self._paths(list(ASPECTS)), "adaptive", *(("evolve",) if "evolve" in settings else ()))}
+        if self.tuning not in (None, family_of(values["tones"])) and "tuning" not in settings and values["tones"] == link.read(name, {})[0]["tones"]:
+            values["tones"] = default_tones(slots_of(values["tones"]), self.tuning)
+        new = apply_values(self.state, values)
+        self._record(self.state, new, "you", f"Link: {name or 'settings'}")
+        self._set(new)
+        return {**self.status(), "lost": lost}
 
     def save(self, name: str) -> dict:
         """The whole sound now (its key and every part) as a preset of your own."""

@@ -118,6 +118,11 @@ class App:
                 if whole(name) is None:
                     raise Refused(404, f"no preset {name!r}")
                 return room.preset(name, body.get("aspects"))
+            case ("POST", "link"):  # what somebody's link is to (ambient/link.py): {preset: a name or null, settings}
+                name = body.get("preset")
+                if name is not None and (not isinstance(name, str) or whole(name) is None):
+                    raise Refused(404, f"no preset {name!r}")
+                return room.follow(name, body.get("settings") or {})
             case ("POST", "saved"):
                 name = str(body.get("name", "")).strip()[:40]
                 if not name:

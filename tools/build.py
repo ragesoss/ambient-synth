@@ -10,8 +10,10 @@ Python 3.10 or later is all it needs. Csound and Python for the browser come fro
 
 import base64
 import hashlib
+import html
 import io
 import json
+import re
 import shutil
 import sys
 import tarfile
@@ -21,6 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE, CACHE = ROOT / "_site", ROOT / ".cache"
+PUBLIC = "https://modecollapse.ragesoss.com/"  # where it is published: a preview has to have whole addresses
 
 # name -> its archive, the archive's checksum, and the files the page uses
 VENDOR = {
@@ -70,6 +73,65 @@ def conductor() -> bytes:
 def module(**values) -> bytes:
     """A script that exports these."""
     return "".join(f"export const {k} = {json.dumps(v, ensure_ascii=False)};\n" for k, v in values.items()).encode()
+
+
+def slug(name: str) -> str:
+    """As the page has it (web/link.js)."""
+    return re.sub(r"[^a-z0-9]+", "-", name.lower())
+
+
+def card(title: str, about: str, view: str, seen: str, address: str) -> str:
+    """What the preview of a link shows: a title, a few words and a picture."""
+    tags = {"og:site_name": "Mode Collapse", "og:type": "website", "og:title": title, "og:description": about, "og:url": PUBLIC + address,
+            "og:image": f"{PUBLIC}share/{slug(view)}.jpg", "og:image:width": "1200", "og:image:height": "630", "og:image:alt": seen}
+    return "\n".join([*(f'<meta property="{k}" content="{html.escape(v)}">' for k, v in tags.items()), '<meta name="twitter:card" content="summary_large_image">'])
+
+
+def shared(presets: list[dict]) -> int:
+    """A page for each preset and each picture, and for each of the two alone: what is shared of it is its preview, as those who make one do not run the page
+    or see what is after a #. Whoever opens it is led to the page, with whatever else the link says."""
+    views = json.loads((ROOT / "web" / "share" / "views.json").read_text(encoding="utf-8"))
+    (SITE / "share").mkdir()
+    for view in views:
+        shutil.copy(ROOT / "web" / "share" / f"{slug(view)}.jpg", SITE / "share")
+    taken = {p.name for p in SITE.iterdir()}
+    names = [slug(p["id"]) for p in presets] + [slug(v) for v in views]
+    assert len(set(names)) == len(names) and not taken & set(names), "two pages with one address"
+    made = 0
+    for preset in (None, *presets):
+        for view, its in views.items():
+            art = view != "Wheel"
+            if not preset and not art:
+                continue  # the page itself
+            path = "".join(f"{slug(name)}/" for name in (preset and preset["id"], art and view) if name)
+            title = " · ".join(name for name in (preset and preset["id"], art and view) if name)
+            play = f"{preset['about'][0].upper()}{preset['about'][1:]}." if preset else "Music that plays itself."
+            credit = f"{preset['credit']['text']}. " if preset and preset["credit"] else ""
+            about = (f"The notes draw {view}, {its['by']}. " if art else "") + credit + play  # whose they are first: the end is often cut off
+            up, asks = "../" * path.count("/"), json.dumps(view if art else None)
+            to = f"{up}{'?study=' + view.replace(' ', '+') if art else ''}{'#' + slug(preset['id']) if preset else ''}"
+            folder = SITE / path
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "index.html").write_text(f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{html.escape(title)} · Mode Collapse</title>
+<meta name="description" content="{html.escape(about)}">
+{card(title, about, view, its["seen"], path)}
+<style>html {{ background: #0b0d12; color: #e8eaf0; font: 16px system-ui, sans-serif; }} a {{ color: inherit; }}</style>
+<script>
+const q = new URLSearchParams(location.search), view = {asks};
+if (view) q.set("study", view);
+location.replace("{up}" + (`${{q}}` && `?${{q}}`) + (location.hash || "{'#' + slug(preset['id']) if preset else ''}"));
+</script>
+</head>
+<body><noscript><p>{html.escape(about)}</p></noscript><p><a href="{to}">Open Mode Collapse</a></p></body>
+</html>
+""", encoding="utf-8")
+            made += 1
+    return made
 
 
 def main() -> None:
@@ -126,14 +188,17 @@ def main() -> None:
              "options": options(), "status": App().room.status()}
     text = json.dumps(baked, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     page = (web / "index.html").read_text(encoding="utf-8")
-    assert page.count("@SCRIPTS@") == 1
+    assert page.count("@SCRIPTS@") == 1 and page.count("@CARD@") == 1
     assert page.count("{") == page.count("}"), "the page's styles: a brace is missing, or one too many"
     scripts = f'<script type="application/json" id="baked">{text}</script>\n<script type="module" src="{folder}/page.js"></script>'
-    (SITE / "index.html").write_text(page.replace("@SCRIPTS@", scripts), encoding="utf-8")
+    wheel = json.loads((web / "share" / "views.json").read_text(encoding="utf-8"))["Wheel"]
+    about = re.search(r'<meta name="description" content="([^"]*)">', page)[1]
+    (SITE / "index.html").write_text(page.replace("@SCRIPTS@", scripts).replace("@CARD@", card("Mode Collapse", about, "Wheel", wheel["seen"], "")), encoding="utf-8")
     for name in ("about.html", "text.css", "icon.svg", "manifest.webmanifest"):
         shutil.copy(web / name, SITE / name)
+    pages = shared(baked["options"]["presets"])
     size = sum(p.stat().st_size for p in SITE.rglob("*") if p.is_file())
-    print(f"_site: {size / 1e6:.1f} MB, {folder}")
+    print(f"_site: {size / 1e6:.1f} MB, {pages} pages to share, {folder}")
 
 
 if __name__ == "__main__":

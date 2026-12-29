@@ -5,9 +5,8 @@ written or in another genre.
 **[Play it](https://modecollapse.ragesoss.com/)**
 
 Choose a tune and a genre, or one of the presets, and press Play. Then change what you like while it plays: the key, the
-scale and its tuning, the chords, who plays, how much happens. With Evolve on, it changes by itself. A preset has its own
-address, and so has a tune in a genre: choose it, and the
-page's address is a link to it. It needs no account and no server: the page is a set of files, everything runs in the
+scale and its tuning, the chords, who plays, how much happens. With Evolve on, it changes by itself. The page's address
+is always a link to [what is set and what is seen](#links), and Share copies it. It needs no account and no server: the page is a set of files, everything runs in the
 browser, and nothing is sent anywhere.
 
 It is named after one of its [tunes](#the-tunes). Until 2026-12-28 it was called ambient-synth and was at
@@ -450,8 +449,29 @@ pictures that take signals, by name, and the time; it knows nothing of this musi
 here: `web/art.js` says which of the conductor's notes is which signal (`KINDS`), which part draws a picture by itself (`LEADS`), what it does when the music stops, and how Glider and In Passing go with the beat (`MOVES`:
 each move arrives on one, and only a melody note on a beat and outside the scale sends them another way), and how Entropy goes from pattern to pattern with the chords (`Changes`, `ByChord`), and `web/page.js` has the
 controls, gives it the scale and the beat, and has the credit under each picture, which it makes from what the collection says of it; a new picture needs a line in `web/about.html` and one in
-`licences/index.html`, and a text in `web/placards.js`: beside a picture, in the place of the controls until it is folded, is its placard, which is what the collection says of it, and then ours, how the music draws it here. Voices, in a picture's corner, says which parts of the music move it; the sound stays as it is.
-A link can open on the art: [`?study=SF12#disco`](https://modecollapse.ragesoss.com/?study=SF12#disco).
+`licences/index.html`, a preview ([Links](#links)), and a text in `web/placards.js`: beside a picture, in the place of the controls until it is folded, is its placard, which is what the collection says of it, and then ours, how the music draws it here. Voices, in a picture's corner, says which parts of the music move it; the sound stays as it is.
+
+### Links
+
+The page's address says what is set and what is seen, as in
+[`/red-wing-dub/entropy/?key=Gb&tempo=96`](https://modecollapse.ragesoss.com/red-wing-dub/entropy/?key=Gb&tempo=96): the preset, or the tune and its genre; the picture, if it is not
+the wheel; and what is different from the preset. `ambient/link.py` makes that and reads it, and `web/link.js` has what is seen.
+
+| In the address | |
+|---|---|
+| `key=Gb`, `metre=3`, `tempo=96` | the key, the beats to the bar, the beats in a minute |
+| `tuning=just` or `equal` | how the scale is tuned |
+| `evolve=40` | Evolve is on, that far from its slowest, 1, to its fastest, 100 |
+| `without=drum+pluck` | the parts that do not move the picture: `bass`, `chord`, `melody`, `pluck` (the arpeggio), `drum` |
+| `pattern=Halo`, `tonic=Halo` | in Entropy and Flow, the pattern that stays (or `shuffled`: in random order); in Entropy, the tonic's |
+| `drift=60` | a picture's own control, in percent: `drift`, `lens`, `pigment` or `swell` |
+| `set=q1Yq…` | everything else, packed |
+
+What is not known here is left out, and the rest is as it says. The volume and the locks are not in it, and whoever opens a link keeps their own; what they have locked stays as it is.
+A score of your own has no link, as it is only on your computer. The older form, `/?study=Glider#perplexity-waltz-bossa-nova`, is read too, with the same settings.
+
+Where a link is shared it has a preview: a title, a few words and a picture. Those who make one do not run the page, so the build makes a small page for each preset with each picture, which
+says that and leads to the page. The pictures are in `web/share/`, one for each picture and one for the wheel, with a line for each in `views.json`; `node tools/share_pictures.cjs` takes them, which is only needed for a new one.
 
 ```
 python3 tools/build.py                 # makes the site in _site/; needs only Python 3.10 or later

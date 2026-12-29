@@ -8,7 +8,7 @@ const playwright = (() => { try { return require("playwright"); } catch (e) { re
 
 const ROOT = path.join(__dirname, ".."), SITE = path.join(ROOT, "_site"), BASE = "/mode-collapse/";
 const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json",
-  ".wasm": "application/wasm", ".svg": "image/svg+xml", ".flac": "audio/flac", ".webmanifest": "application/manifest+json" };
+  ".wasm": "application/wasm", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".flac": "audio/flac", ".webmanifest": "application/manifest+json" };
 
 function serve(handler) {
   return new Promise((done) => {

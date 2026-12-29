@@ -1,5 +1,6 @@
 // The page: its controls, and the picture of what sounds. Its requests go to synth.js, which answers in the browser.
 
+import { address as addressOf, opened, seenAs, setAsOpened, setTonic, settings as openedWith, slug } from "./link.js";  // first: it keeps where the page was opened
 import { Synth } from "./synth.js";
 
 // from the build: where everything is, and the controls and first settings, to show before the conductor has loaded
@@ -37,7 +38,7 @@ const LAYOUTS = {
 const panels = {};
 for (const p of document.querySelectorAll("#panels .panel[data-id]")) panels[p.dataset.id] = p;
 const activeTab = {};
-const linked = new URLSearchParams(location.search).get("study");  // art to see in the wheel's place: a link like ?study=Tidal#disco opens on it
+const linked = opened.get("study");  // art to see in the wheel's place: a link like ?study=Tidal#disco opens on it
 let mode = null;
 
 function currentMode() {
@@ -116,29 +117,48 @@ async function playOrStop() {
 }
 const patch = (change) => send("PATCH", "/api/state", change);
 
-/* ---------- the address: a preset's link or a tune's in a genre, for as long as all of it is what is set ---------- */
+/* ---------- the address: a link to what is set, always, and to the picture that is seen (link.js) ---------- */
 const TITLE = document.title;
-const hashOf = (name) => "#" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+const hashOf = (name) => `#${slug(name)}`;
 let following = null;  // what a link asks for, until it is set
 let address = null;  // the one that was followed or written last. Another is a link that has just been opened: follow() hears of it in a moment
-async function follow() {
+let picture = linked, looked = false, wrote = -1e9, late = null;  // picture: what is seen, or what was asked for while that is not known (looked)
+async function follow(first) {
   address = location.hash;
-  following = [...options.presets.map((p) => p.id), ...Object.keys(PICKED)].find((name) => hashOf(name) === location.hash);
-  if (following) {
+  const its = first === true ? openedWith : {}, more = Object.keys(its).length > 0;
+  following = [...options.presets.map((p) => p.id), ...Object.keys(PICKED)].find((name) => hashOf(name) === location.hash) ?? (more ? "" : null);
+  if (following != null) {
     seenHistory = null;  // what the link sets is no news to mark on the tabs
-    await send("POST", `/api/preset/${encodeURIComponent(following)}`);
+    const asIs = `/api/preset/${encodeURIComponent(following)}`;
+    try {
+      const s = more ? await api("POST", "/api/link", { preset: following || null, settings: its }) : await api("POST", asIs);
+      render(s); if (s.lost) toast("Some of what this link sets is not known here, and was left out.");
+    } catch (e) { toast(e.message); }
   }
   following = null;
 }
+function linkTo(s) {  // null: there is none to a score of your own
+  const info = looked && picture && gallery?.studyInfo(picture);
+  return s.link && addressOf(s.link.preset, s.link.settings, picture, info ? seenAs(art, info, KEY_PC[s.state.key]) : {});
+}
 function renderAddress(s) {
-  if (loading || following || location.hash !== address) return;
-  const yours = s.own.some((t) => t.id === (PICKED[s.explain.tune?.name] || [])[0]);  // which has no link: it is nowhere else
-  const name = s.explain.tune?.all ? !yours && s.explain.tune.name : options.presets.find((p) => s.explain.preset_match[p.id].length === options.aspects.length)?.id;
-  const hash = name ? hashOf(name) : "";
-  // cleared once something is changed: the page opened again here would set the preset over it
-  if (location.hash !== hash) history.replaceState(null, "", hash || location.pathname + location.search);
-  address = location.hash;
+  if (loading || following != null || !looked || location.hash !== address) return;
+  const to = linkTo(s) ?? addressOf(null, {}, picture), wait = wrote + 350 - performance.now();  // a browser refuses more than 100 in 30 s
+  if (location.href !== to && wait > 0) late ??= setTimeout(() => { late = null; renderAddress(status); }, wait);
+  else if (location.href !== to) { history.replaceState(null, "", to); wrote = performance.now(); address = ""; }
+  const name = s.explain.tune?.all ? s.link && s.explain.tune.name : s.link?.preset;
   document.title = !name ? TITLE : name.startsWith(TITLE) ? name : `${name} · ${TITLE}`;  // (some presets have the name that it has)
+}
+document.addEventListener("click", (e) => {  // a link in the page to a tune, as #red-wing-dub: that is set here, without opening the page again
+  const to = e.target.closest?.('a[href^="#"]')?.getAttribute("href");
+  if (to && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); location.hash = to; }
+});
+async function share() {
+  const to = linkTo(status), title = document.title;
+  if (!to) { toast("Your own score is only on this computer, so there is no link to it. Any other tune has one."); return; }
+  if (navigator.share && matchMedia("(pointer: coarse)").matches) { navigator.share({ title, url: to }).catch(() => {}); return; }
+  try { await navigator.clipboard.writeText(to); toast("The link is copied. It opens on just what is set and seen now."); }
+  catch (e) { prompt("The link to what is set and seen now:", to); }
 }
 window.addEventListener("hashchange", follow);
 let toastTimer = null;
@@ -1588,7 +1608,7 @@ function drawField(now, L, dt) {
 let art = null, gallery, last;  // gallery: art.js; last: the picture seen last
 async function buildArt() {
   try { gallery = await import("./art.js"); }
-  catch (e) { $("look").remove(); if (linked) toast("The art could not be loaded, so here is the wheel."); return; }
+  catch (e) { looked = true; $("look").remove(); if (linked) toast("The art could not be loaded, so here is the wheel."); return; }
   last = gallery.studies[0];
   art = new gallery.Art($("art"), (name) => { see(null); toast(`${name} could not be drawn here, so this is the wheel again.`); });
   for (const [id, label, title] of [["", "Wheel", "The notes, by what they are to the home note"], ["art", "Art", "Pictures that the music draws"]]) {
@@ -1602,7 +1622,9 @@ async function buildArt() {
   $("mixBtn").onclick = () => { $("mix").hidden = !$("mix").hidden; press($("mixBtn"), !$("mix").hidden); };
   $("placardBtn").onclick = () => foldPlacard(!folded);
   $("controlsBtn").onclick = () => { foldPlacard(true); $("placardBtn").focus({ preventScroll: true }); };
-  const its = gallery.studyInfo(linked)?.name; see(gallery.studies.includes(its) ? its : null);  // one that has another name now is still found by its old one
+  const info = gallery.studyInfo(linked), its = gallery.studies.includes(info?.name) ? info.name : null;  // one that has another name now is still found by its old one
+  if (its) { setAsOpened(art, info, gallery.LED.has(its) ? [gallery.SHUFFLED] : []); followed.then(() => { setTonic(art, info, KEY_PC[status.state.key]); sayTonic(); }); }
+  looked = true; see(its);
 }
 const press = (b, on) => { b.classList.toggle("sel", on); b.setAttribute("aria-pressed", on); };
 function see(name) {
@@ -1611,9 +1633,7 @@ function see(name) {
   for (const b of $("views").querySelectorAll("button")) press(b, [name || "", name && "art"].includes(b.dataset.value));
   if (name) { $("artCredit").innerHTML = artCredit(name); buildPlacard(name); buildMix(name); }
   placePlacard();
-  const asked = new URLSearchParams(location.search);  // the address says what is seen, as it says what is played
-  if (name) asked.set("study", name); else asked.delete("study");
-  history.replaceState(null, "", location.pathname + (`${asked}` && `?${asked}`) + location.hash);
+  picture = name; wrote = -1e9; renderAddress(status);
 }
 // Whose it is, as the collection says: a picture that is adapted from the artist's own code, or made anew after the artist's
 function artCredit(name) {
@@ -2174,10 +2194,11 @@ buildLegend();
 status = seen() || baked.status;
 layout();
 render(status);
-follow();
+const followed = follow(true);
 buildArt();
 requestAnimationFrame(frame);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) synth.wake(); });
+$("shareBtn").onclick = share;
 synth.loaded.then(() => { loading = false; poll(); pollEvents(); }, (e) => {
   $("status").textContent = "not working";
   toast(`It did not load: ${e.message}`);

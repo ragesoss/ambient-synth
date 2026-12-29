@@ -37,7 +37,10 @@ const HOOK = () => {
   };
   const page = watch(await context.newPage());
   const ready = () => page.waitForFunction(() => document.getElementById("status").textContent === "stopped", null, { timeout: 14000 });
-  const at = (hash) => page.waitForFunction((h) => location.hash === h, hash, { timeout: 5000 });
+  // The address, after the site's own: of "#red-wing-in-three-dub", as such a link was once, it is red-wing-dub/?metre=3
+  const where = (page) => page.evaluate(() => location.href.replace(document.baseURI, ""));
+  const METRES = { three: 3, four: 4, five: 5, seven: 7 }, pathOf = (hash) => { const [, name, metre, genre = ""] = hash.match(/^#(.+?)(?:-in-(three|four|five|seven)(-.+)?)?$/); return `${name}${genre}/${metre ? `?metre=${METRES[metre]}` : ""}`; };
+  const at = (hash) => page.waitForFunction((to) => location.href === document.baseURI + to, hash[0] === "#" ? pathOf(hash) : hash, { timeout: 5000 });
   const shows = (text) => page.waitForFunction((t) => document.getElementById("playBtn").textContent === t, text, { timeout: 9000 });
   // For that long: everything that can be pressed whose inside the page replaces. A press on it at that moment is lost in Safari.
   const replaced = (seconds) => page.evaluate(async (seconds) => {
@@ -46,14 +49,15 @@ const HOOK = () => {
     return [...found];
   }, seconds);
   // What the stage shows: which art, by its chip and by the address, and whether the wheel is in sight
+  // (which is as the link was, until everything is loaded)
   const seen = (page) => page.evaluate(() => { const art = document.querySelector("#art canvas"), chip = document.querySelector("#artChips .sel")?.textContent ?? null;
-    return { art: art && chip, link: new URLSearchParams(location.search).get("study"), wheel: getComputedStyle(document.getElementById("wheel")).visibility === "visible" }; });
-  const [WHEEL, ART] = [{ art: null, link: null, wheel: true }, (name) => ({ art: name, link: name, wheel: false })];
+    return { art: art && chip, link: location.hash ? new URLSearchParams(location.search).get("study")?.toLowerCase().replace(/ /g, "-") ?? location.hash.slice(1) : [...location.pathname.matchAll(/([^/]+)\//g)].map((x) => x[1]).at(-1), wheel: getComputedStyle(document.getElementById("wheel")).visibility === "visible" }; });
+  const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), [WHEEL, ART] = [{ art: null, link: "disco", wheel: true }, (name) => ({ art: name, link: slug(name), wheel: false })];
   // The art, small; and how far two of those are apart, 0 to 255
   const look = (page) => page.evaluate(() => { const c = document.createElement("canvas"); c.width = c.height = 96; const d = c.getContext("2d"); d.drawImage(document.querySelector("#art canvas"), 0, 0, 96, 96); return [...d.getImageData(0, 0, 96, 96).data]; });
   // window.lab(): a picture by itself, over the page, to be given what it is given; and window.pictures, that is art.js
   const lab = () => page.evaluate(async () => {
-    window.pictures = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/art.js`, location.href));
+    window.pictures = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/art.js`, document.baseURI));
     window.lab = () => {
         const box = document.createElement("div"), failed = [], wrong = []; box.style.cssText = "position:fixed;left:0;top:0;width:400px;height:300px"; document.body.append(box);
         const art = new pictures.Art(box, (name) => failed.push(name)), small = document.createElement("canvas").getContext("2d", { willReadFrequently: true }); small.canvas.width = small.canvas.height = 96;
@@ -84,7 +88,7 @@ const HOOK = () => {
       await page.click('[data-tab="beat"]'); assert.equal(await open(), "beat");
       assert.equal(await page.innerText('[data-tab="tune"] .picknow'), "Mode Collapse · Tango");  // it says so there, whichever tab is open
       await page.click('[data-tab="tune"]');
-      await page.click('#keys [data-value="D"]'); await at("");
+      await page.click('#keys [data-value="D"]'); await at("mode-collapse-tango/?key=D");
       await page.click('#pickGenre [data-value="dub"]'); await page.waitForFunction(() => document.getElementById("credit").textContent.includes("dub"));
       assert.equal(await page.evaluate(() => document.querySelector("#keys .sel").dataset.value), "D");  // the same tune, in the key that it was in
       await page.click('#pickTune [data-value="Mode Collapse"]'); await at("#mode-collapse-dub");  // and once more, as it was
@@ -117,7 +121,7 @@ const HOOK = () => {
       const heard = await page.evaluate(() => listen(0.5));
       assert(heard.rms < -55, `after Stop: ${heard.rms} dB`);
       await page.evaluate(async () => {
-        const { Engine } = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/engine.js`, location.href)), { apply } = Engine.prototype;
+        const { Engine } = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/engine.js`, document.baseURI)), { apply } = Engine.prototype;
         Engine.prototype.apply = async function (batch) { await apply.call(this, batch); if (batch.start) window.ahead = Math.min(...batch.notes.map(([at]) => at)) - this.time(); };
       });
       await page.click("#playBtn"); await page.waitForFunction(() => window.ahead != null, null, { timeout: 5000 });
@@ -160,7 +164,8 @@ const HOOK = () => {
       await page.setInputFiles("#bringFile", file("a.musicxml", score)); await has("Brought & Played *");
       assert(await page.isVisible("#pickOwn"));  // the tab opens where it says what was read
       await page.waitForFunction(() => document.getElementById("credit").textContent.startsWith("Brought & Played, dub"));  // in the genre that was chosen
-      assert.equal(await page.evaluate(() => location.hash), "");  // a link to it would lead nobody else anywhere
+      await at("");  // a link to it would lead nobody else anywhere
+      await page.click("#shareBtn"); assert.match(await page.textContent("#toast"), /^Your own score is only on this computer/);
       assert((await page.textContent("#pickOwn")).includes("4 bars in 4/4"));
       if (await page.textContent("#playBtn") === "Play") { await page.click("#playBtn"); await shows("Stop"); }
       await page.click('#pickGenre [data-value=""]'); await page.waitForTimeout(1500);
@@ -248,7 +253,7 @@ const HOOK = () => {
       const lit = () => page.evaluate(() => ["pickTune", "pickMetre", "pickGenre"].map((row) => document.querySelector(`#${row} .sel`)?.dataset.value ?? null));
       const off = () => page.evaluate(() => [...document.querySelectorAll("#pickMetre :disabled")].map((b) => b.textContent));
       await page.click('[data-tab="tune"]');
-      await tap("pickGenre", ""); await tap("pickTune", "Red Wing"); await at("#red-wing"); await page.click('#keys [data-value="Eb"]'); await at("");
+      await tap("pickGenre", ""); await tap("pickTune", "Red Wing"); await at("#red-wing"); await page.click('#keys [data-value="Eb"]'); await at("red-wing/?key=Eb");
       await tap("pickMetre", "3"); await page.waitForFunction(() => document.querySelector("#pickMetre .sel").dataset.value === "3"); assert.deepEqual([await lit(), await off()], [["Red Wing", "3", ""], []]);  // it stays in the key that it is in
       assert.equal(await page.evaluate(() => document.querySelector("#keys .sel").dataset.value), "Eb");
       await tap("pickTune", "Big Sciota"); await at("#big-sciota-in-three");  // the next tune is in it too
@@ -264,10 +269,36 @@ const HOOK = () => {
       await page.evaluate(() => { location.hash = "#dawn"; }); await page.waitForFunction(() => document.title.startsWith("Dawn"));  // with no tune the music that is made up is in it
       await tap("pickMetre", "7"); await page.waitForFunction(() => document.querySelector("#pickMetre .sel").dataset.value === "7"); assert.deepEqual(await lit(), [null, "7", null]);
     },
-    "once something is changed the address is plain, and opening it again keeps the change": async () => {
-      await page.click('#keys [data-value="Eb"]'); await at(""); await page.waitForFunction(() => document.querySelector("#keys .sel").dataset.value === "Eb");
+    "once something is changed the address says so, and opening it again keeps the change": async () => {
+      await page.click('#keys [data-value="Eb"]'); await at("dawn/?metre=7&key=Eb");
       await page.reload(); await ready(); await page.waitForTimeout(300);
-      assert.equal(await page.evaluate(() => document.querySelector("#keys .sel").dataset.value + location.hash), "Eb");
+      assert.equal(await page.evaluate(() => document.querySelector("#keys .sel").dataset.value + document.querySelector("#pickMetre .sel").dataset.value), "Eb7"); await at("dawn/?metre=7&key=Eb");
+    },
+    "a shared link opens on just what was set and seen": async () => {
+      // Of the picture: the parts that do not move it, its own control, and the tonic's pattern in this key. And a setting that has no word of its own
+      await page.goto("about:blank"); await page.goto(`${ours.url}red-wing-dub/entropy/?key=Gb&tempo=96&without=drum+pluck&drift=60&tonic=Halo`); await ready(); await page.waitForSelector("#art canvas");
+      const FIRST = "red-wing-dub/entropy/?key=Gb&tempo=96&without=drum+pluck&tonic=Halo&drift=60"; await at(FIRST); assert.equal(await page.title(), "Red Wing, dub · Mode Collapse");
+      const stands = (page) => page.evaluate(() => [document.querySelector("#keys .sel").dataset.value, document.querySelector("#timeText").textContent.match(/\d+ BPM/)?.[0], document.querySelector("#artChips .sel").textContent,
+        [...document.querySelectorAll("#mix .chip:not(.sel)")].map((x) => x.textContent).join(), ...[...document.querySelectorAll("#mix select, #mix input")].map((x) => x.value), document.getElementById("shape-space")?.value].join(" | "));
+      const first = await stands(page); assert.match(first, /^F# \| 96 BPM \| Entropy \| Arp,Drums \|  \| Halo \| 60 \| /);
+      await page.evaluate(() => { const r = document.getElementById("shape-space"); r.value = 0.95; r.dispatchEvent(new Event("input", { bubbles: true })); r.dispatchEvent(new Event("change", { bubbles: true })); });
+      await page.waitForFunction(() => location.search.includes("&set="), null, { timeout: 5000 });
+      // Share copies the address; and somebody else, who has other settings, has these with it
+      await page.evaluate(() => { navigator.clipboard.writeText = async (x) => { window.copied = x; }; }); await page.click("#shareBtn"); await page.waitForFunction(() => window.copied); const link = await page.evaluate(() => copied); assert.equal(link, ours.url + await where(page));
+      const theirs = watch(await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage()); await theirs.goto(link); await theirs.waitForFunction((to) => location.href === to && document.getElementById("status").textContent === "stopped" && document.querySelector("#art canvas") && document.querySelector("#tonicMix select").value, link, { timeout: 9000 });
+      assert.equal(await stands(theirs), (await stands(page))); assert.notEqual(await stands(theirs), first); await theirs.context().close();
+    },
+    "a link has a preview, for each tune with each picture, and what cannot be read is left out": async () => {
+      await page.goto("about:blank"); await page.goto(ours.url);
+      const views = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "web", "share", "views.json"), "utf8")), { studies, credits } = await page.evaluate(async () => { const { studies, studyInfo } = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/art.js`, document.baseURI)); return { studies, credits: studies.map((n) => studyInfo(n).credit.artist) }; });
+      assert.deepEqual(Object.keys(views), ["Wheel", ...studies]); studies.forEach((n, i) => assert(`after ${credits[i]}`.startsWith(views[n].by), `${n} is ${credits[i]}'s`));
+      const of = async (to) => { const text = await (await fetch(ours.url + to)).text(); return (name) => text.match(new RegExp(`<meta (?:property|name)="${name}" content="([^"]*)">`))?.[1]; };
+      const its = await of("perplexity-waltz-bossa-nova/in-passing/"); assert.equal(its("og:title"), "Perplexity Waltz, bossa nova · In Passing"); assert.match(its("og:description"), /^The notes draw In Passing, after Protonk\. Composed by Sage Ross/);
+      assert.equal(its("og:url"), "https://modecollapse.ragesoss.com/perplexity-waltz-bossa-nova/in-passing/"); assert.equal((await of(""))("og:title"), "Mode Collapse"); assert.equal((await of("dawn/"))("og:image"), "https://modecollapse.ragesoss.com/share/wheel.jpg");
+      for (const n of ["Wheel", ...studies]) { const { width, height, type } = await page.evaluate(async (url) => { const r = await (await fetch(url)).blob(), i = await createImageBitmap(r); return { width: i.width, height: i.height, type: r.type }; }, `${ours.url}share/${slug(n)}.jpg`); assert.deepEqual([width, height, type], [1200, 630, "image/jpeg"], n); }
+      await page.goto("about:blank"); await page.goto(`${ours.url}in-passing/`); await page.waitForSelector("#art canvas"); assert.equal((await seen(page)).art, "In Passing");  // a picture, with what was set before
+      await page.goto("about:blank"); await page.goto(`${ours.url}disco/?evolve=40&set=nonsense&key=H`); await ready(); await at("disco/?evolve=40"); assert.match(await page.textContent("#toast"), /^Some of what this link sets/); await page.click("#shareBtn");
+      await page.evaluate(() => { const r = document.getElementById("ev-rate"); r.value = 0; r.dispatchEvent(new Event("input", { bubbles: true })); r.dispatchEvent(new Event("change", { bubbles: true })); }); await at("#disco");
     },
     "while it plays, art can take the wheel's place and give it back, and the music goes on; Stop puts the plate back": async () => {
       await page.goto(ours.url + "#disco"); await ready(); await at("#disco"); await page.waitForSelector("#viewChips >> text=Art");
@@ -277,7 +308,7 @@ const HOOK = () => {
       await page.click("#viewChips >> text=Art"); assert.deepEqual(await seen(page), ART("SF12")); assert.deepEqual(await place(), at0);
       await page.waitForSelector("#art canvas[data-ready]"); const plate = await look(page);
       await page.evaluate(async () => {  // whether the music is begun again
-        const { Engine } = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/engine.js`, location.href)), { apply } = Engine.prototype;
+        const { Engine } = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/engine.js`, document.baseURI)), { apply } = Engine.prototype;
         window.begun = 0; Engine.prototype.apply = function (batch) { if (batch.start) begun++; return apply.call(this, batch); };
       });
       await page.click("#playBtn"); await shows("Stop"); await page.waitForTimeout(1500);
@@ -292,12 +323,12 @@ const HOOK = () => {
       const { rms, bad } = await heard; assert(rms > -40 && bad === 0, `${rms} dB`); assert.equal(await page.evaluate(() => begun), 1);
       await page.click("#playBtn"); await shows("Play"); await page.waitForTimeout(300); assert(apart(plate, await look(page)) < 0.02, "Stop leaves tracks on the plate");
       await page.click("#playBtn"); await shows("Stop"); await page.click("#viewChips >> text=Wheel"); assert.deepEqual(await seen(page), WHEEL);
-      assert.equal(await page.evaluate(() => location.search + location.hash), "#disco");
+      await at("#disco");
       await page.click("#playBtn"); await shows("Play");
     },
     "each picture says whose it is, and has its own settings": async () => {
       await page.goto(ours.url + "?study=Substrate#disco"); await ready(); await page.waitForSelector("#art canvas");
-      const all = await page.evaluate(async () => { window.pictures = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/art.js`, location.href)); return pictures.studies; });
+      const all = await page.evaluate(async () => { window.pictures = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/art.js`, document.baseURI)); return pictures.studies; });
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#artChips button")].map((b) => b.textContent)), all);
       for (const name of all) {
         await page.click(`#artChips >> text=${name}`); assert.deepEqual(await seen(page), ART(name));
@@ -384,7 +415,7 @@ const HOOK = () => {
     },
     "each picture has a placard, that says how it is made and how our music draws it": async () => {
       await page.goto("about:blank"); await page.goto(ours.url + "?study=Substrate#disco"); await ready(); await page.waitForSelector("#art canvas");
-      const all = await page.evaluate(async () => { window.pictures = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/art.js`, location.href)); return pictures.studies; });
+      const all = await page.evaluate(async () => { window.pictures = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/art.js`, document.baseURI)); return pictures.studies; });
       // It is in the place of the controls, and folded they are back; with a part of our own for each; the tunes that it names are there; and of a pattern that is chosen there is more to say
       const side = () => page.evaluate(() => ["#placardBtn", "#placard", "#controlsBtn", ".tabhead", '[data-id="tune"]'].map((x) => !!document.querySelector(x).offsetParent).map(Number).join(""));
       assert.equal(await side(), "11100"); await page.click("#controlsBtn"); assert.equal(await side(), "10011"); await page.click("#artChips >> text=SF12"); assert.equal(await side(), "10011");
@@ -395,7 +426,7 @@ const HOOK = () => {
         assert.deepEqual([title, parts.slice(0, 2), parts.at(-1)], [`About ${name}`, ["How it is made", "How the music draws it here"], "Code"]); assert(!/undefined|null|NaN/.test(text) && text.length > 600, `${name}: ${text}`);
       }
       const [named, there] = await page.evaluate(async () => [[...Object.values(pictures.OURS).flat().join("").matchAll(/href="#([^"]+)"/g)].map(([, x]) => x),
-        (await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/presets.js`, location.href))).presets.map((p) => p.name.toLowerCase().replace(/\W+/g, "-"))]);
+        (await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/presets.js`, document.baseURI))).presets.map((p) => p.name.toLowerCase().replace(/\W+/g, "-"))]);
       assert(named.length > 3); assert.deepEqual(named.filter((x) => !there.includes(x)), []);
       await page.click("#artChips >> text=Entropy"); await page.click("#mixBtn"); await page.selectOption("#mix select >> nth=0", "Halo"); await page.click("#playBtn"); await shows("Stop");
       await page.waitForFunction(() => /^Halo: \S+/.test(document.querySelector("#placard .pattern").textContent), null, { timeout: 9000 }); await page.click("#playBtn"); await shows("Play");
@@ -409,16 +440,17 @@ const HOOK = () => {
       const focused = () => phone.evaluate(() => document.activeElement.textContent);  // each of the two is there only while it has something to change, so the focus goes on to the other
       await phone.click("#viewChips >> text=Wheel"); assert.equal(await focused(), "Art"); await phone.keyboard.press("Enter"); assert.equal(await focused(), "Reflections"); assert.equal((await seen(phone)).art, "Reflections");
       await phone.setViewportSize({ width: 1280, height: 800 }); await phone.waitForTimeout(200); assert.deepEqual(await seen(phone), ART("Reflections")); assert.equal(await inSight(), "Wheel");
-      await phone.goto(ours.url + "?study=Epicycle#trance"); await phone.waitForSelector("#art canvas"); assert.deepEqual(await seen(phone), ART("In Passing"));  // one that has another name now
+      await phone.goto(ours.url + "?study=Epicycle#trance"); await phone.waitForSelector("#art canvas"); await phone.waitForFunction(() => !location.hash, null, { timeout: 9000 }); assert.deepEqual(await seen(phone), ART("In Passing"));  // one that has another name now
       await phone.goto(ours.url + "?study=Nothing#disco"); await phone.waitForSelector("#viewChips >> text=Art", { state: "attached" });
       assert.equal((await seen(phone)).art, null); await phone.waitForFunction(() => document.title === "Disco · Mode Collapse", null, { timeout: 9000 }); await phone.context().close();
     },
     ...Object.fromEntries([["without the art there is the wheel, and it plays", /stray-signals\.js/, false], ["if the art fails there is the wheel, and it plays", /stray-signals-worker/, true]].map(([name, cut, there]) => [name, async () => {
         ours.cut = cut; const its = await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
         await its.goto(ours.url + "?study=SF12#disco"); await its.waitForFunction(() => /^(The art|SF12) could not be/.test(document.getElementById("toast").textContent), null, { timeout: 9000 }); ours.cut = null;
-        assert.deepEqual(await seen(its), { ...WHEEL, link: there ? null : "SF12" });  // if none could be loaded, to load the page again is to try again
         assert.equal(await its.locator("#viewChips >> text=Art").count(), +there);
-        await its.waitForFunction(() => document.getElementById("status").textContent === "stopped"); await its.click("#playBtn"); await its.waitForFunction(() => document.getElementById("playBtn").textContent === "Stop");
+        await its.waitForFunction(() => document.getElementById("status").textContent === "stopped" && !location.hash);
+        assert.deepEqual(await seen(its), { ...WHEEL, link: there ? "disco" : "sf12" });  // if none could be loaded, to load the page again is to try again
+        await its.click("#playBtn"); await its.waitForFunction(() => document.getElementById("playBtn").textContent === "Stop");
         if (there) { await its.click("#viewChips >> text=Art"); await its.waitForSelector("#art canvas[data-ready]"); assert.equal((await seen(its)).art, "SF12"); }  // and it can be tried again
         await its.context().close();
       }])),
