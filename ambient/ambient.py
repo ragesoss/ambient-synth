@@ -111,6 +111,7 @@ LIT = Desk(0.55, 1.0, 0.3)
 HALF, SHADE = (Desk(0.35, 0.75, 0.25), Desk(0.25, 0.52, 0.17)), (Desk(0.18, 0.45, 0.15), Desk(0.13, 0.31, 0.1))  # the lead's, and the second player's
 AWAY = Desk(0.25, 0.85, 0.35)  # in the loops, and where hardly anything is left
 FARTHEST = Desk(0.1, 0.8, 0.2)  # who answers
+UNDER = Desk(1.2, 0.04)  # the bass. A low note that is held rings in the room, and on some pitches much more than on others: C and A were 12 and 9 dB louder than the softest
 LEVEL = {"tune": 0.9, "bones": 1.0, "apart": 0.9, "far": 1.1}  # how loud the bed is in each
 LOWEST = 43  # MIDI number: a dobro's lowest string
 
@@ -376,7 +377,7 @@ class Duo(Band):
                     lows.append([a, b, low])
         for a, b, low in lows:
             up, down = min(4, 0.3 * (b - a) * s), min(5, 0.4 * (b - a) * s)
-            out["bass"][4 * a].append(Play(a, b - a + 0.6 * down / s, 36 + low % 12, 0.8, swell=(up, down)))
+            out["bass"][4 * a].append(Play(a, b - a + 0.6 * down / s, 36 + low % 12, 0.8, desk=UNDER, swell=(up, down)))
         return out
 
 
@@ -392,7 +393,7 @@ def due(c, part: str, k: int) -> list[Play]:
         long = c.now["hold"] / beat
         its = c.voicing if part == "chords" else [music.bass_note(c.pcs[0])]
         up, down = min(3.5, 0.35 * long * beat), min(5.5, 0.6 * long * beat)
-        return [Play(0, long, m, 0.9, late=0.9 * i * min(1, long * beat / 6), swell=(up, down)) for i, m in enumerate(its)]
+        return [Play(0, long, m, 0.9, late=0.9 * i * min(1, long * beat / 6), desk=UNDER if part == "bass" else None, swell=(up, down)) for i, m in enumerate(its)]
     pass_i, t = c.place_in_tune(k)
     there = c.band.strokes(part, pass_i)
     out = list(there.get(round(4 * t), []))

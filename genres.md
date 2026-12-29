@@ -357,7 +357,7 @@ the speed that a reel is written in. `ambient/ambient.py` goes round in four (`D
 the tune is back, and the two players have changed about. For about half of that nobody could say which tune it is, and that is meant. What it needed that the other eight did not:
 
 - **Slow enough, and still the tune** (`pace`). People know a tune that they know down to about one note in two and a half seconds. So the more notes a tune has to a beat, the slower the beat, between those two
-  limits: the reels here get about 1.8 notes a second and the others about one. A tune that is slow already gets no quicker.
+  limits: Cedar Point Reel gets 1.7 notes a second, Red Wing 0.8. A tune that is slow already gets no quicker.
 - **Light and shade in place of leaving out** (`lit`). Every note is there the first time. Of those in each two beats one is lit and rings on over the next, the longest and strongest one that the chord likes; the
   quick ones between are 11 dB softer (measured), and mostly reverb. A softer `vel` alone does not do that: a voice at 0.3 is only 4.5 dB under one at 0.8. The rest is a `Desk` that sends less of it.
 - **About one chord in ten seconds** (`chart`). It stands for one bar, two or four, whichever lasts long enough, and is the one of the tune's own chords there that has the most of what is lit. A chord from outside the scale
