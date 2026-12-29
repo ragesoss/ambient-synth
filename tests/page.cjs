@@ -243,6 +243,8 @@ const HOOK = () => {
       await tap("pickMetre", "4"); await at("#big-sciota-techno-punk"); await tap("pickMetre", "3"); await at("#big-sciota-in-three-techno-punk");
       await tap("pickGenre", "tango"); await at("#big-sciota-tango"); assert.deepEqual([await lit(), await off()], [["Big Sciota", "4", "tango"], ["3/4", "5/4", "7/4"]]);
       await tap("pickGenre", "math rock"); await at("#big-sciota-math-rock"); assert.deepEqual([await lit(), await off()], [["Big Sciota", "7", "math rock"], []]);  // which counts it in seven by itself
+      const says = () => page.innerText("#pickMetreAbout"); assert.match(await says(), /^Each bar is 7\/8, .* It was written in 4\/4\.$/);
+      await tap("pickTune", "Red Wing"); await at("#red-wing-math-rock"); assert.match(await says(), /^Seven beats to the bar: four and three\. It was/); await tap("pickTune", "Big Sciota"); await at("#big-sciota-math-rock");
       await tap("pickMetre", "4"); await at("#big-sciota-in-four-math-rock"); assert.deepEqual(await lit(), ["Big Sciota", "4", "math rock"]);
       await tap("pickMetre", "7"); await at("#big-sciota-math-rock"); await tap("pickTune", "Mode Collapse"); await at("#mode-collapse-math-rock"); assert.deepEqual(await lit(), ["Mode Collapse", "5", "math rock"]);
       await page.evaluate(() => { location.hash = "#mode-collapse-in-five"; }); await page.waitForFunction(() => document.title === "Mode Collapse in five"); assert.deepEqual(await lit(), ["Mode Collapse", "5", ""]);

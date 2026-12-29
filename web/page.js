@@ -322,7 +322,8 @@ function renderPick(s) {
   select($("pickMetre"), String(now.id));
   for (const b of $("pickMetre").children) b.disabled = !!tune && !its.metres.includes(+b.dataset.value) && +b.dataset.value !== now.id;
   const own = tune && tuneOf(tune).beats[""], few = tune && its.metres.length < options.metres.length;
-  write($("pickMetreAbout"), `${now.about[0].toUpperCase()}${now.about.slice(1)}.${tune && own !== now.id ? ` It was written in ${named(own)}.` : ""}`
+  const about = tune && now.id === 7 && tuneOf(tune).eighths.includes(its.id) ? "each bar is 7/8, and two of them make seven beats" : now.about;
+  write($("pickMetreAbout"), `${about[0].toUpperCase()}${about.slice(1)}.${tune && own !== now.id ? ` It was written in ${named(own)}.` : ""}`
     + (few ? ` So far, ${its.id} goes in ${its.metres.map(named).join(" or ") || now.name} only.` : ""));
   select($("pickTune"), tune); select($("pickGenre"), genre);
   $("pickTuneAbout").hidden = !!tune;

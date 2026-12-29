@@ -34,7 +34,7 @@ def options() -> dict:
     o, plays = explain.options(), {k: tunes.playing(m) for k, m in MOODS.items()}
     o["genres"] = [{"id": b.NAME, "name": b.NAME.capitalize(), "about": genres.GENRES[b.NAME].about, "metres": genres.GENRES[b.NAME].metres} for b in BANDS]
     o["metres"] = [{"id": m, "word": word, "name": f"{m}/4", "about": harmony.METRES[m]} for m, word in metres.WORDS.items()]  # a tune can be in any of them
-    o["tunes"] = sorted(({"id": t, "beats": metres.by_genre(tunes.TUNES[t]), "in": {p.genre or "": k for k, p in plays.items() if p and p.of == t}} for t in tunes.TUNES if t not in tunes.OWN),
+    o["tunes"] = sorted(({"id": t, "beats": metres.by_genre(tunes.TUNES[t]), "eighths": metres.in_eighths(tunes.TUNES[t]), "in": {p.genre or "": k for k, p in plays.items() if p and p.of == t}} for t in tunes.TUNES if t not in tunes.OWN),
                         key=lambda t: t["id"] != FIRST)  # what each is called in each genre ("": as it was written)
     o["presets"] = sorted(({"id": k, "about": WHOLE[k][0], "pos": evolve.position(m), "tune": plays[k] and plays[k].of,
                             "genre": plays[k] and plays[k].genre, "credit": CREDITS.get(k),

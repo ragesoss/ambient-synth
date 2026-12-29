@@ -102,6 +102,12 @@ def by_genre(t: tunes.Tune) -> dict[str, int]:
     return {g or "": goes(t, g) for g in (None, *GENRES)}
 
 
+def in_eighths(t: tunes.Tune) -> list[str]:
+    """The genres in which seven is two bars of 7/8 for a tune, and not one of four and one of three."""
+    from .genres import GENRES
+    return [g for g, its in GENRES.items() if its.bars and 7 in its.metres and tuple(its.bars(t, 7)) == (3.5, 3.5)]
+
+
 def for_band(t: tunes.Tune, genre, metre: int | None = None) -> tunes.Tune:
     """A tune in the bars that a genre's band wants for it (`Genre.bars`), in the metre that somebody chose if there is one: then that is in its name."""
     cycle = tuple(genre.bars(t, metre)) if genre.bars else CYCLES[metre or t.metre]

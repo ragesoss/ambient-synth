@@ -1862,6 +1862,8 @@ def test_a_tune_gets_bars_that_it_was_never_counted_in():
         assert [sum(mathrock.bars(t, metre)) for metre in (3, 4, 5, 7)] == [3, 4, 5, 7]
         assert mathrock.bars(genres.replace(t, tempo=0.2, k=1)) == ((7,) if t.metre == 4 else (5,))  # a slow one has time for all seven
     assert [[x for x, _ in two_guitars(name).measures[:4]] for name in ("Cedar Point Reel, math rock", MATH_ROCK)] == [[0, 3.5, 7, 10.5], [0, 4, 7, 11]]
+    for name, t in tunes.TUNES.items():  # and the page says so when it is 7/8, and not four and three
+        assert metres.in_eighths(t) == (["math rock"] if mathrock.bars(t, 7) == (3.5, 3.5) else [])
 
 
 def test_a_chord_can_begin_between_two_beats():
