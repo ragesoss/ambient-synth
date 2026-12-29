@@ -1,8 +1,13 @@
 // Pictures that the music moves. They are from Stray Signals (stray-signals.js; the README says which version, and how to take a newer one), which draws them and
 // knows nothing of this music: a picture takes signals, by name, and the time. Here is which of our notes is which signal, and when one is given.
 // The notes are the conductor's events (ambient/conductor.py), and the time is that of what is heard, in seconds, from its beginning.
-import { mountStudy, studies as all, studyInfo, placardFor, collectionInfo } from "./stray-signals.js";
-export { studyInfo, placardFor, collectionInfo };
+import { mountStudy, studies as theirs, studyInfo as theirInfo, placardFor as theirPlacard, collectionInfo } from "./stray-signals.js";
+import * as spectrogram from "./spectrogram.js";
+export { collectionInfo };
+// Pictures of our own, that are not in the collection. Each has its INFO, as studyInfo() of the collection says it, and a mount(). They are given the sound, and what the notes are in
+const OWN = new Map([spectrogram].map((its) => [its.INFO.name, its])), all = [...theirs, ...OWN.keys()];
+export const studyInfo = (name) => OWN.get(name)?.INFO ?? theirInfo(name);
+export const placardFor = (name, pattern) => OWN.get(name)?.INFO.placard ?? theirPlacard(name, pattern);
 // Those of the collection that are not shown here, and the one that a link to such a one opens now (web/share/views.json, `was`, has its page do so too)
 export const INSTEAD = { Licium: "Licium Waves" };
 // The gallery: what one artist made is side by side, and the artists are in the order in which they came
@@ -239,11 +244,11 @@ export class Art {
   muted = new Set();      // the signals that are kept from it
   settings = {};          // each one's own, by its name: studyInfo(name).control and .patterns; and `tonics`, their patterns ByChord, for each key, from C, that one was chosen in
   #still = matchMedia("(prefers-reduced-motion: reduce)");  // then a picture stays at one pattern
-  #root; #failed; #view = null; #last = null; #k = 0; #pace = null; #backbeat = null; #changes = null; #way; #chord = null;  // #last: the time it was given last, or null at rest; #k: the step that sounds; #way: the pattern that is chosen, or how they change
+  #root; #failed; #sound; #view = null; #last = null; #k = 0; #pace = null; #backbeat = null; #changes = null; #way; #chord = null;  // #last: the time it was given last, or null at rest; #k: the step that sounds; #way: the pattern that is chosen, or how they change
 
-  // root: the element that it fills. failed(name): it could not be drawn
-  constructor(root, failed) {
-    this.#root = root; this.#failed = failed;
+  // root: the element that it fills. failed(name): it could not be drawn. sound: the engine (engine.js), for those that are drawn from it
+  constructor(root, failed, sound) {
+    this.#root = root; this.#failed = failed; this.#sound = sound;
     this.#still.addEventListener("change", () => this.show(this.study));
   }
   show(name) {
@@ -251,15 +256,16 @@ export class Art {
     this.#view = this.#last = null; this.study = name;
     if (!name) return;
     const onError = () => { if (this.study === name) this.#failed(name); };
-    try { this.#view = mount(this.#root, name, { onError, quality: "playback" }); } catch (e) { queueMicrotask(onError); }
+    try { this.#view = OWN.get(name)?.mount(this.#root, { onError, sound: this.#sound, still: this.#still.matches }) ?? mount(this.#root, name, { onError, quality: "playback" }); } catch (e) { queueMicrotask(onError); }
   }
   get pattern() { return this.#root.querySelector("canvas")?.dataset.pattern; }  // the one that is seen, or most of it, in a picture that has patterns
   get blend() { return this.#view?.blend ?? []; }  // all that are, and how much of it each is
   get values() { return this.settings[this.study] ??= {}; }
   // Once a frame: the time, or null if there is no music, the events that have come due since the last, and of the music: its scale, in cents above
-  // the home note, how long a beat is, and how many a bar has. Returns the signals it was given
-  frame(now, events, { scale = [], beat = 0.5, metre = 4 } = {}) {
+  // the home note, how long a beat is, and how many a bar has; its key, from C, and the root of the chord, from the home note. Returns the signals it was given
+  frame(now, events, { scale = [], beat = 0.5, metre = 4, key = 0, root = 0 } = {}) {
     if (!this.#view || !this.#root.clientWidth) return [];  // on a phone another tab may be in front
+    if (OWN.has(this.study)) { this.#view.frame(now, events, { scale, beat, metre, key, root }, this.values); return []; }
     if (now == null) {
       if (this.#last != null && !STAYS.has(this.study)) this.#view.frame(null);
       this.#last = null;
