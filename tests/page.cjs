@@ -171,10 +171,15 @@ const HOOK = () => {
       await page.click('#pickGenre [data-value=""]'); await page.waitForTimeout(1500);
       const heard = await page.evaluate(() => listen(2));
       assert(heard.bad === 0 && heard.rms > -40 && heard.peak < -0.5, JSON.stringify(heard));
-      await page.selectOption("#pickOwn select", "1"); await page.waitForFunction(() => document.querySelector("#pickOwn select")?.value === "1", null, { timeout: 9000 });
+      const melody = async (part) => { await page.selectOption("#pickOwn select", part); await page.waitForFunction((part) => document.querySelector(`#pickOwn option[value="${part}"]`)?.defaultSelected, part, { timeout: 9000 }); };  // (its value is the new one before the page has done anything)
+      await melody("1");
       assert.equal(await own(), "Brought & Played *");
       await page.setInputFiles("#bringFile", file("b.xml", "<html/>"));
       await page.waitForFunction(() => document.getElementById("toast").textContent.includes("MusicXML"), null, { timeout: 5000 });
+      // What is said while the page is at something else is not taken away when that is done; by what is done after it, it is
+      const key = (k, then = "") => page.evaluate(([k, then]) => { document.querySelector(`#keys [data-value="${k}"]`).click(); if (then) document.getElementById(then).click(); }, [k, then]).then(() => page.waitForFunction((k) => document.querySelector("#keys .sel").dataset.value === k, k, { timeout: 9000 }));
+      await key("D", "shareBtn"); assert.match(await page.textContent("#toast"), /^Your own score is only/);
+      await key("E"); assert.equal(await page.textContent("#toast"), "");
       await page.reload(); await ready(); await has("Brought & Played *");
       await page.click("#pickOwn button"); await has("");
       assert(await page.isHidden("#pickOwn"));

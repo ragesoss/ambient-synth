@@ -118,7 +118,8 @@ let loading = true, starting = false;
 const synth = new Synth(baked.paths, (problem) => toast(problem));
 const api = (method, path, body) => synth.request(method, path, body);
 async function send(method, path, body) {
-  try { render(await api(method, path, body)); toast(null); }
+  const before = toasts;  // what is said while this is waited for is about something else, and stays to be read
+  try { render(await api(method, path, body)); if (toasts === before) toast(null); }
   catch (e) { toast(e.message); }
 }
 async function playOrStop() {
@@ -176,8 +177,9 @@ async function share() {
   catch (e) { prompt("The link to what is set and seen now:", to); }
 }
 window.addEventListener("hashchange", follow);
-let toastTimer = null;
+let toastTimer = null, toasts = 0;  // toasts: how many there have been
 function toast(msg) {
+  if (msg) toasts++;
   $("toast").textContent = msg || ""; $("toast").classList.toggle("show", !!msg);
   clearTimeout(toastTimer);
   if (msg) toastTimer = setTimeout(() => toast(null), 6000);
