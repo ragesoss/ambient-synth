@@ -516,10 +516,6 @@ const HOOK = () => {
         const roles = [9, 5, 7, 0, 2, 11, 4, 8, 1, 3, 10, 6].map((root, t) => place(t, root, 0)).join(""), inG = [0, 5, 7].map((root, t) => place(20 + t, root, 7)).join(""); if (`${roles} ${inG}` !== "120120120122 120") wrong.push(`Fractals, for the chords: ${roles} ${inG}`);  // (chance is none here: home has the second of the three)
         art.show("Entropy"); art.values.pattern = pictures.SHUFFLED; art.frame(0, [chord(0, "I", 10, ["I", "IV"])]);
         for (let i = 1; i < 4; i++) { art.frame(10 * i, [chord(10 * i, i % 2 ? "IV" : "I", 10, ["I", "IV"])]); await until(`Entropy's change ${i} is not to ${order[i]}`, () => box.querySelector("canvas").dataset.pattern === order[i]); }
-        // Flow has a pattern for each chord too. And no picture is left to a graphics card that is not there
-        art.show("Flow"); const its = [], flow = () => box.querySelector("canvas").dataset;
-        for (let i = 0; i < 4; i++) { art.frame(10 * i, [chord(10 * i, i % 2 ? "IV" : "I", 10, ["I", "IV"])]); art.frame(10 * i + 5, []); await until(`Flow has not a pattern for each chord: ${its}, and then ${flow().pattern}`, () => flow().pattern && (i < 2 ? flow().pattern !== (its[0] ?? "Prominence") : flow().pattern === its[i - 2])); its.push(flow().pattern); }
-        const card = document.createElement("canvas").getContext("webgl2"), called = card && card.getParameter(card.getExtension("WEBGL_debug_renderer_info")?.UNMASKED_RENDERER_WEBGL ?? card.RENDERER); if (/swiftshader|llvmpipe/i.test(called) && flow().renderer === "webgl2") wrong.push(`Flow is drawn by ${called}`);
         Math.random = random;
         delete art.values.pattern; art.values.tonics = { 0: "Halo" }; art.show("Entropy"); art.frame(0, [{ ...chord(0, "I", 4), key: 0 }]); art.frame(2, []); await until("the tonic has not the pattern that is chosen for it", () => box.querySelector("canvas").dataset.pattern === "Halo");
         // A note that is not in the chord brings in the pattern of the chord that it makes with the others; not if the melody does not move the picture
@@ -528,6 +524,18 @@ const HOOK = () => {
           art.frame(9, [{ kind: "melody", t: 9, at: 884, dur: 5 }]); art.frame(11, []); await until(says, () => art.blend.length === share.length && art.blend.every(({ weight }, i) => Math.abs(weight - share[i]) < 0.01));
         };
         art.values.tonics = {}; await halves("an A over C major does not bring in the A minor", [0.5, 0.5]); art.muted.add("melody"); await halves("a melody that does not move the picture does", [1]); art.muted.delete("melody");
+        box.remove(); return [...wrong, ...failed];
+      });
+      assert.deepEqual(wrong, []);
+    },
+    "Flow has a pattern for each chord, or goes from any to any other, and it is not drawn by a graphics card that is not there": async () => {
+      await page.goto("about:blank"); await page.goto(ours.url + "#disco"); await ready(); await lab();
+      const wrong = await page.evaluate(async () => {
+        const { box, failed, wrong, art, until } = lab(), its = [], flow = () => box.querySelector("canvas").dataset, prog = ["I", "IV"];
+        const chord = (i) => ({ kind: "chord", t: 10 * i, prog, pos: i % 2, roots: [0, 5], root: [0, 5][i % 2], dur: 10 });
+        art.show("Flow"); for (let i = 0; i < 4; i++) { art.frame(10 * i, [chord(i)]); art.frame(10 * i + 5, []); await until(`chord ${i} after ${its} has ${flow().pattern}`, () => flow().pattern && (i < 2 ? flow().pattern !== (its[0] ?? "Prominence") : flow().pattern === its[i - 2])); its.push(flow().pattern); }
+        const gl = document.createElement("canvas").getContext("webgl2"), card = gl?.getParameter(gl.getExtension("WEBGL_debug_renderer_info")?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER); if (/swiftshader|llvmpipe/i.test(card) && flow().renderer === "webgl2") wrong.push(`it is drawn by ${card}`);
+        art.values.pattern = pictures.SHUFFLED; art.show("Flow"); let last; for (let i = 0; i < 4; i++) { art.frame(10 * i, [chord(i)]); await until(`in random order chord ${i} brings no other than ${last}`, () => flow().pattern && flow().pattern !== last); last = flow().pattern; }
         box.remove(); return [...wrong, ...failed];
       });
       assert.deepEqual(wrong, []);
