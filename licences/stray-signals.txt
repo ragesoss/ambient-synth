@@ -1,4 +1,4 @@
-Stray Signals 0.9.0
+Stray Signals 0.12.0
 Original project code · BSD-2-Clause
 
 SF12 · Igor Spasić · Gȧrt
@@ -46,7 +46,7 @@ Stray Signals code · BSD-2-Clause
 Upstream · MIT
 https://git.ediblemonad.dev/art-playground-love/tree/art/entropy?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f
 Adaptation · Stray Signals
-Ten compute shaders reinterpreted as one Canvas study with seeded ink, independent circle packing, adjustable musical gestures, reduced motion and optional blends of contour fields based on shared chord tones.
+Ten compute shaders reinterpreted as one study with Canvas and WebGL 2 renderers, seeded ink, independent circle packing, adjustable musical gestures, reduced motion and optional blends of contour fields based on shared chord tones.
 
 Harmonium · Jeff Palmer
 Stray Signals code · BSD-2-Clause
@@ -58,7 +58,7 @@ Stray Signals code · BSD-2-Clause
 Upstream · MIT
 https://git.ediblemonad.dev/art-playground-love/tree/art/flow?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f
 Adaptation · Stray Signals
-Eight Fennel particle studies adapted to Canvas with interpolated fields, sampled trails, a moving current, pitch responses and transitions between any two patterns.
+Eight Fennel particle studies adapted to Canvas and WebGL 2 with interpolated fields, sampled trails, a moving current, pitch responses and transitions between any two patterns.
 
 Reflections · Akshay Nair · Circles
 Stray Signals code · BSD-2-Clause
@@ -157,6 +157,13 @@ Upstream · BSD-2-Clause
 https://github.com/igr/gart/blob/5ce5e32c4b71554bc7caf7dec7965dd1b4e0d7b5/arts/igor/src/autobiography/Autobiography.kt
 Adaptation · Stray Signals
 The committed history table supplies five years of commits. Five voices bend annual growth rings and move light along the dated cuts and project marks.
+
+Autumn leaves composite · Sage Ross
+Stray Signals code · BSD-2-Clause
+Upstream · CC-BY-SA-2.0
+https://www.flickr.com/photos/ragesoss/3124651478
+Adaptation · Stray Signals
+Sixteen photographs cropped and resized to WebP. Seven musical variations move, recolour and refocus the layers of the 2008 composite.
 
 Soundings · Sage Ross
 Stray Signals code · BSD-2-Clause
@@ -521,6 +528,39 @@ SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
 CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+studies/autumn-leaves/NOTICE.txt
+Autumn leaves composite and sixteen photographs
+Copyright © 2008 Sage Ross
+https://www.flickr.com/photos/ragesoss/3124651478
+https://www.flickr.com/photos/ragesoss/albums/72157603050156971
+
+The photographs, composite and adapted photographic material are licensed
+under Creative Commons Attribution-ShareAlike 2.0 Generic (CC BY-SA 2.0).
+https://creativecommons.org/licenses/by-sa/2.0/
+
+Stray Signals cropped and resized the exposures to 1280 × 1024 WebP and
+animates their placement, focus, colour and weight. The image identified
+by 3054620868 uses the alternate crop from the 2008 composite.
+The new player and drawing code carry the project's BSD-2-Clause licence.
+
+Source frames in the order used by the player
+00-3000809827.webp  https://www.flickr.com/photos/ragesoss/3000809827
+01-2975948403.webp  https://www.flickr.com/photos/ragesoss/2975948403
+02-2976792794.webp  https://www.flickr.com/photos/ragesoss/2976792794
+03-2975924089.webp  https://www.flickr.com/photos/ragesoss/2975924089
+04-2976765584.webp  https://www.flickr.com/photos/ragesoss/2976765584
+05-2996198050.webp  https://www.flickr.com/photos/ragesoss/2996198050
+06-2989495109.webp  https://www.flickr.com/photos/ragesoss/2989495109
+07-2996191088.webp  https://www.flickr.com/photos/ragesoss/2996191088
+08-3054620868.webp  https://www.flickr.com/photos/ragesoss/3054620868
+09-2975944055.webp  https://www.flickr.com/photos/ragesoss/2975944055
+10-2976771360.webp  https://www.flickr.com/photos/ragesoss/2976771360
+11-2975930447.webp  https://www.flickr.com/photos/ragesoss/2975930447
+12-2995348679.webp  https://www.flickr.com/photos/ragesoss/2995348679
+13-2976754992.webp  https://www.flickr.com/photos/ragesoss/2976754992
+14-2995350191.webp  https://www.flickr.com/photos/ragesoss/2995350191
+15-2996192572.webp  https://www.flickr.com/photos/ragesoss/2996192572
 
 upstream/ruby-trader/LICENSE
 MIT License

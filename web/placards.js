@@ -61,7 +61,7 @@ export const OURS = {
     "As the sheet fills, the oldest strokes make room for new ones. When the music stops the drawing stays, to be looked at."],
   "Flow": [
     "The bass lets new particles go, and the melody turns the strands near them. The chord bends the broad currents, by where its root lies above the home note. A note of the arpeggio sweeps across, and a drum splits some of the trails.",
-    "It goes on to another pattern as a chord sounds, when it has had at least six seconds of the last, unless one is chosen under Voices."],
+    "Every chord has one of the eight patterns for its own, that is there whenever the chord is. The currents of the two mix under the particles, so the strands bend over from one to the next, and the new pattern has fully arrived just as the chord changes. So from one chord to another it is always the same change, as in " + link("red-wing", "Red Wing") + ".", WAYS],
   "Reflections": [
     "The beat carries the light round. The bass pulls it inwards, the melody nudges it along, and the chord turns it, by where its root lies above the home note.",
     "A note of the arpeggio lights a narrow fan of rays, and which of them depends on where the note lies in the octave above the home note. A drum lights them all, in one broad wave."],

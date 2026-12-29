@@ -5,9 +5,10 @@ import { mountStudy, studies as all, studyInfo, placardFor, collectionInfo } fro
 export { studyInfo, placardFor, collectionInfo };
 // Those of the collection that are not shown here, and the one that a link to such a one opens now (web/share/views.json, `was`, has its page do so too)
 export const INSTEAD = { Licium: "Licium Waves" };
+const NOT_YET = new Set(["Autumn leaves composite"]);  // it needs its sixteen photographs beside it, and to be told what of the music is for what
 // The gallery: what one artist made is side by side, and the artists are in the order in which they came
 export const artistOf = (name) => placardFor(name).artist;
-const shown = all.filter((name) => !Object.hasOwn(INSTEAD, name)), artists = [...new Set(shown.map(artistOf))];
+const shown = all.filter((name) => !Object.hasOwn(INSTEAD, name) && !NOT_YET.has(name)), artists = [...new Set(shown.map(artistOf))];
 export const studies = artists.flatMap((artist) => shown.filter((name) => artistOf(name) === artist));
 export { OURS } from "./placards.js";  // what is said there is how it is done here
 
@@ -21,6 +22,19 @@ function mount(...given) {
   if (!kept || !Worker) return mountStudy(...given);
   globalThis.Worker = class extends Worker { constructor(url, how) { super(String(url) === FILE ? kept : url, how); } };
   try { return mountStudy(...given); } finally { globalThis.Worker = Worker; }
+}
+
+// Entropy and Flow are drawn by the graphics card, if there is one. Where there is none a browser may do its work in software, and not say that it is slow: then the page
+// comes to a crawl, with seven pictures a second, and without WebGL there are forty (see mountStudy, `renderer`). So it is asked for its name
+const BY_CARD = new Set(["Entropy", "Flow"]);
+let software = null;
+function inSoftware() {
+  if (software == null) {
+    const gl = document.createElement("canvas").getContext("webgl2"), its = gl?.getExtension("WEBGL_debug_renderer_info");
+    software = /swiftshader|llvmpipe|softpipe|basic render/i.test(gl?.getParameter(its?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER) ?? "");
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  }
+  return software;
 }
 
 // The signals that are parts of the music, as listeners know them. There is one more, "clock": the beat goes on through a rest
@@ -175,7 +189,7 @@ export class Pace {
 
 // Entropy has ten patterns, and it can be told which two it is between, and how far. So can some others. So here they go with the harmony, in one of two ways: ByChord, or, if
 // SHUFFLED is chosen where a pattern can be, Changes. Both go on from the pattern that is seen
-export const LED = new Set(["Entropy", "Harmongraph", "Constraints", "Kaleidoblot", "Fractals", "Systems"]), SHUFFLED = "shuffled";
+export const LED = new Set(["Entropy", "Flow", "Harmongraph", "Constraints", "Kaleidoblot", "Fractals", "Systems"]), SHUFFLED = "shuffled";
 // Fractals has only three. So there they are not for chords but for what chords do in the key: at home (I, iii, vi and what stands for them in minor), on the way back to it
 // (V, vii° and the ♭II that can take the V's place), or away (the others)
 const DOES = [..."HBAHHAABAHAB"].map((x) => ({ H: "home", A: "away", B: "back" })[x]);  // by the root, from the home note
@@ -319,7 +333,7 @@ export class Art {
     this.#view = this.#last = null; this.study = name;
     if (!name) return;
     const onError = () => { if (this.study === name) this.#failed(name); };
-    try { this.#view = mount(this.#root, name, { onError, quality: "playback", values: this.#named }); } catch (e) { queueMicrotask(onError); }
+    try { this.#view = mount(this.#root, name, { onError, quality: "playback", ...(BY_CARD.has(name) && inSoftware() ? { renderer: "canvas" } : {}), values: this.#named }); } catch (e) { queueMicrotask(onError); }
   }
   get #named() { return this.study === ISLANDS && this.#tune ? { seed: this.#tune } : {}; }
   get island() { const { seed, phase, loading } = (this.study === ISLANDS && this.#root.querySelector("canvas")?.dataset) || {}; return seed && !loading ? { name: seed, phase } : null; }  // the one that is seen, and what is being done to it
