@@ -365,10 +365,10 @@ const HOOK = () => {
       assert.deepEqual(await page.evaluate(() => pictures.signals([{ kind: "step", t: 1, k: 0 }, { kind: "chord", t: 1, root: 7, dur: 2 }, { kind: "bass", t: 1, at: 0, v: 0.4, dur: 1 }, { kind: "melody", t: 1.1, at: 386, dur: 1 },
         { kind: "melody", t: 1.3, at: 386, ghost: 1 }, { kind: "drum", t: 1.2, part: "hat", v: 0.3 }]).map((s) => [s.name, s.t, s.beats ?? s.amount, s.pitch ?? null, s.source ?? null])),
       [["clock", 1, 0.25, null, null], ["chord", 1, 0.8, 700, "chord"], ["bass", 1, 0.4, 0, "bass"], ["melody", 1.1, 0.8, 386, "melody"], ["drum", 1.2, 0.3, null, "hat"]]);
-      // A chord that is struck again is on its root too, also if it was there before; and for Licium Waves it is each of its notes, in their octaves, softer when it is struck again, and a drum is nothing
+      // A chord that is struck again is on its root too, also if it was there before; and for Licium Waves it is each of its notes, in their octaves, softer when it is struck again
       const V = { kind: "chord", t: 1, root: 7, dur: 2, notes: [{ at: 700, octave: -1 }, { at: 1100, octave: 0 }] }, struck = [{ kind: "stab", t: 2, v: 0.5 }, { kind: "bass", t: 2, at: 0, octave: -2 }, { kind: "drum", t: 2 }];
       assert.deepEqual(await page.evaluate(([V, struck]) => [pictures.signals([V, ...struck]), pictures.signals(struck, V), pictures.signals(struck, V, true)].map((all) => all.map((s) => `${s.name} ${s.pitch}${s.name === "chord" ? ` ${s.amount}` : ""}`).join()), [V, struck]),
-        ["chord 700 0.8,chord 700 0.5,bass -2400,drum undefined", "chord 700 0.5,bass -2400,drum undefined", "chord -500 0.2,chord 1100 0.2,bass -2400"]);
+        ["chord 700 0.8,chord 700 0.5,bass -2400,drum undefined", "chord 700 0.5,bass -2400,drum undefined", "chord -500 0.2,chord 1100 0.2,bass -2400,drum undefined"]);
       // Harmonium has a drum before each note on the backbeat, and no other: with a strong snare, or nearly, also if it is a frame later; or, if nobody has played the drums for a while, with a chord that is struck between the notes of the bass. Its chords are from C
       const [tune, band, muted] = await page.evaluate(() => { const at = (t, ...all) => all.map(([kind, more]) => ({ kind, t, ...more })), M = ["melody", { at: 0 }], B = ["bass", { at: 0 }], S = ["stab", {}], drum = (part, v) => ["drum", { part, v }];
         const through = (frames, without) => { const its = new pictures.Backbeat(); let chord = null; return frames.map((events) => { const given = pictures.signals(events, chord).filter((s) => s.name !== without); chord = events.find((e) => e.kind === "chord") ?? chord; return its.turn(events, given, 2).map((s) => s.name[0] + (s.name === "chord" && s.pitch != null ? s.pitch / 100 : "")).join(""); }).join(" "); };
@@ -421,6 +421,28 @@ const HOOK = () => {
         }
         for (const [name, without] of [["Harmonium", "pluck"], ["Licium Waves", "drum"]]) { art.show(name); art.frame(0, []); const paced = names(art.frame(1, [{ kind: "step", t: 1, k: 0 }, ...EVENTS])); if (!paced.includes("clock") || paced.includes(without)) wrong.push(`${name} is given ${paced}`); } art.show("SF12"); art.frame(11, []);
         art.muted.add("drum"); if (names(art.frame(12, EVENTS.map((e) => ({ ...e, t: 12 })))) !== "bass,chord,melody,pluck") wrong.push("a part that is kept from it is not");
+        box.remove(); return [...wrong, ...failed];
+      });
+      assert.deepEqual(wrong, []);
+    },
+    "a note goes to its place in a picture that has one for it": async () => {
+      await page.goto("about:blank"); await page.goto(ours.url + "#disco"); await ready(); await lab();
+      const wrong = await page.evaluate(() => {
+        const { box, failed, wrong, art } = lab(), is = (what, got, wanted) => { if (`${got}` !== `${wanted}`) wrong.push(`${what}: ${got}`); };
+        // In D: the chord on its fourth note, G, is three notes there; the melody has the home note over middle C, that is D. From middle C, as it sounds, and a drum where its kind is
+        const G = { kind: "chord", t: 1, root: 5, key: 2, dur: 20, notes: [{ at: 500, octave: 0 }, { at: 900, octave: 0 }, { at: 0, octave: 1 }] }, all = [G, { kind: "melody", t: 1, at: 0, octave: 1 }, { kind: "drum", t: 1, part: "snare", v: 0.5 }];
+        const given = (name, events = all) => { art.show(name); art.frame(0, []); return art.frame(1, events); }, said = (list) => list.map((s) => `${s.name[0]}${s.pitch}`).join(" ");
+        for (const name of ["Pale Circles", "Rects Over", "Autobiography"]) is(name, said(given(name)), "c-500 c-100 c200 m200 d600");
+        for (const name of ["Rugae", "Awaking", "Orb2"]) is(name, said(given(name)), "c-500 m200 d600");
+        is("SF12", said(given("SF12")), "c500 m1200 dundefined");  // the others go by what a note is in the key
+        // The colour that a long chord has in Rugae stays: it is given again, without a sound of its own
+        given("Rugae"); const again = []; for (let t = 1.5; t < 25; t += 0.5) again.push(...art.frame(t, []).map((s) => `${s.t} ${s.pitch} ${s.amount} ${s.duration}`)); is("a long chord in Rugae", again, "7.5 -500 0.001 13.5,14 -500 0.001 7,20.5 -500 0.001 0.5");
+        // In Awaking the melody has all of its strength, and the others only without it
+        const strong = () => given("Awaking").map((s) => s.amount.toFixed(2)); is("Awaking", strong(), "0.18,0.80,0.10"); art.muted.add("melody"); is("Awaking without the melody", strong(), "0.80,0.50"); art.muted.clear();
+        // Pale Circles on an upright phone: six octaves of notes are in the six columns that are seen, no two on one stack, and an octave is a row up
+        box.style.height = "900px"; const wrap = (n) => ((n % 12) + 12) % 12, stack = (cents) => { const n = cents / 100, o = Math.max(-6, Math.min(5, Math.floor(n / 12))); return [wrap(5 + wrap(n)), wrap(5 + 5 * wrap(n) - o)]; };
+        const seen = given("Pale Circles", [{ ...G, key: 0, notes: [] }, ...Array.from({ length: 72 }, (_, i) => ({ kind: "melody", t: 1, at: 100 * (i - 24) }))]).filter((s) => s.name === "melody").map((s) => stack(s.pitch));
+        is("columns on a phone", [...new Set(seen.map(([x]) => x))].sort(), "3,4,5,6,7,8"); is("stacks on a phone", new Set(seen.map(String)).size, 72); is("octaves on a phone", seen.slice(12).filter(([x, y], i) => x !== seen[i][0] || y !== wrap(seen[i][1] - 1)).length, 0);
         box.remove(); return [...wrong, ...failed];
       });
       assert.deepEqual(wrong, []);
@@ -529,7 +551,7 @@ const HOOK = () => {
     ...Object.fromEntries([["a phone opens on a picture that has the screen, and Play; then on the one that was seen last", async (phone, open, is, swipe) => {
       await open(); await is("Licium Waves", "spread long", "Perplexity Waltz, As written · 3/4"); assert((await phone.innerText("#fillCredit")).includes("Igor"));  // whose it is; and with a tune, as nothing was played here yet
       assert.equal(await phone.evaluate(() => document.querySelectorAll("#musicSheet .evo-pending").length), 0);  // that is no news
-      await swipe(300, 400, 100, 410); await is("Glider", "spread"); await swipe(100, 400, 300, 410); await phone.tap('#fillRow [data-step="-1"]'); await is("Harmongraph", "spread"); await phone.tap('#fillRow [data-step="1"]'); await is("Licium Waves", "spread long");
+      await swipe(300, 400, 100, 410); await is("Pale Circles", "spread"); await swipe(100, 400, 300, 410); await phone.tap('#fillRow [data-step="-1"]'); await is("Harmongraph", "spread"); await phone.tap('#fillRow [data-step="1"]'); await is("Licium Waves", "spread long");
       await phone.tap("#artBtn"); await phone.tap("#artChips >> text=SF12"); await phone.tap("#musicBtn"); await phone.tap("#pickTune >> text=Red Wing"); await phone.tap("#pickGenre >> text=Dub");
       await phone.waitForFunction(() => location.pathname.endsWith("/red-wing-dub/sf12/")); await phone.evaluate(() => history.replaceState(null, "", document.baseURI)); await open(); await is("SF12", "spread", "Red Wing, Dub");
       }], ["on a phone the music and the pictures come up over the picture, and go", async (phone, open, is, swipe) => {

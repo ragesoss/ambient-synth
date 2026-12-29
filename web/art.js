@@ -32,7 +32,7 @@ const KINDS = {
   melody: ["melody", 0.8], arp: ["pluck", 0.65], glint: ["pluck", 0.5], drum: ["drum", 0.8],
 };
 const centsOf = ({ at, octave = 0 }) => at == null ? undefined : at + 1200 * octave;  // above the home note that is under middle C
-// chord: the last there was; one that is struck again is on its root too. each: a chord is each of its notes, and what has no pitch is left out. Then it is
+// chord: the last there was; one that is struck again is on its root too. each: a chord is each of its notes, and what has no pitch is left out, but for the drums. Then it is
 // softer each time that it is struck again, or there would be so much of it that nothing else is seen
 const AGAIN = 0.4;
 export function signals(events, chord = null, each = false) {
@@ -45,7 +45,7 @@ export function signals(events, chord = null, each = false) {
     const [name, strong] = KINDS[kind];
     if (kind === "chord") chord = e;
     const its = { name, t, amount: v ?? strong, pitch: name !== "chord" ? centsOf(e) : chord ? 100 * chord.root : undefined, duration: dur, source: part ?? kind };
-    if (!each) out.push(its); else if (name === "chord") out.push(...(chord?.notes ?? []).map((n) => ({ ...its, amount: its.amount * (kind === "stab" ? AGAIN : 1), pitch: centsOf(n) }))); else if (its.pitch != null) out.push(its);
+    if (!each) out.push(its); else if (name === "chord") out.push(...(chord?.notes ?? []).map((n) => ({ ...its, amount: its.amount * (kind === "stab" ? AGAIN : 1), pitch: centsOf(n) }))); else if (its.pitch != null || name === "drum") out.push(its);
   }
   return out;
 }
@@ -58,7 +58,24 @@ export const LONG = new Set(["Licium Waves"]);
 // its note is on the beat. Licium Waves has a thread for every pitch, two octaves down and more than two up: so each note that is heard has its own, those of a chord too,
 // and the drums, that have no pitch, have none. Harmonium goes without the arpeggio, which would fill the sheet within seconds, and hide what the bass and the melody draw
 export const LEADS = { Substrate: ["melody"], "Licium Waves": ["bass", "chord", "melody", "pluck", "clock"], Harmonium: ["bass", "chord", "melody", "drum", "clock"] };  // these two go by the beat
-const EACH_NOTE = "Licium Waves";
+// Those that are given each note of a chord, as they have a place for each; the others have its root
+const EACH_NOTE = new Set(["Licium Waves", "Pale Circles", "Rects Over", "Autobiography"]);
+// Those that have a place for a note as it sounds, and not for what it is in the key: from middle C. So in another key all is somewhere else
+const AS_IT_SOUNDS = new Set(["Pale Circles", "Rugae", "Awaking", "Orb2", "Rects Over", "Autobiography"]);
+// They have a place for a drum too: each kind has its own, always the same, in semitones from C. Most of them go round like a clock, with C at the top: so the snare is across from the kick
+const DRUM_AT = { kick: 0, tom: 2, rim: 4, snare: 6, clap: 7, hat: 9, ohat: 10 }, OTHER_DRUM = 11;
+const asItSounds = (s, key = 0) => (s.name === "drum" ? { ...s, pitch: 100 * (DRUM_AT[s.source] ?? OTHER_DRUM) } : s.pitch == null ? s : { ...s, pitch: s.pitch + 100 * key - 1200 });
+// Pale Circles has a stack of circles for each pitch, in twelve columns, one for each note, C in the sixth; and an octave is a row. A phone that is held upright shows the six columns in the middle.
+// So there two notes share a column that are a tritone apart, and are six rows from each other: every pitch has a stack that is seen, and an octave is a row still
+const IN_COLUMNS = "Pale Circles", UPRIGHT = 0.75;  // as wide as this, for its height, or less
+export function inSix(pitch) {
+  const n = Math.round(pitch / 100), note = ((n % 12) + 12) % 12, octave = Math.floor(n / 12);
+  return 100 * ((note % 6 + 10) % 12 + 12 * (note < 6 ? octave : (octave + 12) % 12 - 6));
+}
+// Awaking is as large as all that sounds is strong, and with the whole band it would be at its largest all the time. So the others are soft there, and it is the melody that opens it
+const SOFT = { Awaking: { bass: 0.3, chord: 0.22, pluck: 0.22, drum: 0.2 } };
+// Rugae has the colour of a chord for as long as that sounds, but for eight seconds at the most: so a longer one is given again, too softly for anything to move
+const HELD = "Rugae", AGAIN_AFTER = 6;  // in seconds
 const ON_THE_BEAT = [1, 0.6, 0.8, 0.6];  // by the sixteenth of the beat
 
 // Glider and In Passing go a move at a time, by the time that they are given, and what they are given is up to us: so each move arrives on a beat, and takes as many
@@ -239,7 +256,7 @@ export class Art {
   muted = new Set();      // the signals that are kept from it
   settings = {};          // each one's own, by its name: studyInfo(name).control and .patterns; and `tonics`, their patterns ByChord, for each key, from C, that one was chosen in
   #still = matchMedia("(prefers-reduced-motion: reduce)");  // then a picture stays at one pattern
-  #root; #failed; #view = null; #last = null; #k = 0; #pace = null; #backbeat = null; #changes = null; #way; #chord = null;  // #last: the time it was given last, or null at rest; #k: the step that sounds; #way: the pattern that is chosen, or how they change
+  #root; #failed; #view = null; #last = null; #k = 0; #pace = null; #backbeat = null; #changes = null; #way; #chord = null; #held = 0;  // #last: the time it was given last, or null at rest; #k: the step that sounds; #way: the pattern that is chosen, or how they change; #held: when the chord was last given
 
   // root: the element that it fills. failed(name): it could not be drawn
   constructor(root, failed) {
@@ -270,8 +287,17 @@ export class Art {
     this.#last = now;
     const lead = LEADS[this.study];
     this.#k = events.findLast((e) => e.kind === "step")?.k ?? this.#k;
-    let given = signals(events, this.#chord, this.study === EACH_NOTE).filter(({ name }) => !this.muted.has(name) && (!lead || lead.includes(name)));
+    let given = signals(events, this.#chord, EACH_NOTE.has(this.study)).filter(({ name }) => !this.muted.has(name) && (!lead || lead.includes(name)));
     this.#chord = events.findLast((e) => e.kind === "chord") ?? this.#chord;
+    if (AS_IT_SOUNDS.has(this.study)) given = given.map((s) => asItSounds(s, this.#chord?.key));
+    if (this.study === IN_COLUMNS && this.#root.clientWidth < UPRIGHT * this.#root.clientHeight) given = given.map((s) => (s.pitch == null ? s : { ...s, pitch: inSix(s.pitch) }));
+    const soft = !this.muted.has("melody") && SOFT[this.study];
+    if (soft) given = given.map((s) => ({ ...s, amount: s.amount * (soft[s.name] ?? 1) }));
+    if (this.study === HELD && this.#chord && !this.muted.has("chord")) {
+      const { t, dur = 0, root, key = 0 } = this.#chord, left = t + dur - now;
+      if (given.some((s) => s.name === "chord")) this.#held = now;
+      else if (now - this.#held > AGAIN_AFTER && left > 0) { given.push(asItSounds({ name: "chord", t: now, amount: 0.001, pitch: 100 * root, duration: left, source: "held" }, key)); this.#held = now; }
+    }
     if (this.study === "Substrate") given = given.map((s) => ({ ...s, amount: ON_THE_BEAT[this.#k % 4] }));
     if (this.#backbeat) given = this.#backbeat.turn(events, given, this.#chord?.key);
     const way = this.values.pattern ?? "";

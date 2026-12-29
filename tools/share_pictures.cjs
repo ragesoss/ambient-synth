@@ -15,7 +15,9 @@ const FITS = "fits";
 const TAKES = {
   Wheel: ["red-wing-dub", 9], SF12: ["mode-collapse-tango", 9], Glider: ["perplexity-waltz-bossa-nova", 6.2, FITS], "In Passing": ["down-yonder-gypsy-jazz", 9, FITS], Overtone: ["mode-collapse-dub", 8, "#cac4a2"],
   Substrate: ["red-wing-gypsy-jazz", 34], "Aestus Lagoon": ["cedar-point-reel", 9], Entropy: ["red-wing", 9], Harmonium: ["red-wing", 14], Flow: ["mode-collapse", 12], Reflections: ["dawn", 10, "#001621"],
-  Harmongraph: ["perplexity-waltz", 9, , "pattern=HD"], "Licium Waves": ["perplexity-waltz", 9], Constraints: ["mode-collapse", 14, , "pattern=p7"], Kaleidoblot: ["red-wing", 9, , "pattern=p2"],
+  Harmongraph: ["perplexity-waltz", 9, , "pattern=HD"], "Licium Waves": ["perplexity-waltz", 9], "Pale Circles": ["down-yonder-new-orleans-jazz", 9], Rugae: ["red-wing", 9], Awaking: ["perplexity-waltz", 10],
+  Orb2: ["mode-collapse-dub", 9, "#33332d"], "Rects Over": ["red-wing", 9], Autobiography: ["mode-collapse-dub", 9, "#eae7df"],
+  Constraints: ["mode-collapse", 14, , "pattern=p7"], Kaleidoblot: ["red-wing", 9, , "pattern=p2"],
   Fractals: ["red-wing", 9, "#00231f", "pattern=Candle+flame"], Systems: ["mode-collapse-dub", 9, , "pattern=Electronics"],
 };
 (async () => {

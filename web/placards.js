@@ -3,6 +3,30 @@
 const link = (preset, text) => `<a href="#${preset}">${text}</a>`;
 const WAYS = "The tonic's is another each time the music begins, by chance, or the one that you choose under Voices. There you can also stay with one, or have them in random order.";
 export const OURS = {
+  "Pale Circles": [
+    "Every pitch that you hear has a stack of its own, and turns it: each note of a chord too. The twelve columns are the twelve notes, with C in the sixth, and an octave higher is one row up. A note is five rows below the one a semitone under it, so a chord is a few violet stacks far apart that turn together, and a melody that goes by steps leaps about the sheet.",
+    "The drums have stacks too, in amber, always the same: the kick has that of middle C, and the snare that of the F♯ above it.",
+    "It goes by the notes as they sound, not by what they are in the key: so in another key the same tune is somewhere else. " + link("perplexity-waltz", "Perplexity Waltz") + " leaves room to follow single notes, and in " + link("down-yonder-new-orleans-jazz", "Down Yonder as New Orleans jazz") + " there are all five inks at once.",
+    "On a phone that is held upright you see six of the columns. There, two notes that are a tritone apart share one, so that none is lost."],
+  "Rugae": [
+    "The chord gives the print its colour. Each of the twelve roots has its own, major or minor, and it stays for as long as the chord does: so you can see a progression come round. The colours go by the root as it sounds, so in another key the same tune has others.",
+    "Most notes of our bass are low enough to push up through all of the folds, from the oldest to the white edge. The melody and the arpeggio run along the edge from where the note is: C is at the top, the others follow round with the clock, and a higher octave is farther out. The drums have places there too, the kick at the top and the snare across from it.",
+    "For the first few seconds you see it grow. Then the music moves it. The changes are quick in " + link("red-wing", "Red Wing") + ", and in " + link("mode-collapse-dub", "Mode Collapse as dub") + " there is time to watch a bass note go through."],
+  "Awaking": [
+    "Here it is the melody that opens the drawing. Each of its notes throws out two arms that turn, one from where the note is on a clock with C at the top, and one across from it.",
+    "The bass, the chords, the arpeggio and the drums are given to it softly, so that they keep a small star alight between the notes. With all of them in full it would be at its largest all the time. If you take the melody away, under Voices, the others have their full strength.",
+    "So a slow tune has the most to show, as " + link("dawn", "Dawn") + " or " + link("perplexity-waltz", "Perplexity Waltz") + ", and in a fast one it hardly closes. When the music stops it goes back to a point, and it is one until you press Play."],
+  "Orb2": [
+    "Each note acts on a place in the disc: C at the top, the others round with the clock, and a higher octave farther out. A chord is given by its root. The melody rolls the red there, the arpeggio turns the teal against it, and a long note of the bass keeps its swell going for as long as it sounds.",
+    "The drums have places as well, always the same: the kick at the top, the snare at the foot, the hi-hats on the left.",
+    "It goes by the notes as they sound, so in another key it all happens somewhere else."],
+  "Rects Over": [
+    "Each of the twelve notes has its own pile of sheets, four across and three up: C to D♯ along the foot, E to G over them, and G♯ to B at the top. A higher octave is a little farther up. Every note of a chord is given at its place, so a chord opens three or four piles at once.",
+    "Each kind of drum presses on a place of its own, always the same: the kick at the lower left, the snare in the middle row. So a steady beat has the same corners move again and again."],
+  "Autobiography": [
+    "The five years are five parts of the music: from the heart outwards the bass is 2022, the chords 2023, the drums 2024, the melody 2025 and the arpeggio 2026. The months are the notes: C is January, C♯ is February, and so on round to B, which is December. From there the light goes on through the year, faster for a higher octave.",
+    "Every note of a chord is given, so a chord lights three or four months of 2023. The drums have months too: the kick is in January, the snare in July, across from it, and the hi-hats are in October and November.",
+    "A tune with all five parts, such as " + link("mode-collapse-dub", "Mode Collapse as dub") + ", has something in every year. Where nobody plays the drums, 2024 only moves with what is inside it."],
   "SF12": [
     "Every note of the bass, the melody and the arpeggio is a collision. The bass throws off the widest forks. A melody note adds a track that curls: the higher it lies in the octave above the home note, the wider the curl, and in a fast run they are all tighter. A bass and a melody note together make the biggest collisions, and a note of the arpeggio only knocks a small curl loose.",
     "Chords and drums leave no tracks."],
