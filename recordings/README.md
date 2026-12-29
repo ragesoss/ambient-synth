@@ -1,19 +1,22 @@
 # The recorded instruments
 
 Each `.flac` file holds one instrument's samples, end to end, in mono. `recordings.json` says where each sample begins and how
-long it is, which keys it is for, the frequency it sounds at (`root`), its gain, and its loop if it has one. The files are
-marked 48 kHz whatever rate a sample was recorded at, so that a browser decodes them unaltered; `root` allows for it.
-`tools/cut_recordings.py` made them from SoundFonts.
+long it is, which keys it is for, the frequency it sounds at (`root`), its gain, and its loop if it has one; of a drum kit, which
+stroke it is (`stroke`: the drum, and how hard, 0 to 1). The files are marked 48 kHz whatever rate a sample was recorded at, so that a
+browser decodes them unaltered; `root` allows for it. `tools/cut_recordings.py` made them from SoundFonts, and the last two were made from
+single takes, by `tools/cut_takes.py` and `tools/cut_kit.py`.
 
 | Files | What | Terms |
 | --- | --- | --- |
 | `dobro.flac`, `banjo.flac`, `guitar.flac`, `upright.flac` | recordings of the author's own squareneck resonator guitar, five-string banjo, steel-string guitar and upright bass | CC0: free for any use (`CC0-1.0.txt`) |
 | `fiddle.flac`, `nylon.flac`, `harmonica.flac`, `trumpet.flac`, `clarinet.flac`, `trombone.flac`, `tuba.flac` | from FluidR3 GM, by Frank Wen (2000-2002, 2008) and Toby Smithe (2008), one velocity of each, mixed to mono | MIT (`FluidR3-LICENSE.txt`) |
+| `electric.flac` | from FSBS Electric Guitar, direct (2022), by FreePats: a Fender electric guitar, as it comes out of its socket | CC0: free for any use (`CC0-1.0.txt`) |
+| `kit.flac` | from Virtuosity Drums (2021), by Versilian Studios and Karoryfer Samples: a jazz drum kit, played by Austin McMahon | CC0: free for any use (`CC0-1.0.txt`) |
 
 ## How each was made
 
-Each file was cut out of a SoundFont, and these are the commands. All seven of the first table were run again on 2026-12-28 (flac 1.5.0) and gave the
-same bytes and the same entries in `recordings.json`.
+Each file was cut out of a SoundFont, or for the electric guitar and the drum kit out of single takes, and these are the commands. All seven of the first
+table were run again on 2026-12-28 (flac 1.5.0) and gave the same bytes and the same entries in `recordings.json`.
 
 ### The dobro, the banjo, the guitar, the upright bass, the fiddle, the nylon-string guitar and the harmonica
 
@@ -95,6 +98,98 @@ recordings of my own and in conjunction with the people below who helped along t
 Gillman, Alex Taubr, Chris Prola, Andrew Klenk, Winfried Hubbe, Dylan, Tim, Gort, Uros Katic and Ethan Winer. It does not say which
 instrument is whose, or which samples were found. So for these four that is not known. The terms are MIT (`FluidR3-LICENSE.txt`).
 
+### The electric guitar
+
+**The source** is the sound bank "Electric Guitar FSBS (direct)" by FreePats, version 2022-09-11, which has [a page](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html)
+and [a repository](https://github.com/freepats/electric-guitar-FSBS-direct) of its own. The archive with its takes as FLAC files is
+[EGuitarFSBS-direct-SFZ+FLAC-20220911.7z](https://github.com/freepats/electric-guitar-FSBS-direct/releases/download/2022-09-11/EGuitarFSBS-direct-SFZ+FLAC-20220911.7z):
+77,076,723 bytes, SHA-256 `7ab2a4551bb8847342d6fd10cc56e0642fcaf43f3be8d665269c4dc9bfbbd599`. The takes are 48 kHz, 24 bits, mono.
+
+**The command,** from the top folder of this repository. SOURCE is the folder `samples/bridge` of the archive (the pickup next to the bridge):
+
+```
+python3 -I tools/cut_takes.py SOURCE electric 4 E2_s1_04 A2_s2_03 D3_s3_01 E3_s3_02 G3_s4_04 B3_s5_04 'C#4_s5_02' \
+    E4_s6_03 G4_s6_03 C5_s6_02 D5_s6_03 F5_s6_02 'G#5_s6_03' 'C#6_s6_04'
+```
+
+It was run twice (Python 3.13, NumPy 2.4.4, flac 1.5.0), with the same bytes and the same entry both times: `electric.flac`, 14 samples, 56.0 seconds, 1,199,186 bytes,
+SHA-256 `90ed66eac6367cb963c02628da260c9ead511235c2360c36a1497c9f43900a6a`.
+
+**Which takes.** The bank has 19 notes, each on one string, with four hard strokes of nearly every one, and soft ones of most. A take's name says its note, its string (s1 is the lowest here)
+and which of the four it is. These 14 are hard ones. They were chosen by measurement, and not by ear: of each note the take that is most like its neighbours in how bright it is and how it
+dies away, with little noise before the pick. They are for these MIDI keys, low to high: 0–42, 43–47, 48–51, 52–53, 54–57, 58–60, 61–62, 63–65, 66–69, 70–73, 74–75, 76–78, 79–82, 83–127.
+
+**What was done to the sound** is only what the tool does:
+
+- Each sample begins 2 ms before the string is let go. The pick's slide on the string before that, up to 31 ms, is left out. It fades in over 1 ms.
+- It is 4 seconds long, with a fade over the last 0.3.
+- Its `root` is the pitch that it was measured at, within 3 cents of its note.
+- Its `gain` makes its loudest 0.4 s as loud (ITU-R BS.1770) as those of the others: in the bank each take has a peak of its own.
+- There was no filtering, retuning or looping, and no amplifier: that is the synth's.
+
+**What the synth adds when it plays them** is not in the files. This is a guitar without an amplifier, and thin by itself:
+
+- a loudspeaker, always: the opcode `Speaker` in `ambient/orc/ambient.orc`. It was fitted to what the makers' own amplifier did to the same guitar, which can be heard in
+  their [clean bank](https://github.com/freepats/electric-guitar-FSBS-clean/releases/download/2026-08-07/EGuitarFSBS-clean-bridge-small-SFZ+FLAC-20260807.7z) (2026-08-07, CC0 too):
+  13 takes of it were compared with the direct ones in thirds of an octave, and from 60 Hz to 9 kHz the fit is 0.8 dB off (rms). Of its boom near 125 Hz only half was kept. No sample of that bank is here;
+- an amplifier, when a band plays it (`instr 7` to `9`, and `Amp` in `ambient/genres.py`): all strings of a part go through one, which breaks up as it is turned up or they are struck harder;
+- how hard a string is struck: the softer, the duller (`instr 800 + n` in `ambient/samples.py`); a string that is hammered or tapped has no pick, its first 14 ms,
+  and the sample of any key up to two away, so that a note which comes again and again is not each time the same;
+- for a band's second guitar the samples of keys three higher, another loudspeaker, and another place, so that the two do not sound like one;
+- harmonics, a hand on the strings, slides and vibrato, and the voice's trims (36.2 dB for a melody, 29.2 for the rhythm part, 37.3 for chords).
+
+**Whose recording it is.** The bank's README says: "Sound bank made by direct sampling a Fender electric guitar (basic model) using an audio interface with dedicated instrument inputs",
+and "Published under the terms of Creative Commons CC0 public domain dedication". It names no player and asks for no credit.
+
+### The drum kit
+
+**The source** is [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums), at commit `9f04cf9a734527edfbb0a4eee1f674e45bbf71bc` of 2026-04-21. The takes are 48 kHz, 24 bits,
+one file to a stroke and a microphone. The 73 that are used here were fetched one at a time from raw.githubusercontent.com at that commit, and have the sums that the repository's own listing has.
+
+**The commands.** A clone of the repository has the same files. It is large (1.2 GB):
+
+```
+git clone https://github.com/sfzinstruments/virtuosity_drums && git -C virtuosity_drums checkout 9f04cf9a734527edfbb0a4eee1f674e45bbf71bc
+mkdir takes && cp virtuosity_drums/Samples/{kickmic,mid,oh,snaremic}/*/*.flac takes/
+python3 -I tools/cut_kit.py takes kit
+```
+
+The last one was run twice (Python 3.13, NumPy 2.4.4, flac 1.5.0), with the same bytes and the same entry both times: `kit.flac`, 46 samples, 23.3 seconds, 1,088,708 bytes, SHA-256
+`44de219bd308ca048511360344822df5f8fb8dfe6eadf8c6c37761eac7480760`. The table `STROKES` in `tools/cut_kit.py` says which takes and which microphones each stroke is from:
+
+| Drum | How hard, and how many takes of it | Microphones | Seconds |
+| --- | --- | --- | --- |
+| kick, with the snare wires off | 0.5: 2, 0.9: 3 | the kick's own, and one in the middle of the kit | 0.40, 0.45 |
+| snare | 0.2, 0.45, 0.65: 3 each, in the middle of the head; 0.9: 3 rimshots | the snare's own, and the overheads | 0.22 to 0.50 |
+| rim: a cross-stick | 0.7: 2 | the same | 0.20 |
+| hi-hat, closed | 0.2, 0.4, 0.8: 3 each | the overheads | 0.16 to 0.26 |
+| hi-hat, half open | 0.5, 0.9: 2 each | the overheads | 0.60, 0.80 |
+| ride | 0.4, 0.8: 2 each | the overheads | 0.80, 0.90 |
+| crash | 0.9: 2 | the overheads | 2.20 |
+| high tom, low tom | 0.5, 0.9: 2 each | the middle one, and the overheads | 0.40 to 0.65 |
+
+How hard a stroke is, 0 to 1, is what the synth goes by. It says about where the take stands among the strengths that the library has, and was not measured. The takes were chosen by
+measurement, not by ear: alike in loudness and colour, so that taking turns is not heard as an accent.
+
+**What was done to the sound** is only what the tool does:
+
+- The two channels of a pair of microphones are added together, and so are the near microphone and the farther one, as loud as they are. The farther one is moved by up to 8 ms to where it is
+  most like the near one, for sound takes a while to get there.
+- Each sample begins 1 ms before the stick is there and is as long as the table says, with a fade over the last third. (The cymbals rang for longer than that.)
+- Its `gain` makes its loudest 0.4 s as loud (ITU-R BS.1770) as those of the others. How loud the drums are beside each other is therefore not in the files, but in `DRUMS` in `ambient/samples.py`.
+- There was no filtering, compression, retuning or reverberation. What room there is was in the microphones.
+
+**What the synth adds when it plays them** is not in the files. It is in `ambient/samples.py` (`stroke`, `DRUMS`, `TOMS` and the instrument at 900 + n):
+
+- which sample: the one that was struck about as hard, and of those the next in turn;
+- loudness: the voice's trim (16.5 dB), a level for each drum, and how hard it is struck;
+- brightness, as whoever mixes a rock band adds it: 12 dB above 3 kHz for the kick, 3 for the snare and the toms;
+- toms at other pitches: a sample is read faster or slower, 183 Hz being the high one's own and 117 the low one's;
+- a place for each, a little reverberation, and the hand or the foot that stops a cymbal.
+
+**Whose recording it is.** The repository calls it an "entry by Versilian Studios and Karoryfer Samples" for a contest in 2021. Its README says that it was "recorded at Virtuosity Musical
+Instruments in Boston, MA" and "features performances by drummer Austin McMahon on the shop's 'house kit'". Its licence is CC0 1.0, word for word the text in `CC0-1.0.txt`. It asks for no credit.
+
 ### Sounds that came with them and are no recordings
 
 These are made by `ambient/orc/ambient.orc`, from nothing but oscillators, noise and filters. No recording was measured for them: they were made after how
@@ -107,3 +202,5 @@ the instruments work, and by ear nobody has compared them yet.
 - `instr 95`, a woodblock: two sines, at its pitch and 1.72 times that, gone in 55 and 25 ms, and a click of noise.
 - `instr 97`, a cymbal, choked or left to ring: noise, and three products of square waves whose pitches have nothing to do with each other.
 - The big bass drum is the acoustic kit's kick (`instr 91`), at 47 Hz and longer.
+- `instr 89` and `instr 90`, the electric guitar until its recording is in: a plucked string (Csound's `pluck`) through the loudspeaker above, and for a band through its amplifier too.
+- The drum kit has the acoustic kit (`instr 91` to `97`) in its place until its recording is in.

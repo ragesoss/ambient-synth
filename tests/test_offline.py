@@ -73,7 +73,7 @@ def test_the_recorded_instruments_are_the_browsers_to_the_last_bit():
     known, table = json.loads((ROOT / "tests" / "notes.json").read_text())["plain"], voices()  # (tests/notes.cjs)
     recorded = [name for name in table if "recording" in table[name]]
     sound = play([{"voice": v, "frequency": 220, "start": i, "duration": 0.8, "gain": 0.5, "pan": 0.25, "seed": 7} for i, v in enumerate(recorded)], len(recorded))
-    assert len(recorded) == 11 and {v: zlib.crc32(sound[48000 * i:48000 * (i + 1), 0].tobytes()) for i, v in enumerate(recorded)} == {v: known[v] for v in recorded}
+    assert len(recorded) == 12 and {v: zlib.crc32(sound[48000 * i:48000 * (i + 1), 0].tobytes()) for i, v in enumerate(recorded)} == {v: known[v] for v in recorded}
 
 
 def test_a_note_follows_its_curves():

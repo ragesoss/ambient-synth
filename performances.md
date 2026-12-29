@@ -369,8 +369,8 @@ What can be asked of one note, as in `{ change: "melody:50", vibrato: 0.3 }`, or
 A curve is a list of points, `[seconds from the note's beginning, number]`. `null` is as if you had not asked. What you asked of one
 note stays when the `articulation` is changed.
 
-`string`, `rings`, `damp` and `pick` are for what is played by string: `Dobro`, `Acoustic guitar`, `Nylon guitar`, `Guitar`, `Banjo` and
-`Mandolin`. A voice that is held, such as `Fiddle`, `Harmonica` or `Flute`, plays one note at a time, each as loud as it is meant to
+`string`, `rings`, `damp` and `pick` are for what is played by string: `Dobro`, `Acoustic guitar`, `Nylon guitar`, `Electric guitar`, `Guitar`,
+`Banjo` and `Mandolin`. A voice that is held, such as `Fiddle`, `Harmonica` or `Flute`, plays one note at a time, each as loud as it is meant to
 be; on a string only the pick is loud or soft, and what is slid to is as loud as what is left of it. What is struck and rings, such
 as `Vibes` or `Harp`, is played as without an articulation.
 

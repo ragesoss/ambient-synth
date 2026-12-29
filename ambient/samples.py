@@ -7,10 +7,13 @@ A note plays the sample nearest in pitch at its exact frequency, so just intonat
 recording gets up to three instrument numbers, one per way of calling it: struck notes (melody, rhythm part, struck
 chords) at 200 + n, bass notes at 300 + n, and, for one that slides (the dobro), the melody's notes at 400 + n: held by
 string (a fraction of the number), tied to slide. n is its place in SAMPLES. At 600 + n is a struck note that says how it
-is played, for a genre's band (ambient/genres.py), and at 700 + n one that says how it is blown, for the horns.
+is played, for a genre's band (ambient/genres.py), at 700 + n one that says how it is blown, for the horns, at 800 + n a string of
+an electric guitar that goes into one amplifier with the others of its part, and at 900 + n a stroke on a drum kit.
 """
 
 import json
+import math
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -33,6 +36,8 @@ class Sample:
     # (ambient/conductor.py, Strings); the strings' open notes, highest first
     strings: tuple[int, ...] | None = None
     horn: Horn | None = None
+    kit: bool = False  # drums: each sample is a stroke, and says which and how hard (recordings/recordings.json)
+    wired: bool = False  # an electric one: it was recorded by itself, and is heard through an amplifier (Speaker, and instr 7, in ambient/orc/ambient.orc)
 
 
 # name -> what it is; its sound is recordings/<name>.flac
@@ -48,12 +53,15 @@ SAMPLES = {
     "clarinet": Sample("Recorded: a clarinet (FluidR3 GM).", horn=Horn(6.1, (4.5, 20), (3.5, 3.5, 1.8, 0, 3.2, 1, 1.9, -2, -1.2, -1.6, -3.2, -2.2, -0.5, -3.5))),
     "trombone": Sample("Recorded: a trombone (FluidR3 GM).", horn=Horn(5.2, (4, 30), (8, 1.7, 3, 0.2, 0, 0.5, -2.4, -1, -1.9, -1.6, -1.3, -1.5, -1.5))),
     "tuba": Sample("Recorded: a tuba (FluidR3 GM).", horn=Horn(4.8, (4, 16), (4, 3.9, 2.6, 0.5, 0.3, -3.5, -2, -2))),
+    "electric": Sample("Recorded: an electric guitar (FreePats), through a clean amplifier's loudspeaker.", wired=True),
+    "kit": Sample("Recorded: a jazz drum kit, played with sticks (Virtuosity Drums).", kit=True),
 }
 INDEX = {name: n for n, name in enumerate(SAMPLES)}
 # How long each sample of a recording that begins slowly takes to speak, ms: to 70% of its level a quarter of a second on
 SPEAKS = {"fiddle": (110, 123, 101, 136, 89, 160, 55, 150, 104, 51, 160, 160, 109, 160), "harmonica": (66, 22, 25, 29, 11, 10, 10, 21),
           "trumpet": (10, 12, 7, 4, 4, 2), "clarinet": (75, 59, 61, 46, 26, 33, 51, 33, 25, 26, 11, 22, 17, 18),
-          "trombone": (28, 50, 41, 87, 46, 39, 53, 88, 32, 62, 47, 46, 38), "tuba": (26, 20, 33, 40, 59, 27, 26, 15)}
+          "trombone": (28, 50, 41, 87, 46, 39, 53, 88, 32, 62, 47, 46, 38), "tuba": (26, 20, 33, 40, 59, 27, 26, 15),
+          "electric": (14,) * 14}  # (this one speaks at once: it is how long its pick is heard, which a string that is hammered does not have)
 
 # where each sample is in its file (samples from its start, at 48000 a second), the keys it is for, the frequency it
 # sounds at when read as it is, its gain, and its loop, if it has one
@@ -73,17 +81,26 @@ VOICES = {
     ("bass", "Upright"): ("upright", 23.4),
     ("melody", "Trumpet"): ("trumpet", 16.0), ("melody", "Clarinet"): ("clarinet", 11.0), ("melody", "Trombone"): ("trombone", 13.0),
     ("pulse", "Clarinet"): ("clarinet", 11.0), ("pulse", "Trombone"): ("trombone", 13.0), ("bass", "Tuba"): ("tuba", 11.0),
+    ("melody", "Electric guitar"): ("electric", 36.2), ("pulse", "Electric guitar"): ("electric", 29.2), ("pad", "Electric guitar"): ("electric", 37.3),
+    ("drums", "Jazz kit"): ("kit", 16.5),
 }
 
 # Melody voices playing phrases, against their scattered level (dB), as PHRASE in ambient/sounds.py
 PHRASE: dict[str, float] = {"Fiddle": 9.1, "Banjo": 1.6, "Acoustic guitar": -1.1, "Nylon guitar": 0.1,
-                            "Harmonica": 4.7, "Dobro": -2.1, "Trumpet": 4.7, "Clarinet": 4.7, "Trombone": 4.7}
+                            "Harmonica": 4.7, "Dobro": -2.1, "Trumpet": 4.7, "Clarinet": 4.7, "Trombone": 4.7, "Electric guitar": -1.0}
 
 # The recordings that are in: the page says so as each arrives (ambient/app.py)
 LOADED: set[str] = set()
 
-STRUCK, BASS, STRUNG, SAID, BREATH = 200, 300, 400, 600, 700
+STRUCK, BASS, STRUNG, SAID, BREATH, WIRED, KIT = 200, 300, 400, 600, 700, 800, 900
 RING_S = 4.0  # a note held by string sounds at most this long
+
+# A recorded kit's drums: how loud one is that is struck as hard as can be, dB beside the snare drum; where it stands, 0 (left) to 1; and how much brighter
+# than it was recorded it is made, dB above 3 kHz, as whoever mixes a rock band does
+DRUMS = {"kick": (1, 0.5, 12), "snare": (0, 0.46, 3), "rim": (-9, 0.42, 0), "hat": (-13, 0.68, 0), "ohat": (-9, 0.68, 0), "ride": (-14, 0.3, 0),
+         "crash": (-4, 0.62, 0), "high tom": (0, 0.6, 3), "low tom": (0, 0.36, 3)}
+TOMS = {"high tom": 183.0, "low tom": 117.0}  # Hz
+CHOKED = 0.25  # s: a cymbal that a hand takes hold of at once
 
 _BODIES = f"""
 ; ---- the recorded instruments (ambient/samples.py): p1 - {STRUCK}, - {BASS} or - {STRUNG} is the recording ----
@@ -119,6 +136,9 @@ instr {{struck}} ; a struck note: p4 Hz, p5 level, p6 whose level (Lvl)
   kE linseg 1, max(p3 - iRel, 0.01), 1, iRel, 0
   kE = kE * Fade(iP)
   aS = p5 * Recording(p4, iKey, iP)
+  if giWired[iP] > 0 then
+    aS Speaker aS, 0.5, 0, 0
+  endif
   aL, aR Place aS * kE * Lvl(p6), random:i(0.3, 0.7)
   Send aL, aR, 0.85, 0.6, 0.35
 endin
@@ -156,9 +176,83 @@ instr {{said}} ; a struck note that says how it is played: p4 Hz, p5 level, p6 w
   kVib linseg 0, 0.15, 0, 0.25, 1, 1, 1
   kSemis = p8 * kFrom * kFrom * (3 - 2 * kFrom) + p9 / 100 * kVib * sin(2 * $M_PI * 5.6 * timeinsts:k())
   aS = p5 * RecordingOn(p4 * 2 ^ (kSemis / 12), iKey, iP, p7)
+  if giWired[iP] > 0 then
+    aS Speaker aS, gkBright, 0, 0
+  endif
   iPlace = frac(p6)
   aL, aR Place aS * kE * Lvl(int(p6)), (iPlace > 0 ? iPlace : random:i(0.3, 0.7))
   Send aL, aR, 0.85, 0.6, 0.35
+endin
+
+instr 90, {{wired}} ; an electric guitar's string, when somebody says how it is struck (an Amp, in ambient/genres.py). It goes into its part's amplifier (instr 7) and sets
+  ; that: p4 Hz, p5 the level that is to come out, p6 whose level (Lvl), and after the point its place, p7 how much of the pick is left out, 0 to 1 (a string that is hammered
+  ; or tapped has none), p8 the semitones that it comes from, p9 its vibrato, cents; and after the desk's four p14 how hard it is struck, 0 to 1, p15 how much of a hand
+  ; lies on it, p16 how far the amplifier is turned up, 0 to 1, p17 1: it is only touched, over half its length, and has a harmonic's few partials, p18 1: the other
+  ; guitar. 90 has no recording: it plucks a string of its own
+  iWho = int(p6)
+  iRow = 10 * iWho
+  tabw_i p5, iRow, giRig
+  tabw_i (frac(p6) > 0 ? frac(p6) : 0.5), iRow + 1, giRig
+  iKnob = 0
+  while iKnob < 4 do
+    tabw_i pindex(10 + iKnob), iRow + 2 + iKnob, giRig
+    iKnob += 1
+  od
+  tabw_i p16, iRow + 6, giRig
+  tabw_i p18, iRow + 7, giRig
+  tabw_i max(tab_i(iRow + 8, giRig), times:i() + p3 + 2), iRow + 8, giRig
+  if active:i(7 + iWho) == 0 then
+    schedule 7 + iWho, 0, -1
+  endif
+  iHard = limit(p14, 0.05, 1.4)
+  iRel = min(0.04, 0.3 * p3)
+  aE linseg (p7 > 0 ? 0 : 1), 0.003, 1, max(p3 - iRel - 0.003, 0.005), 1, iRel, 0
+  kFrom linseg 1, 0.02 + 0.02 * abs(p8), 0, 1, 0
+  kVib linseg 0, 0.25, 0, 0.35, 1, 1, 1
+  kF = p4 * 2 ^ ((p8 * kFrom * kFrom * (3 - 2 * kFrom) + p9 / 100 * kVib * sin(2 * $M_PI * 5.2 * timeinsts:k())) / 12)
+  if p1 < 100 then
+    aS pluck 0.9, kF, p4, 0, 1
+  else
+    ; the other guitar has the samples of other keys: no string of one sounds like one of the other. And what is hammered has its own key's or a neighbour's, for
+    ; it comes again and again, and no two strokes are the same
+    iKey = round(69 + 12 * log2(p4 / 440)) + 3 * p18 + (p7 > 0 ? floor(random:i(-2, 3)) : 0)
+    aS = 14 * RecordingOn(kF, limit(iKey, 0, 127), int(p1) - {WIRED}, max(p7, p17))
+  endif
+  aS butterlp aS, 600 * 16 ^ iHard  ; the softer, the duller
+  if p15 > 0 then
+    aS butterlp aS, 4500 - 3300 * p15
+    aS = aS * expseg:a(1, 0.1, 0.3, max(p3, 0.1), 0.05)
+  endif
+  if p17 > 0 then
+    aS butterlp aS, 2.2 * p4
+    aS butterlp aS, 3.5 * p4
+  endif
+  aS = aS * aE * iHard
+  if iWho == 1 then
+    gaWire1 += aS
+  elseif iWho == 2 then
+    gaWire2 += aS
+  else
+    gaWire0 += aS
+  endif
+endin
+
+instr {{kit}} ; a stroke on a recorded drum or cymbal: p4 level, p5 which sample, p6 how fast it is read (1: as it was), p7 where it stands, p8 how much brighter
+  ; than it was, dB above 3 kHz, p9 1: a kick, 2: a hi-hat, which the next stroke on it cuts off
+  aS = p4 * Recording(p6, p5, int(p1) - {KIT}) * gkDrums * linseg:a(1, max(p3 - 0.03, 0.001), 1, 0.03, 0)
+  if p8 != 0 then
+    aS rbjeq aS, 3000, ampdb(p8), 0.7, 1, 12
+  endif
+  if p9 == 1 then
+    gkKick init i(gkKick) + 1
+  elseif p9 == 2 then
+    gkHat init i(gkHat) + 1
+    iMine = i(gkHat)
+    kOpen lineto (gkHat > iMine ? 0 : 1), 0.02
+    aS = aS * interp(kOpen, 1)
+  endif
+  aL, aR Place aS, p7
+  Hit aL, aR, 0.2
 endin
 
 instr {{breath}} ; a horn, when somebody says how it is blown (a Breath, in ambient/genres.py): p4 Hz, p5 level, p6 whose level (Lvl), and
@@ -260,9 +354,12 @@ def orchestra() -> str:
     for array, values in (("giShakes", [h.shakes for h in horns]), ("giDull", [h.partials[0] for h in horns]), ("giBrightest", [h.partials[1] for h in horns])):
         lines.append(f"{array}[] fillarray " + ", ".join(f"{x:g}" for x in values))
     lines.append("giDecay[] fillarray " + ", ".join(f"{s.decay or 0:g}" for s in SAMPLES.values()))
+    lines += ["giWired[] fillarray " + ", ".join(f"{s.wired:d}" for s in SAMPLES.values()), "gkHat init 0"]
+    pitched = [name for name, s in SAMPLES.items() if not s.kit]
     bass = [s for (layer, _), (s, _) in VOICES.items() if layer == "bass"]
-    bodies = _BODIES.replace("{struck}", nums(STRUCK, SAMPLES)).replace("{bass}", nums(BASS, bass)).replace("{said}", nums(SAID, SAMPLES))
-    bodies = bodies.replace("{breath}", nums(BREATH, [n for n, s in SAMPLES.items() if s.horn]))
+    bodies = _BODIES.replace("{struck}", nums(STRUCK, pitched)).replace("{bass}", nums(BASS, bass)).replace("{said}", nums(SAID, pitched))
+    bodies = bodies.replace("{breath}", nums(BREATH, [n for n, s in SAMPLES.items() if s.horn])).replace("{wired}", nums(WIRED, [n for n, s in SAMPLES.items() if s.wired]))
+    bodies = bodies.replace("{kit}", nums(KIT, [n for n, s in SAMPLES.items() if s.kit]))
     return "\n".join(lines) + "\n" + bodies.replace("{strung}", nums(STRUNG, [n for n, s in SAMPLES.items() if s.strings]))
 
 
@@ -274,6 +371,24 @@ def parts(name: str) -> list[list[int]]:
 def slow(name: str, midi: int) -> float:
     """How long a recording's sample for a key takes to speak, s."""
     return next((ms / 1000 for ms, part in zip(SPEAKS.get(name, ()), PARTS[name]) if part["keys"][0] <= midi <= part["keys"][1]), 0.0)
+
+
+def stroke(name: str, part: str, v: float, hz: float, turns: Counter) -> tuple[float, tuple] | None:
+    """A stroke on a recorded kit, `v` how hard: how long it sounds, s, and the values of its note. It has the sample that was struck about as hard, and of those that
+    were each in its turn (`turns`: whose it was, for each drum), so that no two that follow each other are the same. A kick at another pitch (Hz) is a tom.
+    None: there is no such drum."""
+    drum = min(TOMS, key=lambda t: abs(math.log(hz / TOMS[t]))) if part == "kick" and hz else {"choke": "crash", "clap": "snare"}.get(part, part)
+    its = [(i, *p["stroke"], p["length"]) for i, p in enumerate(PARTS[name]) if p["stroke"][0] == drum]
+    if not its:
+        return None
+    as_hard = min({hard for _, _, hard, _ in its}, key=lambda x: abs(x - v))
+    its = [x for x in its if x[2] == as_hard]
+    turns[drum] += 1
+    i, _, _, length = its[turns[drum] % len(its)]
+    level, place, brighter = DRUMS[drum]
+    fast = hz / TOMS[drum] if drum in TOMS else 1.0
+    seconds = CHOKED if part == "choke" else length / 48000 / fast
+    return seconds, (10 ** (level / 20) * v, i, fast, place, brighter, {"kick": 0 if hz else 1, "hat": 2, "ohat": 2}.get(part, 0))
 
 
 def wanted(layers: dict, others: tuple = ()) -> list[str]:

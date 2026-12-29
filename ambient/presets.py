@@ -16,11 +16,11 @@ A song is a harmony and a melody; a style is a beat and a sound; a mood is
 all four, in a key.
 """
 
-from . import acid, bossa, dub, genres, gypsy, neworleans, tango, technopunk
+from . import acid, bossa, dub, genres, gypsy, mathrock, neworleans, tango, technopunk
 from .sounds import OFF
 from .tunes import ARRANGED, TUNES
 
-BANDS = gypsy, tango, dub, bossa, acid, technopunk, neworleans  # each has added its tunes. A new one comes last here: the presets before it keep their places
+BANDS = gypsy, tango, dub, bossa, acid, technopunk, neworleans, mathrock  # each has added its tunes. A new one comes last here: the presets before it keep their places
 FIRST = "Mode Collapse"  # the tune that comes first on the page: every genre was made with it
 IN_GENRES = {t.name: t for band in BANDS for t in ARRANGED.values() if t.genre == band.NAME}
 
@@ -195,6 +195,8 @@ BEAT = {
                   _b(0.42, "Techno punk", "Techno punk", "Techno punk", pulse="Second line", pump=0.0)),
     "New Orleans": ("A banjo on all four beats, a tuba in two, and press rolls over a big bass drum; two more horns around the one with the tune",
                     _b(0.3, "New Orleans", "New Orleans", "New Orleans", pulse="Second line", swing=0.9, pump=0.0)),
+    "Math rock": ("Straight and busy, for odd bars: a kick and a bass that go where the tune leans, and a second guitar in its gaps",
+                  _b(1.0, "Math rock", "Math rock", "Math rock", pulse="Second line", pump=0.0)),
 }
 
 SOUND = {
@@ -280,6 +282,9 @@ SOUND = {
     "New Orleans band": ("A trumpet, a clarinet and a trombone, a banjo, a tuba and a drum kit, in a wooden hall",
                          _s(("Banjo", 0.3), ("Tuba", 0.75), ("Trumpet", 1.0), pulse=("Clarinet", 0.85), drums=("Acoustic", 0.6),
                             space=0.24, echo=0.0, bright=0.55, motion=0.1, drive=0.0)),
+    "Math rock band": ("Two clean electric guitars on either side, an electric bass and a drum kit, in a room, with an echo for when they are nearly alone",
+                       _s(("Electric guitar", 0.36), ("Electric", 0.46), ("Electric guitar", 1.0), pulse=("Electric guitar", 0.55), drums=("Jazz kit", 0.42),
+                          space=0.18, echo=0.25, bright=0.55, motion=0.0, drive=0.0)),
     "Trap": ("An 808, dark keys, a bell lead",
              _s(("Keys", 0.45), ("808", 0.7), ("Bell", 0.5), drums=("Electronic", 0.7),
                 space=0.4, echo=0.25, bright=0.4, drive=0.35)),

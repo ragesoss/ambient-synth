@@ -159,7 +159,7 @@ def recast(tune: breaks.Tune, cycle: tuple[float, ...], changes: tuple[float, ..
         if at % many == 0:
             lines.add(at // many)
     edges = sorted(lines | {tune.bars // many})
-    return replace(tune, bars=tune.bars // many, bar=round(sum(cycle)), parts=tuple(b - a for a, b in zip(edges, edges[1:])),
+    return replace(tune, bars=tune.bars // many, bar=round(sum(cycle)), cycle=tuple(cycle), parts=tuple(b - a for a, b in zip(edges, edges[1:])),
                    notes=sorted(out, key=lambda n: n.t)), place
 
 

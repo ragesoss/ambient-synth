@@ -45,10 +45,13 @@ class Turn(NamedTuple):
 
 
 class Amp(NamedTuple):
-    """How a guitar is played that has an amplifier to itself, if a voice that can be told that has it (AMPED)."""
+    """How a guitar is played that has an amplifier to itself, if a voice that can be told that has it (AMPED, and WIRED, which alone takes the last three)."""
     chord: bool = False  # the fifth over the note and its octave are struck with it, and go through the same amplifier
     hand: float = 0.0  # how much of a hand lies on the strings, 0 to 1
     place: float = 0.5  # where it stands, 0 on the left to 1
+    drive: float = 0.7  # how far the amplifier is turned up: 0 is clean, unless it is struck hard, and 1 is as far as it goes
+    chime: bool = False  # the string is only touched, over half of its length: a harmonic
+    other: bool = False  # it is the band's other guitar, on an amplifier of another make
 
 
 class Breath(NamedTuple):
@@ -182,6 +185,7 @@ class Band:
     intro = 0  # the synth's bars before the tune begins
     over_the_end = False  # whether these have the chords that the tune ends with (else they have its first one)
     third: str | None = None  # who has the third line, if there is one: a voice of the rhythm part (another than the one that is chosen there)
+    grain = 1  # how many times in a beat of the tune it is told which chord there is: 2, if one can come on a half (`tunes.by_beat`)
     echo_right = 1.5  # how many times as long the echo takes on the right as on the left, where that is three quarters of a beat
 
     def __init__(self, tune: breaks.Tune, chords: list[tuple[int, ...]], scales: list[frozenset], pull: float, seed, k: int):
@@ -234,7 +238,7 @@ class Band:
         return self.plan.pop(step, [])
 
     def chord_at(self, t: float) -> tuple[int, ...]:
-        return self.chords[int(math.floor(t + EPS)) % len(self.chords)]
+        return self.chords[int(math.floor(t * self.grain + EPS)) % len(self.chords)]
 
 
 def besides(state: dict) -> tuple:
@@ -248,6 +252,12 @@ BLOWN = {"Flute": (0.12, 0.07), "Trumpet": (0.03, 0.05), "Clarinet": (0.035, 0.0
 ON, JOINT = 0.03, 0.012  # s: so much longer than it is written does a horn's note take to end, and so much sooner does one begin that has no tongue: between them they are one
 TOLD = {"Acid": 19}  # and one that takes a Turn, by an instrument of its own: whoever does not say how gets the one that there was
 AMPED = {"Guitar": 20}  # and one that takes an Amp, in the same way
+WIRED = {"Electric guitar": 90}  # and one that does, and has one amplifier for all that its part plays, until its recording is in; then that does
+
+
+def struck(vel: float) -> float:
+    """How hard a note of a line is struck, 0.3 to 1, by its `vel`: and as loud is it."""
+    return 0.3 + 0.7 * vel
 
 
 def play(c, layer: str, at: float, seconds: float, midi: int, level: float, n: Play | None = None, place: float = 0.0, voice: str | None = None) -> None:
@@ -260,6 +270,12 @@ def play(c, layer: str, at: float, seconds: float, midi: int, level: float, n: P
         b, early = n.breath, JOINT if n.breath.slur else samples.slow(name, midi) * (1 - n.quick)
         c.engine.note(at - early, samples.BREATH + samples.INDEX[name], seconds + early + ON,
                       *through(desk or Desk(0), hz, level, who + place, n.quick, n.bend, n.vibrato), *b._replace(slur=int(b.slur), slide=b.slide * 4 * c.step_s() / c.laid_in()))
+    elif n and n.amp and c.bands and voice in WIRED:  # how hard it is struck goes into the amplifier, and how loud the part is comes after it
+        a, hard, which = n.amp, struck(n.vel), samples.WIRED + samples.INDEX[name] if name else WIRED[voice]
+        level *= 10 ** (samples.trim_db(layer, voice) / 20) / trim(layer, voice)  # (its model is as loud in there as it is)
+        for m, v in ((midi, 1.0), (midi + 7, 0.9), (midi + 12, 0.8)) if a.chord else ((midi, 1.0),):
+            c.engine.note(at, which, seconds, *through(desk or Desk(0.9, 0.2), c.hz(m, n.over), level / hard, who + min(0.99, max(0.01, a.place)), n.quick, n.bend, n.vibrato),
+                          hard * v, a.hand, a.drive, int(a.chime), int(a.other))
     elif name and c.bands:
         how = (n.quick, n.bend, n.vibrato) if n else (0, 0, 0)
         c.engine.note(at, samples.SAID + samples.INDEX[name], seconds, *through(desk, hz, level, who + place, *how))
@@ -296,7 +312,7 @@ def play_line(c, layer: str, items: list[tuple], t: float, level: float, place: 
         c.written = length
         at = t + frac * c.step_s() + n.late + (-swung if n.straight else 0.0)
         seconds = max(0.05, length * c.step_s() + (in_swing(c, n) if n.breath and not n.straight else 0.0))
-        play(c, layer, at, seconds, midi, level * trim(layer, voice) * (0.3 + 0.7 * vel), n, place, voice)
+        play(c, layer, at, seconds, midi, level * trim(layer, voice) * struck(vel), n, place, voice)
         c.emit(at, "melody" if layer == "melody" else "arp", dur=round(seconds, 3), **c.pitch_of(midi, n.over))
 
 

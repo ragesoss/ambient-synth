@@ -29,7 +29,7 @@ kept, runs and passing notes dropped first. Above 1 its held notes are filled un
 
 import math
 import random
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from .dice import Throw
 
@@ -83,7 +83,7 @@ IDIOMS = {  # by the melody's voice
     "Fiddle": Idiom(55, 88, weights=(("slide-in", 3), ("hammer", 2), ("pull", 2), ("double", 2), ("triplet", 2))),
     "Mandolin": Idiom(55, 88, (1,), weights=(("slide-in", 1), ("hammer", 2), ("pull", 2), ("double", 2), ("triplet", 2))),
     "Banjo": Idiom(50, 81, roll=True, weights=(("slide-in", 2), ("hammer", 3), ("pull", 3), ("double", 1), ("triplet", 1))),
-    "Guitar": _GUITAR, "Acoustic guitar": _GUITAR, "Nylon guitar": _GUITAR,
+    "Guitar": _GUITAR, "Acoustic guitar": _GUITAR, "Nylon guitar": _GUITAR, "Electric guitar": _GUITAR,
     "Trumpet": Idiom(54, 84, weights=_HORN), "Clarinet": Idiom(50, 91, weights=_HORN), "Trombone": Idiom(40, 70, (1, 2, 3), weights=_HORN),
 }
 ANY = Idiom(55, 88)  # every other voice
@@ -133,6 +133,7 @@ class Tune:
     parts: tuple[int, ...]
     notes: list[Note]
     phrase_bars: int = 4
+    cycle: tuple = field(default=(), repr=False, kw_only=True)  # how many beats each of its bars has now, over and over, if it was put in another metre (ambient/metres.py)
 
     def line(self, b: int) -> int:
         """The beat on which bar b begins (the end, after the last)."""

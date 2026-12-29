@@ -109,18 +109,15 @@ def cut(smpl, p, bank: int, program: int, longest: float | None) -> list[dict]:
     return out
 
 
-def main() -> None:
-    if len(sys.argv) not in (5, 6):
-        raise SystemExit(__doc__)
-    source, bank, program, name = sys.argv[1:5]
-    samples = cut(*read(Path(source)), int(bank), int(program), float(sys.argv[5]) if len(sys.argv) > 5 else None)
+def store(name: str, samples: list[dict]) -> None:
+    """Write an instrument's samples and its entry."""
     parts, listed, at = [], [], 0
     for s in samples:
         sound = s["sound"] if s["loop"] else np.concatenate([s["sound"], np.zeros(GUARD)])
         scale = np.abs(sound).max() / 0.98  # each as loud as the file takes, and its gain brings it back
         parts.append(np.round(sound / scale * 32767).astype("<i2"))
         listed.append({"at": at, "length": len(sound), "keys": s["keys"], "root": s["root"],
-                       "gain": float(f"{scale * 32768 / 32767:.6g}"), **({"loop": list(s["loop"])} if s["loop"] else {})})
+                       "gain": float(f"{scale * 32768 / 32767:.6g}"), **({"loop": list(s["loop"])} if s["loop"] else {}), **({"stroke": s["stroke"]} if "stroke" in s else {})})
         at += len(sound)
     raw = np.concatenate(parts).tobytes()
     subprocess.run(["flac", "-s", "-8", "-f", "--force-raw-format", "--endian=little", "--sign=signed", "--channels=1",
@@ -132,6 +129,13 @@ def main() -> None:
         f'  "{n}": [\n' + ",\n".join("    " + json.dumps(s) for s in known[n]) + "\n  ]" for n in sorted(known)) + "\n}\n")
     print(f"{name}: {len(listed)} samples, {at / RATE:.0f} s, {(HERE / f'{name}.flac').stat().st_size / 1e6:.2f} MB "
           f"({len(raw) / 1e6:.2f} before)")
+
+
+def main() -> None:
+    if len(sys.argv) not in (5, 6):
+        raise SystemExit(__doc__)
+    source, bank, program, name = sys.argv[1:5]
+    store(name, cut(*read(Path(source)), int(bank), int(program), float(sys.argv[5]) if len(sys.argv) > 5 else None))
 
 
 if __name__ == "__main__":

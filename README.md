@@ -42,21 +42,22 @@ copyright, that does not change it.
 
 Each is one file in `tunes/`. Without it, and its preset in `ambient/presets.py`, the tune is gone.
 
-Each can be played in another genre: choose a tune and a genre under "Tune & genre". There are seven, each with a band
+Each can be played in another genre: choose a tune and a genre under "Tune & genre". There are eight, each with a band
 that knows the tune: who has the lead, when to answer, when to stop. Here is Mode Collapse as
 [gypsy jazz](https://modecollapse.ragesoss.com/#mode-collapse-gypsy-jazz), as a
 [tango](https://modecollapse.ragesoss.com/#mode-collapse-tango), as [dub](https://modecollapse.ragesoss.com/#mode-collapse-dub),
 as [bossa nova](https://modecollapse.ragesoss.com/#mode-collapse-bossa-nova), as
 [acid techno](https://modecollapse.ragesoss.com/#mode-collapse-acid-techno), as
-[techno punk](https://modecollapse.ragesoss.com/#mode-collapse-techno-punk) and as
-[New Orleans jazz](https://modecollapse.ragesoss.com/#mode-collapse-new-orleans-jazz).
+[techno punk](https://modecollapse.ragesoss.com/#mode-collapse-techno-punk), as
+[New Orleans jazz](https://modecollapse.ragesoss.com/#mode-collapse-new-orleans-jazz) and as
+[math rock](https://modecollapse.ragesoss.com/#mode-collapse-math-rock).
 Cedar Point Reel is in all of them in the spirit of the folk process, and keeps its credit. [How a genre is made, and how to make another](genres.md).
 
 Each can be in another time signature too: in 3/4, 4/4, 5/4 or 7/4, under "Tune & genre". So Red Wing is
 [a waltz](https://modecollapse.ragesoss.com/#red-wing-in-three), and Mode Collapse, which is one, can be
 [in four](https://modecollapse.ragesoss.com/#mode-collapse-in-four) or [in seven](https://modecollapse.ragesoss.com/#mode-collapse-in-seven).
-`ambient/metres.py` makes each bar longer or shorter by the beats that the tune can best spare or bear. Of the genres' bands techno punk has 3/4 and 4/4 so far, and
-the others play everything in 4/4. With no tune chosen, the synth makes up its own music in any of the four.
+`ambient/metres.py` makes each bar longer or shorter by the beats that the tune can best spare or bear. Of the genres' bands math rock has all four, and takes an odd
+one if you choose none; techno punk has 3/4 and 4/4 so far, and the others play everything in 4/4. With no tune chosen, the synth makes up its own music in any of the four.
 
 ## A score of your own
 
@@ -142,7 +143,7 @@ up all sound for as long as a second, and many more can stop it altogether.
 
 `synth.stop()` lets go of everything that sounds within a few milliseconds and drops what is still to come.
 
-`voices` lists what there is: `{ name, about, recorded, pitched }` each, 79 in all. The recorded ones are downloads: name them
+`voices` lists what there is: `{ name, about, recorded, pitched }` each, 81 in all. The recorded ones are downloads: name them
 in `open()`. Opening the same context again gives the same synth with the voices added, so a page can fetch one when it is
 chosen. "(model)" after a name is the synthesised version of a recorded instrument, which needs no download. `Dobro (string)` is
 one too, made of what was measured in the recordings: six strings, each with its stiffness and its losses, on one body
@@ -187,7 +188,7 @@ step.changes;   // [{ path: "shape.notes", from: 0.83, to: 0.9, text: "Notes 0.8
 
 | `compose.` | is |
 | --- | --- |
-| `presets` | the 95 presets: `{ name, about, energy, brightness, tune, genre, credit }` each. `tune`: it plays one of the tunes above; `genre`: in this genre, or `null` if as it was written |
+| `presets` | the 103 presets: `{ name, about, energy, brightness, tune, genre, credit }` each. `tune`: it plays one of the tunes above; `genre`: in this genre, or `null` if as it was written |
 | `settings` | the 42 settings of a state that can be locked: `{ path, name, evolves }` each. `evolves`: Evolve can change it |
 | `version` | the version of the composer that answers |
 | `preset(name)` | a preset's state |
@@ -457,8 +458,8 @@ each rule is tried on every tune, genre and key, and not on a few; for its sound
 `tools/see.py` prints what a preset's players play, bar by bar, and `tools/hear.py` makes it a sound file without a browser and says how
 loud each part is (needs NumPy, `flac` and Csound's Python module).
 
-`tools/cut_recordings.py`, `tools/measure_strings.py`, `tools/level_notes.py` and `tools/level_parts.py` made files that are kept here
-(`recordings/`, `tools/strings.json`, `tools/levels.json`, `ambient/balance.json`); each says how, and is only needed to make them again.
+`tools/cut_recordings.py`, `tools/cut_takes.py`, `tools/cut_kit.py`, `tools/measure_strings.py`, `tools/level_notes.py` and `tools/level_parts.py` made files
+that are kept here (`recordings/`, `tools/strings.json`, `tools/levels.json`, `ambient/balance.json`); each says how, and is only needed to make them again.
 
 ## Licences
 

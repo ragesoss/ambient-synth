@@ -15,11 +15,13 @@ one of the synth's. What comes before its first bar counts backwards from 0. Nee
 
 import argparse
 import json
+import random
 import sys
 
 import hear
-from ambient import genres, music, tunes
-from ambient.conductor import KITS, SWUNG, TRAPS, bar_seconds
+from ambient import genres, music, samples, tunes
+from ambient.conductor import KITS, SWUNG, TRAPS, Conductor, bar_seconds
+from ambient.engine import Engine
 from ambient.genres import OWN, Breath, Desk
 from ambient.state import MOODS, merge, whole
 
@@ -63,6 +65,9 @@ def drum(instrument: int, length: float, *p: float) -> str:
     """Which of the kit's a stroke is (a kick at another pitch is a tom), and how it goes through the desk; and how long a roll is, s."""
     if instrument == ROLL:
         return f"roll:{p[1]:.1f}" + way(p[OWN:])
+    if instrument // 100 == samples.KIT // 100:
+        name = samples.PARTS[list(samples.SAMPLES)[int(instrument) - samples.KIT]][int(p[1])]["stroke"][0]
+        return name.replace("high ", "").replace("low ", "") + way(p[OWN:])
     name, hz = DRUMS[instrument, length]
     return ("tom" if hz != p[2] else name) + way(p[OWN:])
 
@@ -71,8 +76,9 @@ def bars_of(state: dict, first: int, bars: int, seed: int) -> tuple[list[str], l
     """The parts that play, and for each bar {bar, chords, and part: what it plays}."""
     tune, h, shape = tunes.playing(state), state["harmony"], state["shape"]
     metre, k = h["metre"], tune.k if tune else 1
-    genre = genres.of(tune)
-    bar_s, per, before = bar_seconds(shape["tempo"], metre) / k, 4 // k, genre.band.intro * k if genre else 0
+    asked = Conductor(Engine(), random.Random(seed))
+    asked.apply(state)
+    bar_s, per, before = bar_seconds(shape["tempo"], metre) / k, 4 // k, asked.band.intro * k if asked.band else 0  # (it can depend on the metre)
     step_s, start = bar_s / metre / per, hear.FIRST + before * bar_s
     names = music.spell(state["key"], music.slots_of(state["tones"]))
     chords = [music.chord_symbol(list(c), names) for c in tunes.by_beat(state, tune)[0]] if tune else []

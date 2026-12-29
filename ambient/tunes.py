@@ -154,12 +154,12 @@ def signed(t: Tune) -> Tune:
     return replace(t, loop=[{**t.loop[0], "tune": t.name}, *t.loop[1:]])
 
 
-def by_beat(state: dict, tune: Tune) -> tuple[list[tuple[int, ...]], list[frozenset]]:
-    """The chord on each of the tune's beats, one time through (pitch classes, root first), and the scale under it."""
+def by_beat(state: dict, tune: Tune, grain: int = 1) -> tuple[list[tuple[int, ...]], list[frozenset]]:
+    """The chord on each of the tune's beats, one time through (pitch classes, root first), and the scale under it. `grain`: so many times in each beat."""
     h, slots, home = state["harmony"], music.slots_of(state["tones"]), music.KEYS.index(state["key"])
     chords, scales = [], []
-    for beat in range(tune.melody.beats):
-        pcs = loop_chord(state["key"], slots, h, at_step(h, round(beat * 4 / tune.k))[1])[0]
+    for i in range(tune.melody.beats * grain):
+        pcs = loop_chord(state["key"], slots, h, at_step(h, round(i * 4 / tune.k / grain))[1])[0]
         chords.append(tuple(pcs))
         scales.append(frozenset((home + x) % 12 for x in chord_scale(slots, [(p - home) % 12 for p in pcs])))
     return chords, scales

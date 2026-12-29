@@ -6,12 +6,13 @@ have listened to the Hot Club of France. Every tune can be had in every genre: a
 whoever wants to make another genre: a person, or an agent that a person has asked to.
 
 The synth's patterns go over any chords, a bar at a time. A genre's band knows the tune: which time through it is, who has the lead, where a
-note is long enough for someone to answer it, and where everyone stops. What all such bands share is `ambient/genres.py`. There are seven:
+note is long enough for someone to answer it, and where everyone stops. What all such bands share is `ambient/genres.py`. There are eight:
 `ambient/gypsy.py`, which this page goes through, `ambient/tango.py`, which does some things [otherwise](#another-one-tango),
 `ambient/dub.py`, where someone plays [the mixing desk](#a-third-dub), `ambient/bossa.py`, which is mostly about
 [what to leave out](#a-fourth-bossa-nova), `ambient/acid.py`, which does [without the chords](#a-fifth-acid-techno),
-`ambient/technopunk.py`, which does [without their thirds](#a-sixth-techno-punk), and `ambient/neworleans.py`, where
-[three horns play at once](#a-seventh-new-orleans-jazz).
+`ambient/technopunk.py`, which does [without their thirds](#a-sixth-techno-punk), `ambient/neworleans.py`, where
+[three horns play at once](#a-seventh-new-orleans-jazz), and `ambient/mathrock.py`, which has every tune
+[in bars that it was never counted in](#an-eighth-math-rock).
 
 ## What to decide
 
@@ -41,7 +42,8 @@ nothing has one metre of its own for everything. `metres.recast(melody, cycle, c
 of four into two of 7/8, which are one bar of seven here. It gives the melody, and a function that says where each beat of the old one is now.
 A band need not wait to be asked: with `Genre(..., bars=f)`, `f(tune, metre)` says which bars it wants for a tune, `(3.5, 3.5)` or `(5,)`, and the tune is in them before `arrange` gets
 it. `metre` is what the listener chose, and the bars have to add up to it; `None` is nobody chose, and then it is the band's to say. Then "Red Wing" in that genre is in seven, say, and
-"Red Wing in four" in it is another.
+"Red Wing in four" in it is another. The band finds the lengths of the bars in `tune.cycle`. If one can end on half a beat, the band has `grain = 2`, and is told twice in each beat which
+chord there is. [Math rock](#an-eighth-math-rock) does all this.
 In five a bar leans on its first beat and its fourth, in seven on its first and its fifth (`breaks.strong_beats`, `patterns.GROUPS`). The synth's own patterns have
 all four metres; a pattern that a band brings has to have them as well, for anyone can pick it.
 
@@ -95,7 +97,7 @@ Put it after the others in `BANDS`, in `ambient/presets.py`, and there is a pres
 - A `Play` is a note: from beat `t`, `dur` beats long, `midi`, how loud (`vel`), from how many half steps away it slides in (`bend`), its
   `vibrato` in cents, how `late` it is in seconds, and how much of a recording's slow beginning it leaves out (`quick`, 0 to 1). `bend`, `vibrato`
   and `quick` are for recordings. Of the models the flute is told the last two, the 303 has [a `turn`](#a-fifth-acid-techno), and the
-  overdriven guitar [an `amp`](#a-sixth-techno-punk) and `bend`; any other knows which note, how long and how loud.
+  overdriven guitar and the electric one [an `amp`](#a-sixth-techno-punk) and `bend`; any other knows which note, how long and how loud.
 - The band is tuned as the scale is, in equal temperament until somebody chooses just intonation, and the wheel shows it: take every pitch from `c.hz`,
   as `play` does. A line's note that comes before its chord is tuned as that chord has it. A stroke that does, or a bass's note, says which chord it belongs to: `over`.
 - `silent(pass_i, t)` says where the band stops, and `intro` how many of the synth's bars there are before the tune. The page fades in over half a
@@ -307,6 +309,45 @@ carried each roll into the next beat and wanted something different for every ch
 [National Park Service](https://www.nps.gov/jazz/learn/historyculture/jazz_history.htm) on the music's history; [one blog](https://acloserwalknola.com/?p=876) on "Over the Waves" and
 "Let Me Call You Sweetheart" in four; and, for the swing, [Friberg and Sundström](https://www.speech.kth.se/music/performance/Texts/ensemble_swing.htm) and
 [Nelias and others](https://www.nature.com/articles/s42005-022-00995-z) (of the latter only what a search shows of it).
+
+## An eighth: math rock
+
+Two clean electric guitars, a bass and drums, in odd bars. There are several kinds of it: a heavy one, all corners and sudden stops; a bright and busy one; and a clean, wistful one, in
+which two guitars tap figures that fit into each other. This is the last of these, with the drums and the stops of the others, and it is loud for a while near the end. The tunes here are quick and run
+on. Tapping is how this music carries something quick; under the heavy kind the tune would be buried, and it would be techno punk again. `ambient/mathrock.py` has a tune at
+126 to 150 beats a minute, three times through: as it is, up to a stop; in pieces; and loud. In the first ten seconds one guitar taps the tune's first bars, alone and on the left, another
+joins it on the right, then everybody does, and there is one stroke and a hole. What it needed that the other seven did not:
+
+- **Bars that a tune was never counted in** (`bars`). A tune that nobody has chosen a metre for loses a little of what it goes in, or gets more. If it runs in eighths, it loses one from
+  every bar: that is 7/8, and two of those are a bar of seven here. If it goes in quarters, it loses a beat from every other bar. A waltz gets two beats more. So Big Sciota, Cedar Point Reel, Cognitive
+  Surrender and Solventless Hop are in 7/8, Red Wing and Down Yonder in four and three, and Mode Collapse and Perplexity Waltz in five. If a bar would last more than two seconds, there is
+  time for all seven beats in each. Any of the four metres can be chosen, and `BEATS` has a drum pattern of its own for each: seven is not eight with the end cut off.
+- **A tune that is tapped** (`tapped`). Each of its notes is there on its beat, and rings. The other hand has the sixteenths until the next one, and hammers two notes of the chord in them, in
+  threes and twos, less than half as hard. That is a run without a gap, and still the tune.
+- **Two guitars that make one run.** Where the tune is only picked, the second guitar has the sixteenths that it leaves (`between`), from the other side of the stage. Nobody
+  plays what is heard. The more of them there are, the softer they are: under Mode Collapse's long notes they were as loud as the tune (0.9 dB less, from 300 to 4000 Hz; now it is 5).
+- **A band that goes where the tune leans.** `leans_on` finds that in every bar: its first beat, and up to three others that have a long note, a high one, one between two beats, or a new chord. That is
+  where the kick is, and the bass with it, and where everybody strikes at the end. An open hi-hat on the last eighth says where an odd bar is over.
+- **A straight beat over odd bars** (`ACROSS`). The second time through begins with a plain beat in four that takes no notice of the tune's sevens, and bass and second guitar go with the drums. When it has gone
+  round seven times the tune has had four bars, and they are together again. The tune stays in its own. (For a tune in four the beat is in 7/8.)
+- **Stops, and everybody on the same notes.** The first time through and the third end with a few strokes together, a hole, and one guitar that taps on alone. In the second, the whole band has
+  the tune for two bars, note for note, the drums too, and one guitar has the next two by itself.
+- **Quiet beside loud.** After that hardly anybody plays: the tune's bones in harmonics, and a slow figure, 8 dB under the rest. Then a climb, and the third time begins with big chords and the tune in octaves.
+- **Chords that stay, and are not quite the tune's** (`chart`, `shape`). They have major sevenths, minor sevenths and ninths, on strings that ring on while the tune moves. When it comes back to something, what stood on the first chord
+  stands on others that share its notes, and only falls home at the end of the line. Most of what is wistful in it is there. A chord that would be in the tune's way is left as it was (`goes_with`).
+- **An electric guitar that is clean.** The one that there was is always overdriven. This one was recorded without an amplifier ([recordings/README.md](recordings/README.md)) and gets one here:
+  all strings of a part go through the same (`instr 7`), so it breaks up when they are struck hard, or when it is turned up. `Amp` has three more fields for that: `drive`,
+  `chime` (a harmonic) and `other` (the second guitar, which is another guitar on another amplifier).
+- **Drums that were played.** On the kits that are made here a harder stroke is the same sound, only louder. A snare drum that is hardly touched does not sound like one that is hit, and these drums live by
+  that. So there is a recorded kit, with a few strengths of each stroke, and two or three of each strength, which take turns (`samples.stroke`). It is called "Jazz kit", and any preset can have it.
+  The backbeat is some milliseconds behind the kick (`lies`), and the strokes between that are hardly heard are loose, and not the same from one bar to the next.
+
+What it was read up in: Wikipedia on [math rock](https://en.wikipedia.org/wiki/Math_rock), its metres, its stops, its tapping and how much its drums have to do;
+[a guide by Bandcamp Daily](https://daily.bandcamp.com/lists/brutalist-riffs-a-guide-to-math-rock) to its kinds, for which time signatures are "a tool, not a prison";
+[Raga Junglism](https://ragajunglism.org/tunings/menu/f-math-rock/) on F A C G C E, a tuning that is a chord with a major seventh and a ninth by itself; a lesson with
+[Yvette Young](https://www.guitarworld.com/news/sick-riffs-yvette-young-teaches-you-the-celestial-fingerpicking-of-covets-parachute) in Guitar World, which suggests a clean amplifier on the
+edge of breaking up; [Riffhard](https://www.riffhard.com/how-to-write-math-rock/) on a second guitar that has another rhythm than the first; and Nicole Biamonte on
+[beats that are grouped against the bar](https://mtosmt.org/issues/mto.14.20.2/mto.14.20.2.biamonte.html), and when they meet it again. No riff is from a recording.
 
 ## Checking it without hearing it
 

@@ -6,7 +6,8 @@
 It runs the page's own conductor on a clock of its own and plays what comes of it with the page's own orchestra, in Csound's
 library. Beside out.wav it writes out.json: every note that was sent, as {part, at, beats?, seconds, midi, level}, `desk` for one
 that has its own way through the mixing desk (genres.Desk), and `turn` for one that a 303 is told how to play (genres.Turn), and `muted` for
-one that a hand lies on (genres.Amp); and for a horn that is told how it is blown `breath` (genres.Breath) and `speaks`, how much later than it
+one that a hand lies on (genres.Amp); for an electric guitar `amp`: how hard it is struck, the rest of its Amp, and what is left out of its pick, where it
+comes from and its vibrato; and for a horn that is told how it is blown `breath` (genres.Breath) and `speaks`, how much later than it
 is sent it is heard, for its recording is slow to begin. With --parts there is a file for each part too
 (out.melody.wav, ..., and out.third.wav for a band's third player). It prints how loud each is.
 
@@ -36,7 +37,7 @@ from level_parts import loudness  # noqa: E402
 from ambient import samples  # noqa: E402
 from ambient.conductor import Conductor  # noqa: E402
 from ambient.engine import Engine, orchestra  # noqa: E402
-from ambient.genres import AMPED, JOINT, OWN, TOLD, Breath, Desk  # noqa: E402
+from ambient.genres import AMPED, JOINT, OWN, TOLD, WIRED, Amp, Breath, Desk  # noqa: E402
 from ambient.sounds import instr  # noqa: E402
 from ambient.state import MOODS, merge, whole  # noqa: E402
 
@@ -71,7 +72,7 @@ def played(state: dict, seconds: float, seed: int = 1) -> dict:
 
     def note(at, *p):
         lead = c.band is not None and int(p[0]) == instr("melody", c.voice("melody"))
-        said = samples.SAID <= abs(p[0]) < samples.BREATH + 100 or p[0] in AMPED.values()
+        said = samples.SAID <= abs(p[0]) < samples.WIRED + 100 or p[0] in (*AMPED.values(), *WIRED.values())
         its = WHOSE[int(p[4])] if said else now[0] or ("melody" if lead else "pad")
         third = its == "pulse" and c.band is not None and c.band.third
         parts.append("third" if third and int(p[0]) % 100 == samples.INDEX.get(samples.sampled("pulse", third), -1) else its)
@@ -108,7 +109,7 @@ def between(did: dict, a: float, b: float, only: str | None = None) -> dict:
 def recordings(notes: list) -> list[str]:
     known = list(samples.SAMPLES)
     return sorted({known[int(abs(n[1])) % 100] for n in notes if any(
-        x <= abs(n[1]) < x + 100 for x in (samples.STRUCK, samples.BASS, samples.STRUNG, samples.SAID, samples.BREATH))})
+        x <= abs(n[1]) < x + 100 for x in (samples.STRUCK, samples.BASS, samples.STRUNG, samples.SAID, samples.BREATH, samples.WIRED, samples.KIT))})
 
 
 def render(did: dict, seconds: float) -> np.ndarray:
@@ -174,7 +175,12 @@ def listed(did: dict) -> list[dict]:
             n |= {"midi": round(69 + 12 * math.log2(p[0] / 440), 2), "level": round(p[1], 4) if len(p) > 1 else None}
         if any(p[OWN:DESK]):
             n["desk"] = p[OWN:DESK]
-        if len(p) > DESK:
+        if instrument in WIRED.values() or instrument // 100 == samples.WIRED // 100:  # a string of a guitar that has an amplifier to itself: how it is played, and an Amp but for its chord
+            hard, hand, drive, chime, other = p[DESK:]
+            n["amp"] = [round(hard, 3), Amp(False, round(hand, 2), round(p[2] % 1, 2), round(drive, 2), bool(chime), bool(other))[1:], p[3:OWN]]
+            if hand:
+                n["muted"] = round(hand, 2)
+        elif len(p) > DESK:
             n["breath"] = [round(float(x), 3) for x in p[3:OWN] + p[DESK:]]  # what is left out of its beginning, where it comes from, its vibrato; and a Breath
             n["speaks"] = round(JOINT if n["breath"][4] else samples.slow(list(samples.SAMPLES)[int(instrument) - samples.BREATH], round(n["midi"])) * (1 - p[3]), 4)
         if instrument in AMPED.values() and len(p) >= OWN:  # one stroke of a hand, and what is in it are three notes

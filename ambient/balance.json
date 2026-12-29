@@ -37,7 +37,9 @@
   "Trumpet": -9.6,
   "Clarinet (model)": 13.0,
   "Clarinet": -3.5,
-  "Trombone": -4.4
+  "Trombone": -4.4,
+  "Electric guitar (model)": -0.5,
+  "Electric guitar": -23.3
  },
  "pad": {
   "Warm": 6.4,
@@ -57,7 +59,9 @@
   "Nylon guitar": -12.3,
   "Mandolin": -8.3,
   "Banjo (model)": -1.0,
-  "Banjo": -15.2
+  "Banjo": -15.2,
+  "Electric guitar (model)": -1.1,
+  "Electric guitar": -24.4
  },
  "bass": {
   "Sub": 8.8,
@@ -94,7 +98,9 @@
   "Clarinet (model)": 12.9,
   "Clarinet": -3.8,
   "Trumpet (model)": 9.0,
-  "Trombone": -4.7
+  "Trombone": -4.7,
+  "Electric guitar (model)": -0.6,
+  "Electric guitar": -23.1
  },
  "drums": {
   "Hat": -1.0,

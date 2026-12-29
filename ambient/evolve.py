@@ -111,24 +111,24 @@ def interval_s(rate: float) -> float:
 
 DRUM_ENERGY = {"Off": 0, "Pulse": 0.2, "Downtempo": 0.35, "Half-time": 0.45, "Breaks": 0.65, "House": 0.75, "Techno": 0.9,
                "Rock": 0.7, "Funk": 0.7, "One drop": 0.4, "Disco": 0.75, "Trap": 0.7, "Swing": 0.5, "Train": 0.55,
-               "Riddim": 0.5, "Bossa nova": 0.3, "Acid techno": 0.9, "Techno punk": 0.95, "New Orleans": 0.6}
+               "Riddim": 0.5, "Bossa nova": 0.3, "Acid techno": 0.9, "Techno punk": 0.95, "New Orleans": 0.6, "Math rock": 0.7}
 BASS_LINE_ENERGY = {"Held": 0.1, "Root–fifth": 0.3, "Half-time": 0.45, "Eighths": 0.65, "Octaves": 0.7, "Offbeat": 0.6,
                     "Rolling": 0.8, "Tresillo": 0.6, "Funk": 0.75, "Dub": 0.35, "Walking": 0.5, "Arpeggio": 0.5,
                     "Acid line": 0.9, "Walk-ups": 0.35, "Swing two": 0.45, "Marcato": 0.55, "Riddim": 0.4, "Bossa nova": 0.3,
-                    "Acid techno": 0.9, "Techno punk": 0.8, "New Orleans": 0.5}
+                    "Acid techno": 0.9, "Techno punk": 0.8, "New Orleans": 0.5, "Math rock": 0.65}
 BASS_ENERGY = {"Off": 0, "Sub": 0.05, "Fifths": 0.05, "Soft": 0.15, "Upright": 0.3, "Synth": 0.5, "Electric": 0.5,
                "808": 0.6, "Moog": 0.6, "Acid": 0.8, "Reese": 0.8, "Tuba": 0.4}
 PULSE_ENERGY = {"Off": 0, "Heartbeat": 0.3, "Glints": 0.3, "Arp": 0.6, "Arp 16ths": 0.85, "Roll": 0.7, "Alternating roll": 0.7, "Second line": 0.6}
 PAD_ENERGY = {"Off": 0, "Air": 0.1, "Choir": 0.2, "Warm": 0.25, "Strings": 0.25, "Glass": 0.3, "Organ": 0.3,
               "Piano": 0.3, "Keys": 0.4, "Brass": 0.6, "Guitar": 0.7, "Supersaw": 0.8, "Synth stab": 0.8,
-              "Acoustic guitar": 0.4, "Nylon guitar": 0.3, "Mandolin": 0.5, "Banjo": 0.6}
+              "Acoustic guitar": 0.4, "Nylon guitar": 0.3, "Mandolin": 0.5, "Banjo": 0.6, "Electric guitar": 0.5}
 CHORDS_ENERGY = {"Held": 0.1, "Comp": 0.6, "Offbeat": 0.7, "Strum": 0.7, "Stabs": 0.8, "Eighths": 0.8, "Chop": 0.6,
                  "Boom-chick": 0.55, "Travis": 0.45, "La pompe": 0.7, "Marcato": 0.65, "Skank": 0.65, "Bossa nova": 0.45,
-                 "Acid techno": 0.3, "Techno punk": 0.9, "New Orleans": 0.65}
+                 "Acid techno": 0.3, "Techno punk": 0.9, "New Orleans": 0.65, "Math rock": 0.7}
 MELODY_ENERGY = {"Off": 0.1, "Flute": 0.2, "Felt": 0.2, "Bell": 0.3, "Kalimba": 0.4, "Pluck": 0.5,
                  "Synth pluck": 0.75, "Lead": 0.8, "E. piano": 0.35, "Vibes": 0.35, "Strings": 0.3, "Chip": 0.7,
                  "Brass": 0.65, "Sync lead": 0.9, "Saw stack": 0.85, "Acid": 0.9, "Marimba": 0.45, "Steel drum": 0.5, "Harp": 0.3,
-                 "Voice": 0.3, "Organ lead": 0.5, "Guitar": 0.55}
+                 "Voice": 0.3, "Organ lead": 0.5, "Guitar": 0.55, "Electric guitar": 0.5}
 HARMONY_NAMES = {"metre": "Beats to the bar", "style": "Progression", "loop": "Loop chords", "length": "Cycle length", "resolve": "Resolution",
                  "rhythm": "Harmonic rhythm", "size": "Chord size", "plain": "Major and minor triads only",
                  "borrow": "Borrowing"}

@@ -5,14 +5,14 @@
 ;   11-17 pad, 21-25 and 40 bass, 31-39 and 70-82 melody, 41-45 texture (held notes),
 ;   51-53 pulse, 61-66 and 91-97 drums, 2 sidechain, 98 echo, 99 reverb and output,
 ;   19 the bass's 303 as a band has it, 20 the guitar as one has it, 3 the relay every note comes through, 4 a fresh start (ambient/engine.py), 200 up the recorded instruments
-;   (ambient/samples.py).
+;   (ambient/samples.py), 7-9 the electric guitars' amplifiers, and 89 and 90 that guitar until its recording is in.
 ; The drums have their own bus: not ducked, little reverb. Each kick ducks
 ; everything else (the "pump").
 ; Notes: p4 Hz, p5 level, p6 attack s, p7 release s (where used).
 ; Pad and bass notes carry p8, their chord's number: when the "gen" channel
 ; passes it, the note fades out in 2 s (a new key, tuning or voice).
 ; Any note, a drum's too, can carry its own way through the mixing desk in
-; p10 to p13 (the opcode Desk), and a recorded horn's how it is blown in p14 to p18.
+; p10 to p13 (the opcode Desk), and a recorded horn's how it is blown in p14 to p18, or an electric guitar's how it is struck.
 ; Every layer has a level channel; every control glides.
 
 sr = 48000
@@ -34,6 +34,10 @@ gaEchoL init 0
 gaEchoR init 0
 gaDrumL init 0
 gaDrumR init 0
+gaWire0 init 0  ; from an electric guitar's strings to its amplifier: the melody's, the rhythm part's, the chords'
+gaWire1 init 0
+gaWire2 init 0
+giRig ftgen 0, 0, -32, -2, 0  ; how each of the three is set (instr 7), ten numbers to one
 
 chn_k "volume", 1
 chn_k "fade", 1
@@ -227,6 +231,68 @@ opcode Place, aa, ai
   aS, iPan xin
   xout aS * sqrt(1 - iPan), aS * sqrt(iPan)
 endop
+
+; What an electric guitar's loudspeaker makes of it: a chest under 100 Hz, less around 1 kHz, two peaks that let it speak, and little over 6 kHz. It was
+; fitted to what a clean amplifier did to the guitar that is recorded here (recordings/README.md). kBright 0 to 1, 0.5: as that one was; kDrive: the more it is
+; turned up, the less of the upper peak, which would hiss; iOther 1: another make, duller and hollower.
+opcode Speaker, a, akki
+  aS, kBright, kDrive, iOther xin
+  kTilt = 8 * (kBright - 0.5)
+  aS butterhp aS, 152
+  aS rbjeq aS, 86, 4.1, 0.86, 1, 8
+  aS rbjeq aS, (iOther > 0 ? 800 : 1018), 0.47, (iOther > 0 ? 0.6 : 0.4), 1, 8
+  aS rbjeq aS, (iOther > 0 ? 1980 : 2389), ampdb(8.3 + 0.5 * kTilt), 2.7, 1, 8
+  aS rbjeq aS, (iOther > 0 ? 3700 : 4712), ampdb(11.9 - 4 * iOther + kTilt - 7 * kDrive), 3, 1, 8
+  kTop = (iOther > 0 ? 5400 : 6390) * 2 ^ (0.06 * kTilt - 0.25 * kDrive)
+  aS butterlp aS, kTop
+  aS butterlp aS, kTop * 1.15
+  xout aS
+endop
+
+; ---- electric guitars' amplifiers ----
+
+instr 7, 8, 9 ; the melody's amplifier, the rhythm part's and the chords'. All the strings of a part go through one valve, whichever note they belong to (instr 90 plays them), as they
+  ; do on a stage: two that sound together make tones that neither has, and one that is struck hard pushes down what still rings. How it is set, giRig says, where every
+  ; note writes it: the level that comes out, its place, the desk's four, how far it is turned up, 1 for the other make, and until when it is needed. It is there from a
+  ; first note on until two seconds after the last
+  iWho = int(p1) - 7
+  iRow = 10 * iWho
+  if times:k() > table:k(iRow + 8, giRig) then
+    turnoff
+  endif
+  if iWho == 1 then
+    aS = gaWire1
+    clear gaWire1
+  elseif iWho == 2 then
+    aS = gaWire2
+    clear gaWire2
+  else
+    aS = gaWire0
+    clear gaWire0
+  endif
+  kLevel portk table:k(iRow, giRig), 0.01, table:i(iRow, giRig)
+  kPlace portk table:k(iRow + 1, giRig), 0.01, table:i(iRow + 1, giRig)
+  kDry portk table:k(iRow + 2, giRig), 0.01, table:i(iRow + 2, giRig)
+  kWet portk table:k(iRow + 3, giRig), 0.01, table:i(iRow + 3, giRig)
+  kEcho portk table:k(iRow + 4, giRig), 0.01, table:i(iRow + 4, giRig)
+  kDrive portk table:k(iRow + 6, giRig), 0.015, table:i(iRow + 6, giRig)
+  ; the further it is turned up, the less of the bottom goes in, and the more of the middle
+  aS butterhp aS, 70 + 110 * kDrive
+  aMid butterbp aS, 850, 850
+  aS butterlp aS + aMid * 1.5 * kDrive, 8000
+  kUp = 1.2 * 25 ^ kDrive
+  aS = tanh(aS * kUp + 0.25) - tanh(0.25)  ; (not the same on both sides, as a valve is not)
+  aS Speaker aS, gkBright, kDrive, table:i(iRow + 7, giRig)
+  kOut = kLevel * Lvl(iWho) * 0.058 * ampdb(7 * exp(-3.3 * kDrive) - 7)  ; (turned all the way up it is 4 dB louder, not 11)
+  aL = aS * interp(kOut * sqrt(1 - kPlace))
+  aR = aS * interp(kOut * sqrt(kPlace))
+  kCut = table:k(iRow + 5, giRig)
+  if kCut > 0 then
+    aL butterhp aL, kCut
+    aR butterhp aR, kCut
+  endif
+  Send aL, aR, kDry, kWet, kEcho
+endin
 
 ; ---- pad ----
 
@@ -931,6 +997,15 @@ instr 88 ; Harmonica: free reeds: narrow pulse waves, a scoop into each note, br
 endin
 
 ; ---- texture: held notes (p3 -1), stopped by a negative p1 ----
+
+instr 89 ; Electric guitar: a string that has no body to ring in, and a clean amplifier's loudspeaker
+  aP pluck 1, p4, p4, 0, 1
+  aP butterlp aP, 4000
+  aS Speaker aP, gkBright, 0, 0
+  aEnv linseg 1, max(p3 - 0.08, 0.01), 1, 0.08, 0
+  aL, aR Place aS * aEnv * p5 * Lvl(p6), random:i(0.3, 0.7)
+  Send aL, aR, 0.9, 0.3, 0.1
+endin
 
 instr 41 ; Wind
   kE linsegr 0, 4, 1, 4, 0

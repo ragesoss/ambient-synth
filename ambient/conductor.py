@@ -13,16 +13,16 @@ orchestra.
 
 import math
 import random
-from collections import deque
+from collections import Counter, deque
 
-from . import acid, bossa, breaks, dub, genres, gypsy, music, neworleans, samples, tango, technopunk, tunes
+from . import acid, bossa, breaks, dub, genres, gypsy, mathrock, music, neworleans, samples, tango, technopunk, tunes
 from .dice import Throw
 from .harmony import (Harmonist, at_step, bar_steps, chord_bars, chord_scale, item_slot, loop_chord, numeral as
                       degree_numeral, played, restarts, timeline)
 from .melody import Melodist
 from .patterns import (BASS_LINES, BASS_SHORT, CHORD_HITS, CHORD_LEN, COMPS, DRUMS, PICKED, ROLLS, STABS, STRUM,
                        hits)
-from .sounds import HELD, LEVEL, OFF, gain, instr, kind, phrase_trim, trim
+from .sounds import HELD, LAYERS, LEVEL, OFF, gain, instr, kind, phrase_trim, trim
 from .strings import Hand
 
 LOOKAHEAD = 1.0
@@ -36,13 +36,13 @@ MELODY_DUR = {"Bell": (4, 7), "Pluck": (2.5, 4), "Kalimba": (2, 3.5), "Flute": (
               "Harp": (2, 4), "Voice": (1.5, 3.5), "Organ lead": (1, 3), "Guitar": (1.5, 3),
               "Fiddle": (1, 3), "Mandolin": (0.8, 2), "Banjo": (0.6, 1.5), "Acoustic guitar": (1.5, 3),
               "Dobro": (1.5, 3.5), "Harmonica": (1, 3), "Nylon guitar": (1.5, 3),
-              "Trumpet": (1, 3), "Clarinet": (1, 3), "Trombone": (1.2, 3.5)}
+              "Trumpet": (1, 3), "Clarinet": (1, 3), "Trombone": (1.2, 3.5), "Electric guitar": (1.5, 3.5)}
 MELODY_STEPS = {"Lead": (2, 6), "Synth pluck": (2, 4), "Chip": (1, 4), "Brass": (2, 6), "Sync lead": (2, 6),
                 "Saw stack": (2, 6), "Acid": (1, 4)}  # rhythmic voices: lengths in steps
 # Shaped melody: struck and plucked voices ring at least this long, whatever the note's length
 MELODY_RING = {"Bell": 2.5, "Pluck": 1.5, "Kalimba": 1.5, "Felt": 1.8, "E. piano": 1.6, "Vibes": 2.5,
                "Marimba": 1.0, "Steel drum": 1.4, "Harp": 2.0, "Guitar": 1.6, "Synth pluck": 0.5,
-               "Mandolin": 0.6, "Banjo": 0.5, "Acoustic guitar": 1.2, "Dobro": 1.4, "Nylon guitar": 1.2}
+               "Mandolin": 0.6, "Banjo": 0.5, "Acoustic guitar": 1.2, "Dobro": 1.4, "Nylon guitar": 1.2, "Electric guitar": 1.4}
 
 # A melody voice played by string (the dobro, ambient/samples.py): a note on the string just played,
 # up to 4 semitones from it, slides there now and then instead of a new pick; a note an eighth or
@@ -63,7 +63,7 @@ STOP_MARGIN_S = 0.5
 # Guitar voices play their chords' patterns as guitar chords (music.guitar_shape): the bass on its
 # own string, then the other strings strummed (STRUM_S apart, down low to high), damped short for a
 # chick or a chop (CHICK_S)
-GUITARS = {"Acoustic guitar", "Nylon guitar"}
+GUITARS = {"Acoustic guitar", "Nylon guitar", "Electric guitar"}
 STRUM_S, CHICK_S = 0.007, 0.16
 STRUM_GAIN = 1.26  # +2 dB: damped short, the strings sound that much quieter
 
@@ -74,20 +74,23 @@ KITS = {
     "Acoustic": {"kick": (91, 0.9, 0.5, 0.28, 58), "snare": (92, 0.6, 0.45, 0.2, 0), "clap": (92, 0.5, 0.4, 0.15, 0),
                  "hat": (94, 0.3, 0.15, 0.05, 0), "ohat": (94, 0.28, 0.7, 0.45, 0), "rim": (96, 0.45, 0.15, 0, 0)},
 }
+KITS["Jazz kit"] = KITS["Acoustic"]  # until its recording is in
 
-# What a drummer had besides, before there were hi-hats, whatever the kit is: as in KITS, and what the page shows it as
+# What a drummer has besides, or had before there were hi-hats, whatever the kit is: as in KITS, and what the page shows it as
 TRAPS = {"boom": (91, 0.9, 0.6, 0.42, 47, "kick"), "roll": (93, 0.5, 0.4, 0.3, 0, "snare"), "block": (95, 0.4, 0.15, 0, 880, "rim"),
-         "choke": (97, 0.34, 0.16, 0, 0, "ohat"), "crash": (97, 0.34, 1.9, 1.3, 0, "ohat")}
+         "ride": (97, 0.12, 0.8, 0.5, 0, "hat"), "choke": (97, 0.34, 0.16, 0, 0, "ohat"), "crash": (97, 0.34, 1.9, 1.3, 0, "ohat")}
 
 ATTACK = {"Supersaw": 0.15}  # how fast a pad voice swells, against the usual
 
 # The patterns of the genres' bands (ambient/genres.py): each plays a sixteenth, or plans the bass's bar
 BAND_CHORDS = {"La pompe": gypsy.pompe, "Marcato": tango.marcato, "Skank": dub.skank, "Bossa nova": bossa.batida,
-               "Acid techno": acid.drone, "Techno punk": technopunk.downstrokes, "New Orleans": neworleans.four_to_the_bar}
+               "Acid techno": acid.drone, "Techno punk": technopunk.downstrokes, "New Orleans": neworleans.four_to_the_bar,
+               "Math rock": mathrock.picking}
 BAND_BASS = {"Swing two": gypsy.swing_bass, "Marcato": tango.marcato_bass, "Riddim": dub.riddim_bass, "Bossa nova": bossa.surdo,
-             "Acid techno": acid.line, "Techno punk": technopunk.roots, "New Orleans": neworleans.tuba}
+             "Acid techno": acid.line, "Techno punk": technopunk.roots, "New Orleans": neworleans.tuba,
+             "Math rock": mathrock.riff}
 BAND_DRUMS = {"Riddim": dub.riddim, "Bossa nova": bossa.kit, "Acid techno": acid.machine, "Techno punk": technopunk.bash,
-              "New Orleans": neworleans.kit}
+              "New Orleans": neworleans.kit, "Math rock": mathrock.kit}
 
 
 def lerp(a: float, b: float, x: float) -> float:
@@ -201,6 +204,7 @@ class Conductor:
         self.now: dict | None = None  # the chord most recently started
         self.written = 0  # how long what is being played is written, in sixteenths
         self.gen = 0
+        self.sticks: Counter = Counter()  # how many strokes each drum of a recorded kit has had
         self.engine.set("gen", 0)
 
     # The dice: here one set, thrown for one thing after another. In a performance that others are compared with every
@@ -279,7 +283,7 @@ class Conductor:
             if self.band is None:
                 self.bass_seed = self.rng.getrandbits(32)
             idiom = breaks.IDIOMS.get(made_for[-1], breaks.ANY)
-            self.band = genre.band(genres.within_reach(tune.in_key(s["key"], idiom), idiom), *tunes.by_beat(s, tune), s["melody"]["pull"], self.bass_seed, tune.k)
+            self.band = genre.band(genres.within_reach(tune.in_key(s["key"], idiom), idiom), *tunes.by_beat(s, tune, genre.band.grain), s["melody"]["pull"], self.bass_seed, tune.k)
             self.band_for = made_for
         self.band.pull = s["melody"]["pull"]
 
@@ -912,15 +916,24 @@ class Conductor:
 
     def strike(self, t: float, k: int, part: str, v: float, hz: float = 0.0, desk: genres.Desk | None = None, seconds: float = 0.0) -> None:
         """A stroke on the kit, `v` how hard. A kick at another pitch (Hz) is a tom. `seconds`: how long, if it is a roll."""
-        g = gain("drums", self.pattern("drums")) * trim("drums", self.voice("drums"))
+        kit, seen = self.voice("drums"), TRAPS[part][-1] if part in TRAPS else "tom" if hz else part
+        recorded = samples.sampled("drums", kit) if self.bands else None
+        its = samples.stroke(recorded, part, v, hz, self.sticks) if recorded else None
+        if its:
+            length, (level, *how) = its
+            g = gain("drums", self.pattern("drums")) * trim("drums", kit)
+            self.engine.note(t, samples.KIT + samples.INDEX[recorded], length, *genres.through(desk, level * g, *how))
+            self.emit(t, "drum", part=seen, v=round(v, 2), k=k)
+            return
+        g = gain("drums", self.pattern("drums")) * 10 ** (LAYERS["drums"][kit][1] / 20)
         if part in TRAPS:
-            i, level, length, decay, pitch, seen = TRAPS[part]
+            i, level, length, decay, pitch, _ = TRAPS[part]
             self.engine.note(t, i, seconds + 0.05 if seconds else length, *genres.through(desk, level * v * g, seconds or decay, hz or pitch))
             self.emit(t, "drum", part=seen, v=round(v, 2), k=k)
             return
-        i, level, length, decay, pitch = KITS[self.voice("drums")][part]
+        i, level, length, decay, pitch = KITS[kit][part]
         self.engine.note(t, i, length, *genres.through(desk, level * v * g, decay, hz or pitch))
-        self.emit(t, "drum", part="tom" if hz else part, v=round(v, 2), k=k)
+        self.emit(t, "drum", part=seen, v=round(v, 2), k=k)
 
     def pulse(self, t: float, tp: float, k: int) -> None:
         pat = self.pattern("pulse")

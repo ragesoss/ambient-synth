@@ -14,7 +14,7 @@ from ambient.state import MOODS, whole
 from playing import play
 from turns import a_few
 
-REACH = {"Fiddle": (55, 93), "Acoustic guitar": (40, 85), "Vibes": (53, 89), "Harmonica": (52, 88), "Guitar": (40, 88)}  # (the others: breaks.IDIOMS, or ANY)
+REACH = {"Fiddle": (55, 93), "Acoustic guitar": (40, 85), "Vibes": (53, 89), "Harmonica": (52, 88), "Guitar": (40, 88), "Electric guitar": (40, 88)}  # (the others: breaks.IDIOMS, or ANY)
 
 
 @pytest.fixture(autouse=True)
@@ -44,7 +44,7 @@ def test_it_plays_in_every_genre_and_every_note_can_be_played(name, genre):
             lo, hi = REACH.get(voice, (idiom.lo, idiom.hi))
             for n in line:
                 assert n.dur > 0 and 0 < n.vel <= 1.3 and lo <= n.midi <= hi and n.t < c.band.tune.beats, (part, n)
-                assert n.t > -EPS or c.band.intro and n.t >= -4 * c.band.intro * c.band.k, (part, n)  # (before the tune, only what leads into it)
+                assert n.t > -EPS or n.t >= -c.band.tune.bar * c.band.intro * c.band.k, (part, n)  # (before the tune, only what leads into it)
 
 
 @in_a_genre

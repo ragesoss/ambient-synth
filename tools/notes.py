@@ -424,13 +424,13 @@ def tables(recording: str) -> str:
 def orchestra() -> str:
     source = ORC.read_text() + samples.orchestra()
     wanted = {v["instrument"] for v in synth.voices().values()}
-    env = re.search(r"^opcode Env,.*?^endop\n", source, re.M | re.S)[0]
+    kept = "\n".join(re.search(rf"^opcode {name},.*?^endop\n", source, re.M | re.S)[0] for name in ("Env", "Speaker"))
     recorded = source[source.index("giT"):]
     for old, new in RECORDED:
         if old not in recorded:
             raise SystemExit(f"the recorded instruments have no {old!r}")
         recorded = recorded.replace(old, new)
-    parts = [HEAD, env, re.sub(r"^instr .*?^endin\n", "", recorded, flags=re.M | re.S)]
+    parts = [HEAD, kept, re.sub(r"^instr .*?^endin\n", "", recorded, flags=re.M | re.S)]
     drums = {v["instrument"] for v in synth.voices().values() if v["kind"] == "drum"}
     for numbers, body in re.findall(r"^instr ([\d, ]+)(?:;[^\n]*(?:\n  ;[^\n]*)*)?\n(.*?)^endin\n", source, re.M | re.S):
         numbers = [int(n) for n in numbers.split(",") if int(n) in wanted]

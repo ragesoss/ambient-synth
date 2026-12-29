@@ -6,7 +6,7 @@ FRETS = 15
 # The open strings of what is played by string if a performance asks for an articulation (ambient/articulation.py), the highest first;
 # those that are only played open; and how far from one fret the hand still reaches another: a bar is at one
 GUITAR = (64, 59, 55, 50, 45, 40)
-OPEN = {"Dobro": SAMPLES["dobro"].strings, "Acoustic guitar": GUITAR, "Nylon guitar": GUITAR, "Guitar": GUITAR,
+OPEN = {"Dobro": SAMPLES["dobro"].strings, "Acoustic guitar": GUITAR, "Nylon guitar": GUITAR, "Guitar": GUITAR, "Electric guitar": GUITAR,
         "Banjo": (62, 59, 55, 50, 67), "Mandolin": (76, 69, 62, 55)}
 SHORT = {"Banjo": (4,)}
 REACH, REACHES = 4, {"Dobro": 0}
