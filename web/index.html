@@ -236,18 +236,19 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 .onwheel { position: absolute; left: 50%; transform: translateX(-50%); bottom: 0; z-index: 3; }
 .onwheel .chip { font-size: 12px; padding: 3px 10px; min-height: 26px; }
 .stagebody.stacked .onwheel { left: 0; bottom: 116px; transform: none; }
-/* what is seen: the wheel, or art in its place (art.js), and which. By the controls, over the scale; on a stage narrower than 480 px, "Art" at the wheel's foot, and then all
-   of them under the art. Whose it is stands under it, and in its corner what moves it */
+/* what is seen: the wheel, or art in its place (art.js), and which. By the controls, over the scale; with art also the way to the
+   gallery, and to the next picture. Whose it is stands under it, and in its corner what moves it */
 .look { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; gap: 8px; pointer-events: none; } .look > * { pointer-events: auto; }
 .look ~ .corner.tr { top: 42px; }
 .stagebody.stacked:not(.narrow) .look ~ .toprow { overflow: visible; } .stagebody.stacked:not(.narrow) .look ~ .toprow .tr { margin-top: 38px; min-width: 124px; }
-.views { align-self: flex-end; display: flex; flex-direction: row-reverse; gap: 6px 18px; } .views .chip { white-space: nowrap; text-align: center; }
-#viewChips { flex: none; align-self: flex-start; } #artChips { justify-content: flex-end; gap: 4px; } #artChips .chip { font-size: 13px; padding: 5px 7px; }
-@media (pointer: coarse) and (max-width: 1000px) {  /* a tablet that is held upright: in one row, that is swiped along */
-  #app:not(.phone) .stagebody.show-art .views { align-self: stretch; } #app:not(.phone) #artChips { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; padding: 0 24px; mask-image: linear-gradient(to right, transparent, #000 24px calc(100% - 24px), transparent); -webkit-mask-image: linear-gradient(to right, transparent, #000 24px calc(100% - 24px), transparent); }
-  #app:not(.phone) #artChips .chip { flex: none; min-height: 36px; padding: 5px 11px; }
-}
-.stagebody.show-art > :not(.look) { visibility: hidden; pointer-events: none; } .stagebody:not(.show-art) :is(.art, #artCredit, #artChips) { display: none; }
+.views { align-self: flex-end; display: flex; flex-direction: row-reverse; justify-content: space-between; gap: 6px 18px; } .views .chip { white-space: nowrap; text-align: center; } .stagebody.show-art .views { align-self: stretch; }
+#stepper { flex-wrap: nowrap; } #stepper [data-step] { min-width: 42px; } #wallOpen { display: flex; align-items: center; gap: 8px; } #wallOpen svg { width: 15px; height: 15px; } #wallOpen[aria-expanded="true"] { background: var(--chip-on); border-color: var(--chip-on); color: var(--chip-on-text); }
+/* the gallery: as many beside each other as there is room for */
+#wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 14px 10px; align-content: start; } #artChips { display: contents; } #app:not(.phone) #wall > .tile { display: none; }
+.fold .many { font-weight: 400; font-size: 13.5px; } .tile { min-width: 0; border: 0; background: none; padding: 3px; border-radius: 12px; text-align: left; color: var(--text); cursor: pointer; } .tile > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
+.tile img { width: 100%; height: auto; aspect-ratio: 8 / 7; object-fit: cover; border-radius: 9px; background: #0b0d12; } .tile b { margin-top: 5px; font-size: 13px; font-weight: 600; } .tile span { font-size: 11.5px; color: var(--muted); }
+.tile.sel img { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--home); } .tile.sel b { color: var(--home); } @media (hover: hover) { .tile:not(.sel):hover img { box-shadow: 0 0 0 2px var(--muted); } }
+.stagebody.show-art > :not(.look) { visibility: hidden; pointer-events: none; } .stagebody:not(.show-art) :is(.art, #artCredit, #stepper) { display: none; }
 .art { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; border-radius: 10px; background: radial-gradient(ellipse at center, #102024, #080d11 74%); }
 .art canvas { position: absolute; inset: 0; } .look .credit { margin: 0; }
 .artmix { position: absolute; inset: 6px; z-index: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; } .artmix > * { pointer-events: auto; }
@@ -264,12 +265,11 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 .fillbar { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 40px 16px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgb(8 13 17 / .88) 36px); }
 .fillbar .chip { min-height: 44px; min-width: 52px; text-align: center; font-size: 15px; } #fillPlay { min-width: 96px; font-weight: 600; } .look .art #fillCredit, #fillCredit { margin: 0; color: var(--text); }
 #mix .chips { justify-content: center; gap: 5px; } #mix label:not([hidden]) { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 13px; } #mix input { width: 110px; accent-color: var(--home); } #mix select { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px; } #mix output { min-width: 4.5ch; }
-/* a picture's placard is beside it, in the place of the controls, or under it on a phone; and folded there is a bar of it, and the controls are back */
+/* beside a picture are the gallery, its placard and the controls: one is open, and of the others there is a bar */
 .fold:not([hidden]) { flex: none; display: flex; align-items: baseline; gap: 12px; width: 100%; border: 1px solid var(--line); background: var(--chip); border-radius: 10px; padding: 9px 14px; font-weight: 600; cursor: pointer; color: var(--muted); text-align: left; }
 .fold::after { content: "+"; margin-left: auto; font-size: 18px; line-height: 1; } .fold[aria-expanded="true"]::after { content: "\2212"; } .fold[aria-expanded="true"] { background: var(--chip-on); border-color: var(--chip-on); color: var(--chip-on-text); }
-.placardbox:not([hidden]) { flex: none; display: flex; flex-direction: column; gap: 8px; min-height: 0; margin-bottom: 8px; } .tabcol.folded > .placardbox { flex: 1 1 0; } .tabcol.folded > :not(.fold, .placardbox) { display: none; }
-.stage > .placardbox:not([hidden]) { flex: 0 0 42px; margin: 8px 0 0; } .stage > .placardbox:has(> [aria-expanded="true"]) { flex-basis: 96px; }  /* its text goes on below, to scroll to */
-#placard { flex: 1 1 auto; font-size: 14.5px; line-height: 1.55; } .stage > .placardbox #placard { flex: none; overflow: visible; margin-bottom: 12px; }
+.sidebox:not([hidden]) { flex: none; display: flex; flex-direction: column; gap: 8px; min-height: 0; margin-bottom: 8px; } .sidebox:has(> [aria-expanded="true"]) { flex: 1 1 0; } .sidebox > .panel { flex: 1 1 auto; } .tabcol.folded > :not(.fold, .sidebox) { display: none; }
+#placard { font-size: 14.5px; line-height: 1.55; }
 #placard h4 { font-size: 13px; margin: 16px 0 0; color: var(--home); } #placard p { margin: 4px 0 0; } #placard p + p { margin-top: 9px; } #placard a { color: inherit; } #placard .small { font-size: 12.5px; color: var(--muted); }
 /* a phone: what is seen is the whole of the page, cut to its shape, and over it is what there is to press, that goes while it plays. The music's controls, and the pictures, each come up
    over the lower half, or the right one if the phone is on its side; and what is seen goes on in the other, moved to the middle of that */
@@ -277,7 +277,7 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 #app.phone #layout { position: absolute; inset: 0; padding: 0; transition: transform .3s; } #app.phone #layout > .col { position: absolute; inset: 0; }
 #app.phone .stage { position: absolute; inset: calc(48px + env(safe-area-inset-top)) 0 calc(var(--row) + 50px); border: 0; border-radius: 0; background: none; } #app.phone .stage:has(> .show-art) { inset: 0; padding: 0; overflow: hidden; }
 #app.phone .stagebody { margin: 0; } #app.phone .stagebody.show-art { min-height: 0; } #app.phone .art { border-radius: 0; touch-action: pinch-zoom; user-select: none; -webkit-user-select: none; }
-#app.phone .art canvas { width: 100% !important; height: 100% !important; } #app.phone .art.spread canvas { object-fit: cover !important; } #app.phone .art.long canvas { object-fit: fill !important; } #app.phone :is(#artCredit, #fillBtn, .artmix) { display: none; }
+#app.phone .art canvas { width: 100% !important; height: 100% !important; } #app.phone .art.spread canvas { object-fit: cover !important; } #app.phone .art.long canvas { object-fit: fill !important; } #app.phone :is(.views, #artCredit, #fillBtn, .artmix) { display: none; }
 #phone { position: absolute; inset: 0; z-index: 5; pointer-events: none; } #phone > * { pointer-events: auto; }
 #phoneTop, #phone .fillbar { transition: opacity .35s, visibility .35s; } #phone.quiet :is(#phoneTop, .fillbar) { opacity: 0; visibility: hidden; }
 #phoneTop { position: absolute; inset: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 22px calc(16px + env(safe-area-inset-left)); background: linear-gradient(rgb(8 13 17 / .78), rgb(8 13 17 / .5) 60%, transparent); pointer-events: none; }
@@ -296,10 +296,10 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 #sheetClose { flex: none; height: 22px; border: 0; background: none; padding: 0; cursor: pointer; touch-action: none; } #sheetClose::before { content: ""; display: block; width: 42px; height: 4px; margin: 0 auto; border-radius: 9px; background: #4a5268; }
 #musicSheet { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 0 12px; } #musicSheet .tabhead { gap: 4px; } #musicSheet .tabhead .tabrow { gap: 4px; } #musicSheet [data-tab="tune"] > :first-child { flex: none; } #musicSheet .tabrow button { font-size: 13px; padding: 8px 2px; } #musicSheet .panel { border: 0; border-radius: 0; background: none; padding: 4px 2px 20px; }
 #sheetRow { flex: none; display: flex; align-items: center; gap: 8px; } #sheetRow #evoStrip { flex: none; min-width: 0; } #sheetRow #evoLog, #sheetRow .vol .v { display: none; } #sheetRow .vol { min-width: 60px; } #sheetRow #sleep { max-width: 98px; font-size: 13px; padding: 7px 4px; } #sheetRow :is(#evolveBtn, #moodsBtn) { padding: 0 12px; }
-#artSheet { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 0 20px; } #artSheet > :not(.views) { margin: 12px 14px 0; } #artSheet .fold { width: 100%; }
-#artSheet .views { flex-flow: row nowrap; justify-content: flex-start; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 14px; } #artSheet .views .chips { display: contents; } #artSheet #viewChips [data-value="art"] { display: none; }
-#artSheet .views .chip { flex: none; width: 88px; border-radius: 12px; padding: 4px 3px 6px; font-size: 11.5px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; } #artSheet .views .chip::before { content: ""; display: block; height: 96px; margin-bottom: 5px; border-radius: 9px; background: #0b0d12 var(--pic) center / cover; }
-#artSheet #mix { background: none; border: 0; padding: 0; } #artSheet #mix::before { content: "What moves it"; font-size: 12.5px; color: var(--muted); text-align: center; }
+#artSheet { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; } #artTabs { flex: none; display: flex; gap: 6px; padding: 2px 14px 10px; } #artTabs button:not([hidden]) { flex: 1 1 0; min-width: 0; border: 1px solid var(--line); background: var(--chip); color: var(--text); border-radius: 10px; padding: 9px 8px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; } #artTabs .sel:not([hidden]) { background: var(--chip-on); border-color: var(--chip-on); color: var(--chip-on-text); }
+#artSheet .fold { display: none; } #artSheet .sidebox { margin: 0; } #artSheet #wallBox:not([hidden]) { flex: 1 1 0; } #artSheet .panel { border: 0; border-radius: 0; background: none; } #artSheet #wall { padding: 4px 14px 24px; }
+#artPane:not([hidden]) { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 2px 14px 20px; } #artPane #placardBox { display: block; } #artPane #placard { padding: 8px 2px; overflow: visible; }
+#artSheet #mix { background: none; border: 0; padding: 0; } #artSheet #mix::before { content: "Voices: what moves it"; font-size: 12.5px; color: var(--muted); text-align: center; }
 #app.phone.sheeted :is(#nowBtn, #fillCredit) { display: none; } #app.phone.sheeted .fillbar { padding-top: 0; background: var(--bg2); } #app.phone.sheeted #layout { transform: translateY(calc((var(--sheet) + var(--row)) / -2)); }
 #musicSheet #keys { grid-template-columns: repeat(7, 1fr); justify-items: stretch; margin: 6px 0 10px; } #musicSheet #keys .lock { justify-self: center; } #musicSheet [data-id="tune"]:not([hidden]) { display: flex; flex-direction: column; } #musicSheet [data-id="tune"] > .sect:has(#pickMetre) { order: 1; } #musicSheet .picks { margin-bottom: 4px; } #musicSheet .credit { text-align: left; margin: 0 0 8px; }
 @media (orientation: landscape) {
@@ -385,13 +385,14 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
   <main id="layout"></main>
   <div id="phone" class="plain" hidden>
     <header id="phoneTop"><b>Mode Collapse</b></header>
-    <section id="sheet" hidden><button id="sheetClose" aria-label="Back to the picture"></button><div id="musicSheet" role="region" aria-label="The music"><div id="sheetRow"></div></div><div id="artSheet" role="region" aria-label="The picture"></div></section>
+    <section id="sheet" hidden><button id="sheetClose" aria-label="Back to the picture"></button><div id="musicSheet" role="region" aria-label="The music"><div id="sheetRow"></div></div><div id="artSheet" role="region" aria-label="The picture"><div id="artTabs"><button value="wall">Gallery</button><button value="about"></button></div><div id="artPane"></div></div></section>
   </div>
 </div>
 <div id="toast"></div>
 
 <div hidden id="panels">
-  <section class="placardbox" id="placardBox" hidden><button class="fold" id="placardBtn" aria-expanded="true" aria-controls="placard"></button><div class="panel" id="placard" role="region" aria-label="About the picture" tabindex="0"></div></section>
+  <section class="sidebox" id="wallBox" hidden><button class="fold" id="wallBtn" aria-expanded="false" aria-controls="wall">Gallery <span class="many"></span></button><div class="panel" id="wall" role="group" aria-label="What to see"><div id="artChips" role="group" aria-label="Which art"></div></div></section>
+  <section class="sidebox" id="placardBox" hidden><button class="fold" id="placardBtn" aria-expanded="true" aria-controls="placard"></button><div class="panel" id="placard" role="region" aria-label="About the picture" tabindex="0"></div></section>
   <button class="fold" id="controlsBtn" aria-expanded="false" hidden>Controls <span class="picknow"></span></button>
   <section class="panel stage" data-id="stage" data-title="Wheel">
     <div class="keyrow" id="keys" title="The key: the home note, in the middle of the wheel"></div>
@@ -399,7 +400,8 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
     <div class="stagebody" id="stagebody">
       <canvas id="field"></canvas>
       <div class="look" id="look">
-        <div class="views" id="views"><div class="chips" id="viewChips" role="group" aria-label="What to see"></div><div class="chips" id="artChips" role="group" aria-label="Which art"></div></div>
+        <div class="views" id="views"><div class="chips" id="viewChips" role="group" aria-label="What to see"></div>
+          <div class="chips" id="stepper"><button class="chip" data-step="-1" aria-label="The picture before">‹</button><button class="chip" id="wallOpen" aria-expanded="false" aria-controls="wall"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z" fill="currentColor"/></svg>Gallery</button><button class="chip" data-step="1" aria-label="The next picture">›</button></div></div>
         <div class="art" id="art"><div class="artmix"><button class="chip" id="mixBtn" title="Which parts of the music move the picture; the sound stays as it is" aria-pressed="false">Voices</button><div id="mix" role="group" aria-label="What moves the picture" hidden></div></div>
           <button class="chip" id="fillBtn" title="Fill the screen" aria-label="Fill the screen with the picture"><svg viewBox="0 0 16 16" width="17" height="17" aria-hidden="true"><path d="M9.5 2H14v4.5M6.5 14H2V9.5M14 2 9.5 6.5M2 14l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
           <button class="chip fillonly" id="fillOut" title="Back to the page" aria-label="Back to the page">✕</button>

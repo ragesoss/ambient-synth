@@ -5,7 +5,10 @@ import { mountStudy, studies as all, studyInfo, placardFor, collectionInfo } fro
 export { studyInfo, placardFor, collectionInfo };
 // Those of the collection that are not shown here, and the one that a link to such a one opens now (web/share/views.json, `was`, has its page do so too)
 export const INSTEAD = { Licium: "Licium Waves" };
-export const studies = all.filter((name) => !Object.hasOwn(INSTEAD, name));
+// The gallery: what one artist made is side by side, and the artists are in the order in which they came
+export const artistOf = (name) => placardFor(name).artist;
+const shown = all.filter((name) => !Object.hasOwn(INSTEAD, name)), artists = [...new Set(shown.map(artistOf))];
+export const studies = artists.flatMap((artist) => shown.filter((name) => artistOf(name) === artist));
 export { OURS } from "./placards.js";  // what is said there is how it is done here
 
 // Most pictures are drawn by a worker, from a file beside this one, that Stray Signals asks for whenever one is begun. But a page may be open for days, and when there is

@@ -2,7 +2,7 @@
 //
 //     python3 tools/build.py && node tools/share_pictures.cjs [name...]
 //
-// And of each a small one, web/share/small/*.jpg, 176 by 192: the middle of it, to choose it by on a phone. To make those again from the pictures there are, without taking any:
+// And of each a small one, web/share/small/*.jpg, 240 by 210: the middle of it, to choose it by in the gallery. To make those again from the pictures there are, without taking any:
 //
 //     node tools/share_pictures.cjs --small [name...]
 //
@@ -36,9 +36,10 @@ const TAKES = {
     await page.context().close(); console.log(`${name}: ${Math.round(fs.statSync(file).size / 1024)} KB`);
   };
   if (!args.includes("--small")) for (let i = 0; i < all.length; i += 3) await Promise.all(all.slice(i, i + 3).map(take));  // three at a time
-  const page = await b.newPage({ viewport: { width: 176, height: 192 } }); fs.mkdirSync(path.join(TO, "small"), { recursive: true });
+  const page = await b.newPage({ viewport: { width: 240, height: 210 } }); fs.mkdirSync(path.join(TO, "small"), { recursive: true });
   for (const [name] of all) {
-    await page.setContent(`<style>body { margin: 0; } img { display: block; width: 176px; height: 192px; object-fit: cover; }</style><img src="data:image/jpeg;base64,${fs.readFileSync(path.join(TO, `${slug(name)}.jpg`)).toString("base64")}">`);
+    const zoom = name === "Constraints" ? 1.14 : 1;  // (it has a dark edge)
+    await page.setContent(`<style>body { margin: 0; } img { display: block; width: 240px; height: 210px; object-fit: cover; transform: scale(${zoom}); }</style><img src="data:image/jpeg;base64,${fs.readFileSync(path.join(TO, `${slug(name)}.jpg`)).toString("base64")}">`);
     await page.evaluate(() => document.querySelector("img").decode()); await page.screenshot({ path: path.join(TO, "small", `${slug(name)}.jpg`), type: "jpeg", quality: 72 });
   }
   await b.close(); ours.close();

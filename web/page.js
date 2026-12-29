@@ -55,7 +55,7 @@ function tabGroup(ids, key) {
   if (!ids.includes(activeTab[key])) activeTab[key] = ids.includes(wanted) ? wanted : ids[0];
   for (const id of ids) {
     const b = el("button", "", `<span>${esc(panels[id].dataset.title)}</span>` + (id === "tune" ? `<span class="picknow"></span>` : ""));
-    b.onclick = () => { activeTab[key] = id; clearTab(id); if (!onPhone()) foldPlacard(true); showTabs(); };
+    b.onclick = () => { activeTab[key] = id; clearTab(id); if (!onPhone()) openSide("controls"); showTabs(); };
     b.dataset.tab = id; b.dataset.group = key;
     (id === "tune" ? head : row).append(b);  // the tune and the genre have a row of their own
     panels[id].style.flex = "";
@@ -71,7 +71,7 @@ function layout() {
   if (filled) fill(false);
   mode = m; const main = $("layout"), phone = onPhone();
   $("app").classList.toggle("phone", phone); $("phone").hidden = !phone;
-  $("panels").append(...Object.values(panels), $("placardBox"), $("controlsBtn"));
+  $("panels").append(...Object.values(panels), $("wallBox"), $("placardBox"), $("controlsBtn"));
   main.innerHTML = ""; $("musicSheet").querySelector(".tabcol")?.remove();
   main.style.gridTemplateColumns = LAYOUTS[m].cols;
   LAYOUTS[m].items.forEach((c, i) => {
@@ -91,9 +91,9 @@ function layout() {
     panels.harmony.querySelector(".parthead").after($("keys")); $("pickTuneAbout").before($("credit"));
   } else { $("bar").append(...BAR); panels.stage.prepend($("keys"), $("credit")); }
   if (phone) $("phone").append(over); else if ($("art")) { $("art").append(over); $("art").style.background = ""; }
-  if (art) placeViews();
+  if (art) placeMix();
   openSheet(phone && LAYOUTS[m].sheet.includes(location.hash.slice(1)) ? "music" : null);
-  placePlacard();
+  placeSide();
   showTabs();
   if (status) renderPick(status);
 }
@@ -101,12 +101,12 @@ let filled = false, quietAt = 0, sheet = null;  // filled: fill(). sheet: "music
 function openSheet(which) {
   sheet = which; $("sheet").hidden = !which; $("app").classList.toggle("sheeted", !!which);
   for (const id of ["music", "art"]) { $(`${id}Sheet`).hidden = id !== which; const b = over.querySelector(`#${id}Btn`); b.classList.toggle("sel", id === which); b.setAttribute("aria-expanded", id === which); }
-  if (which === "music") showTabs(); else markPicture();
+  if (which === "music") showTabs(); else markPicture(true);
   stir();
 }
-function placeViews() {  // the list of the pictures, and what moves the one that is seen
-  if (onPhone()) $("artSheet").append($("views"), $("mix")); else { $("look").prepend($("views")); $("mixBtn").after($("mix")); }
-  $("mix").hidden = !onPhone(); press($("mixBtn"), false); markPicture();
+function placeMix() {  // what moves the picture: on a phone it is in the sheet, over the placard
+  if (onPhone()) $("artPane").prepend($("mix")); else $("mixBtn").after($("mix"));
+  $("mix").hidden = !onPhone(); press($("mixBtn"), false);
 }
 
 function showTabs() {
@@ -115,13 +115,13 @@ function showTabs() {
     b.classList.toggle("sel", on);
     panels[b.dataset.tab].hidden = !on;
   }
-  markPicture();
   memo.wheel = memo.stage = null;
   if (status) renderStage(status);
 }
-function markPicture() {  // the one that is chosen is in sight, where they are in one row that scrolls
-  const chosen = ($("artChips")?.querySelector(".sel") ?? $("viewChips")?.querySelector(".sel"))?.getBoundingClientRect();
-  if (chosen) for (const row of [$("views"), $("artChips")]) { const r = row.getBoundingClientRect(); row.scrollLeft += chosen.left + chosen.width / 2 - r.left - r.width / 2; }
+function markPicture(open) {  // the one that is seen is in sight in the gallery; as that is opened, in the middle
+  const wall = $("wall"), its = wall.querySelector(".sel"); if (!its?.offsetParent) return;
+  const w = wall.getBoundingClientRect(), r = its.getBoundingClientRect();
+  if (open || r.top < w.top || r.bottom > w.bottom) wall.scrollTop += r.top + r.height / 2 - w.top - w.height / 2;
 }
 const reshaped = () => { layout(); memo.wheel = memo.stage = null; if (status) renderStage(status); };
 window.addEventListener("resize", reshaped); SIDEWAYS.addEventListener("change", reshaped);  // Safari tells of the new size before it knows which way up the phone is
@@ -1659,18 +1659,20 @@ async function buildArt() {
   last = onPhone() ? kept() ?? FIRST : gallery.studies[0];
   art = new gallery.Art($("art"), (name) => { see(null); toast(`${name} could not be drawn here, so this is the wheel again.`); });
   for (const [id, label, title] of [["", "Wheel", "The notes, by what they are to the home note"], ["art", "Art", "Pictures that the music draws"]]) {
-    const b = chip(id, label, "", () => {
-      if (!id !== !art.study) see(id ? last : null);
-      if (!b.offsetParent) $("views").querySelector(art.study ? "#artChips .sel" : '[data-value="art"]')?.focus({ preventScroll: true });  // on a phone each is there only while it has something to change
-    });
+    const b = chip(id, label, "", () => { if (!id !== !art.study) see(id ? last : null); });
     b.title = title; $("viewChips").append(b);
   }
-  for (const name of gallery.studies) $("artChips").append(chip(name, name, "", () => { if (art.study !== name) see(name); }));
-  for (const b of $("views").querySelectorAll("button")) b.style.setProperty("--pic", `url("${new URL(`share/small/${slug(b.textContent)}.jpg`, document.baseURI).href}")`);  // (they are loaded where they are shown)
+  const tile = (id, name, by) => {  // (its picture is loaded when it is in sight)
+    const b = el("button", "tile", `<img src="${esc(new URL(`share/small/${slug(name)}.jpg`, document.baseURI).href)}" alt="" loading="lazy" width="240" height="210"><b>${esc(name)}</b><span>${esc(by)}</span>`);
+    b.dataset.value = id; b.onclick = () => { if ((art.study ?? "") !== id) see(id || null); }; return b;
+  };
+  $("wall").prepend(tile("", "Wheel", "The notes")); $("artChips").append(...gallery.studies.map((name) => tile(name, name, gallery.artistOf(name)))); $("wallBtn").firstElementChild.textContent = `${gallery.studies.length} pictures`;
   $("app").classList.add("arts");
   $("mixBtn").onclick = () => { $("mix").hidden = !$("mix").hidden; press($("mixBtn"), !$("mix").hidden); };
-  buildFill(); placeViews(); $("placardBtn").onclick = () => foldPlacard(!folded);
-  $("controlsBtn").onclick = () => { foldPlacard(true); $("placardBtn").focus({ preventScroll: true }); };
+  buildFill(); placeMix(); for (const b of $("stepper").querySelectorAll("[data-step]")) b.onclick = () => step(+b.dataset.step);
+  $("wallBtn").onclick = $("wallOpen").onclick = () => openSide(side === "wall" ? before : "wall"); $("placardBtn").onclick = () => openSide(side === "about" ? "controls" : "about");
+  $("controlsBtn").onclick = () => { openSide("controls"); $("placardBtn").focus({ preventScroll: true }); };
+  for (const b of $("artTabs").children) b.onclick = () => { pane = b.value; placeSide(); };
   const info = gallery.studyInfo(gallery.INSTEAD[linked] ?? linked), its = gallery.studies.includes(info?.name) ? info.name : null;  // one that has another name now is still found by its old one
   if (its) { setAsOpened(art, info, gallery.LED.has(its) ? [gallery.SHUFFLED] : []); followed.then(() => { setTonic(art, info, KEY_PC[status.state.key]); sayTonic(); }); }
   looked = true; see(its ?? (onPhone() && !linked ? last : null)); $("app").classList.remove("waiting");
@@ -1683,10 +1685,11 @@ function see(name) {
   art.show(name); last = name || last; groundAt = 0;
   if (name && onPhone()) try { localStorage.setItem(LAST_KEY, name); } catch (e) {}
   $("stagebody").classList.toggle("show-art", !!name);
-  for (const b of $("views").querySelectorAll("button")) press(b, [name || "", name && "art"].includes(b.dataset.value));
+  for (const b of [...$("viewChips").children, ...$("wall").querySelectorAll("button")]) press(b, [name || "", name && "art"].includes(b.dataset.value));
+  $("artTabs").lastElementChild.textContent = name ?? "";
   $("fillCredit").innerHTML = "";
   if (name) { $("artCredit").innerHTML = $("fillCredit").innerHTML = artCredit(name); buildPlacard(name); buildMix(name); }
-  $("phone").classList.toggle("plain", !name); placePlacard(); markPicture();
+  $("phone").classList.toggle("plain", !name); placeSide(); markPicture();
   picture = name; renderAddress(status);
 }
 // Whose it is, as the collection says: a picture that is adapted from the artist's own code, or made anew after the artist's
@@ -1761,14 +1764,16 @@ function artCredit(name) {
   const theirs = credit.sourceLicense?.spdx, terms = ["BSD 2-Clause", ...(theirs && theirs !== "BSD-2-Clause" ? [theirs] : [])];
   return `<b>${esc(name)}</b> ${link(credit.href, credit.text)}; ${credit.relation === "interpretation" ? "made anew and " : ""}set in motion by ${ours}, ${link("licences/stray-signals.txt", terms.join(" and "))}.`;
 }
-// Its placard has the place of the controls beside it, while there is a picture, until it is folded; on a phone it is in the sheet with the pictures
-let folded = false;
-function foldPlacard(yes) { folded = yes; placePlacard(); }
-function placePlacard() {
-  const box = $("placardBox"), bar = $("controlsBtn"), on = !!art?.study, side = onPhone() ? null : document.querySelector(".tabhead").parentElement;
-  if (side) { if (side.firstChild !== box) side.prepend(box); if (side.lastChild !== bar) side.append(bar); } else $("artSheet").append(box);
-  box.hidden = !on; bar.hidden = !on || folded || !side; side?.classList.toggle("folded", on && !folded);
-  $("placard").hidden = folded; $("placardBtn").setAttribute("aria-expanded", !folded);
+// Beside a picture there is one of three: the gallery, to choose from while it is seen; its placard; and the controls. The others are folded, and a tap opens them. On a phone the
+// first two are in the sheet, each with a tab
+let side = "about", before = "about", pane = "wall";  // before: what there was before the gallery, for when that is folded
+function openSide(which) { side = which; if (which !== "wall") before = which; placeSide(); if (which === "wall") markPicture(true); }
+function placeSide() {
+  const on = !!art?.study, phone = onPhone(), col = phone ? null : document.querySelector(".tabhead").parentElement, bar = $("controlsBtn"), its = on ? pane : "wall";
+  if (col) { if (col.firstChild !== $("wallBox")) col.prepend($("wallBox"), $("placardBox")); if (col.lastChild !== bar) col.append(bar); } else { $("artTabs").after($("wallBox")); $("artPane").append($("placardBox")); }
+  $("wallBox").hidden = phone ? its !== "wall" : !on; $("placardBox").hidden = !on; bar.hidden = !on || phone || side === "controls"; col?.classList.toggle("folded", on && side !== "controls");
+  for (const [box, open, buttons] of [["wall", phone ? its === "wall" : side === "wall", ["wallBtn", "wallOpen"]], ["placard", phone ? its === "about" : side === "about", ["placardBtn"]]]) { $(box).hidden = !open; for (const b of buttons) $(b)?.setAttribute("aria-expanded", open); }
+  $("artPane").hidden = its !== "about"; for (const b of $("artTabs").children) { press(b, b.value === its); b.hidden = b.value === "about" && !on; }
 }
 // It says how it is made, as Stray Signals does, and how our music draws it (placards.js)
 function buildPlacard(name) {
