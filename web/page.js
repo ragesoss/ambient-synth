@@ -1758,7 +1758,7 @@ function buildFill() {
 
 function artCredit(name) {
   const link = (to, text) => `<a href="${esc(to)}" target="_blank" rel="noopener">${esc(text)}</a>`, ours = link("https://github.com/ragesoss/stray-signals", "Stray Signals"), { credit } = gallery.studyInfo(name);
-  const theirs = credit.sourceLicense?.spdx, terms = ["BSD 2-Clause", ...(theirs && theirs !== "BSD-2-Clause" ? [theirs] : [])];
+  const theirs = credit.sourceLicense?.spdx, said = theirs && credit.text.includes(theirs.replace(/^CC-/, "CC ").replace(/-(?=\d)/, " ")), terms = ["BSD 2-Clause", ...(theirs && theirs !== "BSD-2-Clause" && !said ? [theirs] : [])];  // (that of the photographs is named with them)
   return `<b>${esc(name)}</b> ${link(credit.href, credit.text)}; ${credit.relation === "interpretation" ? "made anew and " : ""}set in motion by ${ours}, ${link("licences/stray-signals.txt", terms.join(" and "))}.`;
 }
 // Beside a picture there is one of three: the gallery, to choose from while it is seen; its placard; and the controls. The others are folded, and a tap opens them. On a phone the

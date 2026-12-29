@@ -351,7 +351,7 @@ const HOOK = () => {
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#artChips button")].map((b) => b.dataset.value)), all);
       for (const name of all) {
         await pick(page, name); assert.deepEqual(await seen(page), ART(name));
-        assert.match(await page.innerText("#artCredit"), new RegExp(`^${name}\\s+After [^;]+; (made anew and )?set in motion by Stray Signals, BSD 2-Clause( and MIT)?\\.$`));
+        assert.match(await page.innerText("#artCredit"), new RegExp(`^${name}\\s+${name === "Autumn leaves composite" ? "Photographs by Sage Ross · CC BY-SA 2\\.0" : "After [^;]+"}; (made anew and )?set in motion by Stray Signals, BSD 2-Clause( and MIT)?\\.$`));
       }
       await page.click("#mixBtn"); await page.click("#mix >> text=Bass"); await pick(page, "SF12");  // what is chosen holds for the next picture, which has the parts that it takes
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#mix button")].map((b) => b.textContent + b.getAttribute("aria-pressed"))), ["Bassfalse", "Melodytrue", "Arptrue"]);
@@ -467,6 +467,23 @@ const HOOK = () => {
         const canvas = () => box.querySelector("canvas").dataset, steps = (t) => [{ kind: "step", t, k: 0 }]; art.tune = "Red Wing"; art.show("Soundings"); await until("the first island", () => canvas().seed === "Red Wing" && +canvas().position === 22);
         art.frame(0, steps(0)); for (let t = 0.1; t < 6; t += 0.1) art.frame(t, []); await until("it does not rise", () => +canvas().position > 5 && +canvas().position < 9); art.tune = "Big Sciota"; art.frame(6, []); await until("another tune is not another island", () => canvas().seed === "Big Sciota" && +canvas().position < 1);
         const note = [{ kind: "melody", t: 6.1, at: 0 }, { kind: "melody", t: 6.1, at: 700, octave: 1 }], given = () => art.frame(6.1, note).map((s) => Math.round(s.pitch)); is("wide", given(), "0,1900"); box.style.height = "900px"; is("upright", given(), "276,654");
+        box.remove(); return [...wrong, ...failed];
+      });
+      assert.deepEqual(wrong, []);
+    },
+    "Autumn leaves composite has another pattern as the tune comes round, and its photographs are not in one version's folder": async () => {
+      await page.goto("about:blank"); await page.goto(ours.url + "#disco"); await ready(); await lab();
+      const wrong = await page.evaluate(async () => {
+        const { box, failed, wrong, art, until } = lab(), is = (what, got, wanted) => { if (`${got}` !== `${wanted}`) wrong.push(`${what}: ${got}`); };
+        // In which bars, of 2 s, the next pattern has arrived. The change before it takes 8 s: four bars before there is nothing of it, two before it is half there, and just before it is all there
+        const go = (bars, form, from = 0) => { const its = new pictures.Rounds(), at = [], seen = []; let was = "Surfacing"; for (let i = 0; i <= bars * 60; i++) { const t = i / 30, bar = i / 60, events = [];
+            if (i % 60 === 0) events.push({ kind: "step", t, k: 0 }, { kind: "chord", t, pos: form && (bar - from) % form ? 1 : 0, form: form && [((bar - from) % form + form) % form, form] });
+            const now = its.between(t, events, 0.5, 4); seen.push(now.mix); if (now.from !== was) { at.push(Math.round(bar * 10) / 10); is(`${form}: before the change to ${now.from}`, [241, 121, 2].map((n) => Math.round(seen.at(-n) * 10) / 10), "0,0.5,1"); was = now.from; } } return at; };
+        is("a tune of 16 bars", go(50, 16), "16,32,48"); is("one of 32", go(33, 32), "16,32"); is("one of 5", go(41, 5), "20,40"); is("without a form", go(33, null), "16,32"); is("one that begins two bars late", go(36, 16, 2), "18,34");
+        // A chord is given once, as it comes, and a note of the melody on the beat is a strong one
+        const ready = () => box.querySelector("canvas").dataset.ready === "true"; art.show("Autumn leaves composite"); art.frame(0, []); await until("the photographs do not come", ready);
+        const given = (k) => art.frame(k / 8, [{ kind: "step", t: k / 8, k }, { kind: "melody", t: k / 8, at: 0, v: 0.5 }, { kind: "stab", t: k / 8 }, { kind: "chord", t: k / 8, root: 7, dur: 2 }]).map((s) => `${s.name} ${s.amount}`); is("on the beat", given(4), "melody 1,chord 0.8"); is("off it", given(5), "melody 0.6,chord 0.8");
+        const asked = performance.getEntriesByType("resource").map((r) => new URL(r.name)).filter((url) => url.pathname.endsWith(".webp")); is("photographs", asked.length, 16); if (!asked.every((url) => url.href.startsWith(new URL("autumn-leaves/", document.baseURI)))) wrong.push(`they are at ${asked[0]}`);
         box.remove(); return [...wrong, ...failed];
       });
       assert.deepEqual(wrong, []);
@@ -630,8 +647,8 @@ const HOOK = () => {
       const is = async (its, whole, turned = false) => { await tablet.waitForFunction(([w, t]) => { const { classList } = document.getElementById("art"); return classList.contains("filled") === w && classList.contains("turned") === t; }, [whole, turned]); assert.deepEqual(await now(), { its, whole, turned, rest: whole, quiet: false }); };
       const swipe = (x0, y0, x1, y1) => tablet.evaluate(([x0, y0, x1, y1]) => { const at = (type, clientX, clientY) => document.querySelector("#art canvas").dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, clientX, clientY })); at("pointerdown", x0, y0); at("pointerup", x1, y1); }, [x0, y0, x1, y1]);
       await is("SF12", false); await tablet.tap("#art canvas"); await is("SF12", true); assert((await tablet.innerText("#fillCredit")).includes("Igor")); assert.equal(await tablet.evaluate(() => [...document.querySelectorAll(".phoneonly")].some((e) => e.offsetParent)), false);
-      await swipe(100, 400, 300, 410); await is("Soundings", true); await swipe(100, 400, 300, 410); await is("Harmonium", true); await swipe(100, 400, 300, 410); await is("Systems", true, true);  // a wide one is turned, so that it is seen large
-      await swipe(300, 400, 100, 410); await is("Harmonium", true); await swipe(300, 400, 100, 410); await is("Soundings", true); await tablet.tap('#art [data-step="1"]'); await is("SF12", true); await swipe(200, 200, 205, 500); await is("SF12", false);  // down: back to the page
+      await swipe(100, 400, 300, 410); await is("Soundings", true); await swipe(100, 400, 300, 410); await is("Autumn leaves composite", true, true); await swipe(100, 400, 300, 410); await is("Harmonium", true); await swipe(100, 400, 300, 410); await is("Systems", true, true);  // a wide one is turned, so that it is seen large
+      await swipe(300, 400, 100, 410); await is("Harmonium", true); await swipe(300, 400, 100, 410); await is("Autumn leaves composite", true, true); await swipe(300, 400, 100, 410); await is("Soundings", true); await tablet.tap('#art [data-step="1"]'); await is("SF12", true); await swipe(200, 200, 205, 500); await is("SF12", false);  // down: back to the page
       await tablet.tap("#fillBtn"); await is("SF12", true); await tablet.waitForTimeout(700); await tablet.keyboard.press("Escape"); await is("SF12", false);
       await tablet.tap("#fillBtn"); await tablet.waitForTimeout(700); await is("SF12", true); await tablet.tap("#fillOut"); await is("SF12", false);  // at once again: what the browser says of the first time does not close it
       await context.close();
