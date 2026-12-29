@@ -122,7 +122,8 @@ const TITLE = document.title;
 const hashOf = (name) => `#${slug(name)}`;
 let following = null;  // what a link asks for, until it is set
 let address = null;  // the one that was followed or written last. Another is a link that has just been opened: follow() hears of it in a moment
-let picture = linked, looked = false, wrote = -1e9, late = null;  // picture: what is seen, or what was asked for while that is not known (looked)
+let picture = linked, looked = false, late = null;
+const wrote = [];  // when the address was written, in the last 30 s  // picture: what is seen, or what was asked for while that is not known (looked)
 async function follow(first) {
   address = location.hash;
   const its = first === true ? openedWith : {}, more = Object.keys(its).length > 0;
@@ -143,9 +144,11 @@ function linkTo(s) {  // null: there is none to a score of your own
 }
 function renderAddress(s) {
   if (loading || following != null || !looked || location.hash !== address) return;
-  const to = linkTo(s) ?? addressOf(null, {}, picture), wait = wrote + 350 - performance.now();  // a browser refuses more than 100 in 30 s
+  const to = linkTo(s) ?? addressOf(null, {}, picture), t = performance.now();
+  while (wrote[0] < t - 30000) wrote.shift();
+  const wait = wrote.length < 60 ? 0 : wrote.at(-1) + 1000 - t;  // at once, as the page may be opened again the next moment; but Safari refuses more than 100 in 30 s, and a slider has as many
   if (location.href !== to && wait > 0) late ??= setTimeout(() => { late = null; renderAddress(status); }, wait);
-  else if (location.href !== to) { history.replaceState(null, "", to); wrote = performance.now(); address = ""; }
+  else if (location.href !== to) { history.replaceState(null, "", to); wrote.push(t); address = ""; }
   const name = s.explain.tune?.all ? s.link && s.explain.tune.name : s.link?.preset;
   document.title = !name ? TITLE : name.startsWith(TITLE) ? name : `${name} · ${TITLE}`;  // (some presets have the name that it has)
 }
@@ -1635,7 +1638,7 @@ function see(name) {
   for (const b of $("views").querySelectorAll("button")) press(b, [name || "", name && "art"].includes(b.dataset.value));
   if (name) { $("artCredit").innerHTML = artCredit(name); buildPlacard(name); buildMix(name); }
   placePlacard();
-  picture = name; wrote = -1e9; renderAddress(status);
+  picture = name; renderAddress(status);
 }
 // Whose it is, as the collection says: a picture that is adapted from the artist's own code, or made anew after the artist's
 function artCredit(name) {

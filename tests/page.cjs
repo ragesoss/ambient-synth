@@ -30,7 +30,7 @@ const HOOK = () => {
   const context = await b.newContext({ viewport: { width: 1280, height: 800 } }), said = [], elsewhere = [];
   await context.addInitScript(HOOK);
   const watch = (page) => {
-    page.on("console", (m) => said.push(`${m.type()} ${m.text()}`));
+    page.on("console", (m) => { if (page.url() !== "about:blank") said.push(`${m.type()} ${m.text()}`); });  // (Chrome asks for the tab's icon again when the address changes, and a blank page may not have it)
     page.on("pageerror", (e) => said.push(`error ${e.message}`));
     page.on("request", (r) => { if (!/^(data|blob):/.test(r.url()) && !r.url().startsWith(ours.origin)) elsewhere.push(r.url()); });
     return page;
@@ -203,6 +203,10 @@ const HOOK = () => {
       await page.click('#keys [data-value="Ab"]'); await page.waitForTimeout(300);
       await page.reload(); await ready();
       assert.equal(await page.evaluate(() => document.querySelector("#keys .sel").dataset.value), "Ab");
+      await page.click('#keys [data-value="E"]'); await page.waitForFunction(() => document.querySelector("#keys .sel").dataset.value === "E");
+      await page.reload(); await ready();  // at once
+      assert.equal(await page.evaluate(() => document.querySelector("#keys .sel").dataset.value), "E");
+      await page.click('#keys [data-value="Ab"]'); await page.waitForTimeout(300);
     },
     "a link to a preset opens on it, and the address follows what is chosen": async () => {
       await page.goto("about:blank"); await page.goto(`${ours.url}#mode-collapse`); await ready(); await at("#mode-collapse");
