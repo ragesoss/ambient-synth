@@ -47,7 +47,7 @@ const HOOK = () => {
   }, seconds);
   // What the stage shows: which art, which chip is lit, whether the wheel is in sight, and how many controls the art has brought itself
   const seen = (page) => page.evaluate(() => { const stage = document.getElementById("signals-stage"), art = !!stage && !stage.hidden;
-    return { art: art ? new URLSearchParams(location.search).get("study") : null, chip: art ? document.querySelector("#underArt .sel").textContent : "", wheel: getComputedStyle(document.getElementById("wheel")).visibility === "visible", bar: document.querySelectorAll("#signals-bar").length }; });
+    return { art: art ? new URLSearchParams(location.search).get("study") : null, chip: art ? document.querySelector("#artChips .sel").textContent : "", wheel: getComputedStyle(document.getElementById("wheel")).visibility === "visible", bar: document.querySelectorAll("#signals-bar").length }; });
   // The art, small; and how far two of those are apart, 0 to 255
   const look = (page) => page.evaluate(() => { const c = document.createElement("canvas"); c.width = c.height = 96; const d = c.getContext("2d"); d.drawImage(document.querySelector("#signals-stage canvas"), 0, 0, 96, 96); return [...d.getImageData(0, 0, 96, 96).data]; });
   const apart = (a, b) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length;
@@ -236,9 +236,11 @@ const HOOK = () => {
       assert.equal(await page.evaluate(() => document.querySelector("#keys .sel").dataset.value + location.hash), "Eb");
     },
     "while it plays, art can take the wheel's place and give it back, and the music goes on; Stop puts the plate back": async () => {
-      await page.goto(ours.url + "#disco"); await ready(); await at("#disco"); await page.waitForSelector("#onWheel >> text=Art");
+      await page.goto(ours.url + "#disco"); await ready(); await at("#disco"); await page.waitForSelector("#viewChips >> text=Art");
       assert.deepEqual(await seen(page), { art: null, chip: "", wheel: true, bar: 0 });  // the wheel is what there is to see at first
-      await page.click("#onWheel >> text=Art"); assert.deepEqual(await seen(page), { art: "SF12", chip: "SF12", wheel: false, bar: 0 });
+      const place = () => page.evaluate(() => { const [art, stage, scale] = ["#viewChips [data-value=art]", "#stagebody", "#cTR"].map((x) => document.querySelector(x).getBoundingClientRect()); return { right: stage.right - art.right, top: art.top - stage.top, clear: scale.top >= art.bottom }; });
+      const at0 = await place(); assert.deepEqual(at0, { right: 0, top: 0, clear: true });  // by the controls, over the scale; and it stays there
+      await page.click("#viewChips >> text=Art"); assert.deepEqual(await seen(page), { art: "SF12", chip: "SF12", wheel: false, bar: 0 }); assert.deepEqual(await place(), at0);
       await page.waitForSelector("#signals-stage canvas[data-ready]"); const plate = await look(page);
       await page.evaluate(async () => {  // whether the music is begun again
         const { Engine } = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/engine.js`, location.href)), { apply } = Engine.prototype;
@@ -248,14 +250,14 @@ const HOOK = () => {
       assert(apart(plate, await look(page)) > 0.5, "SF12 is as it was before the music");
       const heard = page.evaluate(() => listen(3));
       const all = await page.evaluate(async () => (await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/stray-signals.js`, location.href))).studies);
-      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#artChips button")].map((b) => b.textContent)), ["Wheel", ...all]);
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#artChips button")].map((b) => b.textContent)), all);
       for (const name of [...all.slice(1), all[0]]) {
         await page.click(`#artChips >> text=${name}`); assert.match(await page.innerText("#artCredit"), new RegExp(`^${name}\\s+(After a print by Igor Spasić, from Gȧrt; set in motion|An original study) by Stray Signals, BSD 2-Clause\\.$`)); assert.deepEqual(await seen(page), { art: name, chip: name, wheel: false, bar: 0 }); assert.equal(await page.evaluate(() => location.search + location.hash), `?study=${name}#disco`);
         await page.waitForTimeout(400); const before = await look(page); await page.waitForTimeout(300); assert(apart(before, await look(page)) > 0.05, `${name} stands still`);
       }
       const { rms, bad } = await heard; assert(rms > -40 && bad === 0, `${rms} dB`); assert.equal(await page.evaluate(() => begun), 1);
       await page.click("#playBtn"); await shows("Play"); await page.waitForTimeout(300); assert(apart(plate, await look(page)) < 0.02, "Stop leaves tracks on the plate");
-      await page.click("#playBtn"); await shows("Stop"); await page.click("#artChips >> text=Wheel"); assert.deepEqual(await seen(page), { art: null, chip: "", wheel: true, bar: 0 });
+      await page.click("#playBtn"); await shows("Stop"); await page.click("#viewChips >> text=Wheel"); assert.deepEqual(await seen(page), { art: null, chip: "", wheel: true, bar: 0 });
       assert.equal(await page.evaluate(() => location.search + location.hash), "#disco");
       await page.click("#playBtn"); await shows("Play");
     },
@@ -263,19 +265,21 @@ const HOOK = () => {
       const phone = watch(await (await b.newContext({ viewport: { width: 360, height: 640 }, reducedMotion: "reduce" })).newPage());
       await phone.goto(ours.url + "?study=Epicycle#disco"); await phone.waitForSelector("#signals-stage canvas");
       assert.deepEqual(await seen(phone), { art: "Epicycle", chip: "Epicycle", wheel: false, bar: 0 }); assert.equal(await phone.innerText("#playBtn"), "Play");
-      const inSight = () => phone.evaluate(() => { const at = document.querySelector("#underArt button").getBoundingClientRect(); return document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2)?.textContent; });
+      const inSight = () => phone.evaluate(() => { const at = document.querySelector('#viewChips [data-value=""]').getBoundingClientRect(); return document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2)?.textContent; });
       assert.equal(await inSight(), "Wheel");
+      const focused = () => phone.evaluate(() => document.activeElement.textContent);  // each of the two is there only while it has something to change, so the focus goes on to the other
+      await phone.click("#viewChips >> text=Wheel"); assert.equal(await focused(), "Art"); await phone.keyboard.press("Enter"); assert.equal(await focused(), "Epicycle"); assert.equal((await seen(phone)).art, "Epicycle");
       await phone.setViewportSize({ width: 1280, height: 800 }); await phone.waitForTimeout(200); assert.deepEqual(await seen(phone), { art: "Epicycle", chip: "Epicycle", wheel: false, bar: 0 }); assert.equal(await inSight(), "Wheel");
-      await phone.goto(ours.url + "?study=Nothing#disco"); await phone.waitForSelector("#onWheel >> text=Art", { state: "attached" });
+      await phone.goto(ours.url + "?study=Nothing#disco"); await phone.waitForSelector("#viewChips >> text=Art", { state: "attached" });
       assert.equal((await seen(phone)).art, null); await phone.waitForFunction(() => document.title === "Disco · Mode Collapse", null, { timeout: 9000 }); await phone.context().close();
     },
     "without the art, or if it fails, there is the wheel, and it plays": async () => {
       for (const [cut, there] of [[/stray-signals\.js/, false], [/stray-signals-worker/, true]]) {
         ours.cut = cut; const its = await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
         await its.goto(ours.url + "?study=SF12#disco"); await its.waitForFunction(() => /^(The art|SF12) could not be/.test(document.getElementById("toast").textContent), null, { timeout: 9000 }); ours.cut = null;
-        assert.deepEqual(await seen(its), { art: null, chip: "", wheel: true, bar: 0 }); assert.equal(await its.locator("#onWheel >> text=Art").count(), +there);
+        assert.deepEqual(await seen(its), { art: null, chip: "", wheel: true, bar: 0 }); assert.equal(await its.locator("#viewChips >> text=Art").count(), +there);
         await its.waitForFunction(() => document.getElementById("status").textContent === "stopped"); await its.click("#playBtn"); await its.waitForFunction(() => document.getElementById("playBtn").textContent === "Stop");
-        if (there) { await its.click("#onWheel >> text=Art"); await its.waitForSelector("#signals-stage canvas[data-ready]"); assert.equal((await seen(its)).art, "SF12"); }  // and it can be tried again
+        if (there) { await its.click("#viewChips >> text=Art"); await its.waitForSelector("#signals-stage canvas[data-ready]"); assert.equal((await seen(its)).art, "SF12"); }  // and it can be tried again
         await its.context().close();
       }
     },

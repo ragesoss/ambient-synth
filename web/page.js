@@ -1576,23 +1576,32 @@ function drawField(now, L, dt) {
 let art = null, study = null, last = STUDIES[0];  // study: what is seen, one of STUDIES, or null, the wheel
 async function buildArt() {
   try { art = (await import("./stray-signals.js")).installModeCollapse($("stagebody")); }
-  catch (e) { if (STUDIES.includes(linked)) toast("The art could not be loaded, so here is the wheel."); return; }
+  catch (e) { $("views").remove(); if (STUDIES.includes(linked)) toast("The art could not be loaded, so here is the wheel."); return; }
   $("signals-bar").remove();  // its own controls: chips like the page's others take their place, and a credit like the tunes'
-  const open = chip("art", "Art", "", () => { see(last); $("underArt").querySelector(".sel")?.focus({ preventScroll: true }); });
-  open.title = "Pictures that the music draws"; $("onWheel").append(open);
-  for (const name of [null, ...STUDIES]) $("artChips").append(chip(name || "", name || "Wheel", "", () => { see(name); if (!name) open.focus({ preventScroll: true }); }));
-  new ResizeObserver(([e]) => $("stagebody").style.setProperty("--under", `${Math.ceil(e.contentRect.height)}px`)).observe($("underArt"));  // the art has the rest
+  for (const [id, label, title] of [["", "Wheel", "The notes, by what they are to the home note"], ["art", "Art", "Pictures that the music draws"]]) {
+    const b = chip(id, label, "", () => {
+      if (!id !== !study) see(id ? last : null);
+      if (!b.offsetParent) $("views").querySelector(study ? "#artChips .sel" : '[data-value="art"]')?.focus({ preventScroll: true });  // on a phone each is there only while it has something to change
+    });
+    b.title = title; $("viewChips").append(b);
+  }
+  for (const name of STUDIES) $("artChips").append(chip(name, name, "", () => see(name)));
+  new ResizeObserver(([e]) => $("stagebody").style.setProperty("--under", `${Math.ceil(e.contentRect.height)}px`)).observe($("artCredit"));  // the art has the rest
+  light();
   if (STUDIES.includes(linked)) see(linked);
 }
 function see(name) {
   art.select(name);
   study = art.study; last = study || last;
   if (name && !study) artFailed(name);
-  for (const b of $("underArt").querySelectorAll("button")) { const on = b.dataset.value === (study || ""); b.classList.toggle("sel", on); b.setAttribute("aria-pressed", on); }
+  light();
   if (study) $("artCredit").innerHTML = artCredit(study);
   const asked = new URLSearchParams(location.search);  // the address says what is seen, as it says what is played
   if (study) asked.set("study", study); else asked.delete("study");
   history.replaceState(null, "", location.pathname + (`${asked}` && `?${asked}`) + location.hash);
+}
+function light() {
+  for (const b of $("views").querySelectorAll("button")) { const on = [study || "", study && "art"].includes(b.dataset.value); b.classList.toggle("sel", on); b.setAttribute("aria-pressed", on); }
 }
 const artCredit = (name) => {
   const { after, work, original } = ART[name], link = (to, text) => `<a href="${esc(to)}" target="_blank" rel="noopener">${esc(text)}</a>`, ours = link("https://github.com/ragesoss/stray-signals", "Stray Signals");
@@ -1787,6 +1796,7 @@ function renderStage(s) {
   if (changed("stage", [W, H, side])) {
     body.classList.toggle("stacked", !side);
     body.classList.toggle("tight", !side && W < 480);
+    body.classList.toggle("narrow", W < 480);
     if (side) {
       for (const id of ["cTL", "cTR", "cBL", "cBR", "legendSide"]) body.append($(id));
       body.append($("wheel"));

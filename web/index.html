@@ -248,20 +248,29 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 .wheel .bandlab { font-size: 10px; fill: #5d6578; }
 .sline { font-size: 12.5px; margin-top: 4px; }
 .sline .k { color: var(--muted); }
-.onwheel { position: absolute; left: 50%; transform: translateX(-50%); bottom: 0; z-index: 3; display: flex; gap: 6px; }
+.onwheel { position: absolute; left: 50%; transform: translateX(-50%); bottom: 0; z-index: 3; }
 .onwheel .chip { font-size: 12px; padding: 3px 10px; min-height: 26px; }
-.stagebody.stacked .onwheel { left: 0; right: 0; bottom: 116px; transform: none; justify-content: space-between; pointer-events: none; } .stagebody.stacked .onwheel .chip { pointer-events: auto; }
-/* art in the wheel's place (web/stray-signals.js, which hides the rest of the stage and says so with .show-art), and under it what else there is to see */
-.underart { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; display: none; flex-direction: column; align-items: center; gap: 8px; }
-#stagebody.show-art > .underart#underArt { display: flex; visibility: visible; pointer-events: auto; }
-.underart .credit { margin: 0; } .underart .chips { justify-content: center; } .underart .chip { font-size: 13px; padding: 5px 12px; white-space: nowrap; }
-.stagebody #signals-stage { bottom: calc(var(--under, 58px) + 8px); }
+.stagebody.stacked .onwheel { left: 0; bottom: 116px; transform: none; }
+/* what is seen: the wheel, or art in its place (web/stray-signals.js, which hides the rest of the stage and says so with .show-art), and which. By the
+   controls, over the scale; on a stage narrower than 480 px, "Art" at the wheel's foot, and then all of them under the art. Whose it is stands under it */
+.views { position: absolute; right: 0; top: 0; z-index: 3; display: flex; flex-direction: row-reverse; gap: 18px; }
+.stagebody:not(.narrow) .views ~ .corner.tr { top: 44px; }
+.stagebody.stacked:not(.narrow) .views ~ .toprow { overflow: visible; } .stagebody.stacked:not(.narrow) .views ~ .toprow .tr { margin-top: 38px; min-width: 124px; }
+.views .chips { flex-wrap: nowrap; } .views .chip { white-space: nowrap; text-align: center; } .stagebody:not(.show-art) #artChips { display: none; }
+.stagebody #artCredit { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; } .stagebody:not(.show-art) #artCredit { display: none; }
+#stagebody.show-art > #views#views, #stagebody.show-art > #artCredit#artCredit { visibility: visible; pointer-events: auto; }
+.stagebody #signals-stage { top: 44px; bottom: calc(var(--under, 16px) + 8px); }
+.stagebody.narrow .views { flex-direction: row; top: auto; bottom: 84px; }
+.stagebody.narrow:not(.show-art) #viewChips [data-value=""], .stagebody.narrow.show-art #viewChips [data-value="art"] { display: none; }
+.stagebody.narrow.show-art .views { left: 0; bottom: 0; } .stagebody.narrow.show-art :is(.views, .views .chips) { gap: 4px; } .stagebody.narrow.show-art #artChips { flex: 1 1 auto; }
+.stagebody.narrow.show-art .views .chip { font-size: 13px; padding: 5px 7px; } .stagebody.narrow.show-art #artChips .chip { flex: 1 1 auto; padding: 5px 0; }
+.stagebody.narrow #artCredit { bottom: 42px; } .stagebody.narrow #signals-stage { top: 0; bottom: calc(var(--under, 16px) + 50px); }
 #stagebody.show-art { min-height: 260px; }  /* what is under it stays in sight on a small phone */
 /* narrower than 480 px: the progression on one line, the chord's notes on one row */
 .stagebody.tight { min-height: 412px; }
 .stagebody.tight .prog { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .stagebody.tight .prog .c { flex: none; }
-.stagebody.stacked.tight .toprow { height: 112px; } .stagebody.stacked.tight .botrow { height: 80px; } .stagebody.stacked.tight .onwheel { bottom: 84px; } .stagebody.tight .underart .chips { gap: 4px; } .stagebody.tight .underart .chip { padding: 5px 7px; }
+.stagebody.stacked.tight .toprow { height: 112px; } .stagebody.stacked.tight .botrow { height: 80px; } .stagebody.stacked.tight .onwheel { bottom: 84px; }
 .stagebody.tight .notes { flex-wrap: nowrap; overflow: hidden; }
 .stagebody.tight .notes .note { padding: 2px 5px; font-size: 11px; }
 #legend { position: absolute; z-index: 4; left: 50%; bottom: 32px; transform: translateX(-50%); width: min(560px, 96%);
@@ -341,13 +350,14 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
     <p class="credit" id="credit" hidden></p>
     <div class="stagebody" id="stagebody">
       <canvas id="field"></canvas>
+      <div class="views" id="views"><div class="chips" id="viewChips" role="group" aria-label="What to see"></div><div class="chips" id="artChips" role="group" aria-label="Which art"></div></div>
       <div class="corner tl" id="cTL"></div>
       <div class="corner tr" id="cTR"></div>
       <div class="corner bl" id="cBL"></div>
       <div class="corner br" id="cBR"><div class="cap">Time</div><div id="timeText"></div></div>
       <div class="legendside" id="legendSide"></div>
       <div class="onwheel" id="onWheel"><button class="chip" id="legendBtn">Legend</button></div>
-      <div class="underart" id="underArt"><p class="credit" id="artCredit"></p><div class="chips" id="artChips" role="group" aria-label="What to see"></div></div>
+      <p class="credit" id="artCredit"></p>
       <div id="legend"></div>
       <div class="wheel" id="wheel"></div>
     </div>
