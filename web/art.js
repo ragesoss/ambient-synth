@@ -22,9 +22,13 @@ let kept = null;  // its address, within the page
 fetch(FILE).then(async (r) => { if (r.ok) kept = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: "text/javascript" })); }).catch(() => {});
 // The sixteen photographs of Autumn leaves composite are asked for beside this file too, as it is begun. They are the same in every version, and so they have a place of their own
 const LEAF = new URL("./autumn-leaves/", import.meta.url).href;
+// They are laid over each other with WebGL, which not every browser lets a worker have: Safari before 17 does not, and another WebKit crashed at the question. So there it is drawn by the
+// page, without a worker, and anywhere else if it fails with one
+let onPage = /Apple/.test(navigator.vendor);
 function mount(...given) {
   const { Worker, fetch } = globalThis;
-  if (kept && Worker) globalThis.Worker = class extends Worker { constructor(url, how) { super(String(url) === FILE ? kept : url, how); } };
+  if (onPage && given[1] === LEAVES) globalThis.Worker = undefined;
+  else if (kept && Worker) globalThis.Worker = class extends Worker { constructor(url, how) { super(String(url) === FILE ? kept : url, how); } };
   globalThis.fetch = (url, how) => fetch(String(url).startsWith(LEAF) ? new URL(`../autumn-leaves/${String(url).slice(LEAF.length)}`, import.meta.url) : url, how);
   try { return mountStudy(...given); } finally { Object.assign(globalThis, { Worker, fetch }); }
 }
@@ -379,7 +383,8 @@ export class Art {
     this.#mount();
   }
   #mount() {
-    const name = this.study, onError = () => { if (this.study === name) this.#failed(name); }; this.#timed = null;
+    const name = this.study; this.#timed = null; this.#fed = -1;
+    const onError = () => { if (this.study !== name) return; if (name !== LEAVES || onPage) { this.#failed(name); return; } onPage = true; this.#calm(); this.#mount(); };
     try { this.#view = mount(this.#root, name, { onError, quality: "playback", ...(BY_CARD.has(name) && inSoftware() ? { renderer: "canvas" } : {}), values: this.#named }); } catch (e) { queueMicrotask(onError); }
     this.#edge = null; if (this.beside && this.#byCard) this.#look();
   }
