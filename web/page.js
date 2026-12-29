@@ -1784,14 +1784,15 @@ function buildPlacard(name) {
 }
 let patternSaid = null;  // the pattern that is seen, of a picture that has them: by its name, as they come and go; and all that there is to say of it, if it is chosen
 function sayPattern() {
-  const now = art.pattern, chosen = now && art.values.pattern === now, says = now && `${now} ${chosen}`;
-  if ($("placard").hidden || !now || says === patternSaid) return;
+  const now = art.pattern, chosen = now && art.values.pattern === now; if ($("placard").hidden || !now) return;
+  const all = art.blend.map(({ pattern, weight }) => [pattern, 5 * Math.round(20 * weight)]).filter(([, some]) => some).sort((a, b) => b[1] - a[1]), says = `${all.join()} ${now} ${chosen}`;  // how much there is of each, to the nearest 5%
+  if (says === patternSaid) return;
   const its = gallery.placardFor(art.study, now), p = $("placard").querySelector(".pattern"); patternSaid = says;
-  if (its) { p.hidden = false; p.innerHTML = chosen ? `<b>${esc(now)}:</b> ${esc(its.description)}` : `The pattern now: <b>${esc(now)}</b>`; }
+  if (its) { p.hidden = false; p.innerHTML = chosen ? `<b>${esc(now)}:</b> ${esc(its.description)}` : all.length > 1 ? `The patterns now: ${all.map(([name, some]) => `<b>${esc(name)}</b> ${some}%`).join(", ")}` : `The pattern now: <b>${esc(now)}</b>`; }
 }
 // Which parts of the music move it, and its own settings. The sound stays as it is
 function buildMix(name) {
-  const { inputs, control, patterns } = gallery.studyInfo(name), voices = el("div", "chips");
+  const { inputs, controls, patterns } = gallery.studyInfo(name), voices = el("div", "chips");
   for (const v of Object.keys(gallery.VOICES).filter((v) => inputs.includes(v) && (gallery.LEADS[name] ?? [v]).includes(v))) {
     const b = chip(v, gallery.VOICES[v], "", () => { if (!art.muted.delete(v)) art.muted.add(v); press(b, !art.muted.has(v)); });
     press(b, !art.muted.has(v)); voices.append(b);
@@ -1805,11 +1806,12 @@ function buildMix(name) {
     all.value = art.values.pattern ?? ""; all.onchange = () => { if (all.value) art.values.pattern = all.value; else delete art.values.pattern; home.hidden = !gallery.LED.has(name) || all.value !== ""; };
     all.onchange(); $("mix").append(row, home); sayTonic();
   }
-  if (!control) return;
-  const { key, label, min, max, initial } = control, row = el("label", "", `${esc(label)} <input type="range" min="${100 * min}" max="${100 * max}"> <output></output>`), [range, says] = row.children;
-  range.value = 100 * (art.values[key] ?? initial);
-  range.oninput = () => { art.values[key] = range.value / 100; says.textContent = `${range.value}%`; };
-  range.oninput(); $("mix").append(row);
+  for (const { key, label, min, max, initial } of controls) {
+    const row = el("label", "", `${esc(label)} <input type="range" min="${100 * min}" max="${100 * max}"> <output></output>`), [range, says] = row.children;
+    range.value = 100 * (art.values[key] ?? initial);
+    range.oninput = () => { art.values[key] = range.value / 100; says.textContent = `${range.value}%`; };
+    range.oninput(); $("mix").append(row);
+  }
 }
 let tonicKey = null;
 function sayTonic() {  // the pattern belongs to the chord, as it sounds: so each key has another for its tonic, and its own choice

@@ -135,6 +135,11 @@ function following(e, before) {
   if (!e.prog || (e.pos + 1 === e.prog.length && before !== e.prog.join())) return null;
   const i = (e.pos + 1) % e.prog.length; return { chord: named(e.prog[i], e.roots?.[i], e.key), root: e.roots?.[i] };
 }
+// Entropy can go further: it is told which chord each pattern is for, by its notes, and then every note that sounds pulls it towards the patterns of the chords that it would
+// make with the others. So while a chord sounds its pattern is there, and a note that is not in it brings in some of another's
+const PULLED = new Set(["Entropy"]);
+// The notes of the chord `e`, in semitones above the home note: those that are heard, and those that its numeral says
+const notesOf = (e) => [...new Set([...(e.notes ?? []).map((n) => ((Math.round(n.at / 100) % 12) + 12) % 12), ...(e.tones?.[e.pos] ?? [])])];
 const eased = (now, at, long) => { const x = long ? Math.min(1, Math.max(0, (now - at) / long)) : 1; return x * x * (3 - 2 * x); };
 
 // In random order. A change takes most of the time that the chord has, but not longer than the piece's own (4.8 s). Where chords go by fast, there is time to see each
@@ -169,6 +174,7 @@ export class Changes {
 export class ByChord {
   #seen; #names; #of = new Map(); #homes = new Map(); #home = null; #key = null;  // patterns by their place in #names; #of: of each chord, the one heard last at the end; #homes: of each that has been the tonic, for good; #home: the tonic there is, in #key
   #from = null; #to = null; #at = 0; #long = 0; #due = null; #prog = null;  // #from: null for the one that was seen before, #seen; #due: the next change, if it is known
+  #chord = null; #map = null;  // #map: the chord that sounds and the others of its progression, as [pattern, notes], for live()
   #few;  // whether it is for what chords do, and not for chords: then these are "home", "away" and "back", in any key
   constructor(name, seen) {
     this.#few = FEW.has(name);
@@ -200,11 +206,28 @@ export class ByChord {
       const chord = called(e), its = this.#place(chord, e.root, e.key), after = following(e, this.#prog), long = Math.min(2.4, 0.5 * e.dur); this.#prog = e.prog?.join();
       if (its !== this.#to) this.#begin(its, e.t, long);  // it was not told, or this is the first
       if (after && after.chord !== chord) this.#due = { to: this.#place(after.chord, after.root, e.key), at: e.t + e.dur - long, long };
+      if (chord !== this.#chord || !this.#map) this.#map = this.#mapped(e, its); this.#chord = chord;
     }
     due(now);
     const names = this.#names, home = this.#homes.get(this.#home), other = names.indexOf(tonics?.[this.#key]);
-    if (home != null && other >= 0 && other !== home) [names[home], names[other]] = [names[other], names[home]];  // the two change places
+    if (home != null && other >= 0 && other !== home) { [names[home], names[other]] = [names[other], names[home]]; this.#map = null; }  // the two change places
     return { from: names[this.#from] ?? this.#seen, to: names[this.#to] ?? this.#seen, mix: eased(now, this.#at, this.#long) };
+  }
+  // The chord `e`, first, and those of its progression that have been heard, or are next. One that is all in it is left out: it would be there for as long as the chord is
+  #mapped(e, its) {
+    const notes = notesOf(e), map = [[its, notes]]; if (notes.length < 2) return null;
+    e.prog?.forEach((numeral, i) => {
+      const place = this.#of.get(named(numeral, e.roots?.[i], e.key)), tones = e.tones?.[i] ?? [];
+      if (place != null && !map.some(([one]) => one === place) && !tones.every((n) => notes.includes(n))) map.push([place, tones]);
+    });
+    return map;
+  }
+  get notes() { return this.#map?.[0][1]; }  // of the chord that sounds
+  // What between() said, for a picture that is PULLED. The picture begins each new map at the first of it, all of that: and so it is, as the chord has just arrived
+  live({ from, to, mix }) {
+    if (!this.#map) return { from, to, mix };
+    const chords = Object.fromEntries(this.#map.map(([i, notes]) => [this.#names[i], notes.map((n) => 100 * n)])), here = to === this.#names[this.#map[0][0]];
+    return !here ? { chords, to, mix } : mix < 1 ? { chords, to: from, mix: 1 - mix } : { chords };
   }
 }
 
@@ -228,6 +251,7 @@ export class Art {
     try { this.#view = mount(this.#root, name, { onError, quality: "playback" }); } catch (e) { queueMicrotask(onError); }
   }
   get pattern() { return this.#root.querySelector("canvas")?.dataset.pattern; }  // the one that is seen, or most of it, in a picture that has patterns
+  get blend() { return this.#view?.blend ?? []; }  // all that are, and how much of it each is
   get values() { return this.settings[this.study] ??= {}; }
   // Once a frame: the time, or null if there is no music, the events that have come due since the last, and of the music: its scale, in cents above
   // the home note, how long a beat is, and how many a bar has. Returns the signals it was given
@@ -250,7 +274,11 @@ export class Art {
     const way = this.values.pattern ?? "";
     if (way !== this.#way) { this.#changes = null; this.#way = way; }
     if ((!way || way === SHUFFLED) && LED.has(this.study) && !this.#still.matches) this.#changes ??= new (way ? Changes : ByChord)(this.study, this.pattern);
-    const pattern = this.#changes?.between(now, this.muted.has("chord") ? events.filter((e) => e.kind !== "chord") : events, this.values.tonics);
+    let pattern = this.#changes?.between(now, this.muted.has("chord") ? events.filter((e) => e.kind !== "chord") : events, this.values.tonics);
+    if (PULLED.has(this.study) && this.#changes?.live) {
+      pattern = this.#changes.live(pattern); const { notes } = this.#changes;
+      if (pattern.chords) given = given.flatMap((s) => (s.name === "chord" ? notes.map((n) => ({ ...s, pitch: 100 * n })).reverse() : s));  // the root is the last
+    }
     if (!this.#pace) { this.#view.frame(now, given, pattern ? { ...this.values, pattern } : this.values); return given; }
     // These two go another way at a note from outside the scale. That is for what is heard as one: a note of the melody, on the beat. The rest is without its pitch, and only lights them
     const t = this.#pace.time(now, events, beat, metre);

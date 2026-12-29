@@ -1,4 +1,4 @@
-Stray Signals 0.6.0
+Stray Signals 0.7.0
 Original project code · BSD-2-Clause
 
 SF12 · Igor Spasić · Gȧrt
@@ -46,7 +46,7 @@ Stray Signals code · BSD-2-Clause
 Upstream · MIT
 https://git.ediblemonad.dev/art-playground-love/tree/art/entropy?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f
 Adaptation · Stray Signals
-Ten compute shaders reinterpreted as one Canvas study with seeded contour ink, independent circle packing, timed waves, harmonic changes, reduced motion and optional transitions between patterns.
+Ten compute shaders reinterpreted as one Canvas study with seeded ink, independent circle packing, adjustable musical gestures, reduced motion and optional blends of contour fields based on shared chord tones.
 
 Harmonium · Jeff Palmer
 Stray Signals code · BSD-2-Clause

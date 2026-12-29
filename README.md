@@ -441,14 +441,14 @@ asks the same Python, by way of `ambient/compose.py`; for a phrase, the synth pl
 clock (`ambient/musician.py`), and work out what it is that they hear (`ambient/listening.py`), and which chord (`ambient/changes.py`).
 
 The art that can take the wheel's place is [Stray Signals](https://github.com/ragesoss/stray-signals)
-[0.6.0](https://github.com/ragesoss/stray-signals/releases/tag/v0.6.0), its files as they were released
-(the ZIP's SHA-256 is `0ccf90b137715e60b1359232e864ac78a5f9509012d6948190b88e43cce2391f`). The files are `web/stray-signals.js`, `web/stray-signals-worker.js`,
+[0.7.0](https://github.com/ragesoss/stray-signals/releases/tag/v0.7.0), its files as they were released
+(the ZIP's SHA-256 is `ba0c48ba06eb320ba29e4a58f676418944becb25c9bf6fe000eedfe7a0204b34`). The files are `web/stray-signals.js`, `web/stray-signals-worker.js`,
 `licences/stray-signals.txt` and `licences/stray-signals-source.zip`. For a newer version replace the four together, and build. It is a collection of
 pictures that take signals, by name, and the time; it knows nothing of this music, makes no sound and asks for nothing from elsewhere. The rest is
 here: `web/art.js` says which of the conductor's notes is which signal (`KINDS`), which picture of the collection is not shown, and which a link to it opens (`INSTEAD`: the first Licium, for Licium Waves), which parts are given to a picture that does not have them all (`LEADS`: the melody alone draws Substrate, the bass and the melody Harmonium, and Licium Waves has each note that has a pitch, those of a chord too, on the pitch's own thread), what it does when the music stops, and how Glider and In Passing go with the beat (`MOVES`:
-each move arrives on one, and only a melody note on a beat and outside the scale sends them another way), which strokes Harmonium turns (`Backbeat`), and how Entropy, Harmongraph, Constraints, Kaleidoblot and Systems go from pattern to pattern with the chords (`LED`, `Changes`, `ByChord`), and Fractals, which has only three, with what the chords do in the key (`DOES`), and `web/page.js` has the
+each move arrives on one, and only a melody note on a beat and outside the scale sends them another way), which strokes Harmonium turns (`Backbeat`), and how Entropy, Harmongraph, Constraints, Kaleidoblot and Systems go from pattern to pattern with the chords (`LED`, `Changes`, `ByChord`), how in Entropy a note that is not in the chord pulls it towards the pattern of another (`PULLED`, and `live` of `ByChord`: the chords' notes are in the conductor's `chord` event), and Fractals, which has only three, with what the chords do in the key (`DOES`), and `web/page.js` has the
 controls, gives it the scale and the beat, and has the credit under each picture, which it makes from what the collection says of it; a new picture needs a line in `web/about.html` and one in
-`licences/index.html`, a preview ([Links](#links)), and a text in `web/placards.js`: beside a picture, in the place of the controls until it is folded, is its placard, which is what the collection says of it, and then ours, how the music draws it here. Voices, in a picture's corner, says which parts of the music move it; the sound stays as it is. On a phone or a tablet a tap on the picture, or turning the phone while it is seen, has it fill the screen (`fill` in `web/page.js`): a swipe goes to the next, a tap shows and hides what there is to press, and a swipe down goes back. A wide one is turned while the phone is upright.
+`licences/index.html`, a preview ([Links](#links)), and a text in `web/placards.js`: beside a picture, in the place of the controls until it is folded, is its placard, which is what the collection says of it, and then ours, how the music draws it here. Voices, in a picture's corner, says which parts of the music move it; the sound stays as it is. A phone opens on a picture, that has all of the screen (`whole` in `web/page.js`): a swipe goes to the next, a tap shows and hides what there is to press, and the music's controls and the list of the pictures come up from below (`openSheet`). Upright a picture is cut at its sides, or drawn long (`LONG`). On a tablet a tap on the picture has it fill the screen (`fill`), and a swipe down goes back; a wide one is turned while the tablet is upright.
 
 ### Links
 
@@ -463,7 +463,7 @@ the wheel; and what is different from the preset. `ambient/link.py` makes that a
 | `evolve=40` | Evolve is on, that far from its slowest, 1, to its fastest, 100 |
 | `without=drum+pluck` | the parts that do not move the picture: `bass`, `chord`, `melody`, `pluck` (the arpeggio), `drum` |
 | `pattern=Halo`, `tonic=Halo` | in Entropy and Flow, the pattern that stays (or `shuffled`: in random order); in Entropy, the tonic's |
-| `drift=60` | a picture's own control, in percent: `breadth`, `drift`, `lens`, `pigment` or `swell` |
+| `drift=60` | a picture's own controls, in percent: `breadth`, `drift`, `lens`, `pigment` or `swell`; and in Entropy `response`, how far the music takes it from how it is at rest, and `melodyDepth` |
 | `set=q1Yq…` | everything else, packed |
 
 What is not known here is left out, and the rest is as it says. The volume and the locks are not in it, and whoever opens a link keeps their own; what they have locked stays as it is.

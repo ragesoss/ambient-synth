@@ -1,7 +1,7 @@
 // The page's address: always a link to what is set and what is seen, as /red-wing-dub/glider/?key=D&tempo=96. Each tune or preset with each picture has a page of its
 // own there (tools/build.py), for a preview where the link is shared, and it leads here: /?study=Glider&key=D&tempo=96#red-wing-dub. That is the only form that is read.
 // What is set is in the conductor's words (ambient/link.py); what is seen is in these: `without`, the voices that do not move the picture; `pattern` and `tonic`, for the
-// pictures that have patterns; and the picture's own control, in percent
+// pictures that have patterns; and the picture's own controls, in percent
 
 export const HOME = new URL(".", location.href).href;
 document.head.prepend(Object.assign(document.createElement("base"), { href: HOME }));  // so that all that the page asks for is where it was, whatever its address
@@ -19,18 +19,18 @@ export function address(preset, its, picture, seen = {}) {
 
 // What a picture was set to by hand, in words, and back. `key`: the key that it is in, from C, as each has a pattern of its own for its tonic
 export function seenAs(art, info, key) {
-  const { control, patterns } = info, its = art.values, out = {}, without = [...art.muted].filter((v) => info.inputs.includes(v));
+  const { controls, patterns } = info, its = art.values, out = {}, without = [...art.muted].filter((v) => info.inputs.includes(v));
   if (without.length) out.without = without.join(" ");
   if (patterns && its.pattern) out.pattern = its.pattern;
   if (patterns && !its.pattern && its.tonics?.[key]) out.tonic = its.tonics[key];
-  if (control && Math.round(100 * (its[control.key] ?? control.initial)) !== Math.round(100 * control.initial)) out[control.key] = `${Math.round(100 * its[control.key])}`;
+  for (const { key: name, initial } of controls) if (Math.round(100 * (its[name] ?? initial)) !== Math.round(100 * initial)) out[name] = `${Math.round(100 * its[name])}`;
   return out;
 }
 export function setAsOpened(art, info, ways) {
-  const { control, patterns, inputs } = info, its = art.settings[info.name] ??= {}, percent = control && opened.has(control.key) ? +opened.get(control.key) / 100 : NaN;
+  const { controls, patterns, inputs } = info, its = art.settings[info.name] ??= {};
   for (const v of (opened.get("without") ?? "").split(" ")) if (inputs.includes(v)) art.muted.add(v);
   if ([...(patterns ?? []), ...ways].includes(opened.get("pattern"))) its.pattern = opened.get("pattern");
-  if (percent >= control?.min && percent <= control.max) its[control.key] = percent;
+  for (const { key, min, max } of controls) { const percent = opened.has(key) ? +opened.get(key) / 100 : NaN; if (percent >= min && percent <= max) its[key] = percent; }
 }
 // and this once the key is known
 export const setTonic = (art, { name, patterns }, key) => { if (patterns?.includes(opened.get("tonic"))) (art.settings[name] ??= {}).tonics = { [key]: opened.get("tonic") }; };

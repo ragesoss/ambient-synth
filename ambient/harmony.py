@@ -349,6 +349,15 @@ def item_slot(slots, item) -> int:
     return degree_slot(slots, item)
 
 
+def item_tones(slots, item) -> list[int]:
+    """The notes of a progression item as its numeral says, in slots, root first: a triad, or more where more is written."""
+    item = chord_of(item)
+    if isinstance(item, str):
+        root, ivs, n = (BORROWED[item][0], QUALITY[BORROWED[item][1]], 3) if item in BORROWED else roman(item)
+        return [(root + i) % 12 for i in ivs[:max(3, n)]]
+    return music.build_chord("C", slots, degree_slot(slots, item), 3, random.Random(item))
+
+
 def minorish(slots) -> bool:
     """A minor-like scale: a minor third and no major third."""
     return 3 in slots and 4 not in slots

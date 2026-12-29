@@ -17,7 +17,7 @@ from collections import Counter, deque
 
 from . import acid, bossa, breaks, dub, genres, gypsy, mathrock, music, neworleans, samples, tango, technopunk, tunes
 from .dice import Throw
-from .harmony import (Harmonist, at_step, bar_steps, chord_bars, chord_scale, item_slot, loop_chord, numeral as
+from .harmony import (Harmonist, at_step, bar_steps, chord_bars, chord_scale, item_slot, item_tones, loop_chord, numeral as
                       degree_numeral, played, restarts, timeline)
 from .melody import Melodist
 from .patterns import (BASS_LINES, BASS_SHORT, CHORD_HITS, CHORD_LEN, COMPS, DRUMS, PICKED, ROLLS, STABS, STRUM,
@@ -577,7 +577,8 @@ class Conductor:
                   notes=[self.pitch_of(n) for n in self.voicing],
                   # the progression it belongs to: items, numerals, roots, where this chord is
                   slot=self.slot, degs=degs, pos=pos, style=s["harmony"]["style"],
-                  prog=[degree_numeral(s["key"], slots, d) for d in degs], roots=[item_slot(slots, d) for d in degs])
+                  prog=[degree_numeral(s["key"], slots, d) for d in degs], roots=[item_slot(slots, d) for d in degs],
+                  tones=[item_tones(slots, d) for d in degs])
         if bass:
             self.emit(t, "bassheld", dur=round(hold, 3), voice=bass, **self.pitch_of(music.bass_note(root)))
 

@@ -284,12 +284,12 @@ const HOOK = () => {
       assert.equal(await page.evaluate(() => document.querySelector("#keys .sel").dataset.value + document.querySelector("#pickMetre .sel").dataset.value), "Eb7"); await at("dawn/?metre=7&key=Eb");
     },
     "a shared link opens on just what was set and seen": async () => {
-      // Of the picture: the parts that do not move it, its own control, and the tonic's pattern in this key. And a setting that has no word of its own
-      await page.goto("about:blank"); await page.goto(`${ours.url}red-wing-dub/entropy/?key=Gb&tempo=96&without=drum+pluck&drift=60&tonic=Halo`); await ready(); await page.waitForSelector("#art canvas");
-      const FIRST = "red-wing-dub/entropy/?key=Gb&tempo=96&without=drum+pluck&tonic=Halo&drift=60"; await at(FIRST); assert.equal(await page.title(), "Red Wing, dub · Mode Collapse");
+      // Of the picture: the parts that do not move it, its own controls, and the tonic's pattern in this key. And a setting that has no word of its own
+      await page.goto("about:blank"); await page.goto(`${ours.url}red-wing-dub/entropy/?key=Gb&tempo=96&without=drum+pluck&drift=60&response=140&tonic=Halo`); await ready(); await page.waitForSelector("#art canvas");
+      const FIRST = "red-wing-dub/entropy/?key=Gb&tempo=96&without=drum+pluck&tonic=Halo&drift=60&response=140"; await at(FIRST); assert.equal(await page.title(), "Red Wing, dub · Mode Collapse");
       const stands = (page) => page.evaluate(() => [document.querySelector("#keys .sel").dataset.value, document.querySelector("#timeText").textContent.match(/\d+ BPM/)?.[0], document.querySelector("#artChips .sel").textContent,
         [...document.querySelectorAll("#mix .chip:not(.sel)")].map((x) => x.textContent).join(), ...[...document.querySelectorAll("#mix select, #mix input")].map((x) => x.value), document.getElementById("shape-space")?.value].join(" | "));
-      const first = await stands(page); assert.match(first, /^F# \| 96 BPM \| Entropy \| Arp,Drums \|  \| Halo \| 60 \| /);
+      const first = await stands(page); assert.match(first, /^F# \| 96 BPM \| Entropy \| Arp,Drums \|  \| Halo \| 60 \| 140 \| 100 \| /);  // Drift, Response and Melody bend
       await page.evaluate(() => { const r = document.getElementById("shape-space"); r.value = 0.95; r.dispatchEvent(new Event("input", { bubbles: true })); r.dispatchEvent(new Event("change", { bubbles: true })); });
       await page.waitForFunction(() => location.search.includes("&set="), null, { timeout: 5000 });
       // Share copies the address; and somebody else, who has other settings, has these with it
@@ -459,6 +459,12 @@ const HOOK = () => {
         const by = new pictures.ByChord("Entropy", "Halo"), R = (i) => rotation[i], said = (x) => `${x.from}>${x.to} ${x.mix.toFixed(2)}`;
         const chords = [[0], [1, chord(1, "I", 4)], [3], [4], [5, chord(5, "IV", 1)], [5.5], [5.75], [6, chord(6, "I", 4)], [8]].map(([t, ...due]) => said(by.between(t, due))).join(), want = [`Halo>Halo 1.00`, `Halo>${R(0)} 0.00`, `${R(0)}>${R(1)} 0.00`, `${R(0)}>${R(1)} 0.50`, `${R(0)}>${R(1)} 1.00`, `${R(1)}>${R(2)} 0.00`, `${R(1)}>${R(2)} 0.50`, `${R(2)}>${R(0)} 0.00`, `${R(0)}>${R(1)} 0.00`].join();
         if (chords !== want) wrong.push(`Entropy, with the chords: ${chords}, not ${want}`);
+        // Entropy is also told the notes of each chord that has been heard or is next, first of the one that sounds; and to go to the next one's all the same, so that it is there with its chord. One that is all in the one that sounds is not told
+        const TONES = { I: [0, 4, 7], vi: [9, 0, 4], I7: [0, 4, 7, 10] }, ALL = Object.keys(TONES), sung = (t, name, dur = 4) => ({ kind: "chord", t, dur, key: 0, prog: ALL, pos: ALL.indexOf(name), roots: [0, 9, 0], root: TONES[name][0], tones: ALL.map((n) => TONES[n]), notes: TONES[name].map((n) => ({ at: 100 * n + 2, octave: 0 })) });
+        const pull = new pictures.ByChord("Entropy", "Halo"), nth = (n) => (n == null ? "-" : n === "Halo" ? n : rotation.indexOf(n));
+        const told = [[0], [1, sung(1, "I")], [2], [4], [5, sung(5, "vi")], [9, sung(9, "I7")]].map(([t, ...due]) => { const { chords, from, to, mix } = pull.live(pull.between(t, due)); return [...Object.entries(chords ?? {}).map(([n, notes]) => `${nth(n)}:${notes.join("+")}`), nth(from), nth(to), mix?.toFixed(2) ?? "-"].join(" "); }).join(" | ");
+        const toldThat = ["Halo Halo 1.00", "0:0+400+700 1:900+0+400 - Halo 1.00", "0:0+400+700 1:900+0+400 - Halo 0.50", "0:0+400+700 1:900+0+400 - 1 0.50", "1:900+0+400 0:0+400+700 2:0+400+700+1000 - - -", "2:0+400+700+1000 1:900+0+400 - - -"].join(" | ");
+        if (told !== toldThat) wrong.push(`Entropy is told ${told}, not ${toldThat}`);
         // Fractals has three, for the chords at home, for those away and for those on the way back, in any key; and there is no change from one to another that is as much at home
         const three = pictures.studyInfo("Fractals").rotation, does = new pictures.ByChord("Fractals", three[0]), place = (t, root, key) => { does.between(t, [{ kind: "chord", t, prog: [`${root}`], pos: 0, root, roots: [root], key, dur: 1 }]); return three.indexOf(does.between(t + 0.5, []).to); };
         const roles = [9, 5, 7, 0, 2, 11, 4, 8, 1, 3, 10, 6].map((root, t) => place(t, root, 0)).join(""), inG = [0, 5, 7].map((root, t) => place(20 + t, root, 7)).join(""); if (`${roles} ${inG}` !== "120120120122 120") wrong.push(`Fractals, for the chords: ${roles} ${inG}`);  // (chance is none here: home has the second of the three)
@@ -466,6 +472,12 @@ const HOOK = () => {
         for (let i = 1; i < 4; i++) { art.frame(10 * i, [chord(10 * i, i % 2 ? "IV" : "I", 10, ["I", "IV"])]); await until(`Entropy's change ${i} is not to ${order[i]}`, () => box.querySelector("canvas").dataset.pattern === order[i]); }
         Math.random = random;
         delete art.values.pattern; art.values.tonics = { 0: "Halo" }; art.show("Entropy"); art.frame(0, [{ ...chord(0, "I", 4), key: 0 }]); art.frame(2, []); await until("the tonic has not the pattern that is chosen for it", () => box.querySelector("canvas").dataset.pattern === "Halo");
+        // A note that is not in the chord brings in the pattern of the chord that it makes with the others; not if the melody does not move the picture
+        const halves = async (says, share) => {
+          art.show("SF12"); art.show("Entropy"); art.frame(0, [sung(0, "I")]); art.frame(4, [sung(4, "vi")]); const given = art.frame(8, [sung(8, "I", 9)]).map((x) => `${x.name} ${x.pitch}`).join(); if (given !== "chord 700,chord 400,chord 0") wrong.push(`Entropy is given ${given}`);
+          art.frame(9, [{ kind: "melody", t: 9, at: 884, dur: 5 }]); art.frame(11, []); await until(says, () => art.blend.length === share.length && art.blend.every(({ weight }, i) => Math.abs(weight - share[i]) < 0.01));
+        };
+        art.values.tonics = {}; await halves("an A over C major does not bring in the A minor", [0.5, 0.5]); art.muted.add("melody"); await halves("a melody that does not move the picture does", [1]); art.muted.delete("melody");
         box.remove(); return [...wrong, ...failed];
       });
       assert.deepEqual(wrong, []);
