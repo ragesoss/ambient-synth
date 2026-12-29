@@ -1,5 +1,5 @@
 /*!
-Stray Signals 0.4.0-swirl.7
+Stray Signals 0.4.0-swirl.8
 Original project code · BSD-2-Clause
 
 SF12 · Igor Spasić · Gȧrt
@@ -315,6 +315,20 @@ function collectionScore(patterns3, cycle3, reduced) {
     };
   };
 }
+function paintCollection(context, width4, height4, reduced, score, paint3) {
+  const image = context.createImageData(width4, height4);
+  const pixels = new Uint32Array(image.data.buffer);
+  let last;
+  return (picture) => {
+    const state = score(picture);
+    if (!picture.reset && reduced && state.id === last?.id && state.from === last.from && state.progress === last.progress && state.accent === last.accent)
+      return;
+    last = state;
+    const pattern = paint3(state, pixels, reduced);
+    context.putImageData(image, 0, 0);
+    return pattern;
+  };
+}
 
 // ink.js
 function packed(hex) {
@@ -528,23 +542,23 @@ var glow = Float32Array.from({ length: 513 }, (_, i) => {
 });
 function pulse(light2, paths2, packet, t) {
   const head = (t - packet.t) * flightSpeed;
-  const width3 = packet.pluck ? tail : tail * 0.73;
+  const width4 = packet.pluck ? tail : tail * 0.73;
   const power = packet.amount * (packet.pluck ? 0.285 : 0.092);
   for (let i = 0; i < paths2.length; i += entry) {
     const length3 = paths2[i], chord = paths2[i + 1], weight = paths2[i + 2];
-    if (head - width3 > length3 + (depth - 1) * chord) continue;
+    if (head - width4 > length3 + (depth - 1) * chord) continue;
     let start = 0;
     for (let k = 0; k < depth && start < head; k++) {
       const distance = k ? chord : length3;
       const end = start + distance;
-      if (end > head - width3 && distance > 1e-6) {
+      if (end > head - width4 && distance > 1e-6) {
         const j = i + 3 + 2 * k;
         const x = paths2[j], y = paths2[j + 1];
         const dx2 = (paths2[j + 2] - x) / distance, dy = (paths2[j + 3] - y) / distance;
         const a = power * weight / (1 + 0.18 * k);
-        const lo = max2(0, head - width3 - start);
+        const lo = max2(0, head - width4 - start);
         const hi = min2(distance, head - start);
-        const scale2 = 512 / width3;
+        const scale2 = 512 / width4;
         segment(
           light2,
           half,
@@ -996,14 +1010,14 @@ function seed(id, i, u, v) {
   let x = W * u, y = H * v;
   const c = colours[id];
   const odd = i % 2;
-  let a = c[odd], b = a, width3 = 1;
+  let a = c[odd], b = a, width4 = 1;
   if (id === 1) {
     a = c[0];
     b = c[1];
   }
   if (id === 2) {
     a = b = c[i % 4];
-    width3 = [28, 16, 8, 20][i % 4];
+    width4 = [28, 16, 8, 20][i % 4];
   }
   if (id === 5) {
     x = W / 2 + 2 * i * cos3(i * 0.1);
@@ -1017,7 +1031,7 @@ function seed(id, i, u, v) {
     } else y = H * (0.66 + 0.34 * v);
     a = c[sun ? 0 : 2];
     b = c[sun ? 1 : 3];
-    width3 = 28;
+    width4 = 28;
   }
   if (id === 7) {
     a = c[2 * odd];
@@ -1034,7 +1048,7 @@ function seed(id, i, u, v) {
     a = c[i % 13 === 0 ? 1 : 0];
     b = paper[id];
   }
-  return { x, y, a, b, width: width3, limit: 1 };
+  return { x, y, a, b, width: width4, limit: 1 };
 }
 function seeds(id, n) {
   let state = 131;
@@ -1184,7 +1198,8 @@ function move(path, out, map) {
     out[k + 1] = y + lerp(lerp(map[i + 1], map[i + 3], a), lerp(map[j + 1], map[j + 3], a), b);
   }
 }
-function brush(pixels) {
+function brush() {
+  let pixels;
   function dot2(x, y, r, c, a) {
     for (let v = max3(0, ceil2(y - r)); v <= min3(flowHeight - 1, y + r); v++) {
       for (let u = max3(0, ceil2(x - r)); u <= min3(flowWidth - 1, x + r); u++) {
@@ -1194,7 +1209,7 @@ function brush(pixels) {
       }
     }
   }
-  function line(x, y, X, Y, width3, c, a) {
+  function line(x, y, X, Y, width4, c, a) {
     const vertical = abs2(X - x) < abs2(Y - y);
     let u = vertical ? y : x, v = vertical ? x : y, U = vertical ? Y : X, V = vertical ? X : Y;
     if (u > U) {
@@ -1206,7 +1221,7 @@ function brush(pixels) {
       V = h;
     }
     if (U - u < 1e-3 || a < 1) return;
-    const slope = (V - v) / (U - u), r = 0.5 * width3 * sqrt3(1 + slope * slope);
+    const slope = (V - v) / (U - u), r = 0.5 * width4 * sqrt3(1 + slope * slope);
     const limit = vertical ? flowWidth : flowHeight, advance = vertical ? 1 : flowWidth;
     const end = min3(vertical ? flowHeight : flowWidth, ceil2(U));
     for (let j = max3(0, ceil2(u)); j < end; j++) {
@@ -1227,22 +1242,28 @@ function brush(pixels) {
       }
     }
   }
-  return { line, dot: dot2 };
+  return {
+    line,
+    dot: dot2,
+    target(buffer) {
+      pixels = buffer;
+    }
+  };
 }
 function flow(context, reduced = false) {
-  const image = context.createImageData(flowWidth, flowHeight);
-  const pixels = new Uint32Array(image.data.buffer);
-  const { line, dot: dot2 } = brush(pixels);
-  const score = flowScore(reduced), currentMap = current();
+  return paintCollection(context, flowWidth, flowHeight, reduced, flowScore(reduced), renderFlow());
+}
+function renderFlow() {
+  const currentMap = current();
   const plates = /* @__PURE__ */ new Map(), routes = paths(), vines = paths();
-  let last;
+  const { line, dot: dot2, target } = brush();
   const moved = new Float32Array(2 * segments + 2);
   const jet = new Float32Array(moved.length);
   function get(id) {
     if (!plates.has(id)) plates.set(id, plate(id));
     return plates.get(id);
   }
-  function draw({ grid, strands }, map, state, a, b, f, strength) {
+  function draw({ grid, strands }, map, state, a, b, f, strength, reduced) {
     const weight = (id) => (id === a ? 1 - f : 0) + (id === b ? f : 0);
     const spiral = weight(5), silk = weight(3), echo = weight(7), thick = weight(2) + weight(6);
     const midColour = weight(6) + echo;
@@ -1342,18 +1363,23 @@ function flow(context, reduced = false) {
       }
     }
   }
-  return (picture) => {
-    const state = score(picture);
-    if (!picture.reset && reduced && state.id === last?.id && state.from === last.from && state.progress === last.progress && state.accent === last.accent)
-      return;
-    last = state;
+  return (state, pixels, reduced = false) => {
+    target(pixels);
     const a = state.from || state.id, b = state.progress === 0 ? a : state.id, f = state.progress;
     const map = currentMap(state);
     pixels.fill(blend(paper[a], paper[b], f));
     if (a === 8 || b === 8)
-      draw(vines(get(9), get(9), 1), map, state, 9, 9, 1, (a === 8 ? 1 - f : 0) + (b === 8 ? f : 0));
-    draw(routes(get(a), get(b), f), map, state, a, b, f, 1);
-    context.putImageData(image, 0, 0);
+      draw(
+        vines(get(9), get(9), 1),
+        map,
+        state,
+        9,
+        9,
+        1,
+        (a === 8 ? 1 - f : 0) + (b === 8 ? f : 0),
+        reduced
+      );
+    draw(routes(get(a), get(b), f), map, state, a, b, f, 1, reduced);
     return patterns[(state.progress < 0.5 ? state.from : state.id) - 1];
   };
 }
@@ -1471,7 +1497,31 @@ function pressure(waves) {
   }
   return band;
 }
+var bloom;
+function bloomGeometry() {
+  const terms = new Float64Array(cols2 * rows2 * 8);
+  for (let j = 0, k = 0; j < rows2; j++) {
+    const y = (j * step - sheetHeight / 2) / sheetWidth;
+    for (let i = 0; i < cols2; i++, k += 8) {
+      const x = (i * step - sheetWidth / 2) / sheetWidth;
+      const radius3 = length2(x, y);
+      const angle = atan22(y, x);
+      const knot = 3 * angle + 9 * (radius3 + 1e-6);
+      const comb = x * 59 + y * 20;
+      terms[k] = radius3;
+      terms[k + 1] = angle;
+      terms[k + 2] = sin4(knot);
+      terms[k + 3] = cos4(knot);
+      terms[k + 4] = sin4(comb);
+      terms[k + 5] = cos4(comb);
+      terms[k + 6] = sin4(75 * radius3);
+      terms[k + 7] = cos4(75 * radius3);
+    }
+  }
+  return terms;
+}
 function trace2({ line, tint }, id, { travel: u, flow: flow2, waves, harmony: h, force: a, phase: b }) {
+  const fixed = id === 7 ? bloom ??= bloomGeometry() : null;
   const band = id === 7 ? pressure(waves) : null;
   const w = sin4(u * 0.63), sway = sin4(u * 0.46), bend = 0.18 * w + 0.09 * h;
   const lobes = 0.14 * sin4(u * 0.42) + 0.25 * h;
@@ -1490,12 +1540,15 @@ function trace2({ line, tint }, id, { travel: u, flow: flow2, waves, harmony: h,
     const cross = axis * (sin4(Y * 15 + u) * 3e-3 + b[3] * sin4(Y * 61 - u) * 65e-5);
     for (let i = 0; i < cols2; i++, k++) {
       const X = (i * step - sheetWidth / 2) / sheetWidth;
-      const radius3 = length2(X, Y);
+      const base = 8 * k;
+      const radius3 = fixed ? fixed[base] : length2(X, Y);
       const dx2 = X - cx, dy = Y - cy;
       const x = dx2 * ca - dy * sa + cross, y = dy * ca + dx2 * sa;
-      const r = length2(x, y) + 1e-6;
-      const th = atan22(y, x);
-      const motion = (id === 7 ? 0 : 0.58) * (a[0] * cos4(19 * r) + b[0] * sin4(19 * r)) + (a[1] * sin4(3 * th + 9 * r) + b[1] * cos4(3 * th + 9 * r)) * 0.46 + (a[2] * x + b[2] * y) * 1.3 + 0.24 * (a[3] * sin4(x * 59 + y * 20) + b[3] * cos4(x * 59 + y * 20)) + 0.19 * (a[4] * sin4(75 * radius3) + b[4] * cos4(75 * radius3));
+      const r = (fixed ? radius3 : length2(x, y)) + 1e-6;
+      const th = fixed ? fixed[base + 1] : atan22(y, x);
+      const knot = 3 * th + 9 * r;
+      const comb = x * 59 + y * 20;
+      const motion = (fixed ? 0 : 0.58 * (a[0] * cos4(19 * r) + b[0] * sin4(19 * r))) + (a[1] * (fixed ? fixed[base + 2] : sin4(knot)) + b[1] * (fixed ? fixed[base + 3] : cos4(knot))) * 0.46 + (a[2] * x + b[2] * y) * 1.3 + 0.24 * (a[3] * (fixed ? fixed[base + 4] : sin4(comb)) + b[3] * (fixed ? fixed[base + 5] : cos4(comb))) + 0.19 * (a[4] * (fixed ? fixed[base + 6] : sin4(75 * radius3)) + b[4] * (fixed ? fixed[base + 7] : cos4(75 * radius3)));
       let s, shade = 0;
       switch (id) {
         case 1: {
@@ -1679,29 +1732,30 @@ function develop(pixels, grid, other, a, b, blended, grain, { id, from, progress
     }
   }
 }
-function entropy(c, reduced = false) {
-  const score = entropyScore(reduced);
+function entropy(context, reduced = false) {
+  return paintCollection(
+    context,
+    sheetWidth,
+    sheetHeight,
+    reduced,
+    entropyScore(reduced),
+    renderEntropy()
+  );
+}
+function renderEntropy() {
   const grid = field2(), other = field2(), a = scanline(), b = scanline();
   const blended = {
     table: new Uint32Array(2048),
     soft: new Uint32Array(2048),
     haze: new Uint32Array(2048)
   };
-  const image = c.createImageData(sheetWidth, sheetHeight);
-  const pixels = new Uint32Array(image.data.buffer);
   const grain = new Uint8Array(size2);
   const rand = random(90210);
   for (let i = 0; i < size2; i++) grain[i] = rand() * 256;
-  let last;
-  return (picture) => {
-    const state = score(picture, reduced);
-    if (!picture.reset && reduced && state.id === last?.id && state.from === last.from && state.progress === last.progress && state.accent === last.accent)
-      return;
-    last = state;
+  return (state, pixels) => {
     trace2(grid, state.id, state);
     if (state.from) trace2(other, state.from, state);
     develop(pixels, grid, other, a, b, blended, grain, state);
-    c.putImageData(image, 0, 0);
     return patterns2[(state.progress < 0.5 ? state.from : state.id) - 1];
   };
 }
@@ -2290,7 +2344,7 @@ function paint(c, { strings, sun, strikes, reduced }, back) {
   c.fillStyle = colour;
   c.beginPath();
   for (let i = 0; i < count; i++) {
-    const { x, width: width3, mix: mix2, shift, pressure: pressure2 } = strings[i];
+    const { x, width: width4, mix: mix2, shift, pressure: pressure2 } = strings[i];
     const k = i + 1;
     const n = k * max7(12, Math.ceil(90 / k));
     if (reduced) {
@@ -2308,7 +2362,7 @@ function paint(c, { strings, sun, strikes, reduced }, back) {
           const d = (u - strike.y) / strike.width;
           if (abs5(d) < 2.8) cut += strike.power * bell(d) * (strike.high ? k / count : 1);
         }
-      const r = width3 * 0.46 * mode * (1 - (reduced ? 0 : 0.13 * pressure2 + 0.66 * tanh(cut)));
+      const r = width4 * 0.46 * mode * (1 - (reduced ? 0 : 0.13 * pressure2 + 0.66 * tanh(cut)));
       const dx2 = x - sun.x, dy = y - sun.y;
       const right = magnification(sun, dx2 + r, dy);
       const left = magnification(sun, dx2 - r, dy);
@@ -2682,7 +2736,7 @@ function random3(seed2) {
   return () => (seed2 = Math.imul(1664525, seed2) + 1013904223 >>> 0) / 4294967296;
 }
 var memory = 40;
-var bloom = 0.9;
+var bloom2 = 0.9;
 var flash = 0.35;
 var parts = {
   bass: { both: true, reach: 264, weight: 1.15, light: packed("#d33d13") },
@@ -2882,7 +2936,7 @@ function substrate(c, reduced = false) {
       ink3[i] = colour;
       born[i] = line.born - origin2;
     } : null;
-    const spread = settled ? 1 : 1 - (1 - age / bloom) ** 5;
+    const spread = settled ? 1 : 1 - (1 - age / bloom2) ** 5;
     const end = floor8(line.grains.length * spread);
     for (let i = 0; i < end; i++) {
       const g = line.grains[i], k = g & 2097151;
@@ -2918,9 +2972,9 @@ function substrate(c, reduced = false) {
     const lines = advance(frame);
     if (!lines.length && blank && !wet.length) return;
     blank = !lines.length;
-    while (wet.length && (reduced || t - wet[0].born >= bloom)) {
+    while (wet.length && (reduced || t - wet[0].born >= bloom2)) {
       const line = wet.shift();
-      fade2(line.born + (reduced ? 0 : bloom));
+      fade2(line.born + (reduced ? 0 : bloom2));
       lay(line, 0, true);
     }
     fade2(t);
@@ -2934,8 +2988,20 @@ function substrate(c, reduced = false) {
 // surface.js
 var paintings = {
   Reflections: { paint: reflections, width: size, height: size },
-  Flow: { paint: flow, width: flowWidth, height: flowHeight },
-  Entropy: { paint: entropy, width: sheetWidth, height: sheetHeight },
+  Flow: {
+    paint: flow,
+    score: flowScore,
+    snapshot: renderFlow,
+    width: flowWidth,
+    height: flowHeight
+  },
+  Entropy: {
+    paint: entropy,
+    score: entropyScore,
+    snapshot: renderEntropy,
+    width: sheetWidth,
+    height: sheetHeight
+  },
   SF12: { paint: plate2, width: 1024 },
   Overtone: { paint: overtone, width: 1024 },
   Substrate: { paint: substrate, width: paperWidth },
@@ -2948,13 +3014,28 @@ function renderDynamic(context, name, reducedMotion) {
   if (!isDynamic(name)) throw Error("Unknown study " + name);
   return paintings[name].paint(context, reducedMotion);
 }
+function snapshotPainter(name) {
+  return paintings[name].snapshot();
+}
 
 // stray-signals-worker.js
 var render;
+var paint2;
+var width3;
+var height3;
 self.onmessage = ({ data }) => {
-  if (data.canvas)
+  if (data.canvas) {
     render = renderDynamic(data.canvas.getContext("2d"), data.name, data.reducedMotion);
-  else {
+  } else if (data.width) {
+    width3 = data.width;
+    height3 = data.height;
+    paint2 = snapshotPainter(data.name);
+  } else if (paint2) {
+    const pixels = data.buffer ? new Uint32Array(data.buffer) : new Uint32Array(width3 * height3);
+    const pattern = paint2(data.state, pixels);
+    const bitmap = new ImageData(new Uint8ClampedArray(pixels.buffer), width3, height3);
+    self.postMessage({ id: data.id, pattern, bitmap }, [pixels.buffer]);
+  } else {
     const pattern = render(data);
     self.postMessage(typeof pattern === "string" ? pattern : null);
   }

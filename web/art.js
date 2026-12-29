@@ -182,7 +182,7 @@ export class Art {
     this.#view = this.#last = null; this.study = name;
     if (!name) return;
     const onError = () => { if (this.study === name) this.#failed(name); };
-    try { this.#view = mount(this.#root, name, { onError }); } catch (e) { queueMicrotask(onError); }
+    try { this.#view = mount(this.#root, name, { onError, quality: "playback" }); } catch (e) { queueMicrotask(onError); }
   }
   get pattern() { return this.#root.querySelector("canvas")?.dataset.pattern; }  // the one that is seen, or most of it, in a picture that has patterns
   get values() { return this.settings[this.study] ??= {}; }

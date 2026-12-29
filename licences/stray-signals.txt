@@ -1,4 +1,4 @@
-Stray Signals 0.4.0-swirl.7
+Stray Signals 0.4.0-swirl.8
 Original project code · BSD-2-Clause
 
 SF12 · Igor Spasić · Gȧrt

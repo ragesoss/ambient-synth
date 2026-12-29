@@ -1,5 +1,5 @@
 /*!
-Stray Signals 0.4.0-swirl.7
+Stray Signals 0.4.0-swirl.8
 Original project code · BSD-2-Clause
 
 SF12 · Igor Spasić · Gȧrt
@@ -156,7 +156,7 @@ THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR I
 */
 
 // package.json
-var version = "0.4.0-swirl.7";
+var version = "0.4.0-swirl.8";
 
 // timing.js
 function envelope() {
@@ -328,6 +328,20 @@ function collectionScore(patterns3, cycle3, reduced) {
     };
   };
 }
+function paintCollection(context, width3, height3, reduced, score, paint2) {
+  const image = context.createImageData(width3, height3);
+  const pixels = new Uint32Array(image.data.buffer);
+  let last;
+  return (picture) => {
+    const state = score(picture);
+    if (!picture.reset && reduced && state.id === last?.id && state.from === last.from && state.progress === last.progress && state.accent === last.accent)
+      return;
+    last = state;
+    const pattern = paint2(state, pixels, reduced);
+    context.putImageData(image, 0, 0);
+    return pattern;
+  };
+}
 
 // ink.js
 function packed(hex) {
@@ -452,7 +466,31 @@ function pressure(waves) {
   }
   return band;
 }
+var bloom;
+function bloomGeometry() {
+  const terms = new Float64Array(cols * rows * 8);
+  for (let j = 0, k = 0; j < rows; j++) {
+    const y = (j * step - sheetHeight / 2) / sheetWidth;
+    for (let i = 0; i < cols; i++, k += 8) {
+      const x = (i * step - sheetWidth / 2) / sheetWidth;
+      const radius3 = length2(x, y);
+      const angle = atan2(y, x);
+      const knot = 3 * angle + 9 * (radius3 + 1e-6);
+      const comb = x * 59 + y * 20;
+      terms[k] = radius3;
+      terms[k + 1] = angle;
+      terms[k + 2] = sin2(knot);
+      terms[k + 3] = cos2(knot);
+      terms[k + 4] = sin2(comb);
+      terms[k + 5] = cos2(comb);
+      terms[k + 6] = sin2(75 * radius3);
+      terms[k + 7] = cos2(75 * radius3);
+    }
+  }
+  return terms;
+}
 function trace({ line, tint }, id, { travel: u, flow: flow3, waves, harmony: h, force: a, phase: b }) {
+  const fixed = id === 7 ? bloom ??= bloomGeometry() : null;
   const band = id === 7 ? pressure(waves) : null;
   const w = sin2(u * 0.63), sway = sin2(u * 0.46), bend = 0.18 * w + 0.09 * h;
   const lobes = 0.14 * sin2(u * 0.42) + 0.25 * h;
@@ -471,12 +509,15 @@ function trace({ line, tint }, id, { travel: u, flow: flow3, waves, harmony: h, 
     const cross = axis * (sin2(Y * 15 + u) * 3e-3 + b[3] * sin2(Y * 61 - u) * 65e-5);
     for (let i = 0; i < cols; i++, k++) {
       const X = (i * step - sheetWidth / 2) / sheetWidth;
-      const radius3 = length2(X, Y);
+      const base = 8 * k;
+      const radius3 = fixed ? fixed[base] : length2(X, Y);
       const dx2 = X - cx, dy = Y - cy;
       const x = dx2 * ca - dy * sa + cross, y = dy * ca + dx2 * sa;
-      const r = length2(x, y) + 1e-6;
-      const th = atan2(y, x);
-      const motion = (id === 7 ? 0 : 0.58) * (a[0] * cos2(19 * r) + b[0] * sin2(19 * r)) + (a[1] * sin2(3 * th + 9 * r) + b[1] * cos2(3 * th + 9 * r)) * 0.46 + (a[2] * x + b[2] * y) * 1.3 + 0.24 * (a[3] * sin2(x * 59 + y * 20) + b[3] * cos2(x * 59 + y * 20)) + 0.19 * (a[4] * sin2(75 * radius3) + b[4] * cos2(75 * radius3));
+      const r = (fixed ? radius3 : length2(x, y)) + 1e-6;
+      const th = fixed ? fixed[base + 1] : atan2(y, x);
+      const knot = 3 * th + 9 * r;
+      const comb = x * 59 + y * 20;
+      const motion = (fixed ? 0 : 0.58 * (a[0] * cos2(19 * r) + b[0] * sin2(19 * r))) + (a[1] * (fixed ? fixed[base + 2] : sin2(knot)) + b[1] * (fixed ? fixed[base + 3] : cos2(knot))) * 0.46 + (a[2] * x + b[2] * y) * 1.3 + 0.24 * (a[3] * (fixed ? fixed[base + 4] : sin2(comb)) + b[3] * (fixed ? fixed[base + 5] : cos2(comb))) + 0.19 * (a[4] * (fixed ? fixed[base + 6] : sin2(75 * radius3)) + b[4] * (fixed ? fixed[base + 7] : cos2(75 * radius3)));
       let s, shade = 0;
       switch (id) {
         case 1: {
@@ -660,29 +701,30 @@ function develop(pixels, grid, other, a, b, blended, grain, { id, from, progress
     }
   }
 }
-function entropy(c, reduced = false) {
-  const score = entropyScore(reduced);
+function entropy(context, reduced = false) {
+  return paintCollection(
+    context,
+    sheetWidth,
+    sheetHeight,
+    reduced,
+    entropyScore(reduced),
+    renderEntropy()
+  );
+}
+function renderEntropy() {
   const grid = field(), other = field(), a = scanline(), b = scanline();
   const blended = {
     table: new Uint32Array(2048),
     soft: new Uint32Array(2048),
     haze: new Uint32Array(2048)
   };
-  const image = c.createImageData(sheetWidth, sheetHeight);
-  const pixels = new Uint32Array(image.data.buffer);
   const grain = new Uint8Array(size);
   const rand = random(90210);
   for (let i = 0; i < size; i++) grain[i] = rand() * 256;
-  let last;
-  return (picture) => {
-    const state = score(picture, reduced);
-    if (!picture.reset && reduced && state.id === last?.id && state.from === last.from && state.progress === last.progress && state.accent === last.accent)
-      return;
-    last = state;
+  return (state, pixels) => {
     trace(grid, state.id, state);
     if (state.from) trace(other, state.from, state);
     develop(pixels, grid, other, a, b, blended, grain, state);
-    c.putImageData(image, 0, 0);
     return patterns[(state.progress < 0.5 ? state.from : state.id) - 1];
   };
 }
@@ -1263,7 +1305,8 @@ function move(path, out, map) {
     out[k + 1] = y + lerp(lerp(map[i + 1], map[i + 3], a), lerp(map[j + 1], map[j + 3], a), b);
   }
 }
-function brush(pixels) {
+function brush() {
+  let pixels;
   function dot2(x, y, r, c, a) {
     for (let v = max3(0, ceil(y - r)); v <= min3(flowHeight - 1, y + r); v++) {
       for (let u = max3(0, ceil(x - r)); u <= min3(flowWidth - 1, x + r); u++) {
@@ -1306,22 +1349,28 @@ function brush(pixels) {
       }
     }
   }
-  return { line, dot: dot2 };
+  return {
+    line,
+    dot: dot2,
+    target(buffer) {
+      pixels = buffer;
+    }
+  };
 }
 function flow(context, reduced = false) {
-  const image = context.createImageData(flowWidth, flowHeight);
-  const pixels = new Uint32Array(image.data.buffer);
-  const { line, dot: dot2 } = brush(pixels);
-  const score = flowScore(reduced), currentMap = current();
+  return paintCollection(context, flowWidth, flowHeight, reduced, flowScore(reduced), renderFlow());
+}
+function renderFlow() {
+  const currentMap = current();
   const plates = /* @__PURE__ */ new Map(), routes = paths(), vines = paths();
-  let last;
+  const { line, dot: dot2, target } = brush();
   const moved = new Float32Array(2 * segments + 2);
   const jet = new Float32Array(moved.length);
   function get(id) {
     if (!plates.has(id)) plates.set(id, plate(id));
     return plates.get(id);
   }
-  function draw({ grid, strands }, map, state, a, b, f, strength) {
+  function draw({ grid, strands }, map, state, a, b, f, strength, reduced) {
     const weight = (id) => (id === a ? 1 - f : 0) + (id === b ? f : 0);
     const spiral = weight(5), silk = weight(3), echo = weight(7), thick = weight(2) + weight(6);
     const midColour = weight(6) + echo;
@@ -1421,18 +1470,23 @@ function flow(context, reduced = false) {
       }
     }
   }
-  return (picture) => {
-    const state = score(picture);
-    if (!picture.reset && reduced && state.id === last?.id && state.from === last.from && state.progress === last.progress && state.accent === last.accent)
-      return;
-    last = state;
+  return (state, pixels, reduced = false) => {
+    target(pixels);
     const a = state.from || state.id, b = state.progress === 0 ? a : state.id, f = state.progress;
     const map = currentMap(state);
     pixels.fill(blend(paper[a], paper[b], f));
     if (a === 8 || b === 8)
-      draw(vines(get(9), get(9), 1), map, state, 9, 9, 1, (a === 8 ? 1 - f : 0) + (b === 8 ? f : 0));
-    draw(routes(get(a), get(b), f), map, state, a, b, f, 1);
-    context.putImageData(image, 0, 0);
+      draw(
+        vines(get(9), get(9), 1),
+        map,
+        state,
+        9,
+        9,
+        1,
+        (a === 8 ? 1 - f : 0) + (b === 8 ? f : 0),
+        reduced
+      );
+    draw(routes(get(a), get(b), f), map, state, a, b, f, 1, reduced);
     return patterns2[(state.progress < 0.5 ? state.from : state.id) - 1];
   };
 }
@@ -1511,7 +1565,7 @@ var source_files_default = {
       ["p9.fnl", "Fennel", 51, "https://git.ediblemonad.dev/art-playground-love/tree/art/entropy/p9.fnl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f"]
     ],
     adaptation: [
-      ["entropy.js", "JavaScript", 442]
+      ["entropy.js", "JavaScript", 473]
     ]
   },
   "Flow": {
@@ -1529,7 +1583,7 @@ var source_files_default = {
       ["flora.fnl", "Fennel", 116, "https://git.ediblemonad.dev/art-playground-love/tree/art/flow/flora.fnl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f"]
     ],
     adaptation: [
-      ["flow.js", "JavaScript", 624]
+      ["flow.js", "JavaScript", 629]
     ]
   },
   "Reflections": {
@@ -3058,6 +3112,92 @@ function study(id) {
   };
 }
 
+// parallel.js
+function parallel(root, { width: width3, height: height3, score }, name, url, fail) {
+  const Painter = Worker;
+  const count2 = navigator.hardwareConcurrency >= 8 ? 4 : 2;
+  const canvas = document.createElement("canvas");
+  canvas.width = width3;
+  canvas.height = height3;
+  const screen = canvas.getContext("2d");
+  if (!screen) return;
+  const advance = score();
+  const pool = [];
+  let serial = 0, shown = 0, pending;
+  const ready = [];
+  const buffers = [];
+  let request;
+  function present() {
+    request = void 0;
+    if (!ready.length) return;
+    const { bitmap, id, pattern } = ready.shift();
+    shown = id;
+    try {
+      screen.putImageData(bitmap, 0, 0);
+    } catch (error) {
+      fail(error);
+      return;
+    }
+    buffers.push(bitmap.data.buffer);
+    if (canvas.dataset.pattern !== pattern) canvas.dataset.pattern = pattern;
+    if (!canvas.dataset.ready) canvas.dataset.ready = "true";
+    if (ready.length) request = requestAnimationFrame(present);
+  }
+  function start() {
+    const worker = new Painter(url, { type: "module" });
+    const lane = { worker, busy: false };
+    pool.push(lane);
+    worker.onerror = worker.onmessageerror = fail;
+    worker.onmessage = ({ data: { id, bitmap, pattern } }) => {
+      lane.busy = false;
+      if (id > shown) {
+        ready.push({ bitmap, id, pattern });
+        ready.sort((a, b) => a.id - b.id);
+        if (ready.length > 2) buffers.push(ready.shift().bitmap.data.buffer);
+        request ??= requestAnimationFrame(present);
+      } else buffers.push(bitmap.data.buffer);
+      if (pending) {
+        try {
+          send(lane, pending);
+        } catch (error) {
+          fail(error);
+        }
+      }
+    };
+    worker.postMessage({ name, width: width3, height: height3 });
+    return lane;
+  }
+  function send(lane, job) {
+    pending = null;
+    lane.busy = true;
+    const buffer = buffers.pop();
+    lane.worker.postMessage({ ...job, buffer }, buffer ? [buffer] : []);
+  }
+  function draw(frame) {
+    const job = { id: ++serial, state: advance(frame) };
+    if (frame.reset) {
+      shown = serial - 1;
+      for (const { bitmap } of ready) buffers.push(bitmap.data.buffer);
+      ready.length = 0;
+    }
+    const lane = pool.find((p) => !p.busy) ?? (pool.length < count2 ? start() : null);
+    if (lane) send(lane, job);
+    else pending = job;
+  }
+  function dispose() {
+    if (request != null) cancelAnimationFrame(request);
+    for (const { worker } of pool) {
+      worker.onmessage = worker.onerror = worker.onmessageerror = null;
+      worker.terminate();
+    }
+    pool.length = ready.length = buffers.length = 0;
+    pending = null;
+    canvas.remove();
+  }
+  root.append(canvas);
+  return { canvas, draw, dispose };
+}
+
 // reflections.js
 var { floor: floor4, ceil: ceil2, min: min4, max: max4, abs: abs3, sqrt: sqrt4, sin: sin4, cos: cos4, PI: PI4 } = Math;
 var size2 = 800;
@@ -4316,7 +4456,7 @@ function random3(seed2) {
   return () => (seed2 = Math.imul(1664525, seed2) + 1013904223 >>> 0) / 4294967296;
 }
 var memory = 40;
-var bloom = 0.9;
+var bloom2 = 0.9;
 var flash = 0.35;
 var parts = {
   bass: { both: true, reach: 264, weight: 1.15, light: packed("#d33d13") },
@@ -4516,7 +4656,7 @@ function substrate2(c, reduced = false) {
       ink3[i] = colour;
       born[i] = line.born - origin2;
     } : null;
-    const spread = settled ? 1 : 1 - (1 - age / bloom) ** 5;
+    const spread = settled ? 1 : 1 - (1 - age / bloom2) ** 5;
     const end = floor8(line.grains.length * spread);
     for (let i = 0; i < end; i++) {
       const g = line.grains[i], k = g & 2097151;
@@ -4552,9 +4692,9 @@ function substrate2(c, reduced = false) {
     const lines = advance(frame);
     if (!lines.length && blank && !wet.length) return;
     blank = !lines.length;
-    while (wet.length && (reduced || t - wet[0].born >= bloom)) {
+    while (wet.length && (reduced || t - wet[0].born >= bloom2)) {
       const line = wet.shift();
-      fade2(line.born + (reduced ? 0 : bloom));
+      fade2(line.born + (reduced ? 0 : bloom2));
       lay(line, 0, true);
     }
     fade2(t);
@@ -4568,8 +4708,20 @@ function substrate2(c, reduced = false) {
 // surface.js
 var paintings = {
   Reflections: { paint: reflections, width: size2, height: size2 },
-  Flow: { paint: flow, width: flowWidth, height: flowHeight },
-  Entropy: { paint: entropy, width: sheetWidth, height: sheetHeight },
+  Flow: {
+    paint: flow,
+    score: flowScore,
+    snapshot: renderFlow,
+    width: flowWidth,
+    height: flowHeight
+  },
+  Entropy: {
+    paint: entropy,
+    score: entropyScore,
+    snapshot: renderEntropy,
+    width: sheetWidth,
+    height: sheetHeight
+  },
   SF12: { paint: plate2, width: 1024 },
   Overtone: { paint: overtone, width: 1024 },
   Substrate: { paint: substrate2, width: paperWidth },
@@ -4582,14 +4734,19 @@ function renderDynamic(context, name, reducedMotion) {
   if (!isDynamic(name)) throw Error("Unknown study " + name);
   return paintings[name].paint(context, reducedMotion);
 }
-function mountDynamic(root, name, reducedMotion, fail) {
+function mountDynamic(root, name, reducedMotion, fail, quality) {
+  const url = new URL("./stray-signals-worker.js", import.meta.url);
+  if (quality === "playback" && paintings[name].score && !reducedMotion && typeof Worker !== "undefined" && typeof ImageData !== "undefined" && typeof requestAnimationFrame === "function" && globalThis.navigator?.hardwareConcurrency >= 4) {
+    const work = parallel(root, paintings[name], name, url, fail);
+    if (work) return work;
+  }
   return mountSurface(
     root,
     name,
     reducedMotion,
     fail,
     renderDynamic,
-    new URL("./stray-signals-worker.js", import.meta.url),
+    url,
     paintings[name].width,
     paintings[name].height
   );
@@ -4833,7 +4990,8 @@ function pictureFor(info, t, pulses, values, reset) {
 function mountStudy(root, name, {
   reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches,
   onError = (error) => console.error(error),
-  values: defaults = {}
+  values: defaults = {},
+  quality = "full"
 } = {}) {
   const info = studyInfo(name);
   if (!info) throw new RangeError("Unknown study " + name);
@@ -4871,7 +5029,7 @@ function mountStudy(root, name, {
     }
   }
   try {
-    work = isDynamic(name) ? mountDynamic(root, name, reducedMotion, failed) : study(name).mount(root, { reducedMotion });
+    work = isDynamic(name) ? mountDynamic(root, name, reducedMotion, failed, quality) : study(name).mount(root, { reducedMotion });
     const { canvas } = work;
     canvas.style.cssText = "display:block;width:100%;height:100%;object-fit:contain";
     if (!isDynamic(name)) {

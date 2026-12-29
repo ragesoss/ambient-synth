@@ -441,8 +441,8 @@ asks the same Python, by way of `ambient/compose.py`; for a phrase, the synth pl
 clock (`ambient/musician.py`), and work out what it is that they hear (`ambient/listening.py`), and which chord (`ambient/changes.py`).
 
 The art that can take the wheel's place is [Stray Signals](https://github.com/ragesoss/stray-signals)
-0.4.0-swirl.7, its files as they were built there. That is a preview and not one of its releases
-(the ZIP's SHA-256 is `deba1d6f812388378dcc56bb4f4043b505b68664f22d48236ca2ffa2faea02c7`): Glider and In Passing in it are adapted from
+0.4.0-swirl.8, its files as they were built there. That is a preview and not one of its releases
+(the ZIP's SHA-256 is `c1915b81e1f7adca12450d1f485f11fd47254b2ea670668ec54517e46cd6ad11`): Glider and In Passing in it are adapted from
 [Swirl](https://github.com/Protonk/swirl), by Protonk, whose code has no licence yet. Whoever wants to use those two elsewhere has to ask. The files are `web/stray-signals.js`, `web/stray-signals-worker.js`,
 `licences/stray-signals.txt` and `licences/stray-signals-source.zip`. For a newer version replace the four together, and build. It is a collection of
 pictures that take signals, by name, and the time; it knows nothing of this music, makes no sound and asks for nothing from elsewhere. The rest is
