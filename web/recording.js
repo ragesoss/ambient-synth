@@ -82,7 +82,7 @@ export class Listener {
 export class Recording {
   parts = false;  // it is not known who plays what
   offset = 0;  // from its time to the context's
-  #audio = new Audio(); #guard; #quiet; #short; #long; #hear; #queue = []; #clock = null; #begun = false; #take = 0; #sleep; #gone = false; #tapping = null;
+  #audio = new Audio(); #guard; #quiet; #short; #long; #hear; #queue = []; #clock = null; #begun = false; #take = 0; #sleep; #gone = false; #url; #tapping = null;
   // file: a File. guard: where guard.js is. onChange: it plays, or not any more, or how long it is has become known. onFault(what is wrong): it cannot be played
   constructor(file, guard, { onChange = () => {}, onFault = () => {} } = {}) {
     this.name = file.name.replace(/\.[^.]+$/, ""); this.#guard = guard;
@@ -92,8 +92,9 @@ export class Recording {
     for (const what of ["play", "pause", "durationchange", "ended"]) a.addEventListener(what, () => { if (!this.#gone) onChange(); });
     a.addEventListener("ended", () => { this.#begun = false; this.#anew(); });
     a.addEventListener("seeking", () => this.#anew());
-    a.addEventListener("error", () => { if (!this.#gone) onFault("This browser cannot play that file."); });
-    this.#anew(); a.preload = "auto"; a.src = URL.createObjectURL(file);
+    let asked = 0; const url = this.#url = URL.createObjectURL(file);
+    a.addEventListener("error", () => { if (!this.#gone && asked++ < 3) setTimeout(() => { if (!this.#gone) a.src = url; }, 150 * asked); else if (!this.#gone) onFault("This browser cannot play that file."); });  // (WebKit on Linux refuses one now and then, and plays it when it is asked again)
+    this.#anew(); a.preload = "auto"; a.src = url;
   }
   #anew() { this.#hear = new Listener(this.context.sampleRate); this.#queue = []; this.#clock = null; this.#take++; }
 
@@ -107,7 +108,7 @@ export class Recording {
   async play() { clearTimeout(this.#sleep); this.#begun = true; await Promise.all([this.context.resume(), this.#audio.play()]); }
   pause() { this.#audio.pause(); this.#sleep = setTimeout(() => this.context.suspend(), 1000); }
   dispose() {
-    this.#gone = true; clearTimeout(this.#sleep); const { src } = this.#audio; this.#audio.pause(); this.#audio.removeAttribute("src"); this.#audio.load(); URL.revokeObjectURL(src); this.context.close();
+    this.#gone = true; clearTimeout(this.#sleep); this.#audio.pause(); this.#audio.removeAttribute("src"); this.#audio.load(); URL.revokeObjectURL(this.#url); this.context.close();
   }
 
   // Seconds from when a sound is made to when it is heard
