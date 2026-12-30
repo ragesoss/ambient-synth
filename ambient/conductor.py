@@ -160,6 +160,8 @@ class Conductor:
         # with its score time
         self.events: deque = deque(maxlen=800)
         self.seq = 0
+        # A revision can be on the page while the last bar of its predecessor is still sounding.
+        self.edition = self.on_stage = 0
         self.error: str | None = None  # the last step that failed
         self.reset()
 
@@ -182,6 +184,7 @@ class Conductor:
             self.breaker.first_pass = 0
 
     def reset(self) -> None:
+        self.events.clear()  # a fresh clock must not replay the previous take's last notes
         self.next_step = self.engine.time() + 0.1
         self.from_the_top()
         self.chord_end = self.next_step  # when the sounding chord gives way
@@ -236,6 +239,13 @@ class Conductor:
                 pending = (self.next_bar or old["melody"]["line"] != state["melody"]["line"]
                            or here.loop != there.loop)
         self.next_bar = bool(pending and self.steps % self.steps_in_bar() and self.engine.running)
+        if (not old or top or old["key"] != state["key"]
+                or old["layers"]["melody"]["voice"] != L["melody"]["voice"]
+                or any(old["melody"].get(k) != state["melody"].get(k) for k in ("style", "line"))
+                or old["harmony"]["loop"] != state["harmony"]["loop"]):
+            self.edition += 1
+        if not self.next_bar:
+            self.on_stage = self.edition
         e.set("volume", state["volume"])
         for k in ("bright", "motion", "space", "echo", "pump", "drive"):
             e.set(k, sh[k])
@@ -420,7 +430,14 @@ class Conductor:
     def pattern(self, part: str) -> str:
         return self.state["beat"][part]
 
-    def emit(self, t: float, kind: str, **data) -> None:
+    def emit(self, t: float, kind: str, lead: tuple | None = None, **data) -> None:
+        # The wheel needs the attack and length in the score, before swing, a player's
+        # lateness or the ring of the instrument. Only a lead has a line to compare.
+        if lead and self.breaker is not None and self.bar >= 0:
+            midi, length, _, offset = lead[:4]
+            by = getattr(lead[5], "by", None) if len(lead) > 5 else "free"
+            data["line"] = {"edition": self.on_stage, "bar": self.bar, "k": self.steps % self.steps_in_bar() + offset,
+                            "length": length, "midi": midi, "by": by}
         self.seq += 1
         self.events.append({"seq": self.seq, "t": round(t, 4), "kind": kind, **data})
 
@@ -492,6 +509,7 @@ class Conductor:
         top = self.begins(k)
         if top and self.next_bar:
             self.next_bar = False
+            self.on_stage = self.edition
             self.sync_band()
             self.sync_break()
         leads = self.band is not None and self.breaker is self.band
@@ -514,7 +532,7 @@ class Conductor:
             if self.breaker is not None:  # the Tune line: the break's bar, or the free line's
                 self.plan_break()
         tp = t + self.swung(k)
-        self.emit(t, "step", k=k, bar=self.bar)  # the score follows the bar being heard, including any introduction
+        self.emit(t, "step", k=k, bar=self.bar, edition=self.on_stage)  # the score follows the bar being heard, including any introduction
         self.drums(tp, k)
         self.bass_line(tp, k)
         self.chords(tp, k, new_chord)
@@ -1050,7 +1068,9 @@ class Conductor:
             at = t + frac * self.step_s()  # a thirty-second falls between the sixteenths
             amp = 0.09 * trim("melody", v) * phrase_trim(v) * (0.55 + 0.45 * vel)
             if self.strung(v):
-                self.play_strung(at, note, length * self.step_s(), amp, how)
+                dur = length * self.step_s()
+                self.play_strung(at, note, dur, amp, how)
+                self.emit(at, "melody", lead=item, dur=round(dur, 3), **self.pitch_of(note))
                 continue
             dur = max(length * self.step_s() * 0.95, MELODY_RING.get(v, 0.06))
             if how and how.startswith("slide-in"):  # a grace note from below, just before
@@ -1058,7 +1078,7 @@ class Conductor:
                 self.engine.note(max(0.0, at - GRACE_S), instr("melody", v), GRACE_S * 1.2, self.hz(note - bend),
                                  amp * 0.6, LEVEL["melody"])
             self.engine.note(at, instr("melody", v), dur, self.hz(note), amp, LEVEL["melody"])
-            self.emit(at, "melody", dur=round(dur, 3), **self.pitch_of(note))
+            self.emit(at, "melody", lead=item, dur=round(dur, 3), **self.pitch_of(note))
 
     def strung(self, voice: str) -> tuple[int, tuple[int, ...]] | None:
         """The melody's instrument that plays a voice by string, and its strings; None: it is not played so."""
@@ -1101,7 +1121,6 @@ class Conductor:
                 self.engine.note(at, -p1, 0)
             self.engine.note(at, p1, -1, self.hz(note), amp, LEVEL["melody"], bend, SLIDE_S * bend)
         hand.held[k] = (note, held[1] if legato else at)
-        self.emit(at, "melody", dur=round(length_s, 3), **self.pitch_of(note))
 
     def melody(self, t: float) -> None:
         s = self.state
@@ -1135,8 +1154,8 @@ class Conductor:
         amp = 0.09 * trim("melody", v) * self.luck("level").uniform(0.6, 1)
         if self.strung(v):
             self.play_strung(t, note, dur, amp)
-            return
-        self.engine.note(t, instr("melody", v), dur, self.hz(note), amp, LEVEL["melody"])
+        else:
+            self.engine.note(t, instr("melody", v), dur, self.hz(note), amp, LEVEL["melody"])
         self.emit(t, "melody", dur=round(dur, 3), **self.pitch_of(note))
 
     # Texture: a held note, changed when its voice changes

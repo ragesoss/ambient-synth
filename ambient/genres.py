@@ -311,12 +311,14 @@ def play_line(c, layer: str, items: list[tuple], t: float, level: float, place: 
     voice = voice or c.voice(layer)
     if c.voice(layer) == OFF:
         return
-    for midi, length, vel, frac, _, n in items:
+    for item in items:
+        midi, length, vel, frac, _, n = item
         c.written = length
         at = t + frac * c.step_s() + n.late + (-swung if n.straight else 0.0)
         seconds = max(0.05, length * c.step_s() + (in_swing(c, n) if n.breath and not n.straight else 0.0))
         play(c, layer, at, seconds, midi, level * trim(layer, voice) * struck(vel), n, place, voice)
-        c.emit(at, "melody" if layer == "melody" else "arp", dur=round(seconds, 3), **c.pitch_of(midi, n.over))
+        c.emit(at, "melody" if layer == "melody" else "arp", lead=item if layer == "melody" else None,
+               dur=round(seconds, 3), **c.pitch_of(midi, n.over))
 
 
 # A guitar's chords, closed

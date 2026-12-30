@@ -811,9 +811,7 @@ const HOOK = () => {
       const context = await b.newContext({ viewport: { width: 1280, height: 800 } }), score = watch(await context.newPage());
       score.setDefaultTimeout(9000);
       try {
-        await score.goto(ours.url + "red-wing/");
-        await score.waitForFunction(() => document.getElementById("status").textContent === "stopped");
-        await score.evaluate(() => {
+        await score.addInitScript(() => {
           window.reads = 0;
           const post = Worker.prototype.postMessage;
           Worker.prototype.postMessage = function (message, ...rest) {
@@ -821,6 +819,10 @@ const HOOK = () => {
             return post.call(this, message, ...rest);
           };
         });
+        await score.goto(ours.url + "red-wing/");
+        await score.waitForFunction(() => document.getElementById("status").textContent === "stopped");
+        await score.waitForSelector("#takeRoll .score");
+        assert.equal(await score.locator("#takeRoll .score").count(), 11);
         await score.click('[data-tab="melody"]'); await score.waitForSelector("#scoreRoll .written");
         assert.equal(await score.innerText("#scoreVersion"), "Original score");
         assert.equal(await score.locator("#scoreRoll .written").count(), 11);
@@ -836,11 +838,41 @@ const HOOK = () => {
         await score.click("#prevPhrase"); assert.equal(await score.getAttribute("#scoreFollow", "aria-pressed"), "false");
         assert.equal(await score.getAttribute("#scoreRoll .playhead", "visibility"), "hidden");
         await score.click("#scoreFollow"); await score.waitForSelector('#scoreRoll .playhead[visibility="visible"]');
+        await score.waitForSelector("#takeRoll .varied");
+        assert.equal(await score.locator("#takeRoll .kept").count(), 0);
         await score.click("#playBtn"); await score.waitForSelector("#scoreFollow", { state: "hidden" });
         assert.equal(await score.evaluate(() => reads), 1);
         await score.click('#melodyStyles [data-value="Phrases"]'); await score.waitForSelector("#writtenMelody", { state: "hidden" });
+        assert(await score.isHidden("#wheelMelody"));
         await score.click('#melodyStyles [data-value="Tune"]'); await score.click("#scoreFlow");
         assert(await score.isVisible('[data-id="flow"]'));
+      } finally { await context.close(); }
+    },
+    "the wheel follows the actual lead through a written edit and can review the last phrase after Stop": async () => {
+      const context = await b.newContext({ viewport: { width: 1280, height: 800 } }), p = watch(await context.newPage());
+      p.setDefaultTimeout(9000);
+      try {
+        await p.goto(ours.url + "red-wing/"); await p.waitForSelector("#takeRoll .score");
+        assert(await p.isHidden('[data-id="melody"]'));
+        await p.click('[data-tab="melody"]');
+        await p.evaluate(() => { const pull = document.getElementById("mel-pull"); pull.value = 1; pull.dispatchEvent(new Event("input")); });
+        await p.click("#scoreEdit"); await p.waitForFunction(() => document.getElementById("takeVersion").textContent.includes("v1"));
+        await p.click('[data-tab="tune"]');
+        await p.click("#playBtn"); await p.waitForSelector("#takeRoll .kept");
+        assert.equal(await p.locator("#takeRoll .varied").count(), 0);
+        await p.locator("#takeRoll .kept").first().click();
+        assert.match(await p.textContent("#takeDetail"), /^As written · .* · bar 1, beat /);
+        assert.equal(await p.getAttribute("#takeRoll .playhead", "visibility"), "visible");
+        await p.click("#takePrev"); assert(await p.isVisible("#takeFollow"));
+        await p.click("#takeFollow"); await p.waitForSelector("#takeRoll .kept");
+        await p.click('[data-tab="melody"]'); await p.click("#scoreEdit");
+        await p.waitForFunction(() => document.getElementById("takeVersion").textContent.includes("v2") && document.querySelector("#takeRoll .kept"));
+        await p.click("#playBtn"); await p.waitForSelector('#takeRoll .playhead[visibility="hidden"]', { state: "attached" });
+        const count = await p.locator("#takeRoll .kept").count();
+        await p.click("#takePrev"); await p.click("#takeNext");
+        assert(count > 0 && await p.locator("#takeRoll .kept").count() === count);
+        await p.click('#viewChips [data-value="art"]'); assert(await p.isHidden("#wheelMelody"));
+        await p.click('#viewChips [data-value=""]'); await p.waitForSelector("#takeRoll .kept");
       } finally { await context.close(); }
     },
     "a link can open on the art, on a phone too": async () => {
@@ -904,6 +936,18 @@ const HOOK = () => {
       await phone.tap("#scoreForm", { position: { x: 5, y: 22 } });
       assert.equal(await phone.textContent("#phraseName"), "Part A · Phrase 1 of 4");
       assert.equal(await phone.textContent("#playBtn"), "Play");
+      }], ["on a phone the wheel and the melody fit together, also on its side", async (phone, open) => {
+      await open("red-wing/"); await phone.tap("#artBtn"); await phone.tap('#wall [data-value=""]'); await phone.tap("#sheetClose");
+      await phone.waitForSelector("#takeRoll .score");
+      for (const [width, height] of [[390, 844], [360, 640], [320, 568], [844, 390]]) {
+        await phone.setViewportSize({ width, height });
+        await phone.waitForFunction(() => {
+          const stage = document.querySelector(".stage"), wheel = document.getElementById("wheel").getBoundingClientRect();
+          const roll = document.getElementById("takeRoll").getBoundingClientRect(), header = document.querySelector(".takeHead");
+          return stage.scrollHeight <= stage.clientHeight && header.scrollWidth <= header.clientWidth &&
+            (wheel.bottom <= roll.y || wheel.right <= roll.x) && roll.bottom <= document.getElementById("fillRow").getBoundingClientRect().y;
+        });
+      }
       }], ["on a phone the music and the pictures come up over the picture, and go", async (phone, open, is, swipe) => {
       await open("#red-wing");
       // The music's controls come up over the lower half of it, with the key among them; a tap on what is left of the picture, or on what opened them, has them go

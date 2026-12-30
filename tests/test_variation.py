@@ -12,7 +12,7 @@ from ambient.app import App
 from ambient.engine import Engine
 from ambient.room import Room
 from ambient.state import DEFAULT, Invalid, merge, set_path, whole
-from playing import Clock
+from playing import Clock, play
 from tools import melody_walk
 
 
@@ -197,6 +197,37 @@ def test_no_bindings_to_stale_or_invalid_differences(monkeypatch):
     assert link.of(s) is None
 
 
+@pytest.mark.parametrize("name", ["Red Wing", "Mode Collapse", "Perplexity Waltz"])
+def test_the_wheel_tracks_the_played_score_including_edited_notes_and_bars_in_two(name):
+    state = first_note(attached(name))
+    score = compose.tune(state)
+    c, _ = play(state, 10)
+    heard = [e["line"] for e in c.events if e["kind"] == "melody"]
+    assert len(heard) >= 3
+    k = 2 if score["in_two"] else 1
+    for n, written in zip(heard, score["notes"]):
+        assert n["edition"] == c.edition and n["by"] == "tune"
+        assert (n["bar"] * score["metre"] + n["k"] / 4) * k == pytest.approx(written["beat"])
+        assert n["length"] * k / 4 == pytest.approx(written["beats"])
+        assert n["midi"] == written["midi"]
+
+
+def test_the_wheel_only_takes_the_lead_and_recognises_free_play():
+    free = merge(attached(), {"melody": {"pull": 0}})
+    c, _ = play(free, 12)
+    assert {e["line"]["by"] for e in c.events if e["kind"] == "melody"} == {"free"}
+    last = c.seq
+    c.reset()
+    assert not c.events and c.seq == last
+    for name in ["Red Wing", "Red Wing, dub"]:
+        state = attached(name)
+        c, _ = play(state, 12)
+        assert any("line" in e for e in c.events)
+        assert all(e["kind"] == "melody" and e["line"]["bar"] >= 0 for e in c.events if "line" in e)
+        c, _ = play(merge(state, {"layers": {"melody": {"voice": "Off"}}}), 12)
+        assert not any("line" in e for e in c.events)
+
+
 @pytest.mark.parametrize("name", ["Red Wing", "Red Wing, dub"])
 def test_an_edit_and_undo_just_before_the_repeat_leave_the_scheduled_notes_alone(name):
     clock = Clock()
@@ -209,13 +240,18 @@ def test_an_edit_and_undo_just_before_the_repeat_leave_the_scheduled_notes_alone
     c.bar = total - 2
     for k in range(steps - 1):
         c.do_step(k * c.step_s(), k)
-    prior, scheduled = c.breaker, list(clock.notes)
+    prior, scheduled, edition = c.breaker, list(clock.notes), r.status()["edition"]
     r.edit_melody()
     assert c.next_bar and c.breaker is prior and clock.notes == scheduled
     assert r.status()["evolving"]["next_bar"]
     c.do_step((steps - 1) * c.step_s(), steps - 1)
     c.do_step(steps * c.step_s(), 0)
     assert c.bar == total and c.breaker is not prior and not c.next_bar
+    steps_heard = [e["edition"] for e in c.events if e["kind"] == "step"]
+    assert steps_heard[:-1] == [edition] * steps
+    assert steps_heard[-1] == r.status()["edition"] != edition
+    assert all(e["line"]["edition"] == (edition if e["line"]["bar"] < total else c.edition)
+               for e in c.events if "line" in e)
     revised = c.breaker
     r.undo()
     assert c.next_bar and c.breaker is revised

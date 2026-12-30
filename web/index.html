@@ -217,6 +217,47 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 .loopedit .c.sel { border-color: var(--text); }
 .loopedit .c.now { box-shadow: 0 0 0 2px var(--home); }
 
+/* The score and the performance, in one register and on one clock. */
+#wheelMelody { position: relative; flex: none; container: take / inline-size; --score: #c0cbe1; --kept: #62e2c1; --varied: #ffb45f;
+  font-size: 13px; font-variant-numeric: tabular-nums; margin-top: 6px; border-top: 1px solid var(--line); }
+.show-art ~ #wheelMelody { display: none; }
+.takeHead, .takeKey, .takeNav { display: flex; align-items: center; justify-content: space-between; }
+.takeHead { height: 40px; gap: 8px; }
+.takeHead strong { font-size: 14px; }
+.takeKey { color: var(--score); gap: 18px; white-space: nowrap; }
+.takeKey > span::before { content: ""; display: inline-block; width: 17px; height: 9px; margin-right: 6px; border-radius: 2px; }
+.takeKey .score::before { border: 1px solid var(--score); background: #242c3c; }
+.takeKey .kept::before { background: var(--kept); }
+.takeKey .varied::before { background: var(--varied); clip-path: polygon(0 50%, 26% 0, 100% 0, 100% 100%, 26% 100%); }
+.takeNav button { border: none; background: var(--chip); color: var(--text); border-radius: 8px; font-size: 22px; min-width: 34px; height: 32px; line-height: 1; cursor: pointer; }
+.takeNav button:hover { color: var(--home); }
+.takeNav button:disabled { opacity: .4; }
+#takePlace, #takeFollow { font-size: 12px; text-align: center; min-width: 64px; }
+#takeFollow { background: none; color: var(--home); }
+#takeRoll { display: block; width: 100%; height: clamp(112px, 16vh, 176px); background: var(--bg); border-radius: 8px; }
+#takeDetail { position: absolute; bottom: 100%; right: 0; padding: 7px 10px; background: var(--card2); border: 1px solid var(--line); border-radius: 8px; pointer-events: none; z-index: 3; }
+#takeRoll g { cursor: pointer; }
+#takeRoll :where(text) { fill: var(--score); font-size: 11px; pointer-events: none; }
+#takeRoll .score rect { stroke: var(--score); fill: #242c3c; }
+#takeRoll .kept { fill: var(--kept); }
+#takeRoll .varied { fill: var(--varied); }
+#takeRoll .score .pitch { fill: var(--score); }
+@container take (max-width: 540px) {
+  .takeHead strong { display: none; }
+  .takeHead { height: 36px; font-size: 12px; }
+  .takeKey { gap: 10px; }
+  .takeKey > span::before { width: 12px; height: 8px; margin-right: 4px; }
+  #takePlace, #takeFollow { min-width: 53px; font-size: 11px; padding: 0 3px; }
+  .takeNav button { min-width: 30px; height: 30px; }
+  #takeRoll { height: 112px; }
+}
+@container take (max-width: 365px) {
+  #takeVersion { display: none; }
+  .takeHead { font-size: 11px; gap: 3px; }
+  .takeKey { gap: 6px; }
+  .takeKey > span::before { margin-right: 3px; width: 10px; }
+}
+
 /* The written line, a phrase at a time. Both strips use the wheel's pitch colours. */
 #writtenMelody { margin: 8px 0; padding: 5px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 #writtenMelody .hrow { min-height: 34px; }
@@ -239,10 +280,10 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 #writtenMelody #scoreFollow[aria-pressed="true"] { color: var(--home); background: hsl(38 90% 50% / .12); }
 #phraseName { flex: 1; font-weight: 600; text-align: center; }
 #writtenMelody #scoreRoll { height: 140px; cursor: crosshair; }
-#scoreRoll .guide { stroke: var(--chip); }
-#scoreRoll .bar { stroke: #424a60; }
-#scoreRoll .chord { font-size: 12px; font-weight: 650; }
-#scoreRoll .pitch { fill: #0b0d12; font-size: 10px; font-weight: 700; }
+:is(#scoreRoll, #takeRoll) .guide { stroke: var(--chip); }
+:is(#scoreRoll, #takeRoll) .bar { stroke: #424a60; }
+:is(#scoreRoll, #takeRoll) .chord { font-size: 12px; font-weight: 650; }
+:is(#scoreRoll, #takeRoll) .pitch { fill: #0b0d12; font-size: 10px; font-weight: 700; }
 #scoreRoll .changed { stroke: var(--bg); stroke-width: 1px; }
 #scoreRoll .marked { filter: drop-shadow(0 0 4px white); }
 #scoreRoll .marked:not(.changed) { stroke: white; stroke-width: 1.3; }
@@ -404,6 +445,35 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 .stagebody.stacked.tight .toprow { height: 112px; } .stagebody.stacked.tight .botrow { height: 80px; } .stagebody.stacked.tight .onwheel { bottom: 84px; }
 .stagebody.tight .notes { flex-wrap: nowrap; overflow: hidden; }
 .stagebody.tight .notes .note { padding: 2px 5px; font-size: 11px; }
+/* Let the wheel and the roll share the screen even with controls below or on a short phone. */
+.col:has(> .tabcol) > .stage:has(> .stagebody:not(.show-art) + #wheelMelody:not([hidden])) { min-height: min(560px, 72dvh); }
+.col:has(> .tabcol) #takeRoll { height: 112px; }
+.stagebody:not(.show-art, .stacked):has(+ #wheelMelody:not([hidden])) { min-height: 275px; }
+#app.phone .stagebody:has(+ #wheelMelody:not([hidden])) { min-height: 0; }
+.stagebody.compact .corner :is(.what, .cap), .stagebody.compact #cTR > :last-child { display: none; }
+.stagebody.compact .chordname { font-size: 21px; }
+.stagebody.compact.stacked .toprow { height: 62px; }
+.stagebody.compact.stacked .botrow { height: 30px; }
+.stagebody.compact.stacked .onwheel { bottom: 34px; }
+.stagebody.compact.stacked .notes .note { font-size: 0; padding-block: 1px; }
+.stagebody.compact.stacked .notes b { font-size: 12px; }
+.stagebody.short.stacked .botrow { display: none; }
+.stagebody.short.stacked .onwheel { bottom: 0; }
+@media (orientation: portrait) and (max-height: 760px) {
+  #app.phone .stage:has(> .stagebody:not(.show-art) + #wheelMelody:not([hidden])) { bottom: calc(var(--row) + 26px); padding-block: 3px; }
+  #app.phone:has(#wheelMelody:not([hidden])) #phone.plain #nowBtn { flex-direction: row; align-items: baseline; gap: 6px; padding-block: 0; }
+  #app.phone:has(#wheelMelody:not([hidden])) #phone.plain #nowBtn b { font-size: 16px; }
+  #app.phone #takeRoll { height: 104px; }
+}
+@media (orientation: landscape) {
+  #app.phone .stage:has(> .stagebody:not(.show-art) + #wheelMelody:not([hidden])) { flex-direction: row; gap: 10px; }
+  #app.phone #wheelMelody { flex: 1.3 1 0; align-self: center; margin: 0; border: none; }
+  #app.phone .compact :is(#cTR, #cBL) { display: none; }
+  #app.phone .compact .onwheel { bottom: 0; left: 0; transform: none; }
+  #app.phone .compact #timeText .big { font-size: 14px; }
+  #app.phone .compact .prog { display: none; }
+  #app.phone #takeRoll { height: min(180px, 100dvh - 166px); }
+}
 #legend { position: absolute; z-index: 4; left: 50%; bottom: 32px; transform: translateX(-50%); width: min(560px, 96%);
   background: rgba(17, 20, 27, .94); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; font-size: 12.5px;
   display: none; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
@@ -508,6 +578,24 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
       <div id="legend"></div>
       <div class="wheel" id="wheel"></div>
     </div>
+    <section id="wheelMelody" aria-label="The current melody and what the lead plays" hidden>
+      <div class="takeHead">
+        <strong>Melody</strong>
+        <div class="takeKey">
+          <span class="score" title="The current melody. Notes left unfilled were skipped or are still to come.">Score<span id="takeVersion"></span></span>
+          <span class="kept" title="The lead played the written pitch, onset and length.">As written</span>
+          <span class="varied" title="The lead varied the line or played freely.">Variation</span>
+        </div>
+        <output id="takeDetail" hidden></output>
+        <div class="takeNav">
+          <button id="takePrev" aria-label="Previous phrase on the wheel">‹</button>
+          <span id="takePlace"></span>
+          <button id="takeFollow" hidden>Follow</button>
+          <button id="takeNext" aria-label="Next phrase on the wheel">›</button>
+        </div>
+      </div>
+      <svg id="takeRoll" role="img"></svg>
+    </section>
   </section>
 
   <section class="panel" data-id="tune" data-title="Tune &amp; genre">

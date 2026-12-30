@@ -8,7 +8,7 @@ What is open, as of 2026-12-30. The melody work is in local review. How to work 
 
 ## For review
 
-- **[Musicianship of Theseus](research/melody-walks.md)** is ready to try locally. Compare the three versions, try the written score and Undo in Melody and Flow, and decide whether to publish. Listener and matcher experiments, including a combined tune and chord recognizer, are still ahead.
+- **[Musicianship of Theseus](research/melody-walks.md)** is ready to try locally. Compare the three versions, watch the lead play against the current score on the wheel, try the written score and Undo in Melody and Flow, and decide whether to publish. Listener and matcher experiments, including a combined tune and chord recognizer, are still ahead.
 
 ## To try on real devices
 

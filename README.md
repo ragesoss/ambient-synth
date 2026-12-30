@@ -25,6 +25,16 @@ Eight presets are fiddle tunes. The lead plays each as a player takes a break on
 moved to where the instrument plays it best. In the Melody tab, "The tune" sets how much of the melody is kept, from free to
 as written. The band around it is the synth's own.
 
+**Wheel** puts the current melody and the lead on the same grid. The outlines are the score. As the white line
+passes, mint fills show what the lead took as written. Amber notes with a pointed end show variations, including
+fills and free playing. An empty outline behind the line shows what the lead left out or replaced. Tap a note for
+its pitch and timing. Use the arrows to look back, even after Stop, and **Follow** to return to the player.
+
+The comparison uses pitch, starting beat and length in the current score. Swing and the time a string rings
+do not count as changes. When the player identifies an improvised note, it stays amber even if it happens to
+match. In other genres the band reports the notes alone, so those three measurements decide. A new pass or
+a new score clears the played notes. A mid-bar edit reaches the wheel on the downbeat when the band takes it up.
+
 **Melody** shows the line the players know now. The strip above it is the whole tune. Select a phrase in the strip
 and tap a note for its pitch, bar, beat, length and chord. During playback the view follows the band until you browse.
 Tap Follow to go with it again. **Change one thing** works even when stopped. A white edge marks a changed note.
@@ -40,7 +50,8 @@ Pausing edits leaves the current version in place. The band can change chords, s
 the same form. A new version takes effect at a bar line. Lock just the written melody in Flow or the whole part in
 Melody. Undo includes linked repeats. Return to the original melody keeps the present chords and instruments.
 Choosing another tune, metre or incompatible chart can set the line aside. Undo can bring it back. Save it as a
-preset to keep it longer. Links carry a checked difference from a built-in arrangement. Oversized differences and
+preset to keep it longer. A link saves the current version as a checked difference from a built-in arrangement.
+The order of edits, Undo history and individual performances stay out of the link. Oversized differences and
 imported scores stay in the browser.
 
 [Musicianship of Theseus](research/melody-walks.md) has the experiments, the local listening comparison and the

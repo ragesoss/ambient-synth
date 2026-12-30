@@ -1,5 +1,5 @@
-// The tune the players know. Only the two white playheads use the conductor's clock.
-// A phrase can be read and compared with its original even with the sound stopped.
+// The written score and the lead share a grid in the tune's own beats. The
+// inspector compares editions. The wheel compares one edition with its player.
 
 const inside = (p, beat) => p.beat <= beat && beat < p.beat + p.beats;
 const crosses = (p, n) => n.beat < p.beat + p.beats && n.beat + n.beats > p.beat + 1e-6;
@@ -37,13 +37,11 @@ function arrows(key, index, count) {
   if (key === "ArrowRight" || key === "ArrowUp") return Math.min(count - 1, index + 1);
 }
 
-export function melodyView($, sv) {
-  const form = $("scoreForm"), roll = $("scoreRoll"), follow = $("scoreFollow");
-  let score, pitch, colour, mapWidth, width, selection, mapHead, head, places;
-  let index = 0, marked = -1, changed, former, changes, following = true;
-  const at = (beat) => mapWidth * beat / score.beats;
-  const x = (beat) => 30 + (width - 34) * (beat - score.phrases[index].beat) / score.phrases[index].beats;
+const position = (score, step, fraction = 0) =>
+  (step.bar * score.metre + (step.k + fraction) / 4) * (score.in_two ? 2 : 1);
+const axis = (width, p) => (beat) => 30 + (width - 34) * (beat - p.beat) / p.beats;
 
+function drawing(sv) {
   function label(parent, text, x, y, anchor = "middle", cls = "") {
     const l = sv("text", { x, y, "text-anchor": anchor, class: cls }, parent);
     l.textContent = text;
@@ -52,6 +50,44 @@ export function melodyView($, sv) {
   function playhead(parent, y, height) {
     return sv("rect", { y, height, width: 1.5, class: "playhead", fill: "white", visibility: "hidden", "pointer-events": "none" }, parent);
   }
+  function grid(roll, score, p, x, notes, pitch, colour) {
+    const width = roll.clientWidth, h = roll.clientHeight;
+    // Bar lines and beats, in the tune's own time even when the band plays it in two.
+    for (let j = 0; j < p.beats; j++) {
+      const bar = j % score.metre === 0, left = x(p.beat + j);
+      sv("line", { x1: left, x2: left, y1: 21, y2: bar ? h - 3 : h - 20, class: bar ? "bar" : "guide" }, roll);
+      if (bar) label(roll, 1 + p.bar + j / score.metre, left + 4, h - 6, "start");
+    }
+    label(roll, "bar", 14, h - 6);
+    for (const chord of score.chords.filter((c) => crosses(p, c))) {
+      const left = x(Math.max(p.beat, chord.beat)), span = Math.min(width - 4, x(chord.beat + chord.beats)) - left;
+      const ink = colour(chord.pitches[0]);
+      sv("rect", { x: left, y: 19, width: Math.max(1, span - 2), height: 2, fill: ink }, roll);
+      if (span > 4 + chord.name.length * 8) label(roll, chord.name, left + 2, 15, "start", "chord").style.fill = ink;
+    }
+    // Name a few actual pitches, with enough room for their octave numbers.
+    const levels = [];
+    const height = register(notes, 6), y = (midi) => h - 29 - (h - 60) * height(midi);
+    for (const n of [...notes].sort((a, b) => b.beats - a.beats)) {
+      const row = y(n.midi);
+      if (levels.some((l) => Math.abs(l - row) < 13)) continue;
+      levels.push(row);
+      sv("line", { x1: 30, x2: width - 4, y1: row, y2: row, class: "guide" }, roll);
+      label(roll, pitch(n.midi), 26, row + 4, "end").style.fill = colour(n.midi);
+    }
+    return y;
+  }
+  return { label, playhead, grid };
+}
+
+export function melodyView($, sv) {
+  const form = $("scoreForm"), roll = $("scoreRoll"), follow = $("scoreFollow");
+  let score, pitch, colour, mapWidth, width, selection, mapHead, head, places;
+  let index = 0, marked = -1, changed, former, changes, following = true;
+  const at = (beat) => mapWidth * beat / score.beats;
+  const { label, playhead, grid } = drawing(sv);
+  let x;
+
   function overview() {
     mapWidth = form.clientWidth; width = roll.clientWidth;
     if (!width || !score) return;
@@ -83,29 +119,9 @@ export function melodyView($, sv) {
     $("nextChange").hidden = !changes.some((n) => !inside(p, n.beat));
 
     roll.replaceChildren();
-    // Bar lines and beats, in the tune's own time even when the band plays it in two.
-    for (let j = 0; j < p.beats; j++) {
-      const bar = j % score.metre === 0, left = x(p.beat + j);
-      sv("line", { x1: left, x2: left, y1: 21, y2: bar ? 137 : 120, class: bar ? "bar" : "guide" }, roll);
-      if (bar) label(roll, 1 + p.bar + j / score.metre, left + 4, 134, "start");
-    }
-    label(roll, "bar", 14, 134);
-    for (const chord of score.chords.filter((c) => crosses(p, c))) {
-      const left = x(Math.max(p.beat, chord.beat)), span = Math.min(width - 4, x(chord.beat + chord.beats)) - left;
-      const ink = colour(chord.pitches[0]);
-      sv("rect", { x: left, y: 19, width: Math.max(1, span - 2), height: 2, fill: ink }, roll);
-      if (span > 4 + chord.name.length * 8) label(roll, chord.name, left + 2, 15, "start", "chord").style.fill = ink;
-    }
-    // Name a few actual pitches, with enough room for their octave numbers.
-    const visible = score.notes.filter((n) => crosses(p, n)), old = former.filter((n) => crosses(p, n)), levels = [];
-    const height = register([...visible, ...old], 6), y = (midi) => 111 - 80 * height(midi);
-    for (const n of [...visible].sort((a, b) => b.beats - a.beats)) {
-      const row = y(n.midi);
-      if (levels.some((l) => Math.abs(l - row) < 13)) continue;
-      levels.push(row);
-      sv("line", { x1: 30, x2: width - 4, y1: row, y2: row, class: "guide" }, roll);
-      label(roll, pitch(n.midi), 26, row + 4, "end").style.fill = colour(n.midi);
-    }
+    const visible = score.notes.filter((n) => crosses(p, n)), old = former.filter((n) => crosses(p, n));
+    x = axis(width, p);
+    const y = grid(roll, score, p, x, [...visible, ...old], pitch, colour);
     function note(n, old) {
       const left = x(Math.max(p.beat, n.beat)), right = x(Math.min(p.beat + p.beats, n.beat + n.beats)), row = y(n.midi);
       const bounds = { x: left + .6, y: row - (old ? 9 : 6), width: Math.max(1, right - left - 1.5),
@@ -211,7 +227,7 @@ export function melodyView($, sv) {
   }
   function move(step, fraction) {
     if (!score || !width || step.bar == null || step.bar < 0) return;
-    const beat = ((step.bar * score.metre + (step.k + fraction) / 4) * (score.in_two ? 2 : 1)) % score.beats;
+    const beat = position(score, step, fraction) % score.beats;
     if (!inside(score.phrases[index], beat) && following) phrase(phraseAt(score, beat));
     mapHead.setAttribute("visibility", "visible");
     mapHead.setAttribute("x", at(beat));
@@ -219,4 +235,148 @@ export function melodyView($, sv) {
     head.setAttribute("x", x(beat));
   }
   return { show, playing, move };
+}
+
+// Keep only this pass of the lead, including a band's own line. The wheel
+// also draws echoes, which have no place in the score.
+export function performanceView($, sv) {
+  const box = $("wheelMelody"), roll = $("takeRoll"), follow = $("takeFollow");
+  const { label, playhead, grid } = drawing(sv);
+  let score, pending, head, x, width, height, running = false, following = true;
+  let index = 0, pass = 0, played = [], dirty = false;
+  const detail = $("takeDetail"), stage = $("stagebody");
+  const visible = () => !box.hidden && !stage.classList.contains("show-art");
+  let timer;
+  roll.onclick = (event) => {
+    const note = event.target.closest("g")?.querySelector("title");
+    clearTimeout(timer);
+    detail.hidden = !note;
+    if (note) {
+      detail.textContent = note.textContent;
+      timer = setTimeout(() => { detail.hidden = true; }, 4000);
+    }
+  };
+  const same = (a, b) => Math.abs(a - b) < 1e-5;
+
+  function draw() {
+    if (!score || !visible()) return;
+    width = roll.clientWidth; height = roll.clientHeight;
+    if (!width || !height) return;
+    dirty = false;
+    const p = score.phrases[index], { pitch, colour, generation } = score;
+    const part = score.parts[p.part].name;
+    $("takeVersion").textContent = generation ? ` v${generation}` : "";
+    $("takePlace").textContent = `${part} · ${index + 1}/${score.phrases.length}`;
+    $("takePlace").hidden = running && !following;
+    follow.hidden = !$("takePlace").hidden;
+    $("takePrev").disabled = $("takeNext").disabled = score.phrases.length < 2;
+    const written = score.notes.filter((n) => crosses(p, n));
+    const heard = played.filter((n) => n.edition === score.edition && crosses(p, n));
+    roll.replaceChildren();
+    x = axis(width, p);
+    const y = grid(roll, score, p, x, [...written, ...heard], pitch, colour);
+    const summary = [`Part ${part}, phrase ${index + 1}`];
+    function mark(n, kind) {
+      const left = x(Math.max(p.beat, n.beat)) + 1, row = y(n.midi);
+      const w = Math.max(1.5, x(Math.min(p.beat + p.beats, n.beat + n.beats)) - left - 1.5);
+      const line = kind === "score", h = line ? 15 : 10;
+      const g = sv("g", { class: kind }, roll);
+      const word = line ? "Score" : kind === "kept" ? "As written" : "Variation";
+      const why = kind === "varied" && n.by && n.by !== "tune" ? ` (${n.by})` : "";
+      const bar = 1 + Math.floor(n.beat / score.metre), beat = beats(1 + n.beat % score.metre);
+      const title = `${word}${why} · ${pitch(n.midi)} · bar ${bar}, beat ${beat} · ${beats(n.beats)} beat${n.beats <= 1 ? "" : "s"}`;
+      sv("title", {}, g).textContent = title;
+      summary.push(title);
+      // The score's rim stays visible even under a shorter or longer played note.
+      // The pointed attack distinguishes variations without relying on colour.
+      if (kind === "varied") {
+        const tip = Math.min(5, w / 2);
+        sv("path", { d: `M${left} ${row}l${tip} -5H${left + w}v10H${left + tip}Z` }, g);
+      } else {
+        sv("rect", { x: left, y: row - h / 2, width: w, height: h, rx: line ? 3 : 2 }, g);
+      }
+      const letter = pitch(n.midi).replace(/-?\d+$/, "");
+      if (w < 11 + 6 * letter.length) return;
+      // A fill can cross the middle of a held note. Leave the score's outline
+      // intact without printing two pitch names on top of each other.
+      if (line && heard.some((m) => Math.abs(y(m.midi) - row) < 11 &&
+          x(m.beat) < left + w / 2 + 7 && x(m.beat + m.beats) > left + w / 2 - 7)) return;
+      label(g, letter, left + w / 2, row + 3.5, "middle", "pitch");
+    }
+    for (const n of written) mark(n, "score");
+    for (const n of heard) {
+      // Breaks identify each move. Genre players give only the resulting notes.
+      const kept = (!n.by || n.by === "tune") && written.some((m) =>
+        m.midi === n.midi && same(m.beat, n.beat) && same(m.beats, n.beats));
+      mark(n, kept ? "kept" : "varied");
+    }
+    roll.setAttribute("aria-label", summary.join(". "));
+    head = playhead(roll, 19, height - 39);
+  }
+
+  function use(next) {
+    pending = null;
+    if (score?.name !== next.name) { index = 0; following = true; }
+    if (score?.edition !== next.edition) { played = []; detail.hidden = true; }
+    score = next;
+    index = Math.min(index, score.phrases.length - 1);
+    dirty = true;
+  }
+  function show({ current, generation }, edition, names, colour) {
+    box.hidden = false;
+    const pitch = (midi) => names[midi % 12] + (Math.floor(midi / 12) - 1);
+    const next = { ...current, generation, edition, pitch, colour };
+    // A change requested mid-bar belongs to the next downbeat. Let the audible
+    // step switch copies, even if the scheduler is already planning the next bar.
+    if (running && score?.name === next.name && score.edition !== edition) pending = next;
+    else { use(next); draw(); }
+  }
+  function clear() {
+    box.hidden = detail.hidden = true;
+    score = pending = head = null;
+    played = [];
+    roll.replaceChildren();
+  }
+  function playing(on) {
+    if (running === on) return;
+    running = on;
+    following = true;
+    if (on) { index = pass = 0; played = []; }
+    else if (pending) use(pending);
+    draw();
+  }
+  function move(step, fraction, events) {
+    if (!running || !score || step.bar == null) return;
+    if (pending && step.edition === pending.edition) use(pending);
+    if (step.bar < 0 || step.edition !== score.edition) return;
+    const at = position(score, step, fraction), cycle = Math.floor(at / score.beats), beat = at % score.beats;
+    if (cycle !== pass) { played = []; pass = cycle; dirty = true; }
+    if (following && !inside(score.phrases[index], beat)) { index = phraseAt(score, beat); dirty = true; }
+    for (const { line, ghost } of events) {
+      if (!line || ghost || line.edition !== score.edition) continue;
+      const onset = position(score, line) - pass * score.beats;
+      if (onset < -1e-5 || onset >= score.beats) continue;
+      const n = { ...line, beat: onset, beats: line.length * (score.in_two ? .5 : .25) };
+      played.push(n);
+      if (crosses(score.phrases[index], n)) dirty = true;
+    }
+    if (!visible()) return;
+    if (dirty) draw();
+    if (!head || dirty) return;
+    head.setAttribute("visibility", inside(score.phrases[index], beat) ? "visible" : "hidden");
+    head.setAttribute("x", x(beat));
+  }
+  function browse(by) {
+    following = !running;
+    detail.hidden = true;
+    index = (index + by + score.phrases.length) % score.phrases.length;
+    draw();
+  }
+  $("takePrev").onclick = () => browse(-1);
+  $("takeNext").onclick = () => browse(1);
+  follow.onclick = () => { following = true; dirty = true; };
+  new ResizeObserver(() => {
+    if (roll.clientWidth && (width !== roll.clientWidth || height !== roll.clientHeight || dirty)) draw();
+  }).observe(roll);
+  return { show, clear, playing, move };
 }

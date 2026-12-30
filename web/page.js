@@ -2,7 +2,7 @@
 
 import { address as addressOf, opened, seenAs, setAsOpened, setTonic, settings as openedWith, slug } from "./link.js";  // first: it keeps where the page was opened
 import { Synth } from "./synth.js";
-import { melodyView } from "./melody.js";
+import { melodyView, performanceView } from "./melody.js";
 
 // from the build: where everything is, and the controls and first settings, to show before the conductor has loaded
 const baked = JSON.parse(document.getElementById("baked").textContent);
@@ -313,20 +313,23 @@ function renderMelodyShape(s) {
 
 // Fetch the written score only when it can be seen. Performance settings such as
 // how closely a player follows the melody do not change a single written note.
-const written = melodyView($, sv);
+const written = melodyView($, sv), take = performanceView($, sv);
 const reading = () => !panels.melody.hidden && !record && (onPhone() ? sheet === "music" : !art?.study || side === "controls");
 let scoreRequest = 0, scoreSource = null;
 async function renderScore(s) {
-  if (loading || !reading()) return;
-  const st = s.state, source = st.melody.style === "Tune" && s.explain.harmony.tune;
+  if (loading) return;
+  const st = s.state, source = !record && st.melody.style === "Tune" && s.explain.harmony.tune;
+  take.playing(s.playing);
   const box = $("writtenMelody"), intro = $("melodyIntro");
   if (!source) {
     scoreRequest++; memo.score = scoreSource = null;
+    if (!$("wheelMelody").hidden) take.clear();
     box.hidden = true; intro.hidden = false;
     write(intro, s.explain.harmony.tune ? "The player makes up the line. Choose Tune below to follow the written melody."
       : "The player makes up the line. Choose a tune to see its written melody.");
     return;
   }
+  if (art?.study && !reading()) return;
   written.playing(s.playing);
   $("scorePending").hidden = !s.evolving.next_bar;
   const locked = st.locks.includes("melody.line");
@@ -334,9 +337,10 @@ async function renderScore(s) {
   write($("scoreEdit"), locked ? "Line locked" : "Change one thing");
   write($("scoreMeaning"), st.melody.pull === 0 ? "Playing freely over the chords. The score stays here."
     : "Players can vary the written line.");
-  if (!changed("score", [source, st.melody.line, st.key, st.tones, st.harmony.loop, st.harmony.size, st.harmony.plain, st.layers.melody.voice, s.own])) return;
+  if (!changed("score", [source, s.edition, st.tones, st.harmony.size, st.harmony.plain, s.own])) return;
   const request = ++scoreRequest;
   if (scoreSource !== source) {
+    take.clear();
     scoreSource = source; panels.melody.scrollTop = 0;
     box.hidden = true; intro.hidden = false;
   }
@@ -344,12 +348,15 @@ async function renderScore(s) {
   try {
     const data = await api("GET", "/api/melody");
     if (request !== scoreRequest) return;
-    if (!data) { box.hidden = true; intro.hidden = false; write(intro, "There is no written melody for this line."); return; }
+    if (!data) { take.clear(); box.hidden = true; intro.hidden = false; write(intro, "There is no written melody for this line."); return; }
     box.hidden = false; intro.hidden = true;
-    written.show(data, s.explain.scale.names, (midi) => slotColor(s, (midi + 12 - KEY_PC[st.key]) % 12));
+    const colour = (midi) => slotColor(s, (midi + 12 - KEY_PC[st.key]) % 12);
+    written.show(data, s.explain.scale.names, colour);
+    take.show(data, s.edition, s.explain.scale.names, colour);
   } catch (e) {
     if (request !== scoreRequest) return;
     box.hidden = true; intro.hidden = false;
+    take.clear();
     write(intro, `Could not read the score. ${e.message}`);
   }
 }
@@ -999,7 +1006,7 @@ function renderWheel(s, size) {
   const box = $("wheel");
   const st = s.state, sc = s.explain.scale, keyPc = KEY_PC[st.key];
   if (!changed("wheel", [size, st.tones, st.key, sc.names, st.harmony.metre])) return;
-  const u = Math.min(1, Math.max(0.68, size / 440));  // a small wheel keeps smaller margins, and no ratios
+  const u = Math.min(1, Math.max(Math.min(0.68, size / 315), size / 440));  // a small wheel keeps smaller margins, and no ratios
   const c = size / 2, R = c - 84 * u;  // the equal-tempered ring; outside it the names, then the drum band
   const rad = (h) => R * (0.28 + 0.6 * (1 - simple(h)));
   const dot = (h) => (5 + 11 * simple(h)) * u;
@@ -1829,7 +1836,7 @@ function see(name) {
   $("fillCredit").innerHTML = "";
   if (name) { $("artCredit").innerHTML = $("fillCredit").innerHTML = artCredit(name); buildPlacard(name); buildMix(name); }
   $("phone").classList.toggle("plain", !name); placeSide(); markPicture();
-  picture = name; renderAddress(status);
+  picture = name; renderAddress(status); renderScore(status);
 }
 // Whose it is, as the collection says: a picture that is adapted from the artist's own code, or made anew after the artist's
 // A picture over the whole screen. On a phone that is how it is seen, always (whole()); on a tablet with a tap on it, and a swipe down goes back. A tap shows and hides what there is
@@ -1987,9 +1994,11 @@ function frame() {
       const e = queue.shift();
       if (now - e.t < 1.5) { spawn(e, e.ghost || 0); heard.push(e); }  // skip what is long past (a hidden tab)
     }
-    if (status.playing && clockOffset != null && reading() && !$("writtenMelody").hidden) {
+    if (status.playing && clockOffset != null && !$("writtenMelody").hidden) {
       const step = 15 / (50 + 100 * status.state.shape.tempo);
-      written.move(lastStep, Math.min(.999, Math.max(0, (now - lastStep.t) / step)));
+      const fraction = Math.min(.999, Math.max(0, (now - lastStep.t) / step));
+      take.move(lastStep, fraction, heard);
+      if (reading()) written.move(lastStep, fraction);
     }
     if (art) art.tune = named;
     if (art?.study) sayPattern();
@@ -2172,8 +2181,13 @@ function renderStage(s) {
   if (!W || !H) return;
   // in the corners around the wheel if the stage is a little wider than tall (a circle
   // leaves its square's corners free); else in rows above and below it
-  const side = W - H >= 120;
-  if (changed("stage", [W, H, side])) {
+  const comparing = !art?.study && !$("wheelMelody").hidden, phoneScore = onPhone() && comparing;
+  // Leave space for a long chart above the wheel when the roll has taken
+  // enough height that its corners would overlap the progression.
+  const side = phoneScore ? !UPRIGHT.matches : W - H >= (comparing && H >= 480 ? 240 : 120);
+  if (changed("stage", [W, H, side, comparing, phoneScore])) {
+    body.classList.toggle("compact", phoneScore && (side || H < 428));
+    body.classList.toggle("short", phoneScore && H < 320);
     body.classList.toggle("stacked", !side);
     body.classList.toggle("tight", !side && W < 480);
     body.classList.toggle("narrow", W < 480);
@@ -2197,12 +2211,13 @@ function renderStage(s) {
   }
   let size, left, top;
   if (side) {
-    size = Math.min(H, W - 120); left = (W - size) / 2; top = (H - size) / 2;
+    const margin = phoneScore ? 0 : comparing ? Math.max(120, Math.min(240, W - 320)) : 120;
+    size = Math.min(H, W - margin); left = (W - size) / 2; top = (H - size) / 2;
   } else {
     const slot = body.querySelector(".wheelslot");
     size = Math.min(slot.clientWidth, slot.clientHeight); left = (slot.clientWidth - size) / 2; top = (slot.clientHeight - size) / 2;
   }
-  size = Math.max(220, Math.floor(size));
+  size = Math.max(phoneScore ? 172 : 220, Math.floor(size));
   const gutter = side ? (W - size) / 2 : 0;
   const roomy = gutter >= 140 && H >= 400;
   $("legendSide").classList.toggle("show", roomy);

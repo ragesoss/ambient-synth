@@ -60,6 +60,7 @@ class Room:
             "fading": not self.playing and self.release_at is not None,
             "sleep_s": None if self.sleep_at is None else max(0, round(self.sleep_at - now)),
             "version": self.version,
+            "edition": self.conductor.edition,
             "error": self.error or self.engine.error or (self.conductor.error and f"conductor: {self.conductor.error}"),
             "evolving": {
                 "next_bar": self.playing and self.conductor.next_bar,
