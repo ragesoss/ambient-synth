@@ -245,17 +245,25 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 @container take (max-width: 540px) {
   .takeHead strong { display: none; }
   .takeHead { height: 36px; font-size: 12px; }
-  .takeKey { gap: 10px; }
+  .takeKey { gap: 0 10px; flex-wrap: wrap; justify-content: center; }
+  .takeNav { flex: none; }
   .takeKey > span::before { width: 12px; height: 8px; margin-right: 4px; }
   #takePlace, #takeFollow { min-width: 53px; font-size: 11px; padding: 0 3px; }
   .takeNav button { min-width: 30px; height: 30px; }
   #takeRoll { height: 112px; }
 }
+@container take (max-width: 390px) {
+  .takeHead { gap: 3px; }
+  .takeKey { column-gap: 6px; }
+  .takeKey > span::before { margin-right: 3px; width: 10px; }
+}
 @container take (max-width: 365px) {
   #takeVersion { display: none; }
-  .takeHead { font-size: 11px; gap: 3px; }
-  .takeKey { gap: 6px; }
-  .takeKey > span::before { margin-right: 3px; width: 10px; }
+  .takeHead { font-size: 11px; }
+}
+@container take (max-width: 320px) {
+  .takeKey { column-gap: 12px; }
+  .takeKey > span::before { display: block; width: 16px; height: 7px; margin: 0 auto 2px; }
 }
 
 /* The written line, a phrase at a time. Both strips use the wheel's pitch colours. */

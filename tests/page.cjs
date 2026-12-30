@@ -939,7 +939,9 @@ const HOOK = () => {
       }], ["on a phone the wheel and the melody fit together, also on its side", async (phone, open) => {
       await open("red-wing/"); await phone.tap("#artBtn"); await phone.tap('#wall [data-value=""]'); await phone.tap("#sheetClose");
       await phone.waitForSelector("#takeRoll .score");
-      for (const [width, height] of [[390, 844], [360, 640], [320, 568], [844, 390]]) {
+      for (const [width, height] of [[390, 844], [360, 640], [320, 568], [568, 320], [844, 390]]) {
+        // A wider system font used to push the phrase controls off a 320px phone.
+        if (width === 320) await phone.addStyleTag({ content: '.takeHead { font-family: "DejaVu Sans", sans-serif }' });
         await phone.setViewportSize({ width, height });
         await phone.waitForFunction(() => {
           const stage = document.querySelector(".stage"), wheel = document.getElementById("wheel").getBoundingClientRect();
