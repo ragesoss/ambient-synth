@@ -10,9 +10,10 @@ Imagine a fiddler holding a note for two beats. On the next pass the fiddler str
 
 ### Decisions proposed for approval
 
-- Add **Evolve the melody** to Flow, off initially. With it on, mix small edits to the written line into ordinary Evolve steps. Give the player a way to try just one melody edit immediately.
+- **Build the full [catalogue of 40 musical choices](#musical-vocabulary) in one implementation.** Make every choice directly selectable, eligible for random walks and covered by a test. Several can share a function. The catalogue covers pitch, rhythm, note count, motifs and phrasing.
+- Add **Evolve the melody** to Flow, off initially. Start with a gentle mix of small edits. Let the player open up the whole vocabulary, or try just one melody edit immediately.
 - Keep the tune through chord changes that fit its form. While the melody is attached, leave out automatic changes that would throw it away. A user can still choose to play freely.
-- Start with reversible changes to pitch, timing, silence and note count, including a small figure and its repetitions. Protect phrase arrivals by default. Let experiments vary what is protected.
+- Protect phrase arrivals and link matching repeats by default. Let experiments vary both, including the way a change spreads from one repetition to the next.
 - Use one editor for the page, Python experiments and the browser composer. Deliver a reproducible walk out and back. The recognition models, listening study and Ugly Duckling demo are separate projects.
 
 ## What changes and what stays
@@ -31,38 +32,121 @@ Two meanings of reversible matter. A musician can choose to simplify a run as re
 
 ## Musical vocabulary
 
-Build the following small set first. Each operation should be individually selectable and testable in both directions. For a random step, first choose a move family by weight, then a legal place for it. Otherwise a family with many possible sites can dominate the music. A request for one particular edit must never silently substitute another.
+All four tables belong in the first delivery. The numbers are a checklist for review. Give each row a stable name in the API. A direction or a mode can distinguish two choices that use the same calculation, such as stretching and compressing time. A caller must be able to request either one specifically, give it a weight or leave it out entirely.
 
-| Family | Musical choices in the first implementation | Limit of one edit |
+An **attack** is the start of a lead note. A **figure** is a short consecutive group of lead notes the caller or the dice select. A **motif** is a figure used as a model elsewhere. Start with explicit spans and the tune's known repeats. This lets us try developing a motif before we have a program that can hear one.
+
+### Pitch
+
+Keep every attack, release and rest in place. A caller can work on one note, a pair or a figure as indicated.
+
+| # | Choice | What to change and what to check |
 | --- | --- | --- |
-| Pitch | Step up or down in the scale, move by a semitone, substitute a nearby chord tone, exchange two pitches | One attack or two neighbours, same timing |
-| Placement | Anticipate or delay an attack, turn an even pair into long–short or short–long and back | Move one interior boundary, keeping the outside span fixed |
-| Silence | Shorten a note to leave air, extend it into available silence | Change the release alone, keeping both attacks in place |
-| Repetition | Split a held note into repeated attacks, join repeated notes | Keep the first attack and the end of the span |
-| Passing and neighbouring notes | Fill a leap by step, slip away from a pitch and return, simplify either figure | Borrow time within the figure and give it back on removal |
-| Route to a landing | Change the intervening notes between two fixed pitches, for instance a stepwise approach becoming a turn | A short figure within one phrase, both endpoints and their times fixed |
+| 1 | Diatonic drift | Move one note to the next scale pitch above or below it. |
+| 2 | Chromatic drift | Raise or lower one note by a semitone, even if that takes it outside the scale. |
+| 3 | Chord tone substitution | Choose a different nearby member of the chord sounding at the attack. Leave the chord alone. |
+| 4 | Expand or contract an interval | Hold the first pitch. Change the size of the step to the second, preserving its direction. |
+| 5 | Turn an interval | Keep its size and reverse its direction. Allow a single turn in a longer contour. |
+| 6 | Octave displacement | Move one note or a whole figure up or down an octave. Preserve pitch classes. |
+| 7 | Transpose a figure | Shift by scale degrees or semitones. Preserve the internal intervals in the chosen units. Leave the rest of the tune in its key. |
+| 8 | Invert a figure | Reflect its pitches about a chosen pivot in scale steps or semitones. The pivot stays put. |
+| 9 | Exchange pitches | Swap the pitches of two selected notes, retaining their respective time slots. |
+| 10 | Repeat or break a repetition | Make consecutive attacks the same pitch, or introduce movement between equal pitches. Keep both attacks. |
 
-Use the tune's own beats and subdivisions. Prefer its existing rhythmic vocabulary, and allow small displacements. Start with nearby pitches, favour singable motion and give chord tones more weight on strong beats. Allow passing dissonance. A pitch edit can change contour and chord membership at the same time. Report the changes that actually occurred.
+### Rhythm and silence
 
-**Preservation is independent of the move.** Offer hard protections for phrase arrivals, phrase openings, strong beats, pitches, attack times and note count. For a rhythm-only walk, preserve the ordered pitch sequence. For a pitch-only walk, preserve every onset, release and rest. Protecting note count alone still permits retiming and pitch changes. A protected arrival keeps its pitch and onset and cannot be deleted or cut short. Protect the last remaining lead note of a nonempty phrase. Reject a move that would violate a protection, including through a neighbour's duration.
+Keep the pitches in order and the number of attacks constant. A figure has a time allowance. Stretching or displacing it can use adjacent space. Name any surrounding hold or rest that gives or receives time. Leave the next fixed landmark where it was.
 
-For AABB tunes, support changing one occurrence or matching occurrences together. Use the original phrase relationships and corresponding note identities. In linked mode change compatible copies as a single transaction. Skip a group if a member has diverged in a way that makes the edit invalid. Default to linked repeats on the page. A single occurrence is useful for watching the two As grow apart.
+| # | Choice | What to change and what to check |
+| --- | --- | --- |
+| 11 | Anticipate | Bring one attack forward, possibly across a beat or bar line. Allow it to sound through its old position. |
+| 12 | Delay | Bring one attack in later. Choose whether the preceding sound continues or a gap opens. |
+| 13 | Redistribute a pair | Change even notes to long–short or short–long, or even them out. Keep the pair's outer boundaries. |
+| 14 | Displace a figure | Shift all its attacks and releases by the same amount. Preserve internal spacing. |
+| 15 | Augment | Stretch the figure by a factor greater than one around a fixed start or end. Require enough room. |
+| 16 | Diminish | Compress by a factor below one. Leave the freed time as a rest or a longer adjacent hold. |
+| 17 | Regroup | Move the audible breaks between groups, for example from two groups of three to three groups of two. Change the gaps or lengths at group ends. |
+| 18 | Change subdivision | Move a figure between straight and triplet timing within the same span. Use the same attacks, for example three attacks on a binary grid becoming three even triplets. |
+| 19 | Insert a rest | Release a note sooner. Keep the following attack fixed. |
+| 20 | Remove a rest | Extend a note into some or all of a gap without moving the following attack. |
+| 21 | Borrow or exchange rhythm | Give one figure another's spacing and rests, or swap them. Start with equal attack counts and scale the pattern to fit each destination. |
 
-**Further vocabulary once the first set works.** Widen or narrow intervals, displace an octave, sequence, invert or reverse a motif, borrow the rhythm of another figure, change subdivisions, stretch or compress a figure, add pickups, change cadences, and let a variation spread to later repetitions. Keep these as extensions of the same editor. Moving phrase boundaries and changing the form deserve their own experiment.
+### Number of notes
+
+These edits change the written line's density. Keep the time budget of the edited passage. Each inserted note needs somewhere to get its time, and each removal must say where that time went.
+
+| # | Choice | What to change and what to check |
+| --- | --- | --- |
+| 22 | Split | Replace a held note with repeated attacks of its pitch over the same span. |
+| 23 | Merge | Join adjacent repetitions into one sustained note. |
+| 24 | Fill a leap | Insert passing notes moving by step toward a fixed destination. |
+| 25 | Simplify a run | Remove selected interior steps, leaving both ends and the arrival time intact. |
+| 26 | Decorate or simplify | Move to an upper or lower neighbour and back within a hold, or remove such a turn. |
+| 27 | Add or remove a pickup | Lead into a fixed attack using available time. At the top of the tune check the first entrance and the return around the loop. |
+| 28 | Elide a note | Give its time to the preceding note or bring the next one forward. Allow the reverse operation to carve a note out of a hold. |
+| 29 | Arpeggiate or sustain | Turn a held chord tone into a figure drawn from its chord, or reduce an arpeggio to a hold. |
+| 30 | Leave space or fill it | Replace several lead notes with silence while the band continues. Fill a gap from a selected figure that fits. Preserve the surrounding entries. |
+
+### Figures and phrases
+
+These are bounded edits to existing music. Give the caller control over the source and destination. A borrowed figure comes from the current tune. Preserve the donor unless an exchange is requested.
+
+| # | Choice | What to change and what to check |
+| --- | --- | --- |
+| 31 | Find another route | Replace the interior of a figure between two fixed pitches and times. Offer steps, a turn or a chordal route. |
+| 32 | Sequence a motif | Repeat a figure in the next available span at a new pitch level, retaining its rhythm and interval pattern in the chosen units. |
+| 33 | Borrow a motif | Bring a figure from elsewhere in the tune to a selected destination. Allow its pitches, its rhythm or both to travel. |
+| 34 | Extend a motif | Continue a short interval or rhythm pattern into an adjacent hold or gap. Keep the next landmark fixed. |
+| 35 | Truncate a motif | Cut its tail and let the last retained note ring or leave silence. |
+| 36 | Change the cadence | Keep the approach and choose a different landing over the same harmony. This requires permission to move the arrival. |
+| 37 | Change the approach | Approach the same landing from another direction or with a different run. Keep the landing's pitch, time and duration. |
+| 38 | Bring phrases closer or further apart | Select corresponding figures. Copy one difference across, or vary a shared detail in just one occurrence. Verify the chosen difference shrinks or grows. |
+| 39 | Move a phrase boundary | Within a part, shift a shared phrase division to a neighbouring legal bar line and move the musical handoff with it, for example by extending the answer or moving its pickup. Keep both phrases viable and the part length fixed. |
+| 40 | Reverse a figure | Reverse pitches alone, the rhythm including gaps alone, or both. Test each mode on an asymmetric figure. |
+
+Keep the number and lengths of bars, the order of parts and the total loop duration stable throughout. For 39, update phrase membership, arrivals and repeat references together. Existing tune data can describe unequal phrases. Make the changed division survive a round trip and reach the players. A changed label alone is insufficient. Reordering whole sections or changing metre is outside this brief.
+
+### What to preserve
+
+Offer hard protections independent of the move. A pitch-only walk fixes onsets, releases and rests. A rhythm-only walk fixes the ordered pitch sequence. A fixed note count still permits retiming and pitch changes. Allow the caller to protect phrase openings, arrivals, strong beats, long notes, register limits, selected notes, intervals and motif spans, or require a note to retain its membership in the chord. An arrival under protection keeps its pitch and onset and cannot be deleted or cut short. Reject indirect violations through a neighbouring edit. Keep at least one lead note in every previously sounding phrase.
+
+Use softer preferences for singable motion, the tune's own subdivisions and chord tones on strong beats. Allow passing dissonance. A single change can affect contour, register and chord membership together. Record what actually changed, including the effects on adjacent intervals.
+
+### What happens the second time through
+
+Support four repeat policies. Use the original phrase relationships and stable note identities to locate counterparts. A variation may gradually alter the resemblance that originally connected two phrases.
+
+| Policy | Example in AABB |
+| --- | --- |
+| One occurrence | Change only the first A. |
+| Linked | Make the same relative edit in both As. If either fails, change neither. |
+| Related | Make the same kind of edit at corresponding sites with independently chosen legal details. Record both in one transaction. |
+| Spread later | Change the first A now. Let the experiment request a corresponding edit in the second A after a chosen number of generations. Recheck the site and report a conflict if it has diverged. |
+
+For the last policy, keep the schedule in the experiment script. The later change is a separate reversible step. For a move that deliberately differentiates two repeats, target one occurrence explicitly. Never silently override a linked policy or a protection.
 
 ## Implementation order
 
-### 1. Record each edit and its inverse
+### 1. Build one editor for the whole catalogue
 
 Start with [the tune format](../tunes.md), [material.py](../ambient/material.py), [alter.py](../ambient/alter.py) and [breaks.py](../ambient/breaks.py). Reuse the existing reader, phrase analysis, scale steps, chord lookup and ornament checks. Keep `alter` for controlled doses from a reference. It preserves the number of notes and can change pitches far from the requested site. The new operations need a bounded musical span.
+
+Share the work across the catalogue. Select a span, propose a replacement, check the result against the musical rules, then record and apply one edit. Pitch maps serve steps, transposition and inversion. Moving attack and release times serves displacement, scaling, regrouping and borrowed rhythms. Replacing a span serves insertions, removals and motif development. For example, sequencing a motif uses the same copy and transpose operations as borrowing one. Record the sequence as one undoable act, including any adjustments at the edges.
 
 Build a pure Python module with no browser or audio dependency. The following names describe the proposed contract. Use plain JSON for inputs and results. Treat inputs as immutable. Pass the original explicitly when a rule needs it, so two branches never share hidden state.
 
 | Call | Result |
 | --- | --- |
-| `mutate(tune, options)` | The next tune and one edit. Accept a seed, move weights, size, protections, repeat policy, optional original and attachment strength, or a specific move and location. |
+| `mutations()` | The catalogue with names, families, parameters, modes and defaults. Use this same list for selection, documentation and checking test coverage. |
+| `mutate(tune, options)` | The next tune and one edit. Take a seed, size, protections, repeat policy, optional original and attachment strength. Accept a specific choice with parameters and sites, or weights for a random step. |
 | `applyEdit(tune, edit)` | The result of applying the recorded change without consulting the dice. |
 | `invertEdit(edit)` | The exact reverse change, usable by the same apply function. |
+
+**Direct selection.** Accept stable note IDs, a span in beats or a phrase and occurrence. Take a donor span and a destination where needed. For instance, let a caller take the same four notes and reverse their pitches, reverse their rhythm, or do both. Specify a pivot, direction, amount or scale factor where applicable. Honour every supplied parameter. Use the seed only for choices left open. Explain an impossible request without substituting a different operation.
+
+**Random selection.** Choose a family by weight, then a choice and a legal site. This prevents common sites from crowding out rare operations. Allow a single enabled choice, explicit exclusions and reproducible mixtures. Bound the search for compatible figures on long tunes. Distinguish an ineligible move from exhausting the search budget. Count a step only if it changes the score musically.
+
+**Exact reversal**
 
 - Normalise once with `material.inspect`. Use stable note IDs through moves and retiming. Give insertions deterministic fresh IDs compatible with the reader, including pickups and double stops. Record ancestry for splits and joins. Keep unaffected IDs and notes untouched.
 - Record a version, move, affected occurrences, stable neighbours, before and after fragments, and any changed metadata needed to undo the edit. Include duration, rests implied by gaps, ornaments, bends, added voices, phrase information and credit changes. Keep seed and options for explanation. Never try to recover lost information by rerunning a random choice.
@@ -76,7 +160,7 @@ Expose the editor through [calls.py](../ambient/calls.py) and [tunes-1.js](../we
 
 Provide a small script and a runnable example in `tunes.md`. Start from a built-in tune or a supplied score. Take N accepted steps with an attempt limit, save checkpoints and edits, fork from a chosen generation, then walk the inverses back to zero. Report attempted and accepted moves, reasons for skips and actual changes in pitches, onsets, releases, additions and removals. Keep the selection of edits independent of the performance seed. A caller can play a checkpoint with `perform(state, tune=current, fidelity=1, moves={}, ...)` or let the players vary it.
 
-Use the same input and seeds for paired comparisons. Run pitch only, rhythm only, changes to note count and a mixture. Compare protected and unprotected arrivals, linked and independent repeats, and fixed versus changing chords. Include a path where the melody stays fixed and only the harmony changes. Measure against both the parent and the original. Check for runaway density, steadily shrinking range, repeated stalls and drift into silence.
+Use the same input and seeds for paired comparisons. Run pitch only, rhythm only, changes to note count and a mixture. Compare protected and unprotected arrivals, the four repeat policies, and fixed versus changing chords. Include a path where the melody stays fixed and only the harmony changes. Measure against both the parent and the original. For each step report the number of affected attacks, beats and occurrences. A single altered pickup and a reversed phrase each count as one edit but change very different amounts of music. Check for runaway density, steadily shrinking range, repeated stalls and drift into silence.
 
 `likeness` follows known note IDs and counts from the reference side. Count insertions separately. For later blind recognition, export a separate anonymous observation containing only lead attacks, durations, pitches and optionally the chord timeline. Keep titles, IDs, provenance, seeds, edit counts and the answer key out of that observation. Preserve attribution with the experiment and any presentation. The walk measures how the score changes. Recognisability remains a question for a listener or matcher.
 
@@ -94,9 +178,14 @@ The key dependency is [tunes.playing](../ambient/tunes.py). Today it recognises 
 
 Use [evolve.py](../ambient/evolve.py) and [compose.evolve](../ambient/compose.py) for the same choices on the page and through the API. Include the new change in history with a musical description such as “First and second A, bar 3, split a held note into two.” One linked edit counts as one change. Include the score change in the composer’s `changes` list with enough information to restore either state, even in a step that also edits the chords. Keep the existing change budget, locks, direction controls and Undo. With the feature unused, the same seeds must produce the old walks.
 
-In [Flow](../web/index.html) and [page.js](../web/page.js), try a compact set of controls.
+In [Flow](../web/index.html) and [page.js](../web/page.js), try a compact set of controls. Offer **Gentle** and **Full** as two sets of weights for the same editor.
 
-- **Evolve the melody** adds the melody to the mix. The existing rate controls when Evolve steps. A melody weight controls how often a step goes to the tune. Step size controls how far a legal move goes. Make a melody-only walk possible. A target on the energy and brightness map should not silently starve melody edits.
+- **Gentle** starts with small scale steps, chord tones, anticipation and delay, paired rhythms, rests, splitting and joining, passing notes and neighbours. Link repeats and protect arrivals.
+- **Full** enables every choice that fits the music and current protections, including edits to entire figures. Give larger moves less weight at small step sizes. Offer arrival protection and repeat linking separately so the player can allow a new cadence or a different second A. Keep the delayed spread schedule in the experiment script.
+
+The player should be able to make the following choices.
+
+- **Evolve the melody** adds the melody to the mix. The existing rate controls when Evolve steps. A separate weight controls how often a step edits the melody. Step size controls how far a legal move goes. Make a melody-only walk possible. A target on the energy and brightness map should not silently starve melody edits.
 - **Change one thing in the tune** requests one legal edit without starting playback. Honour the melody lock. Explain an unavailable action, including a missing tune or a lock.
 - **Keep close to the original** favours edits that preserve or recover original details. At zero, use only local musical preferences and explicit protections. At higher values prefer local candidates that restore the starting pitches, timing or missing notes. Compare against the same span of the original using IDs and recorded ancestry. An old inverse may no longer fit after several edits, so validate each restoration as a fresh move. Keep this independent of performance fidelity. Demonstrate the difference with paired walks.
 - **Return to the original melody** restores the starting line in one undoable action, keeping the present harmony and sound. Pausing mutation holds the current score. Undo reverses the last change, including every occurrence it touched.
@@ -105,7 +194,9 @@ Use the existing Melody part lock and make the current line separately lockable.
 
 ## How to review the result
 
-1. **A worked example.** Show the three edits from the opening, exact reversal and an alternate third step. Show both repeat policies. Demonstrate that a changed chord leaves the written melody audible at full fidelity.
-2. **Musical checks.** Exercise every built-in tune, a waltz, a tune felt in two, odd metre, a genre arrangement and a supplied score with a pickup and uneven bars. Run a repeatable stress test of at least 100 accepted edits per built-in tune, with a finite attempt limit and every failure reported. Reverse each walk and verify every intermediate score. Report outcomes by operation, any impossible cases and the worst musical degeneration found. Give the owner a local preview that starts silent. Let them compare the original, intermediate and distant versions with the same band, tempo and performance seed.
+**Check every row.** Deliver a table mapping 1–40 to the actual API choices and tests. For each, provide a small constructed example with an expected musical result and a case where the move must decline. Verify exactly what changed, what stayed fixed, replay after serialisation and restoration by inverse. Exercise the listed directions and modes. A successful round trip alone could hide a move that does nothing. Check that each choice can also be reached by giving it all the weight on a suitable example. Run the same examples through Python and the browser worker.
+
+1. **Worked examples.** Show the three edits from the opening, exact reversal and an alternate third step. Then take one motif through sequencing, rhythmic borrowing and a changed approach to a fixed landing. Demonstrate all four repeat policies, including a delayed change that no longer fits. Demonstrate that a changed chord leaves the written melody audible at full fidelity.
+2. **Musical checks.** Exercise every built-in tune, a waltz, a tune felt in two, odd metre, a genre arrangement and a supplied score with a pickup and uneven bars. Run both Gentle and Full for at least 100 accepted edits per built-in tune with fixed seeds. Set a finite attempt limit and report any shortfalls. Reverse each walk and verify every intermediate score. Report outcomes by operation, any impossible cases and the worst musical degeneration found. Give the owner a local preview that starts silent. Let them compare the original, intermediate and distant versions with the same band, tempo and performance seed.
 3. **Regression checks.** Add focused tests alongside the tune, composer, performance, conductor, app and link tests. Cover invalid edits, locks, exact replay, two independent sessions, save, reload, Undo, old links and privacy. Verify that leaving the feature unused consumes no extra random draws. Measure worker time and state size over long walks. Run the Python suite, build and run the affected muted browser suites as described in [CLAUDE.md](../CLAUDE.md).
 4. **Handoff.** Update `README.md`, `tunes.md` and `todo.md`. Describe the supported moves, control meanings, limitations and reproducible commands. Preserve [credits and terms](../README.md#the-tunes) for originals and derivatives. Work on a branch in a separate worktree. Keep the review local until the owner has tried the result and explicitly approved publication.

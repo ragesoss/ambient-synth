@@ -8,7 +8,7 @@ What is open, as of 2026-12-30. All that is finished is published. How to work h
 
 ## For review
 
-- **[Musicianship of Theseus](research/melody-evolution.md)** proposes reversible edits to a melody, both for experiments and for Evolve. Awaiting the owner's review before implementation.
+- **[Musicianship of Theseus](research/melody-evolution.md)** proposes 40 reversible ways to change a melody in experiments and in Evolve. Awaiting the owner's review before implementation.
 
 ## To try on real devices
 
