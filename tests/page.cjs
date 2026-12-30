@@ -80,6 +80,53 @@ const HOOK = () => {
       if (which === "chromium") assert.equal(await page.evaluate(() => lastNode.context.state), "suspended");
       assert.deepEqual(await replaced(2.2), []);
     },
+    "the written line evolves silently on the phone and the wide page, with a real lock, reset and Undo": async () => {
+      const c = await b.newContext({ viewport: { width: 390, height: 844 } });
+      const p = watch(await c.newPage());
+      try {
+        await p.goto(ours.url + "#red-wing");
+        await p.waitForFunction(() => document.title.startsWith("Red Wing") && document.querySelector("#status").textContent === "stopped");
+        await p.click("#musicBtn");
+        await p.click('[data-tab="melody"]:visible');
+        await p.waitForSelector("#scoreForm:visible");
+        const version = (n) => p.waitForFunction((n) => document.querySelector("#scoreVersion").textContent ===
+          (n ? `Score · ${n} edit${n > 1 ? "s" : ""}` : "Original score"), n);
+        await version(0);
+        await p.click("#scoreEdit"); await version(1);
+        assert(await p.isVisible("#scoreChanges") && await p.locator("#scoreRoll .changed, #scoreRoll .former").count());
+        assert.match(await p.textContent("#credit"), /melody varied/);
+        const saved = p.url();
+        assert(saved.includes("set="));
+        await p.click("#scoreFlow");
+        assert(!await p.isChecked("#ev-line-on"));
+        await p.click("#ev-line-on");
+        await p.waitForFunction(() => document.querySelector("#ev-melody").value === "0.35");
+        await p.click('#ev-mixes [data-value="full"]');
+        await p.click("#ev-linked");
+        await p.click("#ev-arrivals");
+        await p.click('[data-lock="melody.line"]');
+        await p.waitForSelector("#ev-line-now:disabled");
+        assert(await p.isDisabled("#ev-line-reset"));
+        await p.click('[data-lock="melody.line"]');
+        await p.waitForSelector("#ev-line-now:enabled");
+        await p.click("#ev-line-now");
+        await p.waitForFunction(() => document.querySelector("#ev-line-view").textContent.includes("Version 2"));
+        await p.setViewportSize({ width: 1280, height: 820 });
+        await p.waitForSelector("#musicSheet", { state: "hidden" });
+        if (await p.isVisible("#controlsBtn")) await p.click("#controlsBtn");
+        await p.click('[data-tab="flow"]:visible');
+        await p.click("#ev-line-reset");
+        await p.waitForFunction(() => document.querySelector("#ev-line-view").textContent.includes("Original"));
+        await p.click("#ev-line-undo");
+        await p.waitForFunction(() => document.querySelector("#ev-line-view").textContent.includes("Version 2"));
+        await p.click("#ev-line-view"); await version(2);
+        assert.equal(await p.textContent("#status"), "stopped");
+        await p.goto("about:blank"); await p.goto(ours.url + new URL(saved).search + "#red-wing");
+        await p.click('[data-tab="melody"]:visible');
+        await version(1);
+        assert(await p.isVisible("#scoreChanges"));
+      } finally { await c.close(); }
+    },
     "from there it is one tap to a genre, with a tune, and one to a tune, which stays in that genre; and what is chosen has a link": async () => {
       const lit = () => page.evaluate(() => ["pickTune", "pickGenre"].map((row) => document.querySelector(`#${row} .sel`)?.dataset.value));
       const open = () => page.evaluate(() => [...document.querySelectorAll("#layout .panel:not(.stage)")].filter((p) => p.offsetHeight).map((p) => p.dataset.id).join());

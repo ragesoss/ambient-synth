@@ -71,7 +71,8 @@ def checked(state, explicit):
     t = tunes.named(line["source"])
     if not t or line["version"] != _source(t.name)[1]:
         raise Invalid("This melody was made from a different version of the tune.")
-    if not fits(state["harmony"], t):
+    chosen = tunes.on_chart(state["harmony"])
+    if not fits(state["harmony"], t) or (chosen and chosen.name != t.name):
         if not explicit and LOCK not in state["locks"]:
             return None
         raise Invalid("This melody needs its own metre and a loop of the same length. Unlock it to change the form.")
@@ -95,14 +96,15 @@ def _difference(source, current):
     if cuts == _phrases(source):
         cuts = []
     rows = [[n.get("id"), n["beat"], n["beats"], n["midi"], n["how"], n.get("bend")] for n in put]
-    return _json([gone, rows, cuts]) if gone or put or cuts else ""
+    found = current["found"] if current["found"] != source["found"] else None
+    return _json([gone, rows, cuts, found]) if gone or put or cuts or found is not None else ""
 
 
 @lru_cache(maxsize=24)
 def _read(name, patch):
     """Only computed on score changes. No mutable settings or dice in this cache."""
     source = _source(name)[0]
-    gone, rows, cuts = json.loads(patch)
+    gone, rows, cuts, found = json.loads(patch)
     put = [{"beat": b, "beats": d, "midi": p, "how": h, **({"id": i} if i else {}), **({"bend": bend} if bend else {})}
            for i, b, d, p, h, bend in rows]
     if put and put[0]["how"] == "double":
@@ -112,6 +114,8 @@ def _read(name, patch):
         del notes[i]
     notes.update(edits.groups({"notes": put}))
     new = {**source, "notes": [n for group in notes.values() for n in group]}
+    if found is not None:
+        new["found"] = found
     if cuts:
         new["phrases"] = [{"beat": b, "arrival": a, "repeats": r} for b, a, r in cuts]
     score = material.inspect(new)
@@ -122,8 +126,9 @@ def _read(name, patch):
     m = material.read(score).melody
     if m.lead:  # Live loops, like the built-ins, play the pickup on the way round.
         m = replace(m, notes=m.into_another(), lead=[])
-        for j in range(len(m.cuts)):
-            m.arrival(j)
+        for j, landing in enumerate(m.lands):
+            if landing is not None and not any(abs(n.t - landing) < 1e-6 for n in m.melody):
+                raise Invalid("The pickup displaces an arrival")
     return score, replace(m, cycle=tunes.named(name).melody.cycle)
 
 
@@ -133,9 +138,11 @@ def playing(line, loop):
         return None
     melody = _read(t.name, line["patch"])[1] if line["patch"] else t.melody
     credit = t.credit
-    if line["generation"] or loop != t.loop:
+    if line["generation"]:
         from .mutations import credit_text
         credit = credit_text(credit)
+    if loop != t.loop:
+        credit += " (chords varied by Mode Collapse)"
     return replace(t, melody=melody, loop=loop, credit=credit)
 
 
@@ -171,4 +178,10 @@ def change(state, rng, size, *, reset=False):
     if not result["edit"]:
         return None, result["reason"]
     new = {**line, "generation": line["generation"] + 1, "patch": _difference(original, result["tune"])}
-    return merge(state, {"melody": {"line": new}}), result["edit"]["description"]
+    try:
+        after = merge(state, {"melody": {"line": new}})
+    except Invalid as exc:
+        return None, str(exc)
+    if not state["melody"]["line"]:
+        after["evolve"]["melody"] = 0.0  # one by hand on a new tune never starts an automatic walk
+    return after, result["edit"]["description"]

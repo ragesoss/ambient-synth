@@ -1,0 +1,222 @@
+"""One written melody, including through the handoff from the editor to the band."""
+
+import copy
+import json
+import random
+
+import pytest
+
+import shapes
+from ambient import compose, evolve, link, mutations, perform, tunes, variation
+from ambient.app import App
+from ambient.engine import Engine
+from ambient.room import Room
+from ambient.state import DEFAULT, Invalid, merge, set_path, whole
+from playing import Clock
+from tools import melody_walk
+
+
+def attached(name="Red Wing", **controls):
+    return merge(whole(name), {"melody": {"line": True, "pull": 1, "density": 0.5}, "evolve": controls})
+
+
+def first_note(s):
+    """A known edit at a known beat, so that we can ask what the lead played there."""
+    base = s["melody"]["line"]
+    score = variation.scores(s, base)[0]
+    edit = mutations.mutate(score, seed=1, move="diatonic", site={"ids": ["0"]},
+                            params={"direction": 1}, repeats="one", arrivals=False)
+    assert edit["edit"], edit["reason"]
+    return merge(s, {"melody": {"line": {**base, "patch": variation._difference(score, edit["tune"]), "generation": 1}}})
+
+
+@pytest.mark.parametrize("name", ["Red Wing", "Mode Collapse", "Perplexity Waltz", "Mode Collapse in five"])
+def test_the_player_gets_the_revision_even_after_the_chart_changes(name):
+    base = attached(name)
+    new = first_note(base)
+    loop = copy.deepcopy(new["harmony"]["loop"])
+    loop[0]["chord"] = 5
+    changed = merge(new, {"harmony": {"loop": loop}})
+    score = compose.tune(changed)
+    assert score["notes"] == compose.tune(new)["notes"] != compose.tune(base)["notes"]
+    assert score["chords"] != compose.tune(base)["chords"]
+    assert sum(c["beats"] for c in score["chords"]) == score["beats"]
+    heard = compose.phrase(changed, seed=9, fidelity=1)["events"][0]["why"]
+    assert (heard["midi"], heard["by"]) == (score["notes"][0]["midi"], "tune")
+    p = perform.perform(changed, seed=9, fidelity=1, moves={}, phrases=1, parts=["melody"])
+    assert p["composition"]["melody"][0]["midi"] == p["notes"][0]["midi"] == heard["midi"]
+    assert p["composition"]["credit"] == score["credit"]
+    assert "melody varied" in score["credit"]["text"]
+    assert score["credit"]["terms"] == compose.tune(base)["credit"]["terms"]
+    free = merge(changed, {"key": "F#", "layers": {"melody": {"voice": "Felt"}}, "melody": {"pull": 0}})
+    assert free["melody"]["line"] == changed["melody"]["line"]
+    assert merge(free, {"melody": {"pull": 1}})["melody"]["line"] == changed["melody"]["line"]
+    assert tunes.playing(changed).name == name and tunes.named(name).loop != loop
+
+
+def test_mixed_and_melody_only_walks_report_the_whole_change():
+    start = attached(melody=1, mix="full")
+    expected = compose.evolve(start, seed=73, changes=8)
+    assert [c["path"] for c in expected["changes"]] == [variation.LOCK]
+    assert expected == compose.evolve(start, seed=73, changes=8, target={"energy": 1, "brightness": 0}, pull=1)
+    assert compose.evolve(start, seed=73, locks=[variation.LOCK])["changes"] == []
+    room = Room(Engine(), start)
+    room.rng.seed("evolve 73")
+    room.evolve_now()
+    assert room.state == expected["state"]
+    s = attached(melody=0.95, mix="full")
+    locks = [k for k in evolve.lockable() if k not in ("harmony.loop", variation.LOCK)]
+    for i in range(10):
+        step = compose.evolve(s, seed=i, changes=2, locks=locks)
+        if len(step["changes"]) == 2:
+            break
+    assert {c["path"] for c in step["changes"]} == {"harmony.loop", variation.LOCK}
+    back = copy.deepcopy(step["state"])
+    for c in step["changes"]:
+        set_path(back, c["path"], c["from"])
+    assert merge(DEFAULT, back) == s
+    assert tunes.playing(step["state"]).name == "Red Wing"
+
+
+def test_compatible_substitutions_splits_and_joins_with_a_paused_line():
+    start = first_note(attached())
+    s, rng = start, random.Random(3)
+    sizes = set()
+    for _ in range(45):
+        new, items = evolve.step_detailed(s, rng, 0.7, 38)
+        assert new["melody"]["line"] == start["melody"]["line"]
+        assert new["melody"]["style"] == "Tune" and tunes.playing(new).name == "Red Wing"
+        sizes.add(len(new["harmony"]["loop"]) - len(s["harmony"]["loop"]))
+        assert variation.fits(new["harmony"], tunes.named("Red Wing"))
+        s = new
+    assert {-1, 0, 1} <= sizes
+
+
+def test_a_private_score_and_its_edits_stay_local_and_are_forgotten():
+    tunes.bring(shapes.SHAPES["Air"], {"bars": 8})
+    try:
+        r = Room(Engine(), attached("Air"))
+        r.rng.seed(7)
+        r.edit_melody()
+        r.save("mine")
+        assert not r.link()
+        loop = copy.deepcopy(r.state["harmony"]["loop"])
+        loop[0]["chord"] = 5
+        r.change({"harmony": {"loop": loop}})
+        assert not r.link()
+        r.forget("Air")
+        assert r.state["melody"]["line"] is None and r.saved["mine"]["values"]["melody.line"] is None
+        assert all(not item["before"]["melody"]["line"] for item in r.history)
+        assert not tunes.playing(r.state)
+    finally:
+        tunes.forget("Air")
+
+
+def test_one_edit_at_a_time_two_rooms_links_saving_and_recovery():
+    app, other = App(), App()
+    r = app.room
+    r.rng.seed(7)
+    r.preset("Mode Collapse")
+    other.room.preset("Mode Collapse")
+    original = compose.tune(r.state)
+    r.edit_melody()
+    first = r.state
+    r.edit_melody()
+    second = r.state
+    assert compose.tune(other.room.state) == original != compose.tune(first) != compose.tune(second)
+    assert len(r.history) == 3
+    r.save("take two")
+    kept = json.loads(app.request(0, 0, "GET", "/api/melody"))
+    assert kept["data"] == {"generation": 2, "original": original, "current": compose.tune(second)}
+    fresh = App(json.dumps(kept["keep"])).room
+    assert fresh.state == second
+    fresh.preset("Dawn")
+    fresh.preset("take two", saved=True)
+    assert fresh.state["melody"] == second["melody"]
+    l = r.link()
+    other.room.follow(l["preset"], l["settings"])
+    assert other.room.state["melody"] == second["melody"]
+    r.undo()
+    assert r.state == first
+    r.change({"evolve": {"attachment": .7, "melody": .5}})
+    r.edit_melody(reset=True)
+    assert compose.tune(r.state) == original
+    r.undo()
+    assert r.state["melody"] == first["melody"] and r.state["evolve"]["attachment"] == .7
+    r.change({"locks": {variation.LOCK: True}})
+    for reset in (False, True):
+        with pytest.raises(Invalid, match="Unlock"):
+            r.edit_melody(reset=reset)
+    with pytest.raises(Invalid, match="metre"):
+        r.change({"harmony": {"metre": 5}})
+    r.change({"locks": {variation.LOCK: False}})
+    r.change({"harmony": {"metre": 5}})
+    assert r.state["melody"]["line"] is None
+    r.undo()
+    assert r.state["melody"] == first["melody"]
+
+
+def test_no_legal_edit_has_no_history(monkeypatch):
+    r = Room(Engine(), attached())
+    monkeypatch.setattr(mutations, "mutate", lambda *a, **k: {"edit": None, "reason": "no free site"})
+    with pytest.raises(ValueError, match="no free site"):
+        r.edit_melody()
+    assert not r.history and r.state["melody"]["line"]["generation"] == 0
+
+
+def test_no_bindings_to_stale_or_invalid_differences(monkeypatch):
+    s = first_note(attached())
+    line = s["melody"]["line"]
+    for bad in ({"version": "early"}, {"source": "Dawn"}, {"generation": -2}, {"patch": None},
+                {"patch": "[[],[],[],[]]"}, {"patch": "[]"}, {"patch": "x" * (variation.LIMIT + 1)}):
+        with pytest.raises(Invalid):
+            merge(s, {"melody": {"line": {**line, **bad}}})
+    with pytest.raises(Invalid):
+        merge(DEFAULT, {"melody": {"line": True}})
+    code = link._packed({"melody": {"line": {**line, "version": "unknown"}}})
+    back, lost = link.read("Red Wing", {"set": code})
+    assert lost == 1 and not back["melody"]["line"]
+    monkeypatch.setattr(link, "LONGEST", 30)
+    assert link.of(s) is None
+
+
+@pytest.mark.parametrize("name", ["Red Wing", "Red Wing, dub"])
+def test_an_edit_and_undo_just_before_the_repeat_leave_the_scheduled_notes_alone(name):
+    clock = Clock()
+    r = Room(clock, attached(name))
+    r.rng.seed(42)
+    r.play()
+    c = r.conductor
+    steps = c.steps_in_bar()
+    total = tunes.playing(r.state).melody.bars // c.laid_in()
+    c.bar = total - 2
+    for k in range(steps - 1):
+        c.do_step(k * c.step_s(), k)
+    prior, scheduled = c.breaker, list(clock.notes)
+    r.edit_melody()
+    assert c.next_bar and c.breaker is prior and clock.notes == scheduled
+    assert r.status()["evolving"]["next_bar"]
+    c.do_step((steps - 1) * c.step_s(), steps - 1)
+    c.do_step(steps * c.step_s(), 0)
+    assert c.bar == total and c.breaker is not prior and not c.next_bar
+    revised = c.breaker
+    r.undo()
+    assert c.next_bar and c.breaker is revised
+    for k in range(1, steps + 1):
+        c.do_step((steps + k) * c.step_s(), k % steps)
+    assert c.bar == total + 1 and c.breaker is not revised and not c.next_bar
+
+
+def test_crooked_walk_fork_and_observation_do_not_need_performance_dice():
+    score = {"key": "C", "bars": [3, 4, 5], "notes": [[-.5, .5, 59], [0, 2, 60], [2, 1, 64], [3, 2, 62],
+                                                        [6, 1, 60], [7, 3, 62], [10, 1.5, 60]], "name": "Test"}
+    run = melody_walk.walk(score, 8, seed=42, chords="both", fork=4, every=2, mix="full")
+    fork = run["fork"]
+    assert run["summary"]["accepted"] == 8 and fork["summary"]["accepted"] == 4
+    assert fork["checkpoints"]["4"] == run["checkpoints"]["4"]
+    assert fork["checkpoints"]["8"] != run["checkpoints"]["8"]
+    obs = melody_walk.observation(run["checkpoints"]["8"], True)
+    assert set(obs) == {"notes", "chords"} and all(len(n) == 3 for n in obs["notes"])
+    fixed = melody_walk.walk(score, 3, chords="only")
+    assert fixed["checkpoints"]["0"]["notes"] == fixed["checkpoints"]["3"]["notes"]
+    assert fixed["checkpoints"]["3"]["chords"] != fixed["checkpoints"]["0"]["chords"]

@@ -201,7 +201,7 @@ def main():
     cases = {"": dict(mix=args.mix, chords=args.chords, arrivals=not args.free_arrivals, attachment=args.attachment,
                       repeats=args.repeats, move=args.move, families={args.family: 1} if args.family else None)}
     if args.all:
-        cases = {"gentle": {}, "full": {"mix": "full"}}
+        cases = {"gentle": {"mix": "gentle"}, "full": {"mix": "full"}}
     elif args.paired:
         cases = {"mixed": {}, "close": {"attachment": 0.9}, "free": {"arrivals": False},
                  "both": {"chords": "both"}, "chords": {"chords": "only"},

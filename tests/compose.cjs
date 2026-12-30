@@ -63,6 +63,27 @@ const path = require("path"), { serve, site, browser, here, few, together, examp
       tape.forEach(([name, , options, answer], i) => assert.deepStrictEqual({ answer }, native[i], `${name} ${JSON.stringify(options)}`));
       return `${tape.length} of them, ${(took / steps).toFixed(1)} ms a step of Evolve, ${(long / phrases).toFixed(0)} ms a phrase`;
     },
+    "the same hundred melody edits over the same tune, in the worker and here": async () => {
+      const [start, took, bytes, generation] = await page.evaluate(async () => {
+        const start = tape.length, t = performance.now();
+        let s = await compose.preset("Mode Collapse");
+        s.melody.line = true;
+        Object.assign(s.evolve, { melody: 1, mix: "full" });
+        for (let i = 0; i < 100; i++) {
+          const { state, changes } = await ask("evolve", s, { seed: i });
+          if (changes.length !== 1 || changes[0].path !== "melody.line") throw new Error("missed step " + i);
+          s = state;
+        }
+        const took = performance.now() - t;
+        await ask("tune", s);
+        await ask("phrase", s, { seed: 1, fidelity: 1 });
+        return [start, took, new TextEncoder().encode(JSON.stringify(s)).length, s.melody.line.generation];
+      });
+      assert.equal(generation, 100);
+      const calls = await page.evaluate((i) => tape.slice(i), start), native = here(calls.map(([name, given, options]) => [name, given, options]));
+      calls.forEach(([name, , , answer], i) => assert.deepStrictEqual({ answer }, native[i], name + " " + i));
+      return `${(took / 100).toFixed(1)} ms an edit, ${bytes} bytes in the final state`;
+    },
     "notes-1.js takes a phrase as it is": async () => {
       const [took, levels] = await page.evaluate(async (url) => {
         const { render } = await import(url), parts = ["melody", "pad", "bass", "pulse", "drums", "texture"], t = performance.now(), levels = [];

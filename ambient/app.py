@@ -111,8 +111,16 @@ class App:
             case ("GET", "status"):
                 return room.status()
             case ("GET", "melody"):
-                current = compose.tune(room.state) if room.state["melody"]["style"] == "Tune" else None
-                return current and {"current": current, "original": None, "generation": 0}
+                m = room.state["melody"]
+                current = compose.tune(room.state) if m["style"] == "Tune" else None
+                if not current:
+                    return None
+                generation = m["line"]["generation"] if m["line"] else 0
+                original = None
+                if generation:
+                    source = tunes.named(m["line"]["source"])
+                    original = compose._written(room.state, source, compose._melody(room.state, source))
+                return {"current": current, "original": original, "generation": generation}
             case ("GET", "events"):  # notes and drum hits as scheduled, with the score time being heard
                 return room.events(int(parse_qs(url.query).get("since", ["0"])[0]))
             case ("PATCH", "state"):

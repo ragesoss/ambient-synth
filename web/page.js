@@ -823,7 +823,7 @@ const creditHtml = (c) => esc(c.text) + (c.url ? `, <a href="${esc(c.url)}" targ
 function renderCredit(s) {
   const tune = s.explain.tune, chords = !tune && s.state.harmony.style === "Loop" && options.presets.find((p) => p.credit && s.explain.preset_match[p.id].includes("harmony"));
   const credit = tune?.credit || chords?.credit;
-  if (!changed("credit", tune?.name || chords?.id || null)) return;
+  if (!changed("credit", [tune?.name || chords?.id || null, credit])) return;
   $("credit").hidden = !credit;
   if (credit) $("credit").innerHTML = (tune ? `<b>${esc(tune.name)}</b> ` : "") + creditHtml(credit);
 }
@@ -2368,7 +2368,7 @@ function renderMelodyEvolution(s) {
   $("ev-line-on").checked = chance > 0;
   $("ev-line-on").disabled = $("ev-line-now").disabled = !!why;
   $("ev-line-head").querySelector(".lock").setAttribute("aria-pressed", locked);
-  $("ev-line-view").hidden = !tune;
+  $("ev-line-view").hidden = !tune || melody.style !== "Tune";
   write($("ev-line-view"), `${tune} · ${line?.generation ? `Version ${line.generation}` : "Original"} ›`);
   const latest = s.evolving.history[0];
   const lastEdit = latest?.items.find((x) => x.path === "melody.line");
@@ -2377,7 +2377,7 @@ function renderMelodyEvolution(s) {
     : chance ? "Each edit starts from the line you see in Melody." : line ? "Edits paused. The melody stays with the chords as long as the form fits."
     : "Try one edit, or include melody edits in Evolve."));
   $("ev-line-options").hidden = !tune;
-  $("ev-line-reset").hidden = !line?.generation;
+  $("ev-line-reset").parentElement.hidden = !line?.generation;
   $("ev-line-reset").disabled = locked;
   $("ev-melody").disabled = !!why;
   setRange("ev-melody", chance, chance === 1 ? "Only the melody changes" : chance ? `${Math.round(100 * chance)}% of steps` : "No automatic edits");
