@@ -29,7 +29,8 @@ def beat(x):
 
 
 def timed(n, start, end):
-    return replace(n, t=beat(start), dur=beat(beat(end) - beat(start)))
+    # Round endpoints, then take their difference. The middle of three even thirds is 0.333334.
+    return replace(n, t=beat(start), dur=round(beat(end) - beat(start), 6))
 
 
 def key(n):
@@ -157,7 +158,9 @@ def mutations():
     """All musical choices in their documented order. A null default depends on the site or is chosen by the dice."""
     return [{"number": i, "name": x.name, "family": FAMILY[x.name], "label": x.label,
              "attacks": [x.least, x.most or None], "gentle": x.gentle, "modes": list(x.parameters.get("mode", [])),
-             "parameters": {k: list(v) if v else {"range": list(LIMITS[k])} for k, v in x.parameters.items()},
+             "parameters": {k: list(v) if v else {"range": [1, 256], "integer": True}
+                            if k == "amount" and x.name in ("transpose", "interval", "sequence") else
+                            {"range": list(LIMITS[k]), "integer": k not in ("amount", "factor")} for k, v in x.parameters.items()},
              "defaults": {k: DEFAULTS[k] for k in x.parameters}} for i, x in enumerate(CHOICES.values(), 1)]
 
 
@@ -242,7 +245,7 @@ class Figure:
         self.write([replace(n, midi=m) for n, m in zip(self.notes, values, strict=True)])
 
     def insert(self, start, end, midi, source):
-        n = self.fresh(beat(start), beat(beat(end) - beat(start)), midi, source, len(self.patch.inserted))
+        n = self.fresh(beat(start), round(beat(end) - beat(start), 6), midi, len(self.patch.inserted))
         self.patch.inserted.append(n)
         self.patch.parents[key(n)] = [key(source)]
 
@@ -336,7 +339,7 @@ class Figure:
             def at(t):
                 return pivot + factor * (t - pivot)
             self.write([timed(n, at(n.t), at(n.end)) for n in self.notes])
-            if not stretch and self.mode(["rest"]) == "hold":
+            if not stretch and self.mode(["rest", "hold"] if not start and prev else ["rest"]) == "hold":
                 require(not start and prev and abs(prev.end - a.t) <= EPS, "hold needs an end anchor and a preceding sound")
                 self.write([timed(prev, prev.t, at(a.t))], [self.lo - 1])
         elif m == "regroup":

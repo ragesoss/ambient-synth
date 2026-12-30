@@ -95,13 +95,28 @@ def describe(line, move, sites, params):
     else:
         where = " and ".join(dict.fromkeys(parts[i]["name"] for i in touched))
     bar = bisect_right(line.laid.lines, sites[0].start) - parts[part]["bar"]
-    label = CHOICES[move].label.lower()
+    mode = params.get("mode")
+    label = {
+        ("interval", "expand"): "widen an interval", ("interval", "contract"): "narrow an interval",
+        ("repeat", "repeat"): "repeat a pitch", ("repeat", "break"): "break a repetition",
+        ("pair", "long-short"): "play a long note then a short one", ("pair", "short-long"): "play a short note then a long one",
+        ("pair", "even"): "even out two notes", ("rhythm", "borrow"): "borrow a rhythm", ("rhythm", "exchange"): "exchange rhythms",
+        ("neighbour", "add"): "visit a neighbour and come back", ("neighbour", "remove"): "simplify a turn",
+        ("pickup", "add"): "add a pickup", ("pickup", "remove"): "remove a pickup",
+        ("elide", "previous"): "hold the preceding note", ("elide", "next"): "bring in the next note",
+        ("elide", "carve"): "carve a note out of a hold", ("arpeggiate", "add"): "arpeggiate a chord",
+        ("arpeggiate", "sustain"): "sustain a chord tone", ("space", "leave"): "leave space", ("space", "fill"): "fill a rest with a motif",
+        ("resemble", "closer"): "bring two phrases closer", ("resemble", "further"): "give a repeat its own turn",
+    }.get((move, mode), CHOICES[move].label.lower())
     if move == "split":
-        label += f" into {params['count']}"
+        label += " into " + ("two" if params["count"] == 2 else str(params["count"]))
     elif move in ("diatonic", "chromatic", "octave"):
         label += " up" if params["direction"] > 0 else " down"
     elif move in ("anticipate", "delay"):
-        label += f" by {params['amount']:g} beats"
+        amount = params["amount"]
+        label += " by " + {1: "a beat", 0.5: "half a beat", 0.25: "a quarter beat"}.get(amount, f"{amount:g} beats")
+    elif move == "boundary":
+        label += " later" if params["direction"] > 0 else " earlier"
     return f"{where}, {'bar ' + str(bar) if bar > 0 else 'pickup'}, {label}"
 
 
@@ -132,10 +147,11 @@ def checked(edit):
         raise Invalid("a melody edit needs a known version and move")
     body = {k: v for k, v in edit.items() if k != "checksum"}
     try:
-        if edit.get("checksum") != fingerprint(body) or not isinstance(body.get("fragments"), list) or not body["fragments"]:
-            raise Invalid("the melody edit is incomplete or has changed")
+        expected = fingerprint(body)
     except (TypeError, ValueError) as e:
         raise Invalid("the melody edit is not a JSON record") from e
+    if edit.get("checksum") != expected or not isinstance(body.get("fragments"), list) or not body["fragments"]:
+        raise Invalid("the melody edit is incomplete or has changed")
     return body
 
 
