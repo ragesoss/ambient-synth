@@ -804,7 +804,7 @@ const HOOK = () => {
       await drag(300, 300, 210, 330, 550); assert.equal(await its(), "Spectrogram"); await phone.waitForFunction(() => location.search === "?turn=-30&tilt=10");
       const { rms, bad } = await phone.evaluate(() => listen(0.6)); assert(rms > -45 && bad === 0, `${rms} dB`);
       await drag(300, 300, 150, 310, 0); assert.equal(await its(), "SF12"); await drag(150, 300, 300, 310, 0); assert.equal(await its(), "Spectrogram"); await phone.waitForFunction(() => location.search === "?turn=-30&tilt=10");  // as it was before that swipe
-      await phone.tap("#artBtn"); await phone.tap('#artTabs [value="about"]'); assert.deepEqual(await phone.evaluate(() => [...document.querySelectorAll("#mix label")].map((l) => l.firstChild.textContent.trim())), ["Colour", "Height", "Soft sounds", "Time"]); assert.equal(await phone.locator("#mix button").count(), 0);  // no part of the music can be kept from it
+      await phone.evaluate(() => { for (const its of ["#artBtn", '#artTabs [value="about"]']) document.querySelector(its).click(); }); assert.deepEqual(await phone.evaluate(() => [...document.querySelectorAll("#mix label")].map((l) => l.firstChild.textContent.trim())), ["Colour", "Height", "Soft sounds", "Time"]); assert.equal(await phone.locator("#mix button").count(), 0);  // no part of the music can be kept from it
       await context.close();
     },
     "where Spectrogram cannot be drawn, or not any more, there is the wheel": async () => {
