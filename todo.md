@@ -4,7 +4,8 @@ What is open, as of 2026-12-30. How to work here is in [CLAUDE.md](CLAUDE.md).
 
 ## For review
 
-- [Listening first](design/listening/README.md) is a local design study of opening on art and playing Mode Collapse with Evolve on and the tune kept. The opening is a single invitation to play. Review the tune sleeves and the optional genre menu on both a phone and a large screen. The mode cue is in the study. Changing mode across the whole score and gradually retracing evolution are proposals.
+- [Listening first](design/listening/README.md) is a local design study of opening on art and playing Mode Collapse with Evolve on and the tune kept. The opening is a single invitation to play. Review the melody-generated sleeves, Tune notes and optional genre menu on a phone and a large screen. The mode cue is in the study. Changing mode across the whole score and gradually retracing evolution are proposals.
+- [Big Sciota](https://agpedia.org/big-sciota) has an Agpedia source in the study. When Agpedia has articles for Red Wing and Down Yonder, add the links and use them to write the historical notes in [the placards](design/listening/tune-notes.js).
 
 ## Next
 

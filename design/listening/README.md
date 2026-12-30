@@ -16,7 +16,7 @@ Open [the study](http://127.0.0.1:8128/listen/) for a random picture or [Aestus 
 
 1. Press **Play**. The quiet controls return on a tap, mouse movement or keypress. Turn **Evolve** off to stay with a version while the players carry on.
 2. Try **Gallery** during the performance. Switch pictures, then try **Wheel** to see the current tune against what the lead actually played. **Back to listening** returns to the picture. Try the same path with **Full controls**.
-3. Open **Music**. Pick a tune by its sleeve or title. Leave the genre **As written** or tap it for another arrangement. **Done** puts the selection on the opening screen. The close button discards a draft.
+3. Open **Music**. Pick a tune by its sleeve or title. **Tune notes** opens the placard without starting playback. Leave the genre **As written** or tap it for another arrangement. **Done** puts the selection on the opening screen. The close button discards a draft.
 4. To see the proposed mode cue on demand, start with Mode Collapse, turn Evolve off and choose **Full controls → Harmony → Dorian**. Go back to listening. On a phone, tap the title to read the placard. Try **Natural minor** to go the other way.
 
 This is a local design prototype. An iframe uses the existing build and a separate preview origin. It lets us try the real player, artwork and tabs together. MusicXML and recordings go to the existing file controls. The microphone screen is explanatory only and the frame denies microphone access. The study neither implements Turn back nor changes the music engine. The normal build leaves the study out. When implementing the design, use the app’s own state and controls directly. The preview’s frame, polling and temporary URLs are disposable.
@@ -41,11 +41,25 @@ The study tries a rate of 0.66, roughly 18 seconds between opportunities with va
 | Gallery | Fill the screen with large thumbnails, titles, artists and an obvious current selection. Retain the device’s existing support checks. The Wheel is a deliberate choice leading to the full player. Exclude it from the random draw. |
 | Full controls | Keep the current tabs, locks, mix, Undo, sharing, wheel, melody comparison and advanced Evolve controls. Keep a visible way back. Reflect changes in both views. |
 
-On wide screens the tunes sit in two rows of four. On phones the same sleeves appear in a compact list. Each original print in [sleeves.js](sleeves.js) stays with its tune across arrangements. The selected record slides out a little, with an outline and a check mark to keep the selection clear without motion. The artwork playing behind the music is an independent choice in Gallery.
-
-Only built-in compositions get a composition placard. Use the catalogue credits and terms throughout, including the full credit and no-licence notice required for Cedar Point Reel. Preserve links to the detailed source and licence records. A listener’s filename or input label belongs with playback controls.
+On wide screens the tunes sit in two rows of four. On phones the same sleeves appear in a compact list. Each print stays with its tune across arrangements. The selected record slides out a little, with an outline and a check mark to keep the selection clear without motion. The artwork playing behind the music is an independent choice in Gallery.
 
 For the eventual app, apply the new defaults on a fresh visit. Honor explicit links to a tune, genre, artwork, wheel or saved state before defaults. Keep a shared snapshot’s settings, including Evolve off. Preserve an existing local session when resuming it. The study starts fresh at its own address on each load.
+
+## One sleeve per melody
+
+[The drawing routine](sleeves.py) takes the original notes, including the pickup, from the tune files at preview build time. It never sees the title, genre, chords, tempo, artist or position in the catalogue. Playback and Evolve leave the print alone.
+
+Time goes around once, starting at the angle of the first pitch on a twelve-note circle. A smaller circle turns inside that movement. Each distinct note length adds a lobe to the path. One ring lands on this path at each onset. Its size follows pitch within the tune’s range, and the fraction filled at its center follows duration relative to the longest note. Later rings overlap earlier ones. The duration-weighted sum of pitches selects a palette. Pitch selects the ink for each ring. A fixed grain gives each sleeve the same paper texture.
+
+Run `python3 design/listening/test_sleeves.py` to check repeatability and the effect of changing a note. The generated rings live only in the preview build.
+
+## Tune placards
+
+[The notes](tune-notes.js) belong to the composition. Use the same entry in **Music → Tune notes**, the desktop sidebar and the phone’s **About the performance** sheet. Put the composer directly below the title. Say “Traditional · Composer unknown” where applicable. Credit the transcriber or arranger separately and retain the catalogue’s source and licence links. Cedar Point Reel keeps the AI melody credit, Marcel Ardans’s role and the explicit notice that no licence was given. A listener’s own score or recording gets no borrowed composition credit.
+
+Each entry has a short shelf description and a story. For a different genre, name the arrangement and mark the original instrumentation as **As written**. A note about evolution or a pairing is optional. In the playing view a suggested picture’s name switches the art in place. The initial examples draw on [the existing artwork placards](../../web/placards.js) and the tunes’ written forms.
+
+For a bluegrass standard, check the [Agpedia index](https://agpedia.org/tool/pages) and read the article about that tune. Write the historical description in our own words and set the entry’s `agpedia` field to its verified URL. The [Big Sciota article](https://agpedia.org/big-sciota) is the source for the story about Burl Hammons. Red Wing and Down Yonder currently have notes about the arrangements here. Revisit their history and add the links once the articles exist.
 
 ## Make a mode change a moment someone can hear
 

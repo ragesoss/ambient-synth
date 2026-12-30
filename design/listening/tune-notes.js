@@ -1,0 +1,43 @@
+// One placard for a composition, shared by its arrangements. Credits and terms
+// come from the tune catalogue. The artwork names refer to web/placards.js.
+export const notes = {
+  "Mode Collapse": {
+    short: "A quick fiddle waltz",
+    story: "A low note and two strums mark out each bar of this quick waltz. The fiddle starts in A minor and sometimes raises the seventh on the way home.",
+    pairing: ["Glider", "A raised seventh on the beat can split the two lights in Glider."],
+  },
+  "Big Sciota": {
+    short: "An old-time dobro reel",
+    story: "Many versions of this old-time tune trace back to West Virginia fiddler Burl Hammons. His own recordings differ, too. Sometimes he repeated a phrase, stretching a section past its usual length. Fiddlers call that a “crooked” tune.",
+    agpedia: "https://agpedia.org/big-sciota",
+  },
+  "Cedar Point Reel": {
+    short: "A flatpicked guitar reel",
+    story: "The guitar keeps up a nearly unbroken stream of short notes. A mandolin chops between the bass notes, with a quiet banjo behind it.",
+    pairing: ["Substrate", "Each pick stroke adds a line to Substrate. When a phrase comes back, so do its colors."],
+  },
+  "Cognitive Surrender": {
+    short: "A minor tune with swing",
+    story: "A fiddle tune in a minor key, played here on the dobro. The short notes swing in pairs, with the first taking a little of the second’s time.",
+  },
+  "Down Yonder": {
+    short: "A string band song from 1921",
+    story: "In this string band version of the song, the dobro takes the part of the singer. An eight-bar passage sits between two stretches twice as long.",
+    pairing: ["Entropy", "In Entropy, a note outside the chord pulls a second pattern into the picture."],
+  },
+  "Perplexity Waltz": {
+    short: "A slow harmonica waltz",
+    story: "The harmonica sings over a fingerpicked guitar. Two sections go by twice, then the waltz takes a different path for its last eight bars.",
+    pairing: ["Licium Waves", "The pace leaves room to follow a single note down its thread in Licium Waves."],
+  },
+  "Red Wing": {
+    short: "A dobro song from 1907",
+    story: "A string band plays the song with a dobro out front. In the second half the melody stretches out, holding many of its notes for half a bar or more.",
+    pairing: ["Harmonium", "In Harmonium, the chords between bass notes draw spokes across the curves."],
+  },
+  "Solventless Hop": {
+    short: "A swinging banjo tune",
+    story: "The banjo skips along over guitar and bass. The first part lasts eight bars. The second goes on for two more before the band comes round again.",
+    evolution: "Evolve can move notes across the beat while those extra two bars stay in place.",
+  },
+};

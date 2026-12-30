@@ -1,6 +1,7 @@
 // Local design study. The iframe runs the current build on this separate preview origin.
 // Use its own Play, Evolve, settings and artwork. No extra player, persistence or history.
-import { jacket, descriptionOf } from "./sleeves.js";
+import { jacket } from "./sleeves.js";
+import { notes } from "./tune-notes.js";
 
 const $ = (id) => document.getElementById(id);
 const player = $("player"), body = document.body;
@@ -26,7 +27,42 @@ const playingNow = () => control("playBtn")?.classList.contains("on");
 const album = (name) => data.views[name];
 const genreName = (s) => s ? s[0].toUpperCase() + s.slice(1) : "As written";
 const shortBy = (s) => s.startsWith("Composed by ") ? s.slice(12).split(";")[0] : s.split(";")[0];
-const byline = (s) => s.replace(/; /g," · ");
+function credits(credit) {
+  const [first, ...details] = credit.text.split("; ");
+  const attribution = /^Traditional\b/i.test(first) ? "Traditional · Composer unknown" : first;
+  return [attribution, ...details.map(text => text[0].toUpperCase() + text.slice(1))];
+}
+const outside = (url, label) => '<a href="' + url + '" target="_blank" rel="noopener">' + label + '</a>';
+function tunePlacard(take, live) {
+  const title = take.tune, entry = notes[title], credit = data.songs[title].credit;
+  const [attribution, ...rest] = credits(take.credit);
+  const terms = credit.terms?.replace(/^tune traditional, transcription /, "Transcription ");
+  if (terms) rest.push(credit.url ? outside(credit.url, terms) : terms);
+  else {
+    if (credit.url) rest.push(outside(credit.url, "Source"));
+    rest.push("No licence was given.");
+  }
+  const article = entry?.agpedia ? " " + outside(entry.agpedia, "Agpedia ↗") : "";
+  const genre = take.genre ? " · " + genreName(take.genre) : "";
+  let extra = "";
+  if (!take.genre && entry?.pairing) {
+    const [name, line] = entry.pairing;
+    if (gallery.studies.includes(name)) {
+      const link = live && name !== picture ? '<button class="pairing" data-art="' + name +
+        '" aria-label="Show ' + name + '">' + name + '</button>' : "<em>" + name + "</em>";
+      extra = '<p class="listening">' + line.replace(name, link) + '</p>';
+    }
+  }
+  if (!take.genre && entry?.evolution && (!live || evolving)) {
+    extra += '<p class="listening">' + entry.evolution + '</p>';
+  }
+  return '<article class="placard tune"><span class="eyebrow">' + icon("music") + 'Music' + genre +
+    '</span><h3>' + title + '</h3><p class="attribution">' + attribution + '</p>' +
+    '<p class="credit">' + rest.join(" · ") + '</p><p>' +
+    (take.genre ? '<span class="setting">As written</span>' : "") + (entry?.story || data.songs[title].about + ".") +
+    article + '</p>' + extra + (live ? '<p class="mode"></p><button data-action="music">Choose music' +
+      icon("more") + '</button>' : "") + '</article>';
+}
 const modal = /^(natural minor|major|Dorian|Locrian|Lydian|Mixolydian|Phrygian)$/;
 function showScale() {
   if (!ready || external) return;
@@ -83,10 +119,7 @@ function refresh() {
     first + (evolving ? " Little by little, the notes, the chords, even the mode change until the tune falls apart." :
       " The players improvise around the same tune.");
   $("hint").textContent = evolving ? "Switching off keeps this version." : "The tune stays as it is.";
-  const credit = song.credit, url = credit.url;
-  const terms = credit.terms || "No licence was given.";
-  const source = url ? '<a href="' + url + '" target="_blank" rel="noopener">' + (credit.terms || "Source") + '</a>' : terms;
-  const music = original ? "A low note and two strums mark out each bar of this quick waltz. The fiddle carries the tune." : song.about + ".";
+  const credit = song.credit;
   const description = recording ? gallery.HEARD(picture) : gallery.OURS[picture]?.[0];
   const note = description?.replace(/<[^>]+>/g,"").split(/(?<=\.) /).slice(0,2).join(" ") || art.seen + ".";
   const info = gallery.studyInfo(picture).credit;
@@ -95,13 +128,12 @@ function refresh() {
     ' · <a href="../licences/stray-signals.txt" target="_blank" rel="noopener">Credits and licences</a>' : "";
   const button = (what,label) => '<button data-action="' + what + '">' + label + icon("more") + '</button>';
   // Text below is from the built-in catalogue. File and microphone input stay outside these placards.
-  const pair = (external ? "" : '<article class="placard"><span class="eyebrow">' + icon("music") + 'Music</span><h3>' + song.tune +
-    '</h3><p class="credit">' + byline(credit.text) + ' · ' + source + (!credit.terms && url ? ' · ' + terms : '') +
-    '</p><p>' + music + '</p><p class="mode"></p>' + button("music","Choose music") + '</article>') +
+  const pair = (external ? "" : tunePlacard(song, true)) +
     '<article class="placard"><span class="eyebrow">' + icon("grid") + 'Artwork</span><h3>' + picture +
     '</h3><p class="credit">' + origin + rights + '</p><p>' + note + '</p>' + button("gallery","Open gallery") + '</article>';
   $("notes").innerHTML = $("pair").innerHTML = pair;
-  const author = credit.terms ? shortBy(credit.text) : "AI melody · Marcel Ardans · No licence was given.";
+  const author = credit.terms ? shortBy(credit.text).replace(/^Traditional,.*/, "Traditional") :
+    "AI melody · Marcel Ardans · No licence was given.";
   $("pocket").innerHTML = (external ? "" : '<button data-action="about"><b>' + song.tune + '</b><span>' + author +
     '</span></button>') + '<button data-action="about"><b>' + picture + '</b><span>' + art.by + '</span></button>';
   showScale();
@@ -229,23 +261,32 @@ function confirmSelection() {
   $("genre").querySelector("b").textContent = genreName(genre);
   $("genre").setAttribute("aria-label", "Genre, " + genreName(genre));
   $("apply").textContent = playing() && (next !== song || external) ? "Stop & switch" : "Done";
-  $("terms").textContent = byline(next.credit.text) + " · " + (next.credit.terms || "No licence was given.");
+  $("terms").textContent = credits(next.credit).join(" · ") + " · " + (next.credit.terms || "No licence was given.");
   for (const b of $("tunes").children) {
     b.setAttribute("aria-pressed", b.dataset.tune === draft);
     const tune = data.songs[b.dataset.tune];
     const author = tune.credit.terms ? shortBy(tune.credit.text) : "AI melody · Marcel Ardans";
-    b.querySelector("small").textContent = genre ? author : descriptionOf(tune);
+    b.querySelector("small").textContent = genre ? author : (notes[tune.tune]?.short || tune.about);
   }
 }
 for (const tune of data.tunes) {
   const b = document.createElement("button");
   b.dataset.tune = tune.id;
   b.setAttribute("aria-label", tune.id);
-  b.innerHTML = jacket(tune.id) + '<span class="caption"><b>' + tune.id + '</b><small></small></span>' +
+  b.innerHTML = jacket(tune.sleeve) + '<span class="caption"><b>' + tune.id + '</b><small></small></span>' +
     '<span class="chosen">' + icon("check") + '</span>';
   b.onclick = () => { draft = tune.id; confirmSelection(); };
   $("tunes").append(b);
 }
+$("readTune").onclick = () => {
+  const print = data.tunes.find(t => t.id === draft).sleeve;
+  $("liner").innerHTML = '<figure>' + jacket(print) +
+    '<figcaption><b>' + print.count + ' notes · ' + print.lobes + ' note lengths</b>' +
+    'The tune goes around once. Each note draws a ring. Higher notes make bigger rings. Longer notes fill more of the center.</figcaption></figure>' +
+    tunePlacard(selection(), false);
+  $("tuneInfo").showModal();
+  $("tuneInfo").scrollTop = 0;
+};
 $("genre").onclick = () => {
   $("genreTitle").textContent = draft;
   $("genres").replaceChildren(...genres.map(g => {
@@ -275,6 +316,11 @@ document.addEventListener("click", e => {
   const dialog = b.closest("dialog");
   if (b.classList.contains("close")) dialog.close();
   if (b.dataset.input) input(b.dataset.input);
+  if (b.dataset.art) {
+    if (dialog) dialog.close();
+    picture = b.dataset.art;
+    showPicture(); refresh(); wake();
+  }
   if (b.dataset.file) { dialog.close(); controls(b.dataset.file); }
   const action = b.dataset.action;
   if (!action) return;
