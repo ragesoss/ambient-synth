@@ -7,7 +7,11 @@
 <link rel="icon" href="../icon.svg">
 <link rel="stylesheet" href="study.css">
 <body>
-<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0" aria-hidden="true">
+  <filter id="grain" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency=".57" numOctaves="3" stitchTiles="stitch"/>
+    <feColorMatrix type="saturate" values="0"/>
+  </filter>
   <symbol id="wave" viewBox="0 0 40 24"><path d="M2 13C8 0 15 0 20 12S32 24 38 11" stroke-width="3.4"/></symbol>
   <symbol id="music" viewBox="0 0 24 24"><path d="M9 17V5l12-3v12M9 9l12-3"/><ellipse cx="5.8" cy="17.5" rx="3.2" ry="2.7"/><ellipse cx="17.8" cy="14.5" rx="3.2" ry="2.7"/></symbol>
   <symbol id="grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
@@ -32,14 +36,12 @@
     <button class="glass" data-action="controls"><i data-icon="tune"></i>Full controls</button>
   </header>
   <section id="opening">
-    <h1 id="audioTitle" hidden>Watch the art<br><em>move to your music.</em></h1>
-    <h1 id="question">How long will you<br><em>recognize the tune?</em></h1>
+    <h1><button id="play"><i data-icon="start"></i><span>Play</span></button></h1>
     <p id="intro"></p>
-    <div class="row">
-      <button class="play" id="play"><i data-icon="start"></i><span>Play</span></button>
-      <div class="transport"><button class="evolve" data-action="evolve" role="switch" aria-checked="true"><span></span>Evolve</button></div>
+    <div class="transport">
+      <button class="evolve" data-action="evolve" role="switch" aria-checked="true" aria-describedby="hint"><span></span>Evolve</button>
+      <p id="hint"></p>
     </div>
-    <p class="hint" id="hint"></p>
   </section>
   <nav id="choices" aria-label="Starting choices">
     <button class="choice" data-action="music"><i data-icon="music"></i><span><small>Music</small><strong id="song"></strong></span><i data-icon="more"></i></button>
@@ -67,17 +69,19 @@
   <div id="pictures"></div>
 </dialog>
 <dialog id="pick" aria-labelledby="pickTitle">
-  <header class="top"><h2 id="pickTitle">Choose music</h2><button class="close" aria-label="Close music"><i data-icon="cross"></i></button></header>
-  <nav id="inputs">
-    <button data-input="songs"><i data-icon="music"></i>Tunes</button>
-    <button data-input="listen"><i data-icon="mic"></i>Microphone</button>
-    <button data-input="upload"><i data-icon="file"></i>Your files</button>
-  </nav>
+  <header class="top">
+    <h2 id="pickTitle">Music</h2>
+    <nav id="inputs" aria-label="Music source">
+      <button data-input="songs"><i data-icon="music"></i>Tunes</button>
+      <button data-input="listen"><i data-icon="mic"></i>Microphone</button>
+      <button data-input="upload"><i data-icon="file"></i>Your files</button>
+    </nav>
+    <button class="text" data-action="controls"><i data-icon="tune"></i>Full controls</button>
+    <button class="close" aria-label="Close music"><i data-icon="cross"></i></button>
+  </header>
   <div id="songs">
-    <div><h3>Tune</h3><div id="tunes"></div></div>
-    <div><h3>Genre</h3><div id="genres"></div></div>
+    <div id="tunes" role="group" aria-label="Tunes"></div>
   </div>
-  <p id="terms"></p>
   <div id="listen" class="external" hidden>
     <h3>Let the room move the art.</h3>
     <p>Play an instrument or put on a record. The picture reacts to the sound. Your microphone stays on this device. You won’t hear it played back.</p>
@@ -88,8 +92,18 @@
     <button data-file="bringBtn"><b>Open a score</b>Choose a MusicXML file to play with the band and evolve.</button>
     <button data-file="playBoxBtn"><b>Open audio</b>Play a recording as it is and let it move the picture.</button>
   </div>
-  <footer><button class="text" data-action="controls"><i data-icon="tune"></i>Full controls</button>
-    <button id="apply" class="play">Use selection<i data-icon="more"></i></button></footer>
+  <footer id="selection">
+    <div id="credit" aria-live="polite"><b id="selectedTune"></b><p id="terms"></p></div>
+    <button id="genre" aria-haspopup="dialog" aria-controls="genrePanel"><small>Genre</small><b></b><i data-icon="more"></i></button>
+    <button id="apply" class="play">Done</button>
+  </footer>
+</dialog>
+<dialog id="genrePanel" aria-labelledby="genreTitle">
+  <header class="top">
+    <div><span class="eyebrow">Genre</span><h2 id="genreTitle"></h2></div>
+    <button class="close" aria-label="Close genre"><i data-icon="cross"></i></button>
+  </header>
+  <div id="genres"></div>
 </dialog>
 <dialog id="about" aria-labelledby="aboutTitle"><header class="top"><h2 id="aboutTitle">About the performance</h2><button class="close" aria-label="Close notes"><i data-icon="cross"></i></button></header><div id="pair"></div></dialog>
 <script type="module" src="study.js"></script>

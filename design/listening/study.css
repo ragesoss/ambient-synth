@@ -35,24 +35,28 @@ h1,h2,h3,p { margin:0 }
 .glass,.close { background:#11171994; backdrop-filter:blur(18px); border:1px solid #ffffff42; border-radius:80px; min-height:45px; min-width:45px; padding:0 19px; font-size:14px }
 .glass svg { width:18px }
 #opening { position:absolute; top:49%; transform:translateY(-50%); left:var(--gutter); right:var(--gutter); width:max-content; max-width:calc(100% - 2 * var(--gutter)); text-shadow:0 2px 28px #0004 }
-h1 { font:400 clamp(62px,min(7.3vw,11.5vh),144px)/.985 var(--serif); letter-spacing:-.038em; text-wrap:balance }
-h1 em { font-weight:400; letter-spacing:-.04em }
-#intro { margin:clamp(18px,3.6vh,46px) 0; font-size:clamp(17px,1.35vw,23px); line-height:1.55; max-width:43ch; color:#f4f2ed; text-wrap:pretty }
-.row,.transport { display:flex; align-items:center; gap:clamp(20px,2.3vw,40px) }
-.play,#silence { background:var(--sun); color:#171410; border-radius:80px; gap:12px; font-size:22px; font-weight:680; letter-spacing:-.025em; min-width:166px; padding:0 32px; height:68px; transition:background .2s }
+h1 { font:italic 400 clamp(110px,min(12vw,19vh),220px)/1.05 var(--serif) }
+#play { gap:.18em; font:inherit; letter-spacing:-.065em; padding-right:.12em; text-shadow:0 2px 28px #0003 }
+#play svg { width:.65em; height:.65em; border-radius:100%; padding:.175em; background:var(--sun); color:#191a18; transition:transform .24s, background .24s }
+#play:hover svg { transform:scale(1.065); background:#ffd493 }
+#play[aria-busy=true] svg { background:transparent; color:var(--sun); border:3px solid #ffc26373; border-top-color:var(--sun); animation:wait 1s linear infinite }
+#play[aria-busy=true] use { visibility:hidden }
+@keyframes wait { to { transform:rotate(360deg) } }
+#intro { margin:clamp(20px,3.5vh,42px) 0 17px; font-size:clamp(17px,1.36vw,23px); line-height:1.55; max-width:41ch; color:#f4f2ed; text-wrap:pretty }
+.transport { display:flex; align-items:center; gap:16px }
+.play,#silence { background:var(--sun); color:#171410; border-radius:80px; font-size:16px; font-weight:650; min-width:105px; padding:0 23px; height:48px; transition:background .2s }
 .play:hover,#silence:hover { color:black; background:#ffd493 }
-.play svg { width:26px; height:26px }
 .evolve { height:46px; font-size:16px; font-weight:560 }
 .evolve span { position:relative; display:block; width:43px; height:25px; border-radius:18px; background:#72797c; box-shadow:inset 0 0 0 1px #ffffff50 }
 .evolve span:after { content:""; position:absolute; left:4px; top:4px; background:white; width:17px; height:17px; border-radius:100%; transition:transform .2s }
 .evolve[aria-checked=true] span { background:#8ce2c3; box-shadow:none }
 .evolve[aria-checked=true] span:after { transform:translateX(18px); background:#0f2621 }
-.hint { color:#e2e3df; font-size:14px; margin-top:17px }
+#hint { color:#d5d9d5; font-size:14px }
 #choices { bottom:max(5.2vh,28px) }
 .choice { gap:16px; text-align:left; color:#f5f6f3; padding:10px 0 }
 .choice>svg:first-child { width:27px; height:27px; stroke-width:1.45 }
 .choice>svg:last-child { color:#fff9; width:17px }
-.choice small, .eyebrow,#songs h3 { display:block; font-size:11px; text-transform:uppercase; letter-spacing:.15em; font-weight:650; color:var(--mist) }
+.choice small, .eyebrow { display:block; font-size:11px; text-transform:uppercase; letter-spacing:.15em; font-weight:650; color:var(--mist) }
 .choice strong { display:block; font-size:18px; font-weight:530; margin-top:1px }
 #live { --rail:0px }
 .playing #mast,.playing #choices,.playing #opening,.playing #poster,.playing #shade, .settings #surface>:not(#player,#back) { display:none }
@@ -113,16 +117,50 @@ h2 { font:400 clamp(32px,3vw,50px)/1 var(--serif); letter-spacing:-.05em }
 .picture[aria-pressed=true] img { outline:3px solid var(--sun); outline-offset:3px }
 .picture .tick { position:absolute; top:10px; right:10px; display:grid; place-items:center; width:28px; height:28px; border-radius:50%; background:var(--sun); color:#14191b }
 .picture:not([aria-pressed=true]) .tick { display:none }
-#inputs { display:flex; gap:10px; padding:18px 0 }
-#inputs button { flex:1; height:46px; border-radius:9px; background:#ffffff0c; white-space:nowrap; font-size:14px }
-#inputs button[aria-pressed=true] { background:var(--paper); color:var(--ink) }
-#songs { display:grid; grid-template-columns:1.05fr 1fr; gap:22px; padding:12px 0 24px }
-#songs h3 { margin:0 0 12px 12px }
-#songs button { width:100%; min-height:40px; justify-content:space-between; border-radius:8px; text-align:left; padding:8px 12px; font-size:15px; font-weight:460; gap:3px }
-#songs button:hover { background:#ffffff08 }
-#songs button[aria-pressed=true] { color:var(--sun); background:#ffc26316; font-weight:600 }
-#songs button[aria-pressed=false] svg { visibility:hidden }
-#terms { color:var(--mist); font-size:13px; padding:0 6px 16px }
+#pick { --edge:clamp(22px,3vw,44px); background:#121819; width:min(96vw,1120px); max-height:95dvh; padding:0 var(--edge); overflow-y:auto }
+#pick { scroll-padding:118px 0 min(155px,30vh) }
+#genrePanel { scroll-padding-top:106px }
+#pick .top { gap:24px; padding:22px 0 }
+#pickTitle { margin-right:16px }
+#inputs { display:flex; gap:22px }
+#inputs button,#pick .text { min-height:44px; font-size:14px; gap:8px; font-weight:500; color:var(--mist) }
+#pick .text { margin-left:auto }
+#inputs button { position:relative }
+#inputs svg,#pick .text svg { width:18px }
+#inputs button[aria-pressed=true],#inputs button:hover,#pick .text:hover { color:var(--sun) }
+#inputs button[aria-pressed=true]:after { content:""; position:absolute; inset:auto 0 -23px; height:2px; background:currentColor }
+#tunes { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(20px,3.5vh,36px) 3.4%; padding:clamp(24px,4vh,48px) 0 }
+#tunes button { display:flex; justify-content:flex-start; flex-direction:column; align-items:start; text-align:left; position:relative; min-width:0; gap:16px }
+.record { display:block; width:min(70%,19.75vh); aspect-ratio:1; position:relative; isolation:isolate; margin-left:4px; flex:none }
+.record:before { content:""; position:absolute; left:23%; top:2%; width:96%; height:96%; border-radius:50%; border:1px solid #ffffff28; box-shadow:0 6px 15px #0006;
+  background:radial-gradient(circle,#151a1b 1.5%,var(--label) 1.8% 23%,#15171a 23.6%,transparent 25%),
+    conic-gradient(from -45deg,#0000 12%,#ffffff05 25%,#ffffff3d 37%,#ffffff08 45%,#0000 62%,#ffffff30 87%,#0000 95%),
+    repeating-radial-gradient(circle,#080909 0px,#080909 1px,#1e2021 1.5px,#121415 2px);
+  transition:transform .32s ease }
+#tunes button:is([aria-pressed=true],:hover,:focus-visible) .record:before { transform:translateX(17%) }
+.cover { position:relative; display:block; width:100%; height:100%; stroke:none; border-radius:2px; box-shadow:2px 3px 9px #0005 }
+#tunes button[aria-pressed=true] { color:var(--sun) }
+#tunes button[aria-pressed=true] .cover { outline:2px solid var(--sun); outline-offset:3px }
+.chosen { position:absolute; left:12px; top:12px; display:grid; place-items:center; border-radius:50%; background:var(--sun); color:var(--ink); width:28px; height:28px; box-shadow:0 2px 6px #0003 }
+.chosen svg { stroke-width:2.4; width:18px }
+#tunes button[aria-pressed=false] .chosen { display:none }
+.caption { display:grid; gap:5px; max-width:100% }
+.caption b,#selectedTune { font:400 clamp(20px,1.85vw,27px)/1.08 var(--serif); letter-spacing:-.036em }
+.caption small,#genres small { color:var(--mist); font-size:14px; font-weight:400; line-height:1.35 }
+#selection { position:sticky; bottom:0; background:inherit; padding:21px 0; border-top:1px solid var(--line); gap:20px }
+#credit { flex:1; min-width:0 }
+#terms { color:var(--mist); font-size:13px; line-height:1.3; margin-top:5px }
+#genre { border:1px solid #ffffff45; border-radius:28px; height:48px; gap:14px; padding:0 20px; white-space:nowrap; background:#ffffff05 }
+#genre b,#genres b { font-weight:560 }
+#genre small { font-size:14px; color:var(--mist); font-weight:400 }
+#genre svg { transform:rotate(90deg); width:16px }
+#genrePanel { width:480px; padding-bottom:12px }
+#genreTitle { font-size:32px; margin-top:4px }
+#genres button { display:flex; text-align:left; width:100%; justify-content:space-between; padding:11px 0; border-bottom:1px solid var(--line) }
+#genres button:last-child { border:0 }
+#genres small { display:block; margin-top:2px; font-size:13px }
+#genres button[aria-pressed=true] { color:var(--sun) }
+#genres button[aria-pressed=false] svg { visibility:hidden }
 .picture:disabled { opacity:.4; cursor:default }
 .external { padding:24px 0 40px; font-size:17px; max-width:50ch; color:#dae0dc }
 .external h3 { color:var(--paper); font-family:var(--serif); font-size:27px; font-weight:400 }
@@ -130,9 +168,27 @@ h2 { font:400 clamp(32px,3vw,50px)/1 var(--serif); letter-spacing:-.05em }
 .external .preview { color:var(--sun); font-size:15px }
 .external button { display:block; font-weight:420; text-align:left; margin-top:16px; font-size:15px }
 .external button b { display:block; color:var(--sun); font-size:17px }
-footer { position:sticky; bottom:-26px; padding:18px 0; border-top:1px solid var(--line); background:inherit; margin-bottom:-20px }
-footer .play { font-size:16px; min-width:120px; padding:0 20px; height:48px; gap:5px }
-footer .play svg { width:17px }
+@media(max-width:960px) {
+  #pick .top { gap:16px }
+  .record { width:min(68%,19.75vh) }
+  #pickTitle { margin-right:4px }
+  #inputs { gap:16px }
+  #inputs button,#pick .text { font-size:13px }
+  .caption small { font-size:13px }
+}
+@media(max-width:820px) {
+  #pick .top { padding:12px 0 0; flex-wrap:wrap; gap:5px 18px }
+  #inputs { order:1; width:100%; justify-content:space-between; gap:12px }
+  #inputs button[aria-pressed=true]:after { bottom:-1px }
+  #tunes { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:15px }
+  #tunes button { align-items:center; flex-direction:row; gap:12px }
+  .record { width:56px; margin-right:19px }
+  #tunes button[aria-pressed=true] .cover { outline-width:1.5px; outline-offset:2px }
+  .chosen { top:auto; right:0; left:auto; width:23px; height:23px }
+  .chosen svg { width:15px }
+  .caption { gap:3px; margin-right:21px }
+  #selection { gap:14px }
+}
 #about { width:530px }
 #about .placard { padding:24px 0 }
 @media(max-width:680px) {
@@ -143,10 +199,10 @@ footer .play svg { width:17px }
   .glass { padding:0 13px; min-height:42px; gap:7px; font-size:13px }
   #shade { background:linear-gradient(180deg,#051018ce,transparent 22%,#060e1488 36%,#091014e0 66%,#091014f5 100%) }
   #opening { top:auto; bottom:calc(112px + env(safe-area-inset-bottom)); transform:none; width:auto }
-  h1 { font-size:clamp(36px,11.25vw,65px); letter-spacing:-.038em; line-height:1.02 }
-  #intro { font-size:16px; line-height:1.45; margin:22px 0 }
-  .hint { font-size:13px; margin-top:14px }
-  .play { min-width:138px; height:58px; padding:0 20px; font-size:20px }
+  h1 { font-size:clamp(86px,25vw,130px) }
+  #intro { font-size:16px; line-height:1.5; margin:19px 0 9px }
+  #hint { font-size:13px }
+  .transport { gap:14px }
   #choices { bottom:calc(14px + env(safe-area-inset-bottom)); border-top:1px solid #ffffff40; padding-top:10px; gap:18px }
   .choice { min-width:0; flex:1; gap:10px; justify-content:flex-start }
   .choice span { min-width:0 }
@@ -167,46 +223,64 @@ footer .play svg { width:17px }
   .picture img { margin-bottom:7px; aspect-ratio:1.2 }
   .picture b { font-size:14px }
   .picture small { display:block; font-size:12px }
-  #inputs { gap:6px; padding:14px 0 10px }
-  #inputs button { font-size:12px; gap:4px; flex-direction:column; height:56px }
-  #inputs svg { width:18px; height:18px }
-  #songs { gap:4px; padding-bottom:12px }
-  #songs h3 { margin:0 0 8px 6px }
-  #songs button { font-size:13px; padding:6px; min-height:41px }
-  #songs button svg { width:15px }
-  footer { bottom:-18px; padding:12px 0; margin-bottom:-18px; font-size:13px }
-  footer .play { font-size:14px; padding:0 13px }
+  #pick { --edge:clamp(16px,5vw,26px); width:100%; max-height:100dvh; border-radius:18px 18px 0 0 }
+  #pick .top { padding-top:max(10px,env(safe-area-inset-top)) }
+  #inputs button { gap:6px }
+  #tunes { grid-template-columns:1fr; padding:18px 0; gap:clamp(12px,1.9vh,20px) }
+  #tunes button { gap:16px }
+  .record { width:clamp(43px,6.4vh,65px); margin-right:6% }
+  .caption { gap:4px; margin-right:24px }
+  .caption b { font-size:22px }
+  .caption small { font-size:13px }
+  #selection { padding:12px 0 max(14px,env(safe-area-inset-bottom)); display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px }
+  #selectedTune { display:none }
+  #terms { font-size:12px; margin:0 }
+  #genre { height:44px; gap:8px; padding:0 12px; font-size:14px; min-width:0; justify-self:start; max-width:100% }
+  #genre b { overflow:hidden; text-overflow:ellipsis }
+  #credit { grid-column:1/-1 }
+  #genre small { font-size:13px }
+  #apply { min-width:86px; padding:0 16px; font-size:14px; height:44px }
+  #genrePanel { width:100% }
 }
 @media(max-width:359px) {
   .brand { font-size:15px; gap:6px }
   .brand svg { width:22px }
   .glass { font-size:12px; padding:0 11px }
+  .caption b { font-size:20px }
+  #inputs button,#pick .text { font-size:12px; gap:4px }
+  #inputs svg { width:15px }
+  #hint { font-size:12px }
+  #genre { font-size:13px }
+}
+@media(max-width:379px) {
+  #genre { display:grid; grid-template-columns:1fr auto; text-align:left; line-height:1.2; gap:1px 5px; padding:5px 12px; border-radius:15px; min-width:118px }
+  #genre small { font-size:11px }
+  #genre svg { grid-column:2; grid-row:1 / 3; width:14px }
+  #apply { padding:0 12px; font-size:13px }
 }
 @media(max-height:670px) {
   #intro { font-size:15px; margin:14px 0 }
-  h1 { font-size:min(10.7vw,8.3vh) }
-  .hint { margin-top:9px }
+  h1 { font-size:min(24vw,15vh) }
   #opening { bottom:auto }
   .playing #pocket { padding-block:9px }
   @media(max-width:680px) { #opening { bottom:96px } }
-  .play { height:52px }
 }
 @media(max-height:530px) and (orientation:landscape) {
   #surface { min-height:300px }
   #shade { background:linear-gradient(90deg,#060c10cd,#060c1088 70%,#060c1044) }
   #mast,.floating { top:9px }
   #opening { top:51%; transform:translateY(-50%); bottom:auto; width:80% }
-  h1 { font-size:clamp(26px,5vw,40px) }
-  h1 br { display:none }
-  h1 { text-wrap:pretty }
-  h1 br+em:before { content:" " }
-  #intro { max-width:64ch; margin:10px 0 }
-  .play { height:42px; min-width:114px; font-size:17px }
-  .hint { display:none }
+  h1 { font-size:clamp(48px,16vh,78px) }
+  #intro { max-width:64ch; margin:6px 0 0; font-size:14px }
+  #selection { padding:8px 0 }
+  #pick .top { position:relative }
+  #pick { scroll-padding:8px 0 120px }
   #choices { bottom:4px; border:none }
   .choice { padding:3px 0 }
   .choice strong { font-size:14px }
   #pocket { bottom:90px }
   #dock { bottom:8px }
 }
-@media(prefers-reduced-motion:reduce){ * { transition:none !important } }
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after { transition:none !important; animation:none !important }
+}

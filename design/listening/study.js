@@ -1,5 +1,7 @@
 // Local design study. The iframe runs the current build on this separate preview origin.
 // Use its own Play, Evolve, settings and artwork. No extra player, persistence or history.
+import { jacket, descriptionOf } from "./sleeves.js";
+
 const $ = (id) => document.getElementById(id);
 const player = $("player"), body = document.body;
 const doc = () => player.contentDocument;
@@ -24,7 +26,7 @@ const playingNow = () => control("playBtn")?.classList.contains("on");
 const album = (name) => data.views[name];
 const genreName = (s) => s ? s[0].toUpperCase() + s.slice(1) : "As written";
 const shortBy = (s) => s.startsWith("Composed by ") ? s.slice(12).split(";")[0] : s.split(";")[0];
-const byline = (s) => s.replace(/; /g,". ");
+const byline = (s) => s.replace(/; /g," · ");
 const modal = /^(natural minor|major|Dorian|Locrian|Lydian|Mixolydian|Phrygian)$/;
 function showScale() {
   if (!ready || external) return;
@@ -57,7 +59,8 @@ function screen() {
   player.inert = !inSettings();
   $("back").hidden = !inSettings();
   $("live").hidden = $("notes").hidden = !playing();
-  $("play").querySelector("span").textContent = queued ? "Starting…" : "Play";
+  $("play").setAttribute("aria-busy", queued);
+  $("play").setAttribute("aria-label", queued ? "Starting…" : "Play");
   $("notesToggle").innerHTML = icon(small.matches || body.classList.contains("immersive") ? "info" : "expand");
   $("notesToggle").setAttribute("aria-label", small.matches ? "Read about this performance" :
     body.classList.contains("immersive") ? "Show placards" : "Hide placards");
@@ -69,27 +72,21 @@ function refresh() {
   $("song").textContent = external || song.tune + (song.genre ? " · " + genreName(song.genre) : "");
   for (const el of document.querySelectorAll(".evolve")) el.setAttribute("aria-checked", evolving);
   const original = song.id === "Mode Collapse";
-  $("question").hidden = recording;
-  $("audioTitle").hidden = !recording;
   for (const el of document.querySelectorAll(".transport")) el.hidden = recording;
   $("silence").setAttribute("aria-label", recording ? "Pause" : "Stop");
   $("silence").innerHTML = icon(recording ? "pause" : "stop");
   $("pictures").lastChild.disabled = recording;
-  $("intro").textContent = evolving ?
-    (started ? "Play this version again. " : original ? "A fiddle starts a waltz in A minor. " : "The band starts with " + song.tune + ". ") +
-    "Evolve changes the notes, the chords, even the mode, until the tune falls apart." :
-    (started ? "Play this version again. " : original ? "A fiddle plays a waltz in A minor. " : "Listen to " + song.tune + ". ") +
-    "The players can still improvise, but the tune and the arrangement stay put.";
-  $("hint").textContent = evolving ? "Turn off Evolve to keep a version you like." : "Turn on Evolve to let the music change.";
-  if (external) {
-    $("intro").textContent = recording ? "Play your recording and watch the picture respond to it." :
-      "Listen to the music you’ve set up in Full controls.";
-    if (recording) $("hint").textContent = "Your recording plays as it is.";
-  }
+  const first = started ? "The current version is ready." : original ? "A fiddle starts a waltz in A minor." :
+    song.genre ? song.tune + " in the style of " + song.genre + "." : song.about + ".";
+  $("intro").textContent = recording ? "Your recording moves the artwork as it plays." :
+    external ? "The music follows your settings in Full controls." :
+    first + (evolving ? " Little by little, the notes, the chords, even the mode change until the tune falls apart." :
+      " The players improvise around the same tune.");
+  $("hint").textContent = evolving ? "Switching off keeps this version." : "The tune stays as it is.";
   const credit = song.credit, url = credit.url;
   const terms = credit.terms || "No licence was given.";
   const source = url ? '<a href="' + url + '" target="_blank" rel="noopener">' + (credit.terms || "Source") + '</a>' : terms;
-  const music = original ? "Listen for the low note and two strums under the fiddle. Try humming the opening phrase. Can you still pick it out after the band changes?" : song.about + ".";
+  const music = original ? "A low note and two strums mark out each bar of this quick waltz. The fiddle carries the tune." : song.about + ".";
   const description = recording ? gallery.HEARD(picture) : gallery.OURS[picture]?.[0];
   const note = description?.replace(/<[^>]+>/g,"").split(/(?<=\.) /).slice(0,2).join(" ") || art.seen + ".";
   const info = gallery.studyInfo(picture).credit;
@@ -220,34 +217,52 @@ function input(id) {
     $(b.dataset.input).hidden = b.dataset.input !== id;
     b.setAttribute("aria-pressed", b.dataset.input === id);
   }
-  $("apply").hidden = id !== "songs";
-  $("terms").hidden = id !== "songs";
+  $("selection").hidden = id !== "songs";
+  $("pick").scrollTop = 0;
+}
+function selection() {
+  return data.songs[data.tunes.find(t => t.id === draft).in[genre]];
 }
 function confirmSelection() {
-  const next = data.songs[data.tunes.find(t => t.id === draft).in[genre]];
-  const changing = next !== song || external;
-  $("apply").firstChild.textContent = !changing ? "Done" : playing() ? "Stop & switch" : "Use selection";
+  const next = selection();
+  $("selectedTune").textContent = draft;
+  $("genre").querySelector("b").textContent = genreName(genre);
+  $("genre").setAttribute("aria-label", "Genre, " + genreName(genre));
+  $("apply").textContent = playing() && (next !== song || external) ? "Stop & switch" : "Done";
   $("terms").textContent = byline(next.credit.text) + " · " + (next.credit.terms || "No licence was given.");
-}
-function options() {
-  confirmSelection();
-  for (const [target,items,current] of [["tunes",data.tunes,draft],["genres",genres,genre]]) {
-    $(target).replaceChildren(...items.map(item => {
-      const b = document.createElement("button");
-      b.innerHTML = (target === "tunes" ? item.id : genreName(item.id)) + icon("check");
-      b.setAttribute("aria-pressed", current === item.id);
-      b.onclick = () => {
-        if (target === "tunes") draft = item.id;
-        else genre = item.id;
-        confirmSelection();
-        for (const el of $(target).children) el.setAttribute("aria-pressed", el === b);
-      };
-      return b;
-    }));
+  for (const b of $("tunes").children) {
+    b.setAttribute("aria-pressed", b.dataset.tune === draft);
+    const tune = data.songs[b.dataset.tune];
+    const author = tune.credit.terms ? shortBy(tune.credit.text) : "AI melody · Marcel Ardans";
+    b.querySelector("small").textContent = genre ? author : descriptionOf(tune);
   }
 }
+for (const tune of data.tunes) {
+  const b = document.createElement("button");
+  b.dataset.tune = tune.id;
+  b.setAttribute("aria-label", tune.id);
+  b.innerHTML = jacket(tune.id) + '<span class="caption"><b>' + tune.id + '</b><small></small></span>' +
+    '<span class="chosen">' + icon("check") + '</span>';
+  b.onclick = () => { draft = tune.id; confirmSelection(); };
+  $("tunes").append(b);
+}
+$("genre").onclick = () => {
+  $("genreTitle").textContent = draft;
+  $("genres").replaceChildren(...genres.map(g => {
+    const b = document.createElement("button");
+    const band = g.about || data.songs[draft].about;
+    b.innerHTML = '<span><b>' + genreName(g.id) + '</b><small>' +
+      band[0].toUpperCase() + band.slice(1) + '</small></span>' + icon("check");
+    b.setAttribute("aria-label", genreName(g.id));
+    b.setAttribute("aria-pressed", g.id === genre);
+    b.onclick = () => { genre = g.id; confirmSelection(); $("genrePanel").close(); };
+    return b;
+  }));
+  $("genrePanel").showModal();
+  $("genres").querySelector('[aria-pressed="true"]').scrollIntoView({block:"nearest"});
+};
 $("apply").onclick = () => {
-  const next = data.songs[data.tunes.find(t => t.id === draft).in[genre]];
+  const next = selection();
   $("pick").close();
   if (next === song && !external) return;
   body.classList.remove("playing","quiet");
@@ -266,8 +281,9 @@ document.addEventListener("click", e => {
   if (dialog) dialog.close();
   if (action === "controls") controls();
   if (action === "music") {
-    draft = song.tune; genre = song.genre || ""; input("songs"); options();
-    $("pick").showModal(); $("pick").scrollTop = 0;
+    draft = song.tune; genre = song.genre || ""; input("songs"); confirmSelection();
+    $("pick").showModal();
+    $("tunes").querySelector('[aria-pressed="true"]').scrollIntoView({block:"nearest"});
   }
   if (action === "gallery" || action === "about") $(action).showModal();
   if (action === "evolve") {

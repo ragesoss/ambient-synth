@@ -16,7 +16,7 @@ if not (site / "index.html").exists():
     raise SystemExit("Run python3 tools/build.py first.")
 target = site / "listen"
 target.mkdir(exist_ok=True)
-for name in ("index.html", "study.css", "study.js"):
+for name in ("index.html", "study.css", "study.js", "sleeves.js"):
     copy(here / name, target)
 app = next(site.glob("app-*/art.js")).parent.name
 data = options()
