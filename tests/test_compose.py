@@ -120,7 +120,7 @@ def test_what_is_locked_stays():
         assert a["state"]["locks"] == ["volume"]  # its own, as they were
     free = [p["path"] for p in compose.settings() if p["evolves"]]
     for path in free:
-        if path != "harmony.loop" and path != "layers.texture":
+        if path not in ("harmony.loop", "layers.texture", "melody.line"):
             assert [c["path"] for c in ask("evolve", s, seed=1, locks=[p for p in free if p != path])["changes"]] == [path]
     assert ask("evolve", s, seed=1, locks=free) == {"state": s, "position": ask("position", s), "changes": []}
 
@@ -282,7 +282,12 @@ def answers() -> dict:
         aims = int(digest(name), 16) % 2  # one in two goes somewhere (by its name: a new preset changes nothing for the others)
         steps = [{"seed": f"{name} {k}", "size": k / 10, "changes": 1 + k % 3, **({"target": at(k / 10, 1 - k / 10), "pull": k / 10} if aims else {})}
                  for k in range(11)]
-        out[name] = digest(walk(ask("preset", name), steps))
+        answers = walk(ask("preset", name), steps)
+        for response in answers:  # compare to the exact paths saved before melody edits were available
+            assert response["state"]["melody"].pop("line") is None
+            for k in ("melody", "mix", "arrivals", "linked", "attachment"):
+                response["state"]["evolve"].pop(k)
+        out[name] = digest(answers)
         varied = [{"fidelity": x / 4, "density": 1 - x / 4} for x in range(5)] if name in tunes.TUNES else [{}] * 3
         phrases[name] = digest([ask("phrase", ask("preset", name), seed=name, index=3 * k, parts=list(score.PARTS), recordings=k % 2 == 0, **how)
                                 for k, how in enumerate(varied)])

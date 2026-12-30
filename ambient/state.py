@@ -41,7 +41,9 @@ DEFAULT = {
     # evolution: how often a setting changes by itself (0: never), and how far
     "evolve": {"rate": 0.0, "size": 0.3, "count": 0.0,
                # a direction: [energy, brightness] to head toward (None: wander), and how strongly
-               "target": None, "pull": 0.5},
+               "target": None, "pull": 0.5,
+               # chance of a written edit per step, and how to choose it
+               "melody": 0.0, "mix": "gentle", "arrivals": True, "linked": True, "attachment": 0.0},
     # settings that only change by hand: never by evolution, a mood or a preset
     "locks": ["volume"],
     # the metre: beats to the bar; and the chords' form: wandering, functional
@@ -58,7 +60,7 @@ DEFAULT = {
                # the Tune line's pull (ambient/breaks.py): 1 the tune as written, 0 free over the chords; and its note
                # density, the break's notes against the tune's (breaks.density_of: 0 a quarter of them, 0.5 as the
                # pull plays it, 1 twice them)
-               "pull": 0.5, "density": 0.5},
+               "pull": 0.5, "density": 0.5, "line": None},
     "shape": {"bright": 0.4, "motion": 0.3, "space": 0.6, "echo": 0.2,
               "notes": 0.3, "tempo": 0.21, "height": 0.5,
               "swing": 0.0, "pump": 0.4, "drive": 0.1},
@@ -117,7 +119,7 @@ def apply_values(state: dict, values: dict) -> dict:
     for path, v in values.items():
         if path not in state["locks"]:
             set_path(s, path, v)
-    return s
+    return _check_line(s, "melody.line" in values and "melody.line" not in state["locks"])
 
 
 def _compose(key, harmony, melody, beat, sound, extra) -> dict:
@@ -212,6 +214,8 @@ def merge(state: dict, change: dict) -> dict:
                     if x not in MELODY_STYLES:
                         raise Invalid(f"unknown melody style {x!r}")
                     s["melody"]["style"] = x
+                elif name == "line":
+                    s["melody"]["line"] = x  # check it below, after the harmony
                 elif name in ("phrase", "variation", "range", "leaps", "syncopation", "pickups", "pull",
                               "density"):
                     s["melody"][name] = _unit(x, name)
@@ -224,7 +228,15 @@ def merge(state: dict, change: dict) -> dict:
                         raise Invalid("target must be [energy, brightness] or null")
                     s["evolve"]["target"] = None if x is None else [_unit(x[0], "energy"), _unit(x[1], "brightness")]
                     continue
-                if name not in ("rate", "size", "count", "pull"):
+                if name in ("arrivals", "linked", "mix"):
+                    if name == "mix":
+                        if x not in ("gentle", "full"):
+                            raise Invalid("mix must be gentle or full")
+                    elif not isinstance(x, bool):
+                        raise Invalid(f"{name} must be true or false")
+                    s["evolve"][name] = x
+                    continue
+                if name not in ("rate", "size", "count", "pull", "melody", "attachment"):
                     raise Invalid(f"unknown evolution setting {name!r}")
                 s["evolve"][name] = _unit(x, name)
         elif k == "locks":
@@ -266,6 +278,13 @@ def merge(state: dict, change: dict) -> dict:
                         raise Invalid(f"unknown setting {f!r}")
         else:
             raise Invalid(f"unknown setting {k!r}")
+    return _check_line(s, "line" in change.get("melody", {}))
+
+
+def _check_line(s, explicit=False):
+    if s["melody"]["line"] is not None:
+        from . import variation
+        s["melody"]["line"] = variation.checked(s, explicit)
     return s
 
 
@@ -281,7 +300,7 @@ def keep_locked(new: dict, old: dict) -> dict:
             s[path] = copy.deepcopy(old[path])
     s["locks"] = list(old["locks"])
     s["evolve"] = dict(old["evolve"])
-    return s
+    return _check_line(s)
 
 
 def surprise(state: dict, rng: random.Random, family: str | None = None) -> dict:

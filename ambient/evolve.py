@@ -62,6 +62,12 @@ def get(state: dict, path: str):
 def describe(path: str, a, b, state: dict) -> str:
     """A change to one setting, in words, as evolution's changes are shown."""
     name = name_of(path)
+    if path == "melody.line":
+        if b is None:
+            return "Released the written melody"
+        if not b["generation"]:
+            return "Kept the original melody" if a is None else "Returned to the original melody"
+        return f"{b['source']}, melody {b['generation']}"
     if path == "tones":
         slots_a, slots_b = sorted(int(k) for k in a), sorted(int(k) for k in b)
         deg = music.degree_names(slots_b)
@@ -132,7 +138,7 @@ MELODY_ENERGY = {"Off": 0.1, "Flute": 0.2, "Felt": 0.2, "Bell": 0.3, "Kalimba": 
 HARMONY_NAMES = {"metre": "Beats to the bar", "style": "Progression", "loop": "Loop chords", "length": "Cycle length", "resolve": "Resolution",
                  "rhythm": "Harmonic rhythm", "size": "Chord size", "plain": "Major and minor triads only",
                  "borrow": "Borrowing"}
-MELODY_NAMES = {"style": "Melody style", "phrase": "Phrase length", "variation": "Variation",
+MELODY_NAMES = {"line": "Written melody", "style": "Melody style", "phrase": "Phrase length", "variation": "Variation",
                 "range": "Melodic range", "leaps": "Leaps", "syncopation": "Syncopation", "pickups": "Pickups",
                 "pull": "The tune", "density": "Note density"}
 
@@ -202,7 +208,21 @@ def step_detailed(state: dict, rng: random.Random, size: float, n: int = 1,
     w = {k: v for k, v in weights().items() if k not in locks}
     tries = 1 + round(7 * pull) if target is not None else 1
     items = []
-    for _ in range(n):
+    if state["melody"].get("line"):
+        from . import variation
+        # Decide once, outside the map's best-of-N comparison. A melody
+        # edit doesn't move the dot. It still gets its share of the steps.
+        for path in ("harmony.style", "melody.style"):
+            w.pop(path, None)
+        chance = state["evolve"]["melody"]
+        if variation.LOCK not in locks and state["melody"]["style"] == "Tune" and chance and rng.random() < chance:
+            new, text = variation.change(state, rng, size)
+            if new is not None:
+                state = new
+                items.append((variation.LOCK, text))
+        if chance == 1:
+            return (state, items) if items else (None, [])
+    for _ in range(n - len(items)):
         best = None
         for _ in range(tries):
             cand = _candidate(state, w, rng, size, merge)
@@ -307,7 +327,7 @@ def _harmony(k: str, s: dict, rng: random.Random, size: float):
     if k == "loop":
         if h["style"] != "Loop":
             return None, None  # unheard
-        return _loop(h, slots, rng, size, nums)
+        return _loop(h, slots, rng, size, nums, tunes.playing(s) if s["melody"].get("line") else None)
     if k == "plain":
         return {"harmony": {"plain": not h["plain"]}}, f"Major and minor triads only: {'off' if h['plain'] else 'on'}"
     x = h[k]
@@ -321,7 +341,7 @@ def _harmony(k: str, s: dict, rng: random.Random, size: float):
     return {"harmony": {k: y}}, f"{HARMONY_NAMES[k]} {x:.2f} → {y:.2f}"
 
 
-def _loop(h: dict, slots, rng: random.Random, size: float, nums):
+def _loop(h: dict, slots, rng: random.Random, size: float, nums, tune=None):
     """One change to a loop, of every kind its editor can make: another
     chord (any in the vocabulary, the scale's own most often), a seventh
     added or dropped, a chord split in two or two merged, one twice or half
@@ -353,6 +373,10 @@ def _loop(h: dict, slots, rng: random.Random, size: float, nums):
              "longer": 0.05 if beats(loop[i]) <= 16 else 0, "shorter": 0.05 if beats(loop[i]) >= 2 else 0,
              "insert": 0.05 if n < harmony.MAX_LOOP else 0, "remove": 0.05 if n > 1 else 0,
              "twice": 0.04 if 2 * n <= harmony.MAX_LOOP else 0, "half": 0.04 if n >= 4 and n % 2 == 0 else 0}
+    if tune:
+        moves = {k: v for k, v in moves.items() if k in ("chord", "seventh", "merge", "split")}
+        if (beats(loop[i]) * tune.k) % 1:
+            moves["split"] = 0  # halves must still be on the written half-beat grid
     m = rng.choices(list(moves), weights=list(moves.values()))[0]
     new, what = list(loop), ""
     if m == "preset":
@@ -397,6 +421,8 @@ def _loop(h: dict, slots, rng: random.Random, size: float, nums):
     else:
         new = loop[: n // 2]
         what = " (half as long)"
+    if tune and "tune" in loop[0]:
+        new[0] = {**new[0], "tune": tune.name}
     if new == loop:
         return None, None
     return {"harmony": {"loop": new}}, f"Loop: {nums(loop)} → {nums(new)}{what}"
@@ -409,6 +435,8 @@ def _layer(layer: str, s: dict, rng: random.Random, size: float):
         # a new voice; the chords never go silent, the melody, bass and atmosphere sometimes do
         # (drums and the rhythm part go quiet by their pattern)
         choices = [v for v in voices + ([OFF] if layer in ("bass", "melody", "texture") else []) if v != lc["voice"]]
+        if layer == "melody" and s["melody"].get("line"):
+            choices = [v for v in choices if v != OFF]
         weights = [0.6 if v == OFF else 1.0 for v in choices]
         v = rng.choices(choices, weights=weights)[0]
         return {"layers": {layer: {"voice": v}}}, f"{name}: {lc['voice']} → {v}"

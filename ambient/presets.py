@@ -28,7 +28,7 @@ PARTS = {
     "harmony": ("Harmony", ["tones", "harmony.metre", "harmony.style", "harmony.loop", "harmony.length", "harmony.resolve",
                             "harmony.rhythm", "harmony.size", "harmony.plain", "harmony.borrow"]),
     "melody": ("Melody", ["melody.style", "melody.phrase", "melody.variation", "melody.range", "melody.leaps",
-                          "melody.syncopation", "melody.pickups", "melody.pull", "melody.density", "shape.notes",
+                          "melody.syncopation", "melody.pickups", "melody.pull", "melody.density", "melody.line", "shape.notes",
                           "shape.height"]),
     "beat": ("Beat", ["shape.tempo", "shape.swing", "shape.pump", "beat.drums", "beat.bass", "beat.chords",
                       "beat.pulse"]),

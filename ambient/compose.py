@@ -57,7 +57,12 @@ def tune(state) -> dict | None:
     t = tunes.playing(state)
     if t is None:
         return None
-    here, beat = _melody(state, t), 60 / (bpm(state["shape"]["tempo"]) * t.k)
+    return _written(state, t, _melody(state, t))
+
+
+def _written(state, t, here) -> dict:
+    """The same layout for a player's copy and for editing before fitting it to an instrument."""
+    beat = 60 / (bpm(state["shape"]["tempo"]) * t.k)
 
     def stretch(b0: int, b1: int) -> dict:
         return {"bar": b0, "bars": b1 - b0, "beat": b0 * t.metre, "beats": (b1 - b0) * t.metre,
@@ -76,9 +81,9 @@ def tune(state) -> dict | None:
         "parts": [{"name": letters[i], **stretch(*p), "repeats": here.again(parts, i),
                    "phrases": [j for j, (b0, _) in enumerate(phrases) if p[0] <= b0 < p[1]]} for i, p in enumerate(parts)],
         "phrases": [{"part": next(i for i, p in enumerate(parts) if p[0] <= b0 < p[1]), **stretch(b0, b1),
-                     "repeats": here.repeats(j), "arrival": here.arrival(j).t} for j, (b0, b1) in enumerate(phrases)],
+                     "repeats": here.repeats(j), "arrival": land.t if (land := here.arrival(j)) else None} for j, (b0, b1) in enumerate(phrases)],
         "chords": chords,
-        "notes": [{"beat": n.t, "beats": n.dur, "midi": n.midi, "how": n.how, **({"bend": n.bend} if n.bend else {})} for n in here.notes],
+        "notes": [{**({"id": n.id} if n.id and n.how != "double" else {}), "beat": n.t, "beats": n.dur, "midi": n.midi, "how": n.how, **({"bend": n.bend} if n.bend else {})} for n in here.notes],
     }
 
 
@@ -112,7 +117,7 @@ def presets() -> list[dict]:
 def settings() -> list[dict]:
     """Every setting that can be locked, and whether Evolve ever changes it."""
     moves = evolution.weights()
-    return [{"path": path, "name": name, "evolves": path in moves} for path, name in evolution.lockable().items()]
+    return [{"path": path, "name": name, "evolves": path in moves or path == "melody.line"} for path, name in evolution.lockable().items()]
 
 
 # What the calls share
@@ -138,6 +143,8 @@ def credit(state: dict) -> dict | None:
     """Whose tune or chords a state plays, if they are a credited preset's."""
     form = lambda s: [s["harmony"][k] for k in ("style", "metre", "loop")]
     t = tunes.playing(state)
+    if t and state["melody"].get("line"):
+        return tune_credit(t)
     return next((credit for name, credit in CREDITS.items() if form(MOODS[name]) == form(state)), tune_credit(t) if t else None)
 
 

@@ -167,6 +167,7 @@ class Conductor:
         """The first bar comes next: at the start, for a tune that has just been chosen, and in a new metre."""
         self.step = 0  # within the bar
         self.steps = 0  # since the start
+        self.next_bar = False  # a revised score is waiting for the bar line
         self.bar = -1 - (self.band.intro if self.band else 0)  # bars since the start: phrases and chord changes count from here
         self.slot = 0  # chords since the start: each chord_bars long, on bar lines
         self.root_bar = 0  # the bar the sounding chord's root came in
@@ -225,6 +226,16 @@ class Conductor:
         old, self.state = self.state, state
         e, sh, L, B = self.engine, state["shape"], state["layers"], state["beat"]
         top = old is not None and restarts(old["harmony"], state["harmony"])
+        # The lead and the genre players have already planned this bar.
+        # Keep those plans until the next downbeat, including on Undo.
+        pending = False
+        if old and (old["melody"].get("line") or state["melody"].get("line")):
+            here, there = tunes.playing(old), tunes.playing(state)
+            if here and there and here.name == there.name:
+                top = False
+                pending = (self.next_bar or old["melody"]["line"] != state["melody"]["line"]
+                           or here.loop != there.loop)
+        self.next_bar = bool(pending and self.steps % self.steps_in_bar() and self.engine.running)
         e.set("volume", state["volume"])
         for k in ("bright", "motion", "space", "echo", "pump", "drive"):
             e.set(k, sh[k])
@@ -233,14 +244,16 @@ class Conductor:
         for layer, lc in L.items():
             silent = lc["voice"] == OFF or (layer in ("drums", "pulse") and B[layer] == OFF)
             e.set(layer, 0.0 if silent else lc["level"])
-        self.sync_band()
+        if not self.next_bar:
+            self.sync_band()
         right = (self.band or genres.Band).echo_right
         if right != self.echo_right:
             self.echo_right = right
             e.set("echo_r", right)
         if top:
             self.from_the_top()
-        self.sync_break()
+        if not self.next_bar:
+            self.sync_break()
         if old is None:
             return
         # A new key, scale, tuning, chord voice or chord rhythm is heard at
@@ -270,6 +283,11 @@ class Conductor:
         if old["shape"]["notes"] < sh["notes"]:
             self.next_melody = min(self.next_melody, self.engine.time() + 0.5)
 
+    def _written_for(self):
+        line = self.state["melody"].get("line")
+        h = self.state["harmony"]
+        return (line, h["loop"], h["size"], h["plain"]) if line else None
+
     def sync_band(self) -> None:
         """The band of the genre that the tune was put in, if it was: made again when the tune, the key or the lead's voice
         changes."""
@@ -279,7 +297,7 @@ class Conductor:
         if genre is None:
             self.band, self.band_for = None, None
             return
-        made_for = (tune.name, s["key"], tuple(music.slots_of(s["tones"])), s["layers"]["melody"]["voice"])
+        made_for = (tune.name, self._written_for(), s["key"], tuple(music.slots_of(s["tones"])), s["layers"]["melody"]["voice"])
         if made_for != self.band_for:
             if self.band is None:
                 self.bass_seed = self.rng.getrandbits(32)
@@ -303,7 +321,7 @@ class Conductor:
         if self.break_for is None:
             self.breaker = None
         h, voice, pull = s["harmony"], s["layers"]["melody"]["voice"], s["melody"]["pull"]
-        made_for = (tune.name, s["key"], tuple(music.slots_of(s["tones"])), h["size"], h["plain"], voice)
+        made_for = (tune.name, self._written_for(), s["key"], tuple(music.slots_of(s["tones"])), h["size"], h["plain"], voice)
         density = breaks.density_of(s["melody"]["density"])
         if made_for == self.break_for:
             self.breaker.pull, self.breaker.density = pull, density
@@ -471,7 +489,12 @@ class Conductor:
         s = self.state
         shaped = s["melody"]["style"] != "Scattered"
         ms = self.melody_state()
-        top, leads = self.begins(k), self.band is not None and self.breaker is self.band
+        top = self.begins(k)
+        if top and self.next_bar:
+            self.next_bar = False
+            self.sync_band()
+            self.sync_break()
+        leads = self.band is not None and self.breaker is self.band
         if top:
             self.bar += 1
             if self.band is not None:

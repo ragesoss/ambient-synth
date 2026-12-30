@@ -174,6 +174,7 @@ def stated(state: dict, t: Brought, key: str | None = None) -> dict:
     """A state, as it is when it plays this tune: in the tune's key, or the one asked for, in its scale and metre, over its chords,
     at its tempo. Who plays, and what they have to accompany it, is as it was."""
     s = copy.deepcopy(state)
+    s["melody"]["line"] = None  # the supplied score replaces any attached melody
     if t.family or list(t.slots) != music.slots_of(s["tones"]):
         s["tones"] = music.default_tones(t.slots, t.family or family_of(s["tones"]))
     s["key"] = key or t.key

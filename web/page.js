@@ -214,6 +214,9 @@ document.addEventListener("click", (e) => {  // a link in the page to a tune, as
 });
 async function share() {
   const to = linkTo(status), title = document.title;
+  if (!to && !record && status.state.melody.line && $("pickOwn").hidden) {
+    toast("This melody is too large for a link. Save it as a preset in this browser."); return;
+  }
   if (!to) { toast(record?.live ? "What the microphone hears is only here, so there is no link to it. A tune with this picture has one." : record ? "Your own recording is only on this computer, so there is no link to it. A tune with this picture has one." : "Your own score is only on this computer, so there is no link to it. Any other tune has one."); return; }
   if (navigator.share && matchMedia("(pointer: coarse)").matches) { navigator.share({ title, url: to }).catch(() => {}); return; }
   try { await navigator.clipboard.writeText(to); toast("The link is copied. It opens on just what is set and seen now."); }
@@ -876,6 +879,7 @@ function build() {
   document.addEventListener("click", (ev) => {
     if (!$("moodsPop").contains(ev.target) && ev.target !== $("moodsBtn")) $("moodsPop").classList.remove("show");
   });
+  buildMelodyEvolution();
   $("evolveSliders").append(
     slider("ev-rate", "Rate", "how often a setting changes by itself", "never", "often", (x) => patch({ evolve: { rate: x } })),
     slider("ev-size", "Step size", "how far each change goes", "nudges", "leaps", (x) => patch({ evolve: { size: x } })),
@@ -2181,6 +2185,9 @@ function renderPitchList(s) {
 function render(s) {
   if (s.playing && !(status && status.playing)) { queue.length = fx.length = sparks.length = 0; clockOffset = null; }  // its time is from 0 again
   if (!status || s.version !== status.version) remember(s);
+  if (status?.state.melody.line?.generation && !s.state.melody.line && s.evolving.history[0]?.id > (status.evolving.history[0]?.id || 0)) {
+    toast("The previous melody was set aside. Undo in Flow brings it back.");
+  }
   status = s;
   const st = s.state, ex = s.explain;
   const on = sounds(); write($("playBtn"), on ? (record && !record.live ? "Pause" : "Stop") : starting ? "Starting…" : record?.live ? "Listen" : "Play");
@@ -2278,7 +2285,60 @@ function bindCompass() {
   box.addEventListener("pointerup", () => { setTimeout(() => { compassDrag = null; }, 400); });
 }
 
+let lastMelodyChance = 0.35;
+function buildMelodyEvolution() {
+  const lock = lockBtn("melody.line");
+  lock.setAttribute("aria-label", "Lock written melody");
+  $("ev-line-head").append(lock);
+  const setChance = (melody) => patch({ ...(!status.state.melody.line && melody ? { melody: { line: true } } : {}), evolve: { melody } });
+  $("ev-line-on").onchange = (e) => setChance(e.target.checked ? lastMelodyChance : 0);
+  $("ev-line-view").onclick = () => openChange("melody.line");
+  $("ev-line-now").onclick = () => send("POST", "/api/evolve/melody");
+  $("ev-line-undo").onclick = () => send("POST", "/api/evolve/undo");
+  $("ev-line-reset").onclick = () => send("POST", "/api/evolve/reset");
+  for (const mix of ["gentle", "full"]) {
+    $("ev-mixes").append(chip(mix, mix === "gentle" ? "Gentle" : "Full", "", () => patch({ evolve: { mix } })));
+  }
+  $("ev-line-sliders").append(
+    slider("ev-melody", "How often", "", "pause", "melody only", setChance),
+    slider("ev-attachment", "Keep close to the original", "", "wander", "stay close", (attachment) => patch({ evolve: { attachment } })));
+  $("ev-melody").setAttribute("aria-label", "Chance of editing the melody");
+  $("ev-attachment").setAttribute("aria-label", "Keep close to the original");
+  for (const setting of ["arrivals", "linked"]) {
+    $(`ev-${setting}`).onchange = (e) => patch({ evolve: { [setting]: e.target.checked } });
+  }
+}
+
+function renderMelodyEvolution(s) {
+  const { melody, locks, evolve: ev } = s.state, line = melody.line;
+  const tune = s.explain.harmony.tune, locked = locks.includes("melody.line"), chance = line ? ev.melody : 0;
+  const why = !tune ? "Choose a tune to work on its melody." : locked ? "Unlock the written melody to change it."
+    : melody.style !== "Tune" ? "Choose Tune in Melody to use the written line." : "";
+  if (chance) lastMelodyChance = chance;
+  $("ev-line-on").checked = chance > 0;
+  $("ev-line-on").disabled = $("ev-line-now").disabled = !!why;
+  $("ev-line-head").querySelector(".lock").setAttribute("aria-pressed", locked);
+  $("ev-line-view").hidden = !tune;
+  write($("ev-line-view"), `${tune} · ${line?.generation ? `Version ${line.generation}` : "Original"} ›`);
+  const latest = s.evolving.history[0];
+  const lastEdit = latest?.items.find((x) => x.path === "melody.line");
+  $("ev-line-undo").hidden = !lastEdit;
+  write($("ev-line-why"), why || (s.evolving.next_bar ? "New line from the next bar." : line?.generation && lastEdit ? lastEdit.text
+    : chance ? "Each edit starts from the line you see in Melody." : line ? "Edits paused. The melody stays with the chords as long as the form fits."
+    : "Try one edit, or include melody edits in Evolve."));
+  $("ev-line-options").hidden = !tune;
+  $("ev-line-reset").hidden = !line?.generation;
+  $("ev-line-reset").disabled = locked;
+  $("ev-melody").disabled = !!why;
+  setRange("ev-melody", chance, chance === 1 ? "Only the melody changes" : chance ? `${Math.round(100 * chance)}% of steps` : "No automatic edits");
+  setRange("ev-attachment", ev.attachment, ev.attachment ? `${Math.round(100 * ev.attachment)}% · favour original details` : "No pull toward the original");
+  for (const b of $("ev-mixes").children) press(b, b.dataset.value === ev.mix);
+  write($("ev-mix-info"), ev.mix === "gentle" ? "Small changes to notes, rests and timing." : "Includes whole figures and changes to phrasing.");
+  for (const setting of ["arrivals", "linked"]) $(`ev-${setting}`).checked = ev[setting];
+}
+
 function renderEvolve(s) {
+  renderMelodyEvolution(s);
   const st = s.state, ex = s.explain, ev = s.evolving;
   setRange("ev-rate", st.evolve.rate, ex.evolve.rate);
   setRange("ev-size", st.evolve.size, ex.evolve.size);

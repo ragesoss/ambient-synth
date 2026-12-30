@@ -117,6 +117,8 @@ def bring(t: Tune, says: dict) -> None:
 
 def forget(name: str) -> None:
     if name in OWN:
+        from . import variation
+        variation.clear()
         del OWN[name], TUNES[name]
         for key in [key for key in GOES if key[0] == name]:
             del GOES[key]
@@ -142,6 +144,15 @@ def bring_back(kept: dict) -> None:
 def playing(state: dict) -> Tune | None:
     """The tune whose chart the harmony plays, if it is one. A chart that others have too says whose it is (`signed`)."""
     h = state["harmony"]
+    if h["style"] != "Loop":
+        return None
+    if line := state.get("melody", {}).get("line"):
+        from . import variation
+        return variation.playing(line, h["loop"])
+    return on_chart(h)
+
+
+def on_chart(h: dict) -> Tune | None:
     if h["style"] != "Loop":
         return None
     whose = h["loop"][0].get("tune") if isinstance(h["loop"][0], dict) else None

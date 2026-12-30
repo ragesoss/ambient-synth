@@ -62,6 +62,7 @@ class Room:
             "version": self.version,
             "error": self.error or self.engine.error or (self.conductor.error and f"conductor: {self.conductor.error}"),
             "evolving": {
+                "next_bar": self.playing and self.conductor.next_bar,
                 "next_s": None if self.next_evolve is None else max(0, round(self.next_evolve - now)),
                 "period": None if self.evolve_period is None else round(self.evolve_period, 1),
                 "history": [{"id": h["id"], "what": h["what"], "items": h["items"], "by": h["by"],
@@ -147,7 +148,7 @@ class Room:
         that this one takes the place of. The answer says what it is called here."""
         it = musicxml.read(data, file, part)
         if instead in tunes.OWN:
-            tunes.forget(instead)
+            self._forget(instead)
         same = lambda name: name in tunes.OWN and [n[:3] for n in tunes.OWN[name]["notes"]] == [[n.t, n.dur, n.midi] for n in it.tune.melody.notes]
         taken = lambda name: name.lower() in {n.lower() for n in (*MOODS, *tunes.TUNES, *tunes.ARRANGED)} or any(name.endswith(f", {g}") for g in genres.GENRES) or any(name.endswith(f" in {w}") for w in metres.WORDS.values())
         name = next(n for n in (it.tune.name if i == 1 else f"{it.tune.name} {i}" for i in count(1)) if same(n) or not taken(n))
@@ -157,9 +158,24 @@ class Room:
 
     def forget(self, name: str) -> dict:
         """A tune of somebody's own is taken away. If it plays, its chords go on without it."""
-        tunes.forget(name)
+        self._forget(name)
         self._set(self.state)
         return self.status()
+
+    def _forget(self, name):
+        """No saved or undoable edits from an old import may reappear on its replacement."""
+        def belongs(line):
+            return line and (t := tunes.named(line["source"])) and t.of == name
+
+        if belongs(self.state["melody"]["line"]):
+            self.state = merge(self.state, {"melody": {"line": None}})
+        for entry in self.history:
+            if belongs(entry["before"]["melody"]["line"]):
+                entry["before"] = merge(entry["before"], {"melody": {"line": None}})
+        for saved in self.saved.values():
+            if belongs(saved["values"].get("melody.line")):
+                saved["values"]["melody.line"] = None
+        tunes.forget(name)
 
     def surprise(self, aspects: list[str] | None = None) -> dict:
         """Something new for these aspects (all: everything), the rest kept."""
@@ -190,6 +206,17 @@ class Room:
     def evolve_now(self) -> dict:
         """One evolution step now, whatever the rate."""
         self._evolve()
+        return self.status()
+
+    def edit_melody(self, reset=False):
+        from . import variation
+        before = self.state
+        new, text = variation.change(before, self.rng, before["evolve"]["size"], reset=reset)
+        if new is None:
+            raise ValueError(text)
+        if before != new:
+            self._record(before, new, "you", items=[(variation.LOCK, text)])
+            self._set(new)
         return self.status()
 
     def undo(self) -> dict:

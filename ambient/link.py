@@ -48,6 +48,8 @@ def of(state: dict) -> dict | None:
         settings["evolve"] = f"{100 * _close(state['evolve']['rate']):.10g}"
     now, _ = read(name, settings)
     if rest := _differs(_shared(now), _shared(state)):
+        if len(json.dumps(rest, ensure_ascii=False, separators=(",", ":")).encode()) > LONGEST:
+            return None
         settings["set"] = _packed(rest)
     return {"preset": name, "settings": settings}
 
@@ -127,7 +129,7 @@ def _shared(state: dict) -> dict:
     return out
 
 
-WHOLE = ("tones", "loop", "target")  # these are one setting each
+WHOLE = ("tones", "loop", "target", "line")  # these are one setting each
 
 
 def _differs(a: dict, b: dict) -> dict:

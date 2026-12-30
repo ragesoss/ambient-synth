@@ -189,7 +189,7 @@ step.changes;   // [{ path: "shape.notes", from: 0.83, to: 0.9, text: "Notes 0.8
 | `compose.` | is |
 | --- | --- |
 | `presets` | the 111 presets: `{ name, about, energy, brightness, tune, genre, credit }` each. `tune`: it plays one of the tunes above; `genre`: in this genre, or `null` if as it was written |
-| `settings` | the 42 settings of a state that can be locked: `{ path, name, evolves }` each. `evolves`: Evolve can change it |
+| `settings` | the 43 settings of a state that can be locked: `{ path, name, evolves }` each. `evolves`: Evolve can change it |
 | `version` | the version of the composer that answers |
 | `preset(name)` | a preset's state |
 | `position(state)` | its place on the map: `energy`, from calm (0) to energetic (1), and `brightness`, from dark (0) to bright (1) |

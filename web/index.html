@@ -165,6 +165,19 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 .mono { font-variant-numeric: tabular-nums; }
 .help { margin: 6px 0; }
 .help summary { cursor: pointer; color: var(--home); }
+#melodyEvolution { scroll-margin-top: 10px; }
+#melodyEvolution .chips, #melodyEvolution .inset { margin-top: 8px; }
+#melodyEvolution .chip { font-size: 13px; padding: 6px 10px; }
+#melodyEvolution .what { margin: 3px 0 0; }
+#melodyEvolution label { display: flex; align-items: center; gap: 6px; cursor: pointer; min-height: 32px; font-size: 13px; }
+#melodyEvolution input[type=checkbox] { accent-color: var(--home); width: 16px; height: 16px; margin: 0; }
+#melodyEvolution .slider { margin-top: 8px; }
+#melodyEvolution .slider h3 { font-size: 13px; }
+#melodyEvolution .slider .value { margin-top: 0; }
+#melodyEvolution #ev-line-title { font-size: 14px; font-weight: 650; }
+#ev-line-view { border: 0; padding: 0; color: var(--home); font-size: 13px; background: transparent; cursor: pointer; }
+#ev-line-now { border-color: var(--home); }
+#ev-line-now:disabled { border-color: var(--line); }
 
 /* the stage: keys, the wheel, and what is playing in its corners */
 .stage { display: flex; flex-direction: column; padding: 10px 12px; overflow: hidden auto; }
@@ -559,6 +572,25 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
       <h3>Evolution</h3>
       <p class="what" style="margin:2px 0 0">The music changes its own settings, a few at a time, to wander through what is possible.</p>
       <div id="evolveSliders"></div>
+    </div>
+    <div class="sect" id="melodyEvolution">
+      <div class="hrow" id="ev-line-head">
+        <label id="ev-line-title"><input type="checkbox" id="ev-line-on"> Evolve the melody</label>
+      </div>
+      <button id="ev-line-view" hidden></button>
+      <p id="ev-line-why" class="what" role="status"></p>
+      <div class="chips">
+        <button class="chip" id="ev-line-now">Change one thing in the tune</button>
+        <button class="chip" id="ev-line-undo">Undo</button>
+      </div>
+      <div class="inset" id="ev-line-options" hidden>
+        <div class="hrow"><h3>Mix</h3><div class="chips" style="margin:0" id="ev-mixes"></div></div>
+        <p id="ev-mix-info" class="what"></p>
+        <div id="ev-line-sliders"></div>
+        <label><input type="checkbox" id="ev-arrivals"> Protect phrase arrivals</label>
+        <label><input type="checkbox" id="ev-linked"> Link matching repeats</label>
+        <div class="chips"><button class="chip" id="ev-line-reset">Return to the original melody</button></div>
+      </div>
     </div>
     <div class="sect">
       <div class="hrow"><h3>Direction</h3><button class="chip" id="noDirection">No direction</button></div>

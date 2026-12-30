@@ -148,6 +148,10 @@ class App:
                 return room.surprise(body.get("aspects"))
             case ("POST", "evolve", "now"):
                 return room.evolve_now()
+            case ("POST", "evolve", "melody"):
+                return room.edit_melody()
+            case ("POST", "evolve", "reset"):
+                return room.edit_melody(reset=True)
             case ("POST", "evolve", "undo"):
                 return room.undo()
             case ("POST", "play"):
