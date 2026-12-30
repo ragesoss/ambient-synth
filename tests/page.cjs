@@ -888,6 +888,19 @@ const HOOK = () => {
       ours.cut = /\/app-/; for (const name of ["SF12", "Entropy"]) { await (name === "SF12" ? its.click("#viewChips >> text=Art") : pick(its, name)); await its.waitForSelector("#art canvas[data-ready]"); assert.equal((await seen(its)).art, name); }
       ours.cut = null; await its.context().close();
     },
+    ...Object.fromEntries([["about the page is read over it, and the music goes on", { width: 1280, height: 800 }], ["on a phone too, and its way back is the way back to the music", { width: 390, height: 844 }]].map(([name, viewport]) => [name, async () => {
+      const its = watch(await (await b.newContext({ viewport, ...(viewport.width < 500 ? { hasTouch: true } : {}) })).newPage()), box = (open) => its.waitForFunction((open) => document.getElementById("aboutBox").open === open, open); its.setDefaultTimeout(9000);
+      await its.goto(ours.url + "mode-collapse-dub/sf12/"); await its.waitForSelector("#art canvas[data-ready]"); await its.waitForFunction(() => document.getElementById("status").textContent === "stopped" && document.title === "Mode Collapse, dub"); const at = its.url();
+      await its.evaluate(() => { window.same = true; document.getElementById("playBtn").click(); }); const plays = async () => { assert.deepEqual(await its.evaluate(() => [window.same, document.getElementById("status").textContent]), [true, "playing"]); }; await its.waitForFunction(() => document.getElementById("status").textContent === "playing");
+      await its.click("a.about"); await box(true); await plays(); assert.equal(await its.innerText("#aboutText h1"), "Mode Collapse"); assert(await its.isVisible("#aboutClose"));
+      await its.keyboard.press("ArrowRight"); await its.keyboard.press("Escape"); await box(false); await its.waitForFunction((at) => location.href === at && !history.state, at); await plays();  // the picture is the one that it was
+      await its.click("a.about"); await box(true); await its.goBack(); await box(false); await plays(); await its.waitForFunction((at) => location.href === at, at);
+      await its.click("a.about"); await box(true); await its.click("#aboutClose"); await box(false); await its.click("a.about"); await box(true); await its.click("#aboutText a.play"); await box(false); await plays();
+      await its.evaluate(() => document.getElementById("playBtn").click()); await its.waitForFunction(() => document.getElementById("status").textContent !== "playing"); await its.click("a.about"); await box(true); await its.click("#aboutText a.play"); await box(false); await its.waitForFunction(() => document.getElementById("status").textContent === "playing");  // "Play it" does
+      await its.waitForFunction((at) => location.href === at && !history.state, at); await its.click("a.about"); await box(true); await its.click('#aboutText a[href="./red-wing/fractals/"]'); await box(false); await its.waitForFunction(() => location.pathname.endsWith("/red-wing/fractals/") && document.title === "Red Wing · Mode Collapse"); await plays(); assert.equal((await seen(its)).art, "Fractals");  // what it tells of is set here
+      assert.deepEqual(await its.evaluate(() => [...document.getElementById("aboutText").shadowRoot.querySelectorAll("a")].filter((a) => a.target !== "_blank" && !/^\.\/([a-z-]+\/[a-z-]+\/)?$/.test(a.getAttribute("href"))).map((a) => a.href)), []);  // and all else is in a tab of its own
+      await its.context().close();
+    }])),
     "every link within the site leads somewhere": async () => {
       const found = [];
       for (const from of ["", "about.html", "licences/"]) {

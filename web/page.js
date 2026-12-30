@@ -129,6 +129,25 @@ function markPicture(open) {  // the one that is seen is in sight in the gallery
 const reshaped = () => { layout(); memo.wheel = memo.stage = null; if (status) renderStage(status); };
 window.addEventListener("resize", reshaped); SIDEWAYS.addEventListener("change", reshaped);  // Safari tells of the new size before it knows which way up the phone is
 
+/* ---------- about.html, over the page: to open it in the page's place would stop the music ---------- */
+document.querySelector("a.about").onclick = async (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;  // to have it in a tab or a window of its own
+  e.preventDefault(); const to = e.currentTarget.href, box = $("aboutBox"), text = $("aboutText"); if (box.open) return;
+  if (!text.shadowRoot) try {
+    const [page, look] = await Promise.all([to, new URL("text.css", to)].map(async (x) => { const r = await fetch(x); if (!r.ok) throw r; return r.text(); })), its = new DOMParser().parseFromString(page, "text/html").querySelector("main"), style = el("style"); style.textContent = look;
+    if (text.shadowRoot) return; text.attachShadow({ mode: "open" }).append(style, its);  // (the look of that page is its own, and not this one's)
+    for (const a of its.querySelectorAll("a")) { const [music, study] = here(a) ?? []; if (music) a.onclick = (e) => { e.preventDefault(); box.close(); see(study); history.replaceState(null, "", music); follow(); }; else if (a.matches(".play")) a.onclick = (e) => { e.preventDefault(); box.close(); if (!sounds()) $("playBtn").click(); }; else { a.target = "_blank"; a.rel = "noopener"; } }
+  } catch { toast("That page could not be loaded. See whether you are online."); return; }
+  box.showModal(); text.scrollTop = 0; history.pushState({ about: true }, "");  // so that a phone's way back closes it, and does not leave the page
+};
+function here(a) {  // a link to a tune and a picture, if both are known here: they are set without opening the page again
+  const at = new URL(a.getAttribute("href"), document.baseURI), root = new URL("./", document.baseURI).href; if (!at.href.startsWith(root)) return null;
+  const [music, picture, more] = at.href.slice(root.length).split("/"), study = gallery?.studies.find((name) => slug(name) === picture); return music && study && more === "" && [...options.presets.map((p) => p.id), ...Object.keys(PICKED)].some((name) => slug(name) === music) ? [`#${music}`, study] : null;
+}
+$("aboutClose").onclick = () => $("aboutBox").close(); $("aboutBox").onclick = (e) => { if (e.target === $("aboutBox")) { const r = $("aboutBox").getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) $("aboutBox").close(); } };  // or a tap beside it
+$("aboutBox").onclose = () => { if (history.state?.about) history.back(); };
+window.addEventListener("popstate", () => { if ($("aboutBox").open) $("aboutBox").close(); if (status) renderAddress(status); });  // (it may be another by now)
+
 /* ---------- the synth ---------- */
 let loading = true, starting = false;
 const synth = new Synth(baked.paths, (problem) => toast(problem));
@@ -184,7 +203,7 @@ function renderAddress(s) {
   while (wrote[0] < t - 30000) wrote.shift();
   const wait = wrote.length < 60 ? 0 : wrote.at(-1) + 1000 - t;  // at once, as the page may be opened again the next moment; but Safari refuses more than 100 in 30 s, and a slider has as many
   if (location.href !== to && wait > 0) late ??= setTimeout(() => { late = null; renderAddress(status); }, wait);
-  else if (location.href !== to) { history.replaceState(null, "", to); wrote.push(t); address = ""; }
+  else if (location.href !== to) { history.replaceState(history.state, "", to); wrote.push(t); address = ""; }
   const name = s.explain.tune?.all ? s.link && s.explain.tune.name : s.link?.preset;
   document.title = record ? `${record.name} · ${TITLE}` : !name ? TITLE : name.startsWith(TITLE) ? name : `${name} · ${TITLE}`;  // (some presets have the name that it has)
 }
@@ -1796,6 +1815,7 @@ document.addEventListener("fullscreenchange", () => {
   if (document.fullscreenElement) barless = filled; else if (barless) fill(false);  // the phone's own way back; ours is told of late, when the picture may be there again
 });
 document.addEventListener("keydown", (e) => {
+  if ($("aboutBox").open) return;  // (what is under it stays as it is)
   if (sheet && e.key === "Escape") { const b = $(`${sheet}Btn`); openSheet(null); b.focus({ preventScroll: true }); return; }
   if (!whole()) return;
   if (e.key === "Escape") fill(false); else if (/^Arrow(Left|Right)$/.test(e.key) && !e.target.closest("input, select")) step(e.key === "ArrowLeft" ? -1 : 1); else stir();
