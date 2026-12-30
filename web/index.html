@@ -528,9 +528,10 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 #toast { position: fixed; left: 50%; bottom: calc(70px + env(safe-area-inset-bottom)); transform: translateX(-50%); max-width: min(560px, 92vw); background: var(--card); border: 1px solid var(--warn); color: var(--warn); border-radius: 12px; padding: 10px 14px; font-size: 14px; display: none; z-index: 10; white-space: pre-wrap; box-shadow: 0 4px 18px rgba(0,0,0,.5); }
 #toast.show { display: block; } #app.phone ~ #toast { bottom: auto; top: calc(60px + env(safe-area-inset-top)); }
 </style>
+<style id="wheelStyle" media="not all">@wheel.css@</style>
 </head>
 <body>
-<div id="app" class="waiting">
+<div id="app" class="waiting" hidden>
   <header id="bar">
     <span class="title">Mode Collapse</span>
     <button id="playBtn">Play</button>
@@ -557,7 +558,9 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
     <section id="sheet" hidden><button id="sheetClose" aria-label="Back to the picture"></button><div id="musicSheet" role="region" aria-label="The music"><div id="sheetRow"></div></div><div id="artSheet" role="region" aria-label="The picture"><div id="artTabs"><button value="wall">Gallery</button><button value="about">About</button><button value="mix">Voices</button></div><div id="artPane"></div></div></section>
   </div>
 </div>
-<div id="toast"></div>
+<div id="toast" role="status"></div>
+<template id="wheelTemplate">@wheel.html@</template>
+<template id="listeningTemplate"><style>@listening.css@</style><div id="shell">@listening.html@</div></template>
 
 <div hidden id="panels">
   <section class="sidebox" id="wallBox" hidden><button class="fold" id="wallBtn" aria-expanded="false" aria-controls="wall">Gallery <span class="many"></span></button><div class="panel" id="wall" role="group" aria-label="What to see"><div id="artChips" role="group" aria-label="Which art"></div></div></section>

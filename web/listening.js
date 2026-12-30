@@ -1,0 +1,418 @@
+// Art and Wheel share one performance. The listening controls have their own
+// type and spacing. The original panels keep their native styles.
+import { jacket } from "./sleeves.js";
+import { notes } from "./tune-notes.js";
+import { wheelDesk } from "./wheel.js";
+import { slug } from "./link.js";
+
+export function startListening(player) {
+  const control = id => document.getElementById(id);
+  const host = document.createElement("div");
+  host.id = "listening";
+  control("toast").before(host);
+  const ui = host.attachShadow({mode:"open"});
+  ui.append(control("listeningTemplate").content);
+  const $ = id => ui.getElementById(id);
+  const body = $("shell");
+  const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24"><use href="#' + name + '"/></svg>';
+  for (const i of ui.querySelectorAll("[data-icon]")) i.outerHTML = icon(i.dataset.icon);
+  const data = { ...player.options, views:player.views, songs:Object.fromEntries(player.options.presets.map(p => [p.id,p])) };
+  const gallery = player.gallery || { studies:[] };
+  const path = name => "share/" + slug(name) + ".jpg";
+  const desk = wheelDesk(player, body, () => $("dock").querySelector('[data-action="music"]').click());
+  let picture = player.picture, song = data.songs["Mode Collapse"];
+  let evolving = true, started = false, wheel = false, recording = null, external = "";
+  let draft, genre, lastScale, transition, timer, prints;
+  const small = matchMedia("(max-width:999px), (max-height:619px)");
+  const playing = () => body.classList.contains("playing");
+  const album = name => data.views[name];
+  const genreName = (s) => s ? s[0].toUpperCase() + s.slice(1) : "As written";
+  const shortBy = (s) => s.startsWith("Composed by ") ? s.slice(12).split(";")[0] : s.split(";")[0];
+  function credits(credit) {
+    const [first, ...details] = credit.text.split("; ");
+    const attribution = /^Traditional\b/i.test(first) ? "Traditional · Composer unknown" : first;
+    return [attribution, ...details.map(text => text[0].toUpperCase() + text.slice(1))];
+  }
+  const outside = (url, label) => '<a href="' + url + '" target="_blank" rel="noopener">' + label + '</a>';
+  function tunePlacard(take, live) {
+    const title = take.tune, entry = notes[title], credit = data.songs[title].credit;
+    const [attribution, ...rest] = credits(take.credit);
+    const terms = credit.terms?.replace(/^tune traditional, transcription /, "Transcription ");
+    if (terms) rest.push(credit.url ? outside(credit.url, terms) : terms);
+    else {
+      if (credit.url) rest.push(outside(credit.url, "Source"));
+      rest.push("No licence was given.");
+    }
+    const article = entry?.agpedia ? " " + outside(entry.agpedia, "Agpedia ↗") : "";
+    const genre = take.genre ? " · " + genreName(take.genre) : "";
+    let extra = "";
+    if (!take.genre && entry?.pairing) {
+      const [name, line] = entry.pairing;
+      if (gallery.studies.includes(name)) {
+        const link = live && name !== picture ? '<button class="pairing" data-art="' + name +
+          '" aria-label="Show ' + name + '">' + name + '</button>' : "<em>" + name + "</em>";
+        extra = '<p class="listening">' + line.replace(name, link) + '</p>';
+      }
+    }
+    if (!take.genre && entry?.evolution && (!live || evolving)) {
+      extra += '<p class="listening">' + entry.evolution + '</p>';
+    }
+    return '<article class="placard tune"><span class="eyebrow">' + icon("music") + 'Music' + genre +
+      '</span><h3>' + title + '</h3><p class="attribution">' + attribution + '</p>' +
+      '<p class="credit">' + rest.join(" · ") + '</p><p>' +
+      (take.genre ? '<span class="setting">As written</span>' : "") + (entry?.story || data.songs[title].about + ".") +
+      article + '</p>' + extra + (live ? '<p class="mode"></p><button data-action="music">Choose music' +
+        icon("more") + '</button>' : "") + '</article>';
+  }
+  const modal = /^(natural minor|major|Dorian|Locrian|Lydian|Mixolydian|Phrygian)$/;
+  function showScale() {
+    if (external) return;
+    const box = control("cTR");
+    const name = box?.querySelector(".scalename")?.textContent;
+    if (!name) return;
+    const label = name.replace("Natural minor (Aeolian)", "natural minor").replace("Major (Ionian)", "major")
+      .replace(/ Custom$/i, " · custom scale");
+    if (lastScale?.label !== label) {
+      const [key, ...rest] = label.split(" "), notes = [...box.querySelectorAll("b")].map(b => b.textContent);
+      const before = lastScale;
+      lastScale = { label, key, notes, known:modal.test(rest.join(" ")) };
+      transition = null;
+      // Name only a change between two named modes on the same tonic.
+      if (before?.known && lastScale.known && before.key === key && notes.length === 7 && before.notes.length === 7) {
+        const diff = notes.map((n,i) => n === before.notes[i] ? "" : before.notes[i] + " becomes " + n).filter(Boolean);
+        const detail = diff.length === 1 ? diff[0] + " in the scale." : key + " is still home.";
+        transition = { until:performance.now() + 20000, text:before.label + " → " + label + "\n" + detail };
+      }
+    }
+    const now = transition?.until > performance.now() ? transition.text : label;
+    for (const el of ui.querySelectorAll(".mode")) if (el.textContent !== now) el.textContent = now;
+  }
+  const genres = [{ id:"" }, ...data.genres];
+  function screen() {
+    const on = playing();
+    body.classList.toggle("wheel", wheel);
+    $("notesToggle").hidden = !on || wheel;
+    $("viewSwitch").hidden = !!recording || !gallery.studies.length;
+    $("artView").setAttribute("aria-pressed", !wheel);
+    $("wheelView").setAttribute("aria-pressed", wheel);
+    $("audioOptions").hidden = !recording;
+    $("audioOptions").textContent = recording?.live ? (on ? "Mic on · Level" : "Mic off") : "Playback";
+    $("artView").disabled = !picture;
+    $("opening").inert = $("choices").inert = on || wheel;
+    $("live").inert = !on && !wheel;
+    $("notes").inert = !on || wheel || small.matches || body.classList.contains("immersive");
+    for (const el of ui.querySelectorAll(".transport")) el.hidden = !!recording;
+    for (const el of ui.querySelectorAll(".evolve")) el.setAttribute("aria-checked", evolving);
+    const action = !on ? "Play" : recording && !recording.live ? "Pause" : "Stop";
+    $("silence").setAttribute("aria-label", action);
+    control("panelPlay").textContent = action;
+    $("silence").innerHTML = icon(!on ? "start" : recording && !recording.live ? "pause" : "stop");
+    for (const el of ui.querySelectorAll("[data-action=gallery]")) el.hidden = !gallery.studies.length;
+    $("notesToggle").innerHTML = icon(small.matches || body.classList.contains("immersive") ? "info" : "expand");
+    $("notesToggle").setAttribute("aria-label", small.matches ? "Read about this performance" :
+      body.classList.contains("immersive") ? "Show placards" : "Hide placards");
+  }
+  function refresh() {
+    const art = album(picture);
+    $("art").textContent = picture;
+    $("song").textContent = external || song.tune + (song.genre ? " · " + genreName(song.genre) : "");
+    const s = player.current();
+    const original = song.id === "Mode Collapse" && s.state.key === "A" && s.state.harmony.metre === 3;
+    const first = started || s.state.melody.line?.generation ? "The current version is ready." : original ? "A fiddle starts a waltz in A minor." :
+      song.genre ? song.tune + " in the style of " + song.genre + "." : song.about + ".";
+    $("intro").textContent = recording?.live ? "Press Play to listen through the microphone again." :
+      recording ? "Your recording moves the artwork as it plays." :
+      external ? "The music follows your settings on the wheel." :
+      first + (evolving ? " Little by little, the notes, the chords, even the mode change until the tune falls apart." :
+        " The players improvise around the same tune.");
+    $("hint").textContent = evolving ? "Switching off keeps this version." : "The tune stays as it is.";
+    screen();
+    if (!picture) return;
+    const credit = song.credit;
+    const description = recording ? gallery.HEARD(picture, recording.live) : gallery.OURS[picture]?.[0];
+    const note = description?.replace(/<[^>]+>/g,"").split(/(?<=\.) /).slice(0,2).join(" ") || art.seen + ".";
+    const info = gallery.studyInfo(picture).credit;
+    const origin = '<a href="' + info.href + '" target="_blank" rel="noopener">' + art.by + '</a>';
+    const rights = info.implementation === "Stray Signals" ?
+      ' · <a href="licences/stray-signals.txt" target="_blank" rel="noopener">Credits and licences</a>' : "";
+    const button = (what,label) => '<button data-action="' + what + '">' + label + icon("more") + '</button>';
+    // Text below is from the built-in catalogue. File and microphone input stay outside these placards.
+    const pair = (external ? "" : tunePlacard(song, true)) +
+      '<article class="placard"><span class="eyebrow">' + icon("grid") + 'Artwork</span><h3>' + picture +
+      '</h3><p class="credit">' + origin + rights + '</p><p>' + note + '</p>' + button("story","Read more") + button("voices","Art controls") + '</article>';
+    $("notes").innerHTML = $("pair").innerHTML = pair;
+    const author = credit.terms ? shortBy(credit.text).replace(/^Traditional,.*/, "Traditional") :
+      "AI melody · Marcel Ardans · No licence was given.";
+    $("pocket").innerHTML = (external ? "" : '<button data-action="about"><b>' + song.tune + '</b><span>' + author +
+      '</span></button>') + '<button data-action="about"><b>' + picture + '</b><span>' + art.by + '</span></button>';
+    showScale();
+    for (const el of $("pictures").children) el.setAttribute("aria-pressed", el.dataset.picture === picture);
+  }
+  function wake() {
+    clearTimeout(timer);
+    body.classList.remove("quiet");
+    if (playing() && !wheel && !recording?.live && !ui.querySelector("dialog[open]")) {
+      timer = setTimeout(() => body.classList.add("quiet"), 5500);
+    }
+  }
+  function view(on) {
+    desk.panel();
+    wheel = on;
+    document.documentElement.classList.toggle("wheel-open", on);
+    control("app").inert = !on;
+    if (on) { desk.update(player.current()); player.reshaped(); }
+    screen(); wake(); player.address();
+  }
+  function update(s, source, starting) {
+    const on = source ? source.playing : s.playing;
+    const [title, style] = player.picked();
+    const tune = data.tunes.find(t => t.id === title);
+    const next = tune && data.songs[tune.in[style]];
+    const other = source ? source.name : next ? "" : title || s.link?.preset || "Custom music";
+    const changed = source !== recording || other !== external || (next && next !== song);
+    const rate = s.state.evolve.rate > 0;
+    const refreshNeeded = changed || on !== playing() || rate !== evolving;
+    if (changed) {
+      if (next) song = next;
+      recording = source; external = other;
+      lastScale = transition = null;
+      started = false;
+      if (source) view(false);
+    }
+    if (on) started = true;
+    evolving = rate;
+    $("play").setAttribute("aria-busy", starting);
+    $("play").setAttribute("aria-label", starting ? "Starting…" : "Play");
+    control("panelPlay").disabled = $("silence").disabled = $("play").disabled = starting;
+    body.classList.toggle("playing", on);
+    if (refreshNeeded) { refresh(); wake(); }
+    if (wheel) desk.update(s);
+    showScale();
+  }
+  $("artView").onclick = () => view(false);
+  $("wheelView").onclick = () => view(true);
+  control("panelPlay").onclick = $("play").onclick = $("silence").onclick = () => {
+    if (recording?.live && playing()) player.leaveRecord();
+    else player.playOrStop();
+  };
+  $("useMic").onclick = async () => {
+    $("pick").close();
+    $("useMic").disabled = true;
+    await player.bringMicrophone();
+    $("useMic").disabled = false;
+  };
+  const canvas = control("art");
+  let origin, swiped, revealed = -Infinity;
+  canvas.addEventListener("pointerdown", e => {
+    origin = e.isPrimary && !desk.active ? [e.clientX, e.clientY] : null;
+    swiped = false;
+  });
+  canvas.addEventListener("pointercancel", () => { origin = null; });
+  canvas.addEventListener("pointerup", e => {
+    if (!origin) return;
+    const dx = e.clientX - origin[0], dy = e.clientY - origin[1];
+    origin = null;
+    swiped = Math.hypot(dx,dy) > 14;
+    if (e.pointerType === "mouse") return;
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      player.step(dx < 0 ? 1 : -1);
+      wake();
+    } else if (playing() && dy < -70 && -dy > 1.5 * Math.abs(dx)) {
+      $("about").showModal();
+    }
+  });
+  canvas.addEventListener("click", () => {
+    if (swiped) return;
+    if (!playing() || wheel || recording?.live) return;
+    if (desk.active) { desk.closePanel(); return; }
+    if (body.classList.contains("quiet")) wake();
+    else if (performance.now() - revealed > 450) body.classList.add("quiet");
+  });
+  $("notesToggle").onclick = () => {
+    if (small.matches) $("about").showModal();
+    else { body.classList.toggle("immersive"); screen(); }
+    wake();
+  };
+  document.addEventListener("pointermove", e => {
+    if (e.pointerType !== "mouse" || !playing()) return;
+    // A click can arrive in the same gesture that just revealed the controls.
+    if (body.classList.contains("quiet")) revealed = performance.now();
+    wake();
+  });
+  document.addEventListener("keydown", e => {
+    wake();
+    if (ui.querySelector("dialog[open]") || document.querySelector("dialog[open]")) return;
+    if (control("moodsPop").classList.contains("show")) {
+      if (e.key === "Escape") control("moodsClose").click();
+      return;
+    }
+    if (!wheel && !desk.active && !e.altKey && ["ArrowLeft","ArrowRight"].includes(e.key)) player.step(e.key === "ArrowLeft" ? -1 : 1);
+    if (e.key !== "Escape" || document.fullscreenElement) return;
+    if (desk.active) desk.closePanel();
+    else if (wheel && picture) view(false);
+  });
+  function openFile(id) {
+    if (!recording) view(true);
+    desk.panel("tune");
+    const button = control(id);
+    if (button.getAttribute("aria-expanded") !== "true") button.click();
+    button.scrollIntoView({block:"center"});
+  }
+  function input(id) {
+    for (const b of $("inputs").children) {
+      $(b.dataset.input).hidden = b.dataset.input !== id;
+      b.setAttribute("aria-pressed", b.dataset.input === id);
+    }
+    $("selection").hidden = id !== "songs";
+    $("pick").scrollTop = 0;
+  }
+  function selection() {
+    return data.songs[data.tunes.find(t => t.id === draft).in[genre]];
+  }
+  function confirmSelection() {
+    const next = selection();
+    $("selectedTune").textContent = draft;
+    $("genre").querySelector("b").textContent = genreName(genre);
+    $("genre").setAttribute("aria-label", "Genre, " + genreName(genre));
+    $("apply").textContent = playing() && (next !== song || external) ? "Stop & switch" : "Done";
+    $("terms").textContent = credits(next.credit).join(" · ") + " · " + (next.credit.terms || "No licence was given.");
+    for (const b of $("tunes").children) {
+      b.setAttribute("aria-pressed", b.dataset.tune === draft);
+      const tune = data.songs[b.dataset.tune];
+      const author = tune.credit.terms ? shortBy(tune.credit.text) : "AI melody · Marcel Ardans";
+      b.querySelector("small").textContent = genre ? author : (notes[tune.tune]?.short || tune.about);
+    }
+  }
+  async function loadSleeves() {
+    if (prints) return;
+    const module = await import("./prints.js");
+    if (prints) return;
+    prints = module.prints;
+    for (const tune of data.tunes) {
+      const b = document.createElement("button");
+      b.dataset.tune = tune.id;
+      b.setAttribute("aria-label", tune.id);
+      b.innerHTML = jacket(prints[tune.id]) + '<span class="caption"><b>' + tune.id + '</b><small></small></span>' +
+        '<span class="chosen">' + icon("check") + '</span>';
+      b.onclick = () => { draft = tune.id; confirmSelection(); };
+      $("tunes").append(b);
+    }
+  }
+  $("readTune").onclick = () => {
+    const print = prints[draft];
+    $("liner").innerHTML = '<figure>' + jacket(print) +
+      '<figcaption><b>' + print.count + ' notes · ' + print.lobes + ' note lengths</b>' +
+      'The tune goes around once. Each note draws a ring. Higher notes make bigger rings. Longer notes fill more of the center.</figcaption></figure>' +
+      tunePlacard(selection(), false);
+    $("tuneInfo").showModal();
+    $("tuneInfo").scrollTop = 0;
+  };
+  $("genre").onclick = () => {
+    $("genreTitle").textContent = draft;
+    $("genres").replaceChildren(...genres.map(g => {
+      const b = document.createElement("button");
+      const band = g.about || data.songs[draft].about;
+      b.innerHTML = '<span><b>' + genreName(g.id) + '</b><small>' +
+        band[0].toUpperCase() + band.slice(1) + '</small></span>' + icon("check");
+      b.setAttribute("aria-label", genreName(g.id));
+      b.setAttribute("aria-pressed", g.id === genre);
+      b.onclick = () => { genre = g.id; confirmSelection(); $("genrePanel").close(); };
+      return b;
+    }));
+    $("genrePanel").showModal();
+    $("genres").querySelector('[aria-pressed="true"]').scrollIntoView({block:"nearest"});
+  };
+  $("apply").onclick = () => {
+    const next = selection();
+    $("pick").close();
+    if (next === song && !external) return;
+    desk.panel();
+    player.choose(next.id);
+  };
+  ui.addEventListener("click", async e => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    const dialog = b.closest("dialog");
+    if (b.classList.contains("close")) dialog.close();
+    if (b.dataset.input) input(b.dataset.input);
+    if (b.dataset.art) {
+      if (dialog) dialog.close();
+      player.see(b.dataset.art); wake();
+    }
+    if (b.dataset.file) { dialog.close(); openFile(b.dataset.file); }
+    const action = b.dataset.action;
+    if (!action) return;
+    if (dialog) dialog.close();
+    if (["options","voices","story"].includes(action)) desk.panel(action);
+    if (action === "fullscreen") {
+      const request = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+      request.catch(() => player.toast("This browser could not change the screen size."));
+    }
+    if (action === "music") {
+      try { await loadSleeves(); }
+      catch {
+        player.toast("The covers could not be loaded. Choose music in Tune & genre.");
+        if (!recording) view(true);
+        desk.panel("tune");
+        return;
+      }
+      draft = song.tune; genre = song.genre || ""; input("songs"); confirmSelection();
+      $("pick").showModal();
+      $("tunes").querySelector('[aria-pressed="true"]').scrollIntoView({block:"nearest"});
+    }
+    if (action === "gallery" || action === "about") {
+      $(action).showModal();
+      if (action === "gallery") $("pictures").querySelector('[aria-pressed=true]')?.scrollIntoView({block:"center"});
+    }
+    if (action === "evolve") control("evolveBtn").click();
+    wake();
+  });
+  for (const d of ui.querySelectorAll("dialog")) {
+    d.onclose = wake;
+    d.onclick = e => {
+      if (e.target !== d) return;
+      const r = d.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close();
+    };
+  }
+  for (const name of gallery.studies) {
+    const tile = document.createElement("button"), info = album(name);
+    tile.className = "picture";
+    tile.dataset.picture = name;
+    tile.innerHTML = '<img src="' + path(name) + '" alt="' + info.seen + '" loading="lazy"><span class="tick">' +
+      icon("check") + '</span><b>' + name + '</b><small>' + info.by + '</small>';
+    tile.onclick = () => {
+      $("gallery").close();
+      if (name !== picture) player.see(name);
+      view(false);
+    };
+    $("pictures").append(tile);
+  }
+  const full = $("fullScreen");
+  full.hidden = !document.fullscreenEnabled;
+  const fullLabel = () => { full.textContent = document.fullscreenElement ? "Exit full screen" : "Full screen"; };
+  fullLabel();
+  document.addEventListener("fullscreenchange", fullLabel);
+  ui.querySelector(".brand").onclick = e => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    document.querySelector("a.about").click();
+  };
+  small.onchange = screen;
+  const firstPanel = player.tab !== "stage" && Object.hasOwn(player.panels, player.tab) ? player.tab : "";
+  const wanted = player.opened.get("study");
+  const unavailable = wanted && gallery.studies.length && !gallery.studies.includes(gallery.studyInfo(gallery.INSTEAD[wanted] ?? wanted)?.name);
+  view(!!firstPanel || !picture || player.opened.get("wheel") === "1" || !!unavailable);
+  if (firstPanel) desk.panel(firstPanel);
+  refresh();
+  return {
+    update, panel:desk.panel,
+    get panelName() { return desk.active; },
+    get wheel() { return wheel; },
+    picture(name) {
+      picture = name;
+      if (!name) view(true);
+      refresh();
+    }
+  };
+}

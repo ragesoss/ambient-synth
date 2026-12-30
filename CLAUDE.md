@@ -21,7 +21,8 @@ Music that is made as you listen, in the browser, and pictures that it moves. Li
 python3 tools/build.py                                             # makes _site/
 python3 -m http.server 8127 --bind 127.0.0.1 --directory _site     # a preview
 python3 -m pytest -q -n 4 tests                                    # the music: about a minute
-node tests/page.cjs chromium                                       # the page: about 5 minutes
+node tests/listening.cjs chromium                                  # the default player
+node tests/page.cjs chromium                                       # the classic layout and engine, about 5 minutes
 node tests/notes.cjs chromium                                      # and compose, ensemble, perform, which are shorter
 ```
 
@@ -37,7 +38,9 @@ node tests/notes.cjs chromium                                      # and compose
 | --- | --- |
 | `ambient/` | the music, in Python: tunes, genres, players, Evolve |
 | `ambient/orc/ambient.orc` | the instruments, for Csound |
-| `web/page.js`, `web/index.html` | the page. `openSheet` and `openArt` are the phone's |
+| `web/page.js`, `web/index.html` | the player and the controls shared with the classic layout |
+| `web/listening.*`, `web/wheel.*` | the default interface, gallery, music chooser and Wheel panels |
+| `tools/sleeves.py`, `web/tune-notes.js` | melody prints and the composition placards |
 | `web/art.js`, `web/placards.js` | which signal moves what in each picture, and what is said of it |
 | `web/recording.js`, `web/microphone.js` | your own audio, which moves only the pictures |
 | `web/stray-signals*.js` | [Stray Signals](https://github.com/ragesoss/stray-signals), as released. Do not edit them; how to take a newer one is in the README |

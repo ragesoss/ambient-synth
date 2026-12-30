@@ -27,7 +27,14 @@ const HOOK = () => {
 
 (async () => {
   const which = process.argv[2] || "chromium", ours = await site(), b = await browser(which);
-  const context = await b.newContext({ viewport: { width: 1280, height: 800 } }), said = [], elsewhere = [];
+  // These regression tests exercise the original desktop and phone layouts.
+  // tests/listening.cjs covers the default player with the same controls and engine.
+  const classicContext = async options => {
+    const context = await b.newContext(options);
+    await context.addInitScript(() => { if (location.protocol === "http:") sessionStorage.setItem("ambient.classic", "1"); });
+    return context;
+  };
+  const context = await classicContext({ viewport: { width: 1280, height: 800 } }), said = [], elsewhere = [];
   await context.addInitScript(HOOK);
   await context.addInitScript(() => { const { getContext } = HTMLCanvasElement.prototype; HTMLCanvasElement.prototype.getContext = function (kind, how) { return getContext.call(this, kind, kind === "webgl2" ? { ...how, preserveDrawingBuffer: true } : how); }; });  // so that what a graphics card has drawn can be looked at here
   const watch = (page) => {
@@ -81,7 +88,7 @@ const HOOK = () => {
       assert.deepEqual(await replaced(2.2), []);
     },
     "the written line evolves silently on the phone and the wide page, with a real lock, reset and Undo": async () => {
-      const c = await b.newContext({ viewport: { width: 390, height: 844 } });
+      const c = await classicContext({ viewport: { width: 390, height: 844 } });
       const p = watch(await c.newPage());
       try {
         await p.goto(ours.url + "#red-wing");
@@ -203,11 +210,7 @@ const HOOK = () => {
     "a score of your own is a tune like the others: it plays, in a genre too, is there at the next visit, and can be removed": async () => {
       const own = () => page.evaluate(() => [...document.querySelectorAll("#pickTune .own")].map((b) => b.textContent + (b.classList.contains("sel") ? " *" : "")).join());
       const has = (what) => page.waitForFunction((what) => [...document.querySelectorAll("#pickTune .own")].map((b) => b.textContent + (b.classList.contains("sel") ? " *" : "")).join() === what, what, { timeout: 9000 });
-      const bar = (names, more = "") => `<measure>${more}${names.split(" ").map((n) => `<note><pitch><step>${n[0]}</step><octave>${n[1]}</octave></pitch><duration>1</duration></note>`).join("")}</measure>`;
-      const part = (id, bars) => `<part id="${id}">${bars.map((b, i) => bar(b, i ? "" : "<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>")).join("")}</part>`;
-      const score = `<score-partwise><work><work-title>Brought &amp; Played</work-title></work><part-list><score-part id="a"><part-name>Flute</part-name></score-part><score-part id="b"><part-name>Bass</part-name></score-part></part-list>`
-        + part("a", ["C5 E5 G5 E5", "F5 A5 C6 A5", "G5 B5 D6 B5", "C6 G5 E5 C5"]) + part("b", ["C3 G3 C3 G3", "F3 C3 F3 C3", "G3 D3 G3 D3", "C3 G3 C3 C3"]) + "</score-partwise>";
-      const file = (name, text) => ({ name, mimeType: "application/xml", buffer: Buffer.from(text) });
+      const { score, file } = made;
       await choose("Mode Collapse", "dub");
       await page.click('[data-tab="flow"]');
       await page.setInputFiles("#bringFile", file("a.musicxml", score)); await has("Brought & Played *");
@@ -429,7 +432,7 @@ const HOOK = () => {
       await page.waitForFunction(() => location.search.includes("&set="), null, { timeout: 5000 });
       // Share copies the address; and somebody else, who has other settings, has these with it
       await page.evaluate(() => { navigator.clipboard.writeText = async (x) => { window.copied = x; }; }); await page.click("#shareBtn"); await page.waitForFunction(() => window.copied); const link = await page.evaluate(() => copied); assert.equal(link, ours.url + await where(page));
-      const theirs = watch(await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage()); await theirs.goto(link); await theirs.waitForFunction((to) => location.href === to && document.getElementById("status").textContent === "stopped" && document.querySelector("#art canvas") && document.querySelector("#tonicMix select").value, link, { timeout: 9000 });
+      const theirs = watch(await (await classicContext({ viewport: { width: 1280, height: 800 } })).newPage()); await theirs.goto(link); await theirs.waitForFunction((to) => location.href === to && document.getElementById("status").textContent === "stopped" && document.querySelector("#art canvas") && document.querySelector("#tonicMix select").value, link, { timeout: 9000 });
       assert.equal(await stands(theirs), (await stands(page))); assert.notEqual(await stands(theirs), first); await theirs.context().close();
     },
     "a link has a preview, for each tune with each picture, and what cannot be read is left out": async () => {
@@ -808,7 +811,7 @@ const HOOK = () => {
       await page.waitForFunction(() => /^Halo: \S+/.test(document.querySelector("#placard .pattern").textContent), null, { timeout: 9000 }); await page.click("#playBtn"); await shows("Play");
     },
     "the written melody is there at rest, can follow the band or stay put, and stays the same as the player goes free": async () => {
-      const context = await b.newContext({ viewport: { width: 1280, height: 800 } }), score = watch(await context.newPage());
+      const context = await classicContext({ viewport: { width: 1280, height: 800 } }), score = watch(await context.newPage());
       score.setDefaultTimeout(9000);
       try {
         await score.addInitScript(() => {
@@ -849,7 +852,7 @@ const HOOK = () => {
       } finally { await context.close(); }
     },
     "the wheel follows the actual lead through a written edit and can review the last phrase after Stop": async () => {
-      const context = await b.newContext({ viewport: { width: 1280, height: 800 } }), p = watch(await context.newPage());
+      const context = await classicContext({ viewport: { width: 1280, height: 800 } }), p = watch(await context.newPage());
       p.setDefaultTimeout(9000);
       try {
         await p.goto(ours.url + "red-wing/"); await p.waitForSelector("#takeRoll .score");
@@ -876,7 +879,7 @@ const HOOK = () => {
       } finally { await context.close(); }
     },
     "a link can open on the art, on a phone too": async () => {
-      const phone = watch(await (await b.newContext({ viewport: { width: 360, height: 640 }, reducedMotion: "reduce" })).newPage());
+      const phone = watch(await (await classicContext({ viewport: { width: 360, height: 640 }, reducedMotion: "reduce" })).newPage());
       await phone.goto(ours.url + "?study=Reflections#disco"); await phone.waitForSelector("#art canvas");
       assert.deepEqual(await seen(phone), ART("Reflections")); assert.equal(await phone.innerText("#playBtn"), "Play");
       const inSight = (what) => phone.evaluate((what) => { const at = document.querySelector(what).getBoundingClientRect(); return document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2)?.closest("button")?.textContent; }, what);
@@ -887,14 +890,14 @@ const HOOK = () => {
       await phone.context().close();
     },
     "a link to art that has another name now opens on that, and one to art that there is not on the wheel": async () => {
-      const phone = watch(await (await b.newContext({ viewport: { width: 360, height: 640 }, reducedMotion: "reduce" })).newPage());
+      const phone = watch(await (await classicContext({ viewport: { width: 360, height: 640 }, reducedMotion: "reduce" })).newPage());
       await phone.goto(ours.url + "?study=Epicycle#trance"); await phone.waitForSelector("#art canvas"); await phone.waitForFunction(() => !location.hash, null, { timeout: 9000 }); assert.deepEqual(await seen(phone), ART("In Passing"));
       await phone.goto(ours.url + "?study=Nothing#disco"); await phone.waitForSelector("#viewChips >> text=Art", { state: "attached" });
       assert.equal((await seen(phone)).art, null); await phone.waitForFunction(() => document.title === "Disco · Mode Collapse", null, { timeout: 9000 }); await phone.context().close();
     },
     "a picture that needs a graphics card is there only if there is one": async () => {
       for (const card of ["Google SwiftShader", "A card"]) {
-        const context = await b.newContext({ viewport: { width: 1000, height: 700 } }), other = watch(await context.newPage()); await other.addInitScript((card) => { const P = WebGL2RenderingContext.prototype, { getParameter } = P; P.getParameter = function (x) { const its = getParameter.call(this, x); return typeof its === "string" ? card : its; }; }, card);
+        const context = await classicContext({ viewport: { width: 1000, height: 700 } }), other = watch(await context.newPage()); await other.addInitScript((card) => { const P = WebGL2RenderingContext.prototype, { getParameter } = P; P.getParameter = function (x) { const its = getParameter.call(this, x); return typeof its === "string" ? card : its; }; }, card);
         await other.goto(ours.url + "?study=Autumn+leaves+composite#disco"); await other.waitForSelector("#viewChips >> text=Art", { state: "attached" }); await other.waitForFunction(() => document.querySelector("#artChips button") && !document.getElementById("app").classList.contains("waiting"));
         const there = card === "A card", its = await other.evaluate(() => [[...document.querySelectorAll("#artChips button")].some((b) => b.dataset.value === "Autumn leaves composite"), !!document.querySelector("#art canvas"), document.getElementById("toast").textContent.includes("needs a graphics card")]); assert.deepEqual(its, [there, there, !there]); await context.close();
       }
@@ -960,7 +963,7 @@ const HOOK = () => {
       await phone.tap("#artBtn"); await phone.keyboard.press("Escape"); assert.equal(await sheets(), "000");
       if (which !== "firefox") { await phone.setViewportSize({ width: 844, height: 390 }); await is("SF12", ""); await phone.tap("#musicBtn"); assert.equal(await sheets(), "101"); await phone.tap("#sheetClose"); await phone.setViewportSize({ width: 390, height: 844 }); await is("SF12", "spread"); }  // on its side all of it is seen
       }]].map(([name, does]) => [name, async () => {
-      const context = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, ...(which === "firefox" ? {} : { isMobile: true }) }), phone = watch(await context.newPage()); phone.setDefaultTimeout(9000);
+      const context = await classicContext({ viewport: { width: 390, height: 844 }, hasTouch: true, ...(which === "firefox" ? {} : { isMobile: true }) }), phone = watch(await context.newPage()); phone.setDefaultTimeout(9000);
       const open = async (link = "") => { await phone.goto("about:blank"); await phone.goto(ours.url + link); await phone.waitForSelector("#art canvas[data-ready]"); };
       const now = () => phone.evaluate(() => { const r = document.querySelector("#art canvas").getBoundingClientRect(), { classList } = document.getElementById("art"); return { its: document.querySelector("#artChips .sel").dataset.value, fills: Math.round(r.x) === 0 && Math.round(r.y) === 0 && Math.round(r.width) === innerWidth && Math.round(r.height) === innerHeight, how: ["spread", "long", "turned"].filter((x) => classList.contains(x)).join(" ") }; });
       const is = async (its, how, says) => { await phone.waitForFunction((how) => ["spread", "long", "turned"].filter((x) => document.getElementById("art").classList.contains(x)).join(" ") === how && ["x", "y"].every((d) => Math.round(document.getElementById("art").getBoundingClientRect()[d]) === 0), how); assert.deepEqual(await now(), { its, fills: true, how }); if (says) await phone.waitForFunction((t) => document.getElementById("nowBtn").innerText.replace(/\s*\n\s*/g, ", ") === t, says); };
@@ -972,14 +975,14 @@ const HOOK = () => {
         await phone.touchscreen.tap(200, 300);
       }], ["but it stays while there is something open over the picture", async (phone, quiet) => { await phone.tap("#artBtn"); await phone.waitForTimeout(4200); assert.equal(await quiet(), "0000"); await phone.tap("#sheetClose"); }],
       ["and it stays with the wheel", async (phone, quiet) => { await phone.tap("#artBtn"); await phone.tap('#wall [data-value=""]'); await phone.tap("#sheetClose"); await phone.waitForTimeout(4200); assert.equal(await quiet(), "0010"); }]].map(([name, does]) => [name, async () => {
-        const context = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), phone = watch(await context.newPage()); phone.setDefaultTimeout(9000);
+        const context = await classicContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), phone = watch(await context.newPage()); phone.setDefaultTimeout(9000);
         await phone.goto(ours.url + "?study=SF12#disco"); await phone.waitForSelector("#art canvas"); await phone.waitForFunction(() => document.getElementById("status").textContent === "stopped");
         const quiet = () => phone.evaluate(() => ["#phoneTop", "#nowBtn", "#fillCredit", "#fillPlay"].map((x) => { const e = document.querySelector(x); return +(getComputedStyle(e).visibility === "hidden" || x === "#fillCredit" && !e.textContent); }).join("")), goes = () => phone.waitForFunction(() => getComputedStyle(document.getElementById("fillPlay")).visibility === "hidden");
         await phone.tap("#fillPlay"); await phone.waitForFunction(() => document.getElementById("fillPlay").textContent === "Stop"); assert.equal(await quiet(), "0000"); await does(phone, quiet, goes);
         await phone.tap("#fillPlay"); await phone.waitForFunction(() => document.getElementById("fillPlay").textContent === "Play"); await context.close();
       }])),
     "on a tablet a tap on the picture has it fill the screen; a swipe goes to the next, and one down back": async () => {
-      const context = await b.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, ...(which === "firefox" ? {} : { isMobile: true }) }), tablet = await context.newPage(); await tablet.addInitScript(() => { const P = WebGL2RenderingContext.prototype, { getParameter } = P; P.getParameter = function (x) { const its = getParameter.call(this, x); return typeof its === "string" ? "A card" : its; }; });  // so that all of the pictures are there
+      const context = await classicContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, ...(which === "firefox" ? {} : { isMobile: true }) }), tablet = await context.newPage(); await tablet.addInitScript(() => { const P = WebGL2RenderingContext.prototype, { getParameter } = P; P.getParameter = function (x) { const its = getParameter.call(this, x); return typeof its === "string" ? "A card" : its; }; });  // so that all of the pictures are there
       tablet.setDefaultTimeout(8000); tablet.on("pageerror", (e) => said.push(`error ${e.message}`));  // (a browser may warn that such a late wish is not a finger's)
       await tablet.addInitScript(() => { for (const [of, name, ms] of [[Element, "requestFullscreen", 400], [Document, "exitFullscreen", 200]]) { const its = of.prototype[name]; if (its) of.prototype[name] = async function (o) { await new Promise((r) => setTimeout(r, ms)); return its.call(this, o); }; } });  // a browser that takes its time
       await tablet.goto(ours.url + "?study=SF12#disco"); await tablet.waitForSelector("#art canvas");
@@ -994,7 +997,7 @@ const HOOK = () => {
       await context.close();
     },
     ...Object.fromEntries([["without the art there is the wheel, and it plays", /stray-signals\.js/, false], ["if the art fails there is the wheel, and it plays", /stray-signals-worker/, true]].map(([name, cut, there]) => [name, async () => {
-        ours.cut = cut; const its = await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+        ours.cut = cut; const its = await (await classicContext({ viewport: { width: 1280, height: 800 } })).newPage();
         await its.goto(ours.url + "?study=SF12#disco"); await its.waitForFunction(() => /^(The art|SF12) could not be/.test(document.getElementById("toast").textContent), null, { timeout: 9000 }); ours.cut = null;
         assert.equal(await its.locator("#viewChips >> text=Art").count(), +there);
         await its.waitForFunction(() => document.getElementById("status").textContent === "stopped" && !location.hash);
@@ -1005,7 +1008,7 @@ const HOOK = () => {
         await its.context().close();
       }])),
     "Spectrogram is turned by a drag, and a quick one goes to the next picture; the music goes on as it was, and that it is turned is in the link": async () => {
-      const context = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, ...(which === "firefox" ? {} : { isMobile: true }) }); await context.addInitScript(HOOK); const phone = watch(await context.newPage()); phone.setDefaultTimeout(9000);
+      const context = await classicContext({ viewport: { width: 390, height: 844 }, hasTouch: true, ...(which === "firefox" ? {} : { isMobile: true }) }); await context.addInitScript(HOOK); const phone = watch(await context.newPage()); phone.setDefaultTimeout(9000);
       await phone.goto(ours.url + "red-wing/spectrogram/"); await phone.waitForFunction(() => document.querySelector("#art canvas[data-ready]") && document.getElementById("status").textContent === "stopped"); const its = () => phone.evaluate(() => document.querySelector("#artChips .sel").dataset.value), rest = await phone.screenshot();
       const drag = (x0, y0, x1, y1, ms) => phone.evaluate(async ([x0, y0, x1, y1, ms]) => {
         const c = document.querySelector("#art canvas"), at = (type, k) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, pointerType: "touch", clientX: x0 + k * (x1 - x0), clientY: y0 + k * (y1 - y0) }));
@@ -1020,13 +1023,13 @@ const HOOK = () => {
     },
     "where Spectrogram cannot be drawn, or not any more, there is the wheel": async () => {
       for (const never of [true, false]) {
-        const its = await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage(); if (never) await its.addInitScript(() => { const { getContext } = HTMLCanvasElement.prototype; HTMLCanvasElement.prototype.getContext = function (kind, ...a) { return kind === "webgl2" ? null : getContext.call(this, kind, ...a); }; });
+        const its = await (await classicContext({ viewport: { width: 1280, height: 800 } })).newPage(); if (never) await its.addInitScript(() => { const { getContext } = HTMLCanvasElement.prototype; HTMLCanvasElement.prototype.getContext = function (kind, ...a) { return kind === "webgl2" ? null : getContext.call(this, kind, ...a); }; });
         await its.goto(ours.url + "?study=Spectrogram#disco"); if (!never) { await its.waitForSelector("#art canvas[data-ready]"); await its.evaluate(() => document.querySelector("#art canvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext()); }
         await its.waitForFunction(() => /^Spectrogram could not be/.test(document.getElementById("toast").textContent), null, { timeout: 9000 }); assert.equal((await seen(its)).wheel, true); await its.context().close();
       }
     },
     "a page that is open when there is a newer version, and its files are gone, still has its art": async () => {
-      const its = watch(await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage()), kept = its.waitForResponse(/stray-signals-worker/);
+      const its = watch(await (await classicContext({ viewport: { width: 1280, height: 800 } })).newPage()), kept = its.waitForResponse(/stray-signals-worker/);
       await its.goto(ours.url + "#disco"); await its.waitForFunction(() => document.getElementById("status").textContent === "stopped"); await (await kept).finished(); await its.waitForTimeout(200);
       ours.cut = /\/app-/; for (const name of ["SF12", "Entropy"]) { await (name === "SF12" ? its.click("#viewChips >> text=Art") : pick(its, name)); await its.waitForSelector("#art canvas[data-ready]"); assert.equal((await seen(its)).art, name); }
       ours.cut = null; await its.context().close();
@@ -1043,7 +1046,7 @@ const HOOK = () => {
       await about(); await its.click('#aboutText a[href="./red-wing/fractals/"]'); await box(false); await its.waitForFunction(() => location.pathname.endsWith("/red-wing/fractals/") && document.title === "Red Wing · Mode Collapse"); await plays(); assert.equal((await seen(its)).art, "Fractals");
       assert.deepEqual(await its.evaluate(() => [...document.getElementById("aboutText").shadowRoot.querySelectorAll("a")].filter((a) => a.target !== "_blank" && !/^\.\/([a-z-]+\/[a-z-]+\/)?$/.test(a.getAttribute("href"))).map((a) => a.href)), []);
     }]].map(([name, width, does]) => [name, async () => {
-      const its = watch(await (await b.newContext({ viewport: { width, height: 800 }, ...(width < 500 ? { hasTouch: true } : {}) })).newPage()); its.setDefaultTimeout(9000);
+      const its = watch(await (await classicContext({ viewport: { width, height: 800 }, ...(width < 500 ? { hasTouch: true } : {}) })).newPage()); its.setDefaultTimeout(9000);
       const box = (open) => its.waitForFunction((open) => document.getElementById("aboutBox").open === open, open), about = async () => { await its.evaluate(() => document.querySelector("a.about").click()); await box(true); };
       await its.goto(ours.url + "mode-collapse-dub/sf12/"); await its.waitForSelector("#art canvas[data-ready]"); await its.waitForFunction(() => document.getElementById("status").textContent === "stopped" && document.title === "Mode Collapse, dub"); const at = its.url(), home = () => its.waitForFunction((at) => location.href === at && !history.state, at);
       const plays = async () => assert.deepEqual(await its.evaluate(() => [window.same, document.getElementById("status").textContent]), [true, "playing"]); await its.evaluate(() => { window.same = true; document.getElementById("playBtn").click(); }); await its.waitForFunction(() => document.getElementById("status").textContent === "playing");

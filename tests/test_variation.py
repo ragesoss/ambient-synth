@@ -273,3 +273,21 @@ def test_crooked_walk_fork_and_observation_do_not_need_performance_dice():
     fixed = melody_walk.walk(score, 3, chords="only")
     assert fixed["checkpoints"]["0"]["notes"] == fixed["checkpoints"]["3"]["notes"]
     assert fixed["checkpoints"]["3"]["chords"] != fixed["checkpoints"]["0"]["chords"]
+
+
+def test_choosing_a_tune_keeps_the_line_and_undo_restores_the_previous_edition():
+    app = App()
+    room = app.room
+    room.preset("Mode Collapse", keep_line=True)
+    room.change({"evolve": {"rate": .66, "melody": .55}})
+    room.rng.seed(7)
+    room.edit_melody()
+    before = room.state
+    assert before["melody"]["line"]["generation"] == 1
+    response = json.loads(app.request(0, 0, "POST", "/api/preset/Red%20Wing%2C%20dub", '{"keepLine":true}'))
+    assert response["status"] == 200
+    assert room.state["melody"]["line"]["source"] == "Red Wing, dub"
+    assert room.state["melody"]["line"]["generation"] == 0
+    assert room.state["evolve"] == before["evolve"]
+    room.undo()
+    assert room.state == before

@@ -9,7 +9,7 @@ const TRIES = 4;  // to fetch a recording
 
 export class Synth {
   // paths: csound (the library), pyodide and recordings (their folders), from the page
-  constructor(paths, onFault) {
+  constructor(paths, onFault, initial) {
     const url = (path) => new URL(path, document.baseURI).href;
     this.onFault = onFault;
     this.calls = new Map();
@@ -20,7 +20,7 @@ export class Synth {
     this.worker = new Worker(here("worker.js"), { type: "module" });
     this.worker.onmessage = ({ data }) => this.answered(data);
     this.worker.onerror = (e) => onFault(`the conductor: ${e.message || "it did not start"}`);
-    const begun = this.post("begin", { pyodide: url(paths.pyodide), code: here("ambient.zip"), kept: kept() });
+    const begun = this.post("begin", { pyodide: url(paths.pyodide), code: here("ambient.zip"), kept: kept() ?? (initial && JSON.stringify({ state: initial, tuning: null })) });
     this.loaded = Promise.all([this.engine.load(), begun]);
     begun.then(() => { this.begun = true; }, () => {});
   }

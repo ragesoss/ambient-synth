@@ -4,17 +4,20 @@ Music that is made as you listen, by a program in the browser: ambient music, ba
 written or in another genre.
 **[Play it](https://modecollapse.ragesoss.com/)**
 
-Choose a tune and a genre, or one of the presets, and press Play. Then change what you like while it plays: the key, the
-scale and its tuning, the chords, who plays, how much happens. With Evolve on, it changes by itself. The page's address
-is always a link to [what is set and what is seen](#links), and Share copies it. It needs no account and no server: the page is a set of files, everything runs in the
-browser, and nothing is sent anywhere.
+Press **Play**. On a first visit a fiddle starts Mode Collapse in A minor. Evolve changes the melody, the chords and
+the sound a little at a time. Switching Evolve off holds that version and the players still improvise.
+
+**Music** lets you choose a tune, then a genre. The cover of each tune is [drawn from its written melody](design/listening/README.md#one-sleeve-per-melody).
+**Gallery** lets you choose the picture. **Wheel** shows what the musicians are doing and opens the controls for
+changing it. On a phone, **More** opens the rest of the controls. **Playback** includes volume, sleep, presets
+and **Share**, which copies [what is set and seen](#links). All of this runs in your browser.
 
 It is named after one of its [tunes](#the-tunes). Until 2026-12-28 it was called ambient-synth and was at
 ragesoss.github.io/ambient-synth/: links to it there, and modules imported from there, are forwarded.
 
-"+ Your own score" takes a tune of yours: [MusicXML](https://www.musicxml.com/), which MuseScore, Sibelius, Finale, Dorico and
-others export. It is then one of the tunes, in every genre, for Evolve and for everything else. See
-[below](#a-score-of-your-own). "+ Your own audio" takes an audio file, which is played as it is and moves the pictures, or listens to the microphone for that.
+**Music → Your files** takes [MusicXML](https://www.musicxml.com/), which MuseScore, Sibelius, Finale, Dorico and
+others export. The score becomes [one of the tunes](#a-score-of-your-own) and can play in every genre. An audio file
+plays as recorded. Both a recording and **Music → Microphone** can move the pictures.
 
 The first visit downloads about 8 MB (compressed), and each recorded instrument 0.2 to 4 MB more when a preset or you
 choose it.
@@ -40,7 +43,7 @@ and tap a note for its pitch, bar, beat, length and chord. During playback the v
 Tap Follow to go with it again. **Change one thing** works even when stopped. A white edge marks a changed note.
 A dotted outline shows where an original note was. **Next change** finds another affected phrase.
 
-**Flow → Evolve the melody** adds written edits to Evolve, off at first. Gentle favours small changes. Full also works
+**Wheel → Evolution → Evolve the melody** includes written edits in Evolve. It starts on for the opening waltz. Gentle favours small changes. Full also works
 on whole figures and phrases. Rate sets when Evolve steps. How often sets the chance of one melody edit at each step,
 up to melody alone. Step size affects the move. Protect phrase arrivals and Link matching repeats start on. Keep close
 to the original favours recovering details from the first score. The tune slider in Melody still sets how closely the
@@ -489,7 +492,12 @@ pictures that take signals, by name, and the time; it knows nothing of this musi
 here: `web/art.js` says which of the conductor's notes is which signal (`KINDS`), which picture of the collection is not shown, and which a link to it opens (`INSTEAD`: the first Licium, for Licium Waves), which parts are given to a picture that does not have them all (`LEADS`: the melody alone draws Substrate, the bass and the melody Harmonium, and Licium Waves has each note that has a pitch, those of a chord too, on the pitch's own thread), which are given each note of a chord and not its root (`EACH_NOTE`), which have a place for a note as it sounds, and for each kind of drum (`AS_IT_SOUNDS`, `DRUM_AT`), what is given softly (`SOFT`: all but the melody in Awaking), how Pale Circles has a stack for every pitch on an upright phone too (`inSix`), what it does when the music stops, and how Glider and In Passing go with the beat (`MOVES`:
 each move arrives on one, and only a melody note on a beat and outside the scale sends them another way), which strokes Harmonium turns (`Backbeat`), how the islands of Soundings are named for the tunes (`Art.tune`) and finished with the phrases (`Voyage`), how fast the photographs of Autumn leaves composite go (`Sway`; without a graphics card it is not shown, see `NEEDS_CARD`), or how it has another pattern each time that the tune comes round (`Rounds`), which are drawn without WebGL where there is no graphics card, or a slow one (`BY_CARD`, `#keepUp`), and how Entropy, Flow, Harmongraph, Constraints, Kaleidoblot and Systems go from pattern to pattern with the chords (`LED`, `Changes`, `ByChord`), how in Entropy a note that is not in the chord pulls it towards the pattern of another (`PULLED`, and `live` of `ByChord`: the chords' notes are in the conductor's `chord` event), and Fractals, which has only three, with what the chords do in the key (`DOES`), and `web/page.js` has the
 controls, gives it the scale and the beat, and has the credit under each picture, which it makes from what the collection says of it; a new picture needs a line in `web/about.html` and one in
-`licences/index.html`, a preview ([Links](#links)) with a small one for the gallery, and a text in `web/placards.js`. Beside a picture one of three is open (`openSide` in `web/page.js`): the gallery, which has every picture with its artist's name, and has room for many more; the placard, which is what the collection says of the picture, and then ours, how the music draws it here; and the controls. What one artist made is side by side in the gallery (`studies` in `web/art.js`), and ‹, › and a swipe go through it in that order. Voices, in a picture's corner, says which parts of the music move it; the sound stays as it is. A phone opens on a picture, that has all of the screen (`whole` in `web/page.js`): a swipe goes to the next, a tap shows and hides what there is to press, and the music's controls, and the gallery with what there is of the picture, come up from below (`openSheet`). A swipe up, or a tap on the picture's name, opens its placard there (`openArt`), and the microphone has a button at the top. `about.html` is a page of its own, for who comes from elsewhere; from here it is read in a box over the page, so that the music goes on, and what it tells of (a tune with a picture) is set here. Upright a picture is cut at its sides, or drawn long (`LONG`). On a tablet a tap on the picture has it fill the screen (`fill`), and a swipe down goes back; a wide one is turned while the tablet is upright.
+`licences/index.html`, a preview ([Links](#links)) with a small one for the gallery, and a text in `web/placards.js`. The listening view (`web/listening.js`) opens with a random supported picture. The canvas stays at full size
+as the controls and placards appear and disappear. The music and artwork share the player's clock. A swipe or the
+arrow keys move through the pictures in Gallery order. Tap the picture to show or hide the controls. The artwork placard
+links to the longer account of how it works and to the controls for what moves it. The Wheel overview (`web/wheel.js`)
+opens the existing panels in a column or a sheet. `?classic=1` keeps the previous layout in this browser tab.
+Use `?classic=0` to return to the listening view.
 
 A recording of your own can move the pictures in place of the music (`web/recording.js`; "+ Your own audio"). The browser plays it as it is, and nothing of it is sent anywhere. Its notes are found by ear: the audio adapter of Stray Signals (`web/stray-signals-audio.js`, the source file of that name from the tag v0.13.0, as it is there: the one in the ZIP does not export `detector` and `roomDetector`, which are what is used here; take it anew with a newer version) says where a bass or a
 melody note, a chord, a drum or a plucked string begins, and what the beat may be. `Listener` makes the conductor's events of that, with the chord (`chordIn`) and the key (`Key`), so that `web/art.js` need not know the difference. What is found is held back until it is heard. None of it is a tune: there is no genre for it, the wheel has nothing to show, and a link cannot have it. `tests/made.cjs` makes a small piece whose notes are known, to test that with.
@@ -506,13 +514,15 @@ its `INFO` and a `mount`, in the list `OWN` in `web/art.js`.
 ### Links
 
 The page's address says what is set and what is seen, as in
-[`/red-wing-dub/entropy/?key=Gb&tempo=96`](https://modecollapse.ragesoss.com/red-wing-dub/entropy/?key=Gb&tempo=96): the preset, or the tune and its genre; the picture, if it is not
-the wheel; and what is different from the preset. `ambient/link.py` makes that and reads it, and `web/link.js` has what is seen.
+[`/red-wing-dub/entropy/?key=Gb&tempo=96`](https://modecollapse.ragesoss.com/red-wing-dub/entropy/?key=Gb&tempo=96): the preset, or the tune and its genre; the picture and the settings that differ from the preset.
+The listening view keeps the picture in the address even when viewing the Wheel. `ambient/link.py` makes that and reads it, and `web/link.js` has what is seen.
 
 | In the address | |
 |---|---|
 | `key=Gb`, `metre=3`, `tempo=96` | the key, the beats to the bar, the beats in a minute |
 | `tuning=just` or `equal` | how the scale is tuned |
+| `wheel=1` | open with the Wheel over the chosen picture |
+| `evolve=0` | keep this version of the music |
 | `evolve=40` | Evolve is on, that far from its slowest, 1, to its fastest, 100 |
 | `without=drum+pluck` | the parts that do not move the picture: `bass`, `chord`, `melody`, `pluck` (the arpeggio), `drum` |
 | `pattern=Halo`, `tonic=Halo` | in a picture that has patterns, such as Entropy or Flow, the one that stays (or `shuffled`: in random order); and the tonic's |

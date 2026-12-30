@@ -93,7 +93,7 @@ class Room:
             self.tuning = self._chosen()
         return self.status()
 
-    def preset(self, name: str, aspects: list[str] | None = None, saved: bool = False) -> dict:
+    def preset(self, name: str, aspects: list[str] | None = None, saved: bool = False, keep_line: bool = False) -> dict:
         """A preset (or one of yours, `saved`), all of it or only some
         aspects of it (the key, harmony, melody, beat, sound): the rest of
         the settings, and anything locked, stay as they are. KeyError if
@@ -106,6 +106,9 @@ class Room:
             values = {p: get_path(source, p) for p in self._paths(aspects)}
             if "tones" in values and self.tuning not in (None, family_of(values["tones"])):  # the tuning that you chose stays
                 values["tones"] = default_tones(slots_of(values["tones"]), self.tuning)
+        if keep_line and "melody.line" in values and values.get("melody.style") == "Tune":
+            # A single undo restores the previous tune and its edits together.
+            values["melody.line"] = True
         new = apply_values(self.state, values)
         self._record(self.state, new, "you", f"{'Yours' if saved else 'Preset'}: {name}{self._which(aspects)}")
         self._set(new)

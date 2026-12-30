@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 from unittest import TestCase, main
 
-from sleeves import sleeve
+from tools.sleeves import sleeve
 
 
 class Sleeves(TestCase):
@@ -22,7 +22,7 @@ class Sleeves(TestCase):
 
     def test_catalogue(self):
         seen = set()
-        for path in (Path(__file__).resolve().parents[2] / "tunes").glob("*.json"):
+        for path in (Path(__file__).resolve().parents[1] / "tunes").glob("*.json"):
             tune = json.loads(path.read_text())
             notes = tune["pickup"] + tune["melody"]
             cover = sleeve(notes)

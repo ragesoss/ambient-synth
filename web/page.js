@@ -1,6 +1,7 @@
 // The page: its controls, and the picture of what sounds. Its requests go to synth.js, which answers in the browser.
 
 import { address as addressOf, opened, seenAs, setAsOpened, setTonic, settings as openedWith, slug } from "./link.js";  // first: it keeps where the page was opened
+import { startListening } from "./listening.js";
 import { Synth } from "./synth.js";
 import { melodyView, performanceView } from "./melody.js";
 
@@ -14,6 +15,16 @@ const write = (e, text) => { if (e.textContent !== text) e.textContent = text; }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const KEY_PC = { C: 0, "C#": 1, D: 2, Eb: 3, E: 4, F: 5, "F#": 6, G: 7, Ab: 8, A: 9, Bb: 10, B: 11 };
 
+// Preserve the original layout for the rest of this tab when explicitly requested.
+function useClassic() {
+  const choice = opened.get("classic");
+  try {
+    if (choice != null) sessionStorage.setItem("ambient.classic", choice);
+    return sessionStorage.getItem("ambient.classic") === "1";
+  } catch { return choice === "1"; }
+}
+const listening = !useClassic();
+let listener;
 const options = baked.options;
 let status = null;
 const touched = {};
@@ -41,6 +52,7 @@ const LAYOUTS = {
 const panels = {};
 for (const p of document.querySelectorAll("#panels .panel[data-id]")) panels[p.dataset.id] = p;
 const activeTab = {};
+const firstTab = location.hash.slice(1);
 const linked = opened.get("study");  // art to see in the wheel's place: a link like ?study=Tidal#disco opens on it
 let mode = null;
 const SIDEWAYS = matchMedia("(orientation: landscape) and (max-height: 500px) and (pointer: coarse)"), UPRIGHT = matchMedia("(orientation: portrait)");
@@ -69,7 +81,7 @@ function tabGroup(ids, key) {
 }
 
 function layout() {
-  const m = currentMode();
+  const m = listening ? "wide" : currentMode();  // the listening view moves the same panels into its drawer at every size
   if (m === mode) return;
   if (filled) fill(false);
   mode = m; const main = $("layout"), phone = onPhone();
@@ -109,6 +121,7 @@ function openSheet(which) {
 }
 function openArt(its) { pane = its; placeSide(); $("artPane").scrollTop = 0; openSheet("art"); }
 function placeMix() {  // what moves the picture: on a phone it is in the sheet, beside the placard
+  if (listening) return;
   if (onPhone()) $("artPane").prepend($("mix")); else $("mixBtn").after($("mix"));
   $("mix").hidden = !onPhone() || pane !== "mix"; press($("mixBtn"), false);
 }
@@ -152,7 +165,10 @@ window.addEventListener("popstate", () => { if (goingBack) { goingBack = false; 
 
 /* ---------- the synth ---------- */
 let loading = true, starting = false;
-const synth = new Synth(baked.paths, (problem) => toast(problem));
+// Seed the worker and the first paint from the very same state. A saved session
+// wins, and an explicit music link still starts from its own musical defaults.
+const initial = listening && !Object.keys(openedWith).length && (!location.hash || Object.hasOwn(panels, firstTab)) ? baked.first : baked.status;
+const synth = new Synth(baked.paths, (problem) => toast(problem), initial === baked.first ? initial.state : undefined);
 const api = (method, path, body) => { if (method === "POST" && /^\/api\/(preset|tunes|link|surprise|saved\/)/.test(path)) leaveRecord(); return synth.request(method, path, body); };  // (our own music again)
 async function send(method, path, body) {
   const before = toasts;  // what is said while this is waited for is about something else, and stays to be read
@@ -197,7 +213,10 @@ async function follow(first) {
 function linkTo(s) {  // null: there is none to a score of your own, or to a recording
   if (record) return null;
   const info = looked && picture && gallery?.studyInfo(picture);
-  return s.link && addressOf(s.link.preset, s.link.settings, picture, info ? seenAs(art, info, KEY_PC[s.state.key]) : {});
+  const view = info ? seenAs(art, info, KEY_PC[s.state.key]) : {};
+  if (listening && !s.state.evolve.rate) view.evolve = "0"; // explicit even if the recipient had Evolve on
+  if (listener?.wheel) view.wheel = "1";
+  return s.link && addressOf(s.link.preset, s.link.settings, picture, view);
 }
 function renderAddress(s) {
   if (loading || following != null || !looked || location.hash !== address) return;
@@ -314,7 +333,7 @@ function renderMelodyShape(s) {
 // Fetch the written score only when it can be seen. Performance settings such as
 // how closely a player follows the melody do not change a single written note.
 const written = melodyView($, sv), take = performanceView($, sv);
-const reading = () => !panels.melody.hidden && !record && (onPhone() ? sheet === "music" : !art?.study || side === "controls");
+const reading = () => !panels.melody.hidden && !record && (listening ? listener?.panelName === "melody" : onPhone() ? sheet === "music" : !art?.study || side === "controls");
 let scoreRequest = 0, scoreSource = null;
 async function renderScore(s) {
   if (loading) return;
@@ -329,7 +348,7 @@ async function renderScore(s) {
       : "The player makes up the line. Choose a tune to see its written melody.");
     return;
   }
-  if (art?.study && !reading()) return;
+  if (!listening && art?.study && !reading()) return;
   written.playing(s.playing);
   $("scorePending").hidden = !s.evolving.next_bar;
   const locked = st.locks.includes("melody.line");
@@ -362,7 +381,7 @@ async function renderScore(s) {
 }
 $("scoreEdit").onclick = () => send("POST", "/api/evolve/melody");
 $("scoreFlow").onclick = () => {
-  document.querySelector('[data-tab="flow"]').click();
+  if (listener) listener.panel("flow"); else document.querySelector('[data-tab="flow"]').click();
   $("melodyEvolution")?.scrollIntoView({ block: "start" });
 };
 
@@ -385,7 +404,7 @@ async function pick(tune, genre, metre = 0) {
   const only = tune === was && genre === had && PICKED[name][2] !== before;
   const aspects = options.aspects.map((a) => a.id).filter((a) => (only ? a === "harmony" || a === "beat" : !(stays && a === "key")));
   const its = picked = PICKED[name];
-  await send("POST", `/api/preset/${encodeURIComponent(name)}`, { aspects });
+  await send("POST", `/api/preset/${encodeURIComponent(name)}`, { aspects, keepLine: listening });
   if (picked === its) picked = null;
 }
 // in the genre that is chosen, and in the metre if that is not the last tune's own; the one that is lit begins again as it was
@@ -952,7 +971,14 @@ function build() {
   $("evolveBtn").onclick = () => {
     const rate = status.state.evolve.rate;
     if (rate > 0) { try { localStorage.setItem("ambient.rate", rate); } catch (e) {} patch({ evolve: { rate: 0 } }); }
-    else { let r = 0.45; try { r = parseFloat(localStorage.getItem("ambient.rate")) || 0.45; } catch (e) {} patch({ evolve: { rate: r } }); }
+    else {
+      let r = listening ? baked.first.state.evolve.rate : 0.45;
+      try { r = parseFloat(localStorage.getItem("ambient.rate")) || r; } catch (e) {}
+      const { melody, locks } = status.state;
+      const attach = listening && status.explain.harmony.tune && melody.style === "Tune" && !melody.line && !locks.includes("melody.line");
+      if (attach) patch({ melody:{line:true}, evolve:{rate:r, melody:baked.first.state.evolve.melody} });
+      else patch({ evolve:{rate:r} });
+    }
   };
   new ResizeObserver(() => { memo.wheel = memo.stage = null; if (status) renderStage(status); }).observe($("stagebody"));
 }
@@ -1800,7 +1826,7 @@ const LAST_KEY = "ambient.picture";
 function kept() { try { const name = localStorage.getItem(LAST_KEY); return gallery.studies.includes(name) ? name : null; } catch (e) { return null; } }
 async function buildArt() {
   try { gallery = await import("./art.js"); }
-  catch (e) { looked = true; $("look").remove(); $("app").classList.remove("waiting"); if (linked) toast("The art could not be loaded, so here is the wheel."); return; }
+  catch (e) { looked = true; picture = null; $("look").remove(); $("app").classList.remove("waiting"); if (linked || listening) toast("The art could not be loaded, so here is the wheel."); return; }
   last = onPhone() ? kept() ?? FIRST : gallery.studies[0];
   art = new gallery.Art($("art"), (name) => { see(null); toast(`${name} could not be drawn here, so this is the wheel again.`); }, synth.engine);
   for (const [id, label, title] of [["", "Wheel", "The notes, by what they are to the home note"], ["art", "Art", "Pictures that the music draws"]]) {
@@ -1814,14 +1840,18 @@ async function buildArt() {
   $("wall").prepend(tile("", "Wheel", "The notes")); $("artChips").append(...gallery.studies.map((name) => tile(name, name, gallery.artistOf(name)))); $("wallBtn").firstElementChild.textContent = `${gallery.studies.length} pictures`;
   $("app").classList.add("arts");
   $("mixBtn").onclick = () => { $("mix").hidden = !$("mix").hidden; press($("mixBtn"), !$("mix").hidden); };
-  buildFill(); placeMix(); for (const b of $("stepper").querySelectorAll("[data-step]")) b.onclick = () => step(+b.dataset.step);
+  if (!listening) buildFill();
+  placeMix(); for (const b of $("stepper").querySelectorAll("[data-step]")) b.onclick = () => step(+b.dataset.step);
   $("wallBtn").onclick = $("wallOpen").onclick = () => openSide(side === "wall" ? before : "wall"); $("placardBtn").onclick = () => openSide(side === "about" ? "controls" : "about");
   $("controlsBtn").onclick = () => { openSide("controls"); $("placardBtn").focus({ preventScroll: true }); };
   for (const b of $("artTabs").children) b.onclick = () => { openArt(tabbed = b.value); };
   const info = gallery.studyInfo(gallery.INSTEAD[linked] ?? linked), its = gallery.studies.includes(info?.name) ? info.name : null;  // one that has another name now is still found by its old one
   if (info && gallery.missing(info.name)) toast(`${info.name} needs a graphics card, and this browser has none to use. So this is the wheel.`);
   if (its) { setAsOpened(art, info, gallery.waysOf(its).map(([way]) => way)); followed.then(() => { setTonic(art, info, KEY_PC[status.state.key]); sayTonic(); }); }
-  looked = true; see(its ?? (onPhone() && !linked ? last : null)); $("app").classList.remove("waiting");
+  const random = () => gallery.studies[Math.floor(Math.random() * gallery.studies.length)];
+  looked = true;
+  see(its ?? (listening ? random() : onPhone() && !linked ? last : null));
+  $("app").classList.remove("waiting");
 }
 const press = (b, on) => { b.classList.toggle("sel", on); b.setAttribute("aria-pressed", on); };
 function see(name) {
@@ -1830,13 +1860,14 @@ function see(name) {
   if (!name) { fill(false); stir(); }
   art.tune = named; art.beside = onPhone(); art.show(name); last = name || last; groundAt = 0;
   if (name && onPhone()) try { localStorage.setItem(LAST_KEY, name); } catch (e) {}
-  $("stagebody").classList.toggle("show-art", !!name);
+  $("stagebody").classList.toggle("show-art", !!name && !listening);
   for (const b of [...$("viewChips").children, ...$("wall").querySelectorAll("button")]) press(b, [name || "", name && "art"].includes(b.dataset.value));
   write($("workBtn").firstChild, name ?? ""); $("workBtn").setAttribute("aria-label", `About ${name}`);
   $("fillCredit").innerHTML = "";
   if (name) { $("artCredit").innerHTML = $("fillCredit").innerHTML = artCredit(name); buildPlacard(name); buildMix(name); }
   $("phone").classList.toggle("plain", !name); placeSide(); markPicture();
   picture = name; renderAddress(status); renderScore(status);
+  listener?.picture(name);
 }
 // Whose it is, as the collection says: a picture that is adapted from the artist's own code, or made anew after the artist's
 // A picture over the whole screen. On a phone that is how it is seen, always (whole()); on a tablet with a tap on it, and a swipe down goes back. A tap shows and hides what there is
@@ -1864,13 +1895,13 @@ function tendGround(t) {  // each frame: what is beside a picture that is not as
   const its = art.edge; groundAt = t + (its ? 2000 : 100); if (its) box.style.background = `rgb(${its})`;
 }
 function tendFill(t) {  // each frame
-  const on = whole() && sounds(), box = $("art"), c = whole() && box.querySelector("canvas"), phone = onPhone();
+  const on = (listening || whole()) && sounds(), box = $("art"), c = whole() && box.querySelector("canvas"), phone = onPhone();
   if (c) {  // two of them take the shape of the screen by themselves. A phone that is held upright is filled, and what is at the sides of a picture is cut off; on its side it shows all of it, or nearly, unless it has nothing in it that could be missed
     box.classList.toggle("turned", !phone && UPRIGHT.matches && c.width > 1.15 * c.height);
     box.classList.toggle("long", phone && UPRIGHT.matches && gallery.LONG.has(art.study));
     box.classList.toggle("spread", phone && (UPRIGHT.matches || art.even || Math.abs(Math.log(c.width / c.height * innerHeight / innerWidth)) < 0.36));
   }
-  if (on && t > quietAt && !$("aboutBox").open && (phone ? !sheet : $("mix").hidden) && !(phone ? $("phone") : box).querySelector("button:focus-visible")) hush(true);
+  if (!listening && on && t > quietAt && !$("aboutBox").open && (phone ? !sheet : $("mix").hidden) && !(phone ? $("phone") : box).querySelector("button:focus-visible")) hush(true);
   if (on !== lit) { lit = on; lamp?.then((l) => l?.release()); lamp = on ? navigator.wakeLock?.request("screen").catch(() => null) : null; }
 }
 document.addEventListener("visibilitychange", () => { lit = false; });  // it goes out with the page
@@ -1918,6 +1949,7 @@ function placeSide() {
   if (col) { if (col.firstChild !== $("wallBox")) col.prepend($("wallBox"), $("placardBox")); if (col.lastChild !== bar) col.append(bar); } else { $("artTabs").after($("wallBox")); $("artPane").append($("placardBox")); }
   $("wallBox").hidden = phone ? its !== "wall" : !on; $("placardBox").hidden = phone ? its !== "about" : !on; if (phone) $("mix").hidden = its !== "mix"; bar.hidden = !on || phone || side === "controls"; col?.classList.toggle("folded", on && side !== "controls");
   for (const [box, open, buttons] of [["wall", phone ? its === "wall" : side === "wall", ["wallBtn", "wallOpen"]], ["placard", phone ? its === "about" : side === "about", ["placardBtn"]]]) { $(box).hidden = !open; for (const b of buttons) $(b)?.setAttribute("aria-expanded", open); }
+  if (listener) $("placard").hidden = listener.panelName !== "story";
   $("artPane").hidden = its === "wall"; for (const b of $("artTabs").children) { press(b, b.value === its); b.hidden = b.value !== "wall" && !on; }
 }
 // It says how it is made, as Stray Signals does, and how our music draws it (placards.js)
@@ -2007,7 +2039,7 @@ function frame() {
     if (art?.study && tonicKey !== status.state.key) sayTonic();
     if (art?.study) lightMix(its ? art.frame(its.now, its.events, its.how) : art.frame(status.playing && clockOffset != null ? now : null, heard, { scale: Object.entries(status.state.tones).map(([slot, its]) => centsOf(+slot, its[0])), beat: 60 / (50 + 100 * status.state.shape.tempo), metre: status.state.harmony.metre, key: KEY_PC[status.state.key], root: heardChord?.root }));
     if (art) tendGround(tnow);
-    if (art?.study) {
+    if (art?.study && !listener?.wheel) {
       // Keep only live wheel effects, so a switch back can pick them up.
       for (let i = sparks.length - 1; i >= 0; i--) if (now - sparks[i].t0 > sparks[i].life) sparks.splice(i, 1);
       for (let i = fx.length - 1; i >= 0; i--) if (now - fx[i].t0 >= fx[i].dur) fx.splice(i, 1);
@@ -2181,7 +2213,8 @@ function renderStage(s) {
   if (!W || !H) return;
   // in the corners around the wheel if the stage is a little wider than tall (a circle
   // leaves its square's corners free); else in rows above and below it
-  const comparing = !art?.study && !$("wheelMelody").hidden, phoneScore = onPhone() && comparing;
+  const comparing = (listening || !art?.study) && !$("wheelMelody").hidden;
+  const phoneScore = comparing && (listening ? innerWidth < 680 || innerHeight <= 530 : onPhone());
   // Leave space for a long chart above the wheel when the roll has taken
   // enough height that its corners would overlap the progression.
   const side = phoneScore ? !UPRIGHT.matches : W - H >= (comparing && H >= 480 ? 240 : 120);
@@ -2256,7 +2289,7 @@ function render(s) {
   if (s.playing && !(status && status.playing)) { queue.length = fx.length = sparks.length = 0; clockOffset = null; lastStep = { k: 0, t: 0 }; }  // its time is from 0 again
   if (!status || s.version !== status.version) remember(s);
   if (status?.state.melody.line?.generation && !s.state.melody.line && s.evolving.history[0]?.id > (status.evolving.history[0]?.id || 0)) {
-    toast("The previous melody was set aside. Undo in Flow brings it back.");
+    toast("The previous melody was set aside. Undo brings it back.");
   }
   status = s;
   const st = s.state, ex = s.explain;
@@ -2303,6 +2336,7 @@ function render(s) {
   renderPresetMatch(s);
   renderLocks(s);
   renderEvolve(s);
+  listener?.update(s, record, starting);
 }
 
 /* ---------- the compass: calm to energetic, dark to bright ---------- */
@@ -2490,8 +2524,9 @@ function showChange(path) {
 }
 function openChange(path) {
   const tab = homeOf(path);
+  listener?.panel(tab === "top" ? "options" : tab);
   if (tab === "top") { flash($("volume").closest(".vol")); return; }
-  for (const b of document.querySelectorAll(`[data-tab="${tab}"]`)) b.click();
+  if (!listener) for (const b of document.querySelectorAll(`[data-tab="${tab}"]`)) b.click();
   const el = elementsFor(path).find((e) => e.closest(".panel") && !e.closest(".panel").hidden);
   if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); flash(el); }
 }
@@ -2551,13 +2586,34 @@ function seen() {
   } catch (e) { return null; }
 }
 
+if (listening) {
+  $("wheelStyle").media = "all";
+  document.body.prepend($("art"));
+  $("toast").before($("wheelTemplate").content);
+}
 build();
 buildLegend();
-status = seen() || baked.status;
+$("app").hidden = false;
+status = (!synth.fresh && seen()) || initial;
 layout();
 render(status);
 const followed = follow(true);
-buildArt();
+buildArt().then(() => {
+  if (!listening) return;
+  openSide("controls");
+  listener = startListening({
+    options, gallery, views: baked.views, panels, picture, see, step, reshaped, opened, tab: firstTab,
+    current: () => status, picked: () => PICKED[status.explain.harmony.tune] || [],
+    address: () => renderAddress(status), playOrStop, bringMicrophone, leaveRecord,
+    choose: async name => {
+      if (sounds() && !record) await send("POST", "/api/stop");
+      await send("POST", "/api/preset/" + encodeURIComponent(name), { keepLine:true });
+    },
+    toast
+  });
+  listener.update(status, record, starting);
+  renderAddress(status);
+});
 requestAnimationFrame(frame);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) synth.wake(); });
 $("shareBtn").onclick = share;

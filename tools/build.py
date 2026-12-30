@@ -142,7 +142,8 @@ def main() -> None:
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(ROOT))
     sys.path.insert(0, str(ROOT / "tools"))
-    import notes
+    import notes, sleeves
+    from ambient.state import merge, whole
     from ambient import compose, perform, samples
     from ambient.app import App, options
     from ambient.engine import orchestra
@@ -158,6 +159,12 @@ def main() -> None:
 
     web = ROOT / "web"
     app = {p.name: p.read_bytes() for p in web.glob("*.js")}
+    # One cover per written tune, including the pickup. Only Music needs these.
+    prints = {}
+    for path in sorted((ROOT / "tunes").glob("*.json")):
+        score = json.loads(path.read_text())
+        prints[score["name"]] = sleeves.sleeve(score["pickup"] + score["melody"])
+    app["prints.js"] = module(prints=prints)
     # single notes, for other pages (web/notes.js): their orchestra, and their voices with where everything is
     levels = json.loads((ROOT / "tools" / "levels.json").read_text())
     table = {name: {"instrument": v["instrument"], "kind": v["kind"], "level": float(f"{10 ** (levels[name] / 20):.6g}"),
@@ -191,12 +198,18 @@ def main() -> None:
     baked = {"paths": {"app": folder, "csound": f"vendor/{CSOUND}/csound.js", "pyodide": f"vendor/{PYODIDE}/",
                        "recordings": "recordings/"},
              "options": options(), "status": App().room.status()}
+    first = merge(whole("Mode Collapse"), {"melody": {"line": True}, "evolve": {"rate": .66, "melody": .55}})
+    baked["first"] = App(json.dumps({"state": first, "tuning": None})).room.status()
+    baked["views"] = json.loads((web / "share" / "views.json").read_text())
     text = json.dumps(baked, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     page = (web / "index.html").read_text(encoding="utf-8")
+    for name in ("listening.html", "listening.css", "wheel.html", "wheel.css"):
+        assert page.count(f"@{name}@") == 1
+        page = page.replace(f"@{name}@", (web / name).read_text())
     assert page.count("@SCRIPTS@") == 1 and page.count("@CARD@") == 1
     assert page.count("{") == page.count("}"), "the page's styles: a brace is missing, or one too many"
     scripts = f'<script type="application/json" id="baked">{text}</script>\n<script type="module" src="{folder}/page.js"></script>'
-    wheel = json.loads((web / "share" / "views.json").read_text(encoding="utf-8"))["Wheel"]
+    wheel = baked["views"]["Wheel"]
     about = re.search(r'<meta name="description" content="([^"]*)">', page)[1]
     (SITE / "index.html").write_text(page.replace("@SCRIPTS@", scripts).replace("@CARD@", card("Mode Collapse", about, "Wheel", wheel["seen"], "")), encoding="utf-8")
     for name in ("about.html", "text.css", "icon.svg", "manifest.webmanifest"):

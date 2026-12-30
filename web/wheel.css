@@ -1,0 +1,109 @@
+/* The original wheel, roll, instruments and controls all live in this layer.
+   The renderer underneath keeps the same size and clock between views. */
+:root {
+  --bg:#0c1215; --bg2:#11171b; --card:#131a1e; --card2:#1c2427; --chip:#242d31;
+  --text:#f7f4ec; --muted:#afbdbe; --home:#ffc263; --play:var(--home); --line:#ffffff22;
+  --rail:clamp(362px,28vw,430px);
+  --serif:'Iowan Old Style','Palatino Linotype','Liberation Serif',Georgia,serif;
+}
+#art { position:fixed; inset:0; border-radius:0; overflow:hidden; background:#091114 }
+#art canvas { inset:0 !important; width:100% !important; height:100% !important; object-fit:cover !important }
+#look,#phone,#art :is(button,.artmix,.fillonly),#keys+#credit,.stage>#credit,#micBtn,#playMic { display:none !important }
+#app { display:block; position:fixed; inset:0; opacity:0; visibility:hidden; background:radial-gradient(ellipse at 40% 45%,#171c25,#080f12 70%);
+  transition:visibility .5s,opacity .5s }
+.wheel-open #app { visibility:visible; opacity:1 }
+#layout { display:block; position:absolute; inset:84px var(--rail) 126px 0; padding:0 clamp(18px,2.4vw,52px) }
+#layout .col { height:100% }
+#layout .stage { padding:0; border:0; background:none; border-radius:0 }
+#stagebody { margin:0 }
+#cTR { top:0 }
+.stagebody.stacked:not(.narrow) .look ~ .toprow .tr { margin-top:0 }
+#takeRoll { height:clamp(90px,14vh,152px); background:#080e129c }
+#legendSide { font-size:13px }
+#wheelDesk { position:fixed; z-index:6; inset:0 0 0 auto; width:var(--rail); background:#101617; display:flex; flex-direction:column;
+  padding-top:94px; border-left:1px solid #ffffff12; transform:translateX(100%); visibility:hidden;
+  transition:transform .42s ease,visibility .42s; }
+.wheel-open #wheelDesk, html.show-detail #wheelDesk,html[data-panel="overview"] #wheelDesk { transform:none; visibility:visible }
+#wheelDesk :is(.tabhead,#wallBox,#placardBox,#controlsBtn), #bar :is(.title,#playBtn,#evoStrip,#status) { display:none !important }
+#partBar { display:none }
+#overview { overflow:auto; padding:10px clamp(22px,2.5vw,42px) 30px }
+.kicker { font-size:11px; font-weight:650; letter-spacing:.16em; text-transform:uppercase; color:var(--home) }
+#overview button,#partBar button,#drawerTitle button { cursor:pointer; color:inherit; padding:0; background:none; border:none }
+#overview button:hover,#partBar button:hover,#drawerTitle button:hover { color:var(--home) }
+#overview #tuneTitle { display:block; margin:9px 0 4px; text-align:left; font:400 clamp(32px,2.7vw,42px)/1.1 var(--serif); letter-spacing:-.04em }
+#arrangement { color:var(--muted) }
+#parts { margin:clamp(14px,3vh,36px) 0 }
+#parts button { width:100%; display:flex; align-items:center; text-align:left; gap:13px; padding:clamp(10px,1.7vh,17px) 0; min-height:44px; border-top:1px solid var(--line) }
+#parts button:after { content:""; width:6px; height:6px; border-right:1.5px solid; border-top:1.5px solid; transform:rotate(45deg); flex:none; margin-right:4px; color:var(--muted) }
+#parts b { font-weight:560; flex:none }
+#parts span { text-align:right; margin-left:auto; font-size:13px; color:var(--muted) }
+#parts [data-part=flow] span { color:#8ce2c3 }
+#lastEdit { border-top:1px solid var(--line); padding-top:22px }
+#lastEdit p { margin:10px 0 13px; line-height:1.5 }
+#lastEdit button { font-size:14px; font-weight:560; border-radius:24px; border:1px solid #ffffff42; padding:10px 15px; margin-right:9px }
+#lastEdit #stepOnce { background:#f7f4ec; color:var(--bg) }
+#lastEdit #stepOnce:hover { background:var(--home) }
+#lastEdit button:disabled { opacity:.38; cursor:default }
+#drawerTitle { display:flex; gap:16px; align-items:center; margin:0 18px 8px; flex:none; font:30px var(--serif); letter-spacing:-.025em }
+#drawerTitle button { border:1px solid #fff3; width:44px; height:44px; border-radius:50%; font:28px/1 system-ui; padding-bottom:5px }
+#drawerTitle button:hover { background:#ffffff09 }
+html:not(.show-detail) #drawerTitle,.show-detail #overview,html:not(.show-tabs) #wheelDesk .tabcol,
+html:not([data-panel=options]) #bar,html:not([data-panel=voices]) #wheelDesk #mix { display:none }
+#wheelDesk .tabcol { padding:0 2px 12px 6px; overflow:hidden }
+#wheelDesk .tabcol > .panel { background:none; border:0; padding:10px 18px 32px; border-radius:0 }
+#wheelDesk .tabcol > .panel>h2:first-child { display:none }
+#wheelDesk #bar,#wheelDesk #mix { background:none; padding:20px; border:none; flex-direction:column; gap:16px; align-items:stretch; overflow:auto }
+#wheelDesk #bar>* { flex:none }
+#wheelDesk #bar .vol { display:flex; max-width:none }
+#wheelDesk #bar .vol .v { display:block }
+#wheelDesk #bar button { min-height:40px }
+#wheelDesk #bar #sleep { height:42px }
+#mix label { display:flex; gap:10px }
+#drawerTitle #panelPlay { display:none; font:600 14px system-ui; width:auto; padding:0 14px; background:var(--home); color:var(--bg); border-radius:24px }
+#wheelDesk .parthead h2, #wheelDesk [data-id=flow]>.what:first-of-type, #wheelDesk [data-id=flow]>.sect:first-of-type>h3 { display:none }
+#wheelDesk .parthead { justify-content:flex-end }
+#wheelDesk [data-id=flow]>.sect:first-of-type { border:0; margin-top:0; padding-top:0 }
+@media(max-width:999px),(max-height:619px) {
+  #layout { inset:calc(74px + env(safe-area-inset-top)) 0 calc(154px + env(safe-area-inset-bottom)); padding:0 16px }
+  #wheelDesk { inset:auto 0 0; width:100%; height:min(68dvh,660px); transform:translateY(100%); border-radius:20px 20px 0 0; border:1px solid var(--line); padding:15px 0 env(safe-area-inset-bottom); box-shadow:0 -12px 80px #0007 }
+  #drawerTitle #panelPlay { display:block; margin-left:auto }
+  .wheel-open[data-panel=""] #wheelDesk { visibility:hidden; transform:translateY(100%) }
+  :root[data-panel=overview] #drawerTitle { display:flex }
+  #overview .kicker:first-child { display:none }
+  #parts { margin:12px 0 }
+  #parts button { padding:11px 0 }
+  .wheel-open #partBar { display:flex; position:absolute; bottom:calc(100px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); width:min(96%,490px); align-items:center; justify-content:space-evenly }
+  #partBar button { padding:10px 4px; min-height:42px; font-size:14px; font-weight:540 }
+  #partBar button:first-child { color:#8ce2c3 }
+  #layout #stagebody { min-height:0 }
+  #takeRoll { height:clamp(78px,12vh,110px) }
+  .stagebody.stacked.tight .toprow { height:94px }
+  .stagebody.compact.stacked .toprow { height:62px }
+  .stagebody.compact.stacked .botrow { height:30px }
+  #drawerTitle { font-size:26px }
+}
+@media(max-height:530px) and (orientation:landscape) {
+  .stagebody.compact :is(#cTR,#cBL,.prog) { display:none }
+  .stagebody.compact .onwheel { bottom:0; left:0; transform:none }
+  .stagebody.compact #timeText .big { font-size:14px }
+  #layout { inset:55px 0 79px; padding-inline:10px }
+  #layout .stage:has(> #wheelMelody:not([hidden])) { flex-direction:row; gap:14px }
+  #wheelMelody { flex:1.35 1 0; align-self:center; margin:0 }
+  #takeRoll { height:min(140px,100dvh - 185px) }
+  .wheel-open #partBar { left:auto; right:8px; width:46%; transform:none; bottom:18px }
+  #partBar button { font-size:12px }
+  #wheelDesk { height:100%; width:min(460px,75%); left:auto }
+}
+@media(max-width:359px) {
+  #partBar button { font-size:12px }
+  #layout { padding-inline:8px; top:calc(64px + env(safe-area-inset-top)) }
+}
+@media(prefers-reduced-motion:reduce){ * { transition:none !important } }
+
+#wheelDesk #placard { margin:8px 16px; border:0; background:none; padding-bottom:40px }
+#wheelDesk #mix { border-radius:0 }
+#bar .vol { flex:auto }
+#app.recorded ~ #wheelDesk :is(#sleep,#shareBtn,#moodsBtn),#app.live ~ #wheelDesk .vol:has(#volume) { display:none }
+.wheel-open:not([data-panel=""]) #partBar { display:none }
+#toast { bottom:124px; pointer-events:none }
+#art { touch-action:pinch-zoom; user-select:none; -webkit-user-select:none }

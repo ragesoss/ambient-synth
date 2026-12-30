@@ -1,25 +1,23 @@
-# Mode Collapse, a listening study
+# Mode Collapse, listening first
 
 **Play** is the entire invitation. It can mean starting the music, playing along, or playing with the music and pictures. The word itself and its amber triangle make one large button. Let the art fill the rest of the screen. Questions about recognition belong in the experiments.
 
 ## Try it locally
 
-From the root of this checkout, run these once to prepare and serve the study.
+The normal build serves this player at the root.
 
 ```sh
 python3 tools/build.py
-python3 design/listening/preview.py
 python3 -m http.server 8128 --bind 127.0.0.1 --directory _site
 ```
 
-Open [the study](http://127.0.0.1:8128/listen/) for a random picture or [Aestus Lagoon](http://127.0.0.1:8128/listen/?art=aestus-lagoon) for the same one each time. Re-run the second command after changing the study or rebuilding the site.
+Open [the player](http://127.0.0.1:8128/) for a random artwork or [Aestus Lagoon](http://127.0.0.1:8128/?study=Aestus+Lagoon) to hold the picture constant across visits. For the first visit experience, use a new browser profile. Saved music and explicit links take precedence over the defaults.
 
 1. Press **Play**. The quiet controls return on a tap, mouse movement or keypress. Turn **Evolve** off to stay with a version while the players carry on.
-2. Try **Gallery** during the performance. Switch pictures, then try **Wheel** to see the current tune against what the lead actually played. **Back to listening** returns to the picture. Try the same path with **Full controls**.
-3. Open **Music**. Pick a tune by its sleeve or title. **Tune notes** opens the placard without starting playback. Leave the genre **As written** or tap it for another arrangement. **Done** puts the selection on the opening screen. The close button discards a draft.
-4. To see the proposed mode cue on demand, start with Mode Collapse, turn Evolve off and choose **Full controls → Harmony → Dorian**. Go back to listening. On a phone, tap the title to read the placard. Try **Natural minor** to go the other way.
-
-This is a local design prototype. An iframe uses the existing build and a separate preview origin. It lets us try the real player, artwork and tabs together. MusicXML and recordings go to the existing file controls. The microphone screen is explanatory only and the frame denies microphone access. The study neither implements Turn back nor changes the music engine. The normal build leaves the study out. When implementing the design, use the app’s own state and controls directly. The preview’s frame, polling and temporary URLs are disposable.
+2. Switch to **Wheel** at any time to see the current melody and what the lead has actually played. Choose **Evolution** to change the pace, **Melody** to read or edit the score, or **Harmony** to change the mode. On phones **More** opens the rest of the music controls. **Art** returns to the same canvas.
+3. Open **Music**. Pick a tune by its sleeve or title. **Tune notes** opens the placard. Leave the genre **As written** or tap it for another arrangement. **Done** puts the selection on the opening screen. Closing Music discards a draft.
+4. Try **Gallery** while playing. It fills the screen. Selecting another artwork leaves the band and its history alone.
+5. For the mode cue, start with Mode Collapse and turn Evolve off. Choose **Wheel → Harmony → Dorian**. Return to Art. On a phone tap the title for the placard. Try Natural minor to go the other way.
 
 ## The first minute
 
@@ -29,7 +27,7 @@ This is a local design prototype. An iframe uses the existing build and a separa
 - **During playback.** Keep Music, Stop, Gallery and Evolve together. Let them fade after a few seconds. Keep focused controls visible for keyboard users. A tap on the picture toggles the controls. Opening a sheet, switching pictures or visiting a tab must preserve the performance, melody and Undo history.
 - **Evolve off** keeps the current tune, harmony and settings. The players can still improvise. **Stop** ends playback and keeps the current version ready to play again. **Evolve on** resumes changing that version. Never replace the written line with free improvisation as an automatic step.
 
-The study tries a rate of 0.66, roughly 18 seconds between opportunities with variation and downbeat alignment, and a 55% chance of attempting a gentle written edit. These are audition settings. Listen for whether the opening gets enough time to be learned. Try a whole first statement before the first large change as a second condition.
+The first release uses a rate of 0.66, roughly 18 seconds between opportunities with variation and downbeat alignment, and a 55% chance of attempting a gentle written edit. These are audition settings. Listen for whether the opening gets enough time to be learned. Try a whole first statement before the first large change as a second condition.
 
 ## Other ways in
 
@@ -38,24 +36,30 @@ The study tries a rate of 0.66, roughly 18 seconds between opportunities with va
 | Music → Tunes | Tunes come first. Each of the eight tunes has a sleeve, title and a few words about the original performance. One optional Genre control starts at As written. Opening it reveals the different bands that can play this tune. Closing Music cancels the draft. Confirming a different pair while playing says **Stop & switch** and returns to Play. Keep the artwork. |
 | Music → Microphone | Explain local listening, no playback and how to stop. Ask only on **Use microphone**. On denial or cancellation leave the previous choice intact. In use show the input and Stop, plus the artwork credit. |
 | Music → Your files | A score goes through MusicXML import. Offer melody edits only when the resulting score supports them. Audio drives the picture as recorded, with Play and Pause. Hide Evolve and Wheel for audio and live input. |
-| Gallery | Fill the screen with large thumbnails, titles, artists and an obvious current selection. Retain the device’s existing support checks. The Wheel is a deliberate choice leading to the full player. Exclude it from the random draw. |
-| Full controls | Keep the current tabs, locks, mix, Undo, sharing, wheel, melody comparison and advanced Evolve controls. Keep a visible way back. Reflect changes in both views. |
+| Gallery | Fill the screen with large thumbnails, titles, artists and an obvious current selection. Retain the device’s existing support checks. Wheel has its own switch. Exclude it from the random draw. |
+| Wheel | The overview opens the original panels, including locks, Undo and Evolve. Playback contains sharing, volume, presets and sleep. Artwork controls live with the artwork placard. |
 
 On wide screens the tunes sit in two rows of four. On phones the same sleeves appear in a compact list. Each print stays with its tune across arrangements. The selected record slides out a little, with an outline and a check mark to keep the selection clear without motion. The artwork playing behind the music is an independent choice in Gallery.
 
-For the eventual app, apply the new defaults on a fresh visit. Honor explicit links to a tune, genre, artwork, wheel or saved state before defaults. Keep a shared snapshot’s settings, including Evolve off. Preserve an existing local session when resuming it. The study starts fresh at its own address on each load.
+[The listening controls](../../web/listening.js) share one document and one performance with [the Wheel](../../web/wheel.js). A shadow root keeps the listening styles and buttons separate from the original panels. The Art canvas keeps its full size behind the placards and Wheel. The melody roll keeps following the lead under Art. The address carries the music, the artwork and its settings, plus `wheel=1` when looking at Wheel. `?classic=1` selects the previous layout for this browser tab and `?classic=0` switches back.
 
 ## One sleeve per melody
 
-[The drawing routine](sleeves.py) takes the original notes, including the pickup, from the tune files at preview build time. It never sees the title, genre, chords, tempo, artist or position in the catalogue. Playback and Evolve leave the print alone.
+[The drawing routine](../../tools/sleeves.py) takes the original notes, including the pickup, from the tune files at build time. It never sees the title, genre, chords, tempo, artist or position in the catalogue. Playback and Evolve leave the print alone.
 
 Time goes around once, starting at the angle of the first pitch on a twelve-note circle. A smaller circle turns inside that movement. Each distinct note length adds a lobe to the path. One ring lands on this path at each onset. Its size follows pitch within the tune’s range, and the fraction filled at its center follows duration relative to the longest note. Later rings overlap earlier ones. The duration-weighted sum of pitches selects a palette. Pitch selects the ink for each ring. A fixed grain gives each sleeve the same paper texture.
 
-Run `python3 design/listening/test_sleeves.py` to check repeatability and the effect of changing a note. The generated rings live only in the preview build.
+Run `python3 -m pytest tests/test_sleeves.py` to check repeatability and the effect of changing a note. The build writes the SVG rings to a module that loads when Music first opens.
+
+### For Stray Signals
+
+The future artwork could remember the last performance. Seed it with the written melody. As each lead note sounds, replace the corresponding part of that memory with what the player actually played. Use musical time within the form so a tempo change leaves the drawing alone. On the first pass an exact reading leaves the image still. On a later pass, playing the written note again can repair a previous variation.
+
+One possible rule is to replace just the interval the playhead crosses. An extra attack divides the interval, an early release leaves space and a skipped note clears only when its time has passed. Keep the unheard portion of the previous pass, even over a loop boundary. A written edit reaches the image as the player reaches the edited notes. Identical inputs at the same musical time produce the same marks. A new tune starts a new picture. This belongs to the future artwork in Stray Signals. The catalogue covers here stay fixed.
 
 ## Tune placards
 
-[The notes](tune-notes.js) belong to the composition. Use the same entry in **Music → Tune notes**, the desktop sidebar and the phone’s **About the performance** sheet. Put the composer directly below the title. Say “Traditional · Composer unknown” where applicable. Credit the transcriber or arranger separately and retain the catalogue’s source and licence links. Cedar Point Reel keeps the AI melody credit, Marcel Ardans’s role and the explicit notice that no licence was given. A listener’s own score or recording gets no borrowed composition credit.
+[The notes](../../web/tune-notes.js) belong to the composition. Use the same entry in **Music → Tune notes**, the desktop sidebar and the phone’s **About the performance** sheet. Put the composer directly below the title. Say “Traditional · Composer unknown” where applicable. Credit the transcriber or arranger separately and retain the catalogue’s source and licence links. Cedar Point Reel keeps the AI melody credit, Marcel Ardans’s role and the explicit notice that no licence was given. A listener’s own score or recording gets no borrowed composition credit.
 
 Each entry has a short shelf description and a story. For a different genre, name the arrangement and mark the original instrumentation as **As written**. A note about evolution or a pairing is optional. In the playing view a suggested picture’s name switches the art in place. The initial examples draw on [the existing artwork placards](../../web/placards.js) and the tunes’ written forms.
 
@@ -67,7 +71,7 @@ For a bluegrass standard, check the [Agpedia index](https://agpedia.org/tool/pag
 >
 > F becomes F♯ in the scale.
 
-Let that line replace the scale label for a little while. Leave the art alone. The listener can still hum the rhythm and hear the same home note. The prototype uses the reported scale, names a transition only between familiar modes on the same tonic, and shows the specific note when one spelling changes. A transposition, an unusual scale or retuning gets no such announcement. In the app, show the cue when the change is heard.
+Let that line replace the scale label for a little while. Leave the art alone. The listener can still hum the rhythm and hear the same home note. The player uses the reported scale, names a transition only between familiar modes on the same tonic, and shows the specific note when one spelling changes. A transposition, an unusual scale or retuning gets no such announcement. The cue follows the reported scale. Aligning it with the first affected note could be a further refinement.
 
 Today, Evolve can move, add, remove or retune an individual scale tone. That can take the scale into another mode. The global scale alone does not rewrite every written pitch. The cue describes the scale, without claiming that the fiddle played the altered note.
 
@@ -86,10 +90,12 @@ Reserve the space beside Evolve for direction. Hide it completely until the feat
 | Returning | Turning back · Hold · Go forward | Restore one prior musical state, with the same gradual pacing. The band plays forward throughout. |
 | Home | Back at the start · Evolve off | Keep playing the original until asked to evolve again. |
 
-Once it works, the control can explain “The changes unwind one by one.” Do not show a disabled promise on arrival. A single Undo stays available in Full controls.
+Once it works, the control can explain “The changes unwind one by one.” Do not show a disabled promise on arrival. A single Undo stays available on Wheel.
 
 Retracing a long performance needs a session record of committed Evolve steps, including their musical timing. The existing Undo list mixes manual and automatic changes and holds only 40 entries. Keep enough information to undo every step back to the starting state. Pause that progression while stopped. Artwork, listening volume and navigation stay independent. A new tune starts a new journey. For manual musical edits, decide whether to start a new baseline or record them too, and explain that choice before clearing any path. Shared links still describe one state. A visitor opening one starts there.
 
-## Before adopting the design
+## Checks
 
-Check the quiet first visit, an immediate Play during loading, Stop and play again, disabling Evolve before Play, a long evolving run with the line retained, and cancelling a music change. Check linked and returning sessions separately. Exercise a narrow phone, landscape, keyboard navigation and a wide display, including a bright picture and long credits. Confirm that using the wheel and returning preserves the same bar and history. Test recording and score input separately, and simulate microphone denial. Listen for the first modal change before settling on pacing.
+Run `node tests/listening.cjs chromium` on a build. The tests cover the opening, selection, the canvas and lead performance across views, shared links, responsive controls, microphone denial and a simulated stream, local audio, MusicXML and missing artwork. The original layout has its own regression suite in `tests/page.cjs`.
+
+Listen for whether the first change arrives too soon. Check touch controls and the credits on a physical phone before settling on the pacing and layout.

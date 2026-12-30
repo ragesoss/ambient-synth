@@ -4,8 +4,8 @@ What is open, as of 2026-12-30. How to work here is in [CLAUDE.md](CLAUDE.md).
 
 ## For review
 
-- [Listening first](design/listening/README.md) is a local design study of opening on art and playing Mode Collapse with Evolve on and the tune kept. The opening is a single invitation to play. Review the melody-generated sleeves, Tune notes and optional genre menu on a phone and a large screen. The mode cue is in the study. Changing mode across the whole score and gradually retracing evolution are proposals.
-- [Big Sciota](https://agpedia.org/big-sciota) has an Agpedia source in the study. When Agpedia has articles for Red Wing and Down Yonder, add the links and use them to write the historical notes in [the placards](design/listening/tune-notes.js).
+- [Listening first](design/listening/README.md) is in the normal build for local review. Try Play, the Art and Wheel switch, the tune covers, genre and placards. Listen for whether Evolve leaves enough time to learn the waltz. Gradually retracing evolution and changing mode across the whole score remain proposals. The artwork that remembers the last pass is for Stray Signals.
+- [Big Sciota](https://agpedia.org/big-sciota) has an Agpedia source in its placard. When Agpedia has articles for Red Wing and Down Yonder, add the links and use them to write the historical notes in [the placards](web/tune-notes.js).
 
 ## Next
 
@@ -16,7 +16,7 @@ What is open, as of 2026-12-30. How to work here is in [CLAUDE.md](CLAUDE.md).
 Only tried in Chrome on a computer, at a phone's size and with a made-up microphone. Not in Safari, nor on a phone:
 
 - the microphone, with real music in a room
-- on a phone: the swipe up for a picture's placard, the microphone's button, and the way back out of About
+- on a phone: the Art and Wheel switch, the drawers, swiping up for placards, the microphone and the way back out of About
 
 ## Faults
 

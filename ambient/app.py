@@ -133,7 +133,7 @@ class App:
             case ("POST", "preset", name):  # all of it, or only these aspects (key, harmony, melody, beat, sound)
                 if whole(name) is None:
                     raise Refused(404, f"no preset {name!r}")
-                return room.preset(name, body.get("aspects"))
+                return room.preset(name, body.get("aspects"), keep_line=body.get("keepLine") is True)
             case ("POST", "link"):  # what somebody's link is to (ambient/link.py): {preset: a name or null, settings}
                 name = body.get("preset")
                 if name is not None and (not isinstance(name, str) or whole(name) is None):

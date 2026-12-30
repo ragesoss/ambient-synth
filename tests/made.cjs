@@ -26,4 +26,11 @@ function wav(sound) {
 }
 // G, C, D and E minor, in G
 const CHORDS = [[7, 11, 14], [0, 4, 7], [2, 6, 9], [4, 7, 11], [0, 4, 7], [7, 11, 14]];
-module.exports = { music, spectrum, wav, CHORDS };
+
+// A two-part MusicXML file with a title to display as plain text.
+const bar = (names, more = "") => `<measure>${more}${names.split(" ").map((n) => `<note><pitch><step>${n[0]}</step><octave>${n[1]}</octave></pitch><duration>1</duration></note>`).join("")}</measure>`;
+const part = (id, bars) => `<part id="${id}">${bars.map((b, i) => bar(b, i ? "" : "<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>")).join("")}</part>`;
+const score = `<score-partwise><work><work-title>Brought &amp; Played</work-title></work><part-list><score-part id="a"><part-name>Flute</part-name></score-part><score-part id="b"><part-name>Bass</part-name></score-part></part-list>`
+  + part("a", ["C5 E5 G5 E5", "F5 A5 C6 A5", "G5 B5 D6 B5", "C6 G5 E5 C5"]) + part("b", ["C3 G3 C3 G3", "F3 C3 F3 C3", "G3 D3 G3 D3", "C3 G3 C3 C3"]) + "</score-partwise>";
+const file = (name, text) => ({ name, mimeType: "application/xml", buffer: Buffer.from(text) });
+module.exports = { music, spectrum, wav, CHORDS, score, file };

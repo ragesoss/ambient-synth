@@ -1,12 +1,3 @@
-<!doctype html>
-<html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#111415">
-<title>Mode Collapse · Listening study</title>
-<link rel="icon" href="../icon.svg">
-<link rel="stylesheet" href="study.css">
-<body>
 <svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0" aria-hidden="true">
   <filter id="grain" color-interpolation-filters="sRGB">
     <feTurbulence type="fractalNoise" baseFrequency=".57" seed="0" numOctaves="3" stitchTiles="stitch"/>
@@ -19,6 +10,8 @@
   <symbol id="cross" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></symbol>
   <symbol id="more" viewBox="0 0 24 24"><path d="M8 5l7 7-7 7"/></symbol>
   <symbol id="start" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 4.5Q6 2 8 3.2L21 11Q23 12 21 13L8 20.8Q6 22 6 19.5Z"/></symbol>
+  <symbol id="orbit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M12 3v7m7-4-6 5m7 5-6-3m-2 8v-7m-7 4 6-5M4 8l6 3"/></symbol>
+  <symbol id="landscape" viewBox="0 0 24 24"><rect x="2.5" y="3" width="19" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m3 18 5-4 3 2 5-5 5 5"/></symbol>
   <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="5" d="M7 5v14M17 5v14"/></symbol>
   <symbol id="stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></symbol>
   <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.3"/><path d="M10 11h2v6m-2 0h4m-2-10v.4"/></symbol>
@@ -28,13 +21,18 @@
   <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
 </svg>
 <main id="surface">
-  <div id="poster"></div>
-  <iframe id="player" title="Mode Collapse player and full controls" allow="microphone 'none'; autoplay 'self'" inert></iframe>
   <div id="shade"></div>
   <header id="mast">
-    <a class="brand" href="../about.html" target="_blank"><svg viewBox="0 0 40 24"><use href="#wave"/></svg>Mode Collapse</a>
-    <button class="glass" data-action="controls"><i data-icon="tune"></i>Full controls</button>
+    <a class="brand" href="about.html" target="_blank"><svg viewBox="0 0 40 24"><use href="#wave"/></svg>Mode Collapse</a>
   </header>
+  <nav id="views" aria-label="View">
+    <button class="glass" id="notesToggle" aria-label="Hide placards"><i data-icon="expand"></i></button>
+    <button class="glass" id="audioOptions" data-action="options" hidden>Playback</button>
+    <div id="viewSwitch" role="group" aria-label="Art or wheel">
+      <button id="artView" aria-pressed="true"><i data-icon="landscape"></i>Art</button>
+      <button id="wheelView" aria-pressed="false"><i data-icon="orbit"></i>Wheel</button>
+    </div>
+  </nav>
   <section id="opening">
     <h1><button id="play"><i data-icon="start"></i><span>Play</span></button></h1>
     <p id="intro"></p>
@@ -47,12 +45,8 @@
     <button class="choice" data-action="music"><i data-icon="music"></i><span><small>Music</small><strong id="song"></strong></span><i data-icon="more"></i></button>
     <button class="choice" data-action="gallery"><i data-icon="grid"></i><span><small>Gallery</small><strong id="art"></strong></span><i data-icon="more"></i></button>
   </nav>
-  <section id="live" hidden>
-    <button id="tap" aria-label="Show or hide the listening controls"></button>
-    <div class="floating">
-      <button class="glass" id="notesToggle" aria-label="Hide placards"><i data-icon="expand"></i></button>
-      <button class="glass" data-action="controls"><i data-icon="tune"></i>Full controls</button>
-    </div>
+  <section id="live">
+    <div id="tap"></div>
     <section id="pocket" aria-label="Music and artwork"></section>
     <nav id="dock" aria-label="Listening">
       <button data-action="music"><i data-icon="music"></i>Music</button>
@@ -61,11 +55,12 @@
       <div class="transport"><button class="evolve" data-action="evolve" role="switch" aria-checked="true"><span></span>Evolve</button></div>
     </nav>
   </section>
-  <aside id="notes" hidden></aside>
-  <nav id="back" hidden><button class="glass" id="return"><i data-icon="cross"></i>Back to listening</button></nav>
+  <aside id="notes"></aside>
 </main>
 <dialog id="gallery" aria-labelledby="galleryTitle">
-  <header class="top"><h2 id="galleryTitle">Gallery</h2><button class="close" aria-label="Close gallery"><i data-icon="cross"></i></button></header>
+  <header class="top"><h2 id="galleryTitle">Gallery</h2>
+    <button id="fullScreen" data-action="fullscreen" hidden></button>
+    <button class="close" aria-label="Close gallery"><i data-icon="cross"></i></button></header>
   <div id="pictures"></div>
 </dialog>
 <dialog id="pick" aria-labelledby="pickTitle">
@@ -76,7 +71,6 @@
       <button data-input="listen"><i data-icon="mic"></i>Microphone</button>
       <button data-input="upload"><i data-icon="file"></i>Your files</button>
     </nav>
-    <button class="text" data-action="controls"><i data-icon="tune"></i>Full controls</button>
     <button class="close" aria-label="Close music"><i data-icon="cross"></i></button>
   </header>
   <div id="songs">
@@ -85,7 +79,7 @@
   <div id="listen" class="external" hidden>
     <h3>Let the room move the art.</h3>
     <p>Play an instrument or put on a record. The picture reacts to the sound. Your microphone stays on this device. You won’t hear it played back.</p>
-    <p class="preview">This design preview keeps the microphone off. In the app you would tap “Use microphone” to ask for access.</p>
+    <button id="useMic"><b>Use microphone</b>Ask this browser for access. Press Stop to turn it off.</button>
   </div>
   <div id="upload" class="external" hidden>
     <h3>Bring your own music.</h3>
@@ -116,6 +110,3 @@
   <div id="genres"></div>
 </dialog>
 <dialog id="about" aria-labelledby="aboutTitle"><header class="top"><h2 id="aboutTitle">About the performance</h2><button class="close" aria-label="Close notes"><i data-icon="cross"></i></button></header><div id="pair"></div></dialog>
-<script type="module" src="study.js"></script>
-</body>
-</html>
