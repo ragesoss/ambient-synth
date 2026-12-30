@@ -130,6 +130,7 @@ const reshaped = () => { layout(); memo.wheel = memo.stage = null; if (status) r
 window.addEventListener("resize", reshaped); SIDEWAYS.addEventListener("change", reshaped);  // Safari tells of the new size before it knows which way up the phone is
 
 /* ---------- about.html, over the page: to open it in the page's place would stop the music ---------- */
+let goingBack = false;  // a step back takes a moment, and it can be opened again in that
 document.querySelector("a.about").onclick = async (e) => {
   if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;  // to have it in a tab or a window of its own
   e.preventDefault(); const to = e.currentTarget.href, box = $("aboutBox"), text = $("aboutText"); if (box.open) return;
@@ -138,15 +139,15 @@ document.querySelector("a.about").onclick = async (e) => {
     if (text.shadowRoot) return; text.attachShadow({ mode: "open" }).append(style, its);  // (the look of that page is its own, and not this one's)
     for (const a of its.querySelectorAll("a")) { const [music, study] = here(a) ?? []; if (music) a.onclick = (e) => { e.preventDefault(); box.close(); see(study); history.replaceState(null, "", music); follow(); }; else if (a.matches(".play")) a.onclick = (e) => { e.preventDefault(); box.close(); if (!sounds()) $("playBtn").click(); }; else { a.target = "_blank"; a.rel = "noopener"; } }
   } catch { toast("That page could not be loaded. See whether you are online."); return; }
-  box.showModal(); text.scrollTop = 0; history.pushState({ about: true }, "");  // so that a phone's way back closes it, and does not leave the page
+  box.showModal(); text.scrollTop = 0; if (!goingBack && !history.state?.about) history.pushState({ about: true }, "");  // so that a phone's way back closes it, and does not leave the page
 };
 function here(a) {  // a link to a tune and a picture, if both are known here: they are set without opening the page again
   const at = new URL(a.getAttribute("href"), document.baseURI), root = new URL("./", document.baseURI).href; if (!at.href.startsWith(root)) return null;
   const [music, picture, more] = at.href.slice(root.length).split("/"), study = gallery?.studies.find((name) => slug(name) === picture); return music && study && more === "" && [...options.presets.map((p) => p.id), ...Object.keys(PICKED)].some((name) => slug(name) === music) ? [`#${music}`, study] : null;
 }
 $("aboutClose").onclick = () => $("aboutBox").close(); $("aboutBox").onclick = (e) => { if (e.target === $("aboutBox")) { const r = $("aboutBox").getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) $("aboutBox").close(); } };  // or a tap beside it
-$("aboutBox").onclose = () => { if (history.state?.about) history.back(); };
-window.addEventListener("popstate", () => { if ($("aboutBox").open) $("aboutBox").close(); if (status) renderAddress(status); });  // (it may be another by now)
+$("aboutBox").onclose = () => { if ($("aboutBox").open) return; stir(); if (history.state?.about && !goingBack) { goingBack = true; history.back(); } };
+window.addEventListener("popstate", () => { if (goingBack) { goingBack = false; if ($("aboutBox").open) history.pushState({ about: true }, ""); } else if ($("aboutBox").open) $("aboutBox").close(); if (status) renderAddress(status); });  // (it may be another by now)
 
 /* ---------- the synth ---------- */
 let loading = true, starting = false;
@@ -1807,7 +1808,7 @@ function tendFill(t) {  // each frame
     box.classList.toggle("long", phone && UPRIGHT.matches && gallery.LONG.has(art.study));
     box.classList.toggle("spread", phone && (UPRIGHT.matches || art.even || Math.abs(Math.log(c.width / c.height * innerHeight / innerWidth)) < 0.36));
   }
-  if (on && t > quietAt && (phone ? !sheet : $("mix").hidden) && !(phone ? $("phone") : box).querySelector("button:focus-visible")) hush(true);
+  if (on && t > quietAt && !$("aboutBox").open && (phone ? !sheet : $("mix").hidden) && !(phone ? $("phone") : box).querySelector("button:focus-visible")) hush(true);
   if (on !== lit) { lit = on; lamp?.then((l) => l?.release()); lamp = on ? navigator.wakeLock?.request("screen").catch(() => null) : null; }
 }
 document.addEventListener("visibilitychange", () => { lit = false; });  // it goes out with the page
