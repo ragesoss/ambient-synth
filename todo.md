@@ -6,6 +6,10 @@ What is open, as of 2026-12-30. All that is finished is published. How to work h
 
 - **[AI transparency](https://github.com/ragesoss/mode-collapse/issues/1):** a typography that tells a person's words from a robot's, a real introduction to About and a real preamble to the README. Later, quotes of the artists, and of the owner about each work. The introduction, the preamble and the owner's quotes are the owner's to write: ask for them, and do not make them up.
 
+## For review
+
+- **[Musicianship of Theseus](research/melody-evolution.md)** proposes reversible edits to a melody, both for experiments and for Evolve. Awaiting the owner's review before implementation.
+
 ## To try on real devices
 
 Only tried in Chrome on a computer, at a phone's size and with a made-up microphone. Not in Safari, nor on a phone:
