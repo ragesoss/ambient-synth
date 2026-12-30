@@ -119,7 +119,12 @@ class App:
                 original = None
                 if generation:
                     source = tunes.named(m["line"]["source"])
-                    original = compose._written(room.state, source, compose._melody(room.state, source))
+                    original = compose._written(room.state, source, source.melody)
+                    # Fit both lines by the same amount. A single new low note
+                    # can move the whole performance up an octave.
+                    shift = current["notes"][0]["midi"] - tunes.playing(room.state).melody.notes[0].midi
+                    for note in original["notes"]:
+                        note["midi"] += shift
                 return {"current": current, "original": original, "generation": generation}
             case ("GET", "events"):  # notes and drum hits as scheduled, with the score time being heard
                 return room.events(int(parse_qs(url.query).get("since", ["0"])[0]))

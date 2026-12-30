@@ -215,7 +215,7 @@ def merge(state: dict, change: dict) -> dict:
                         raise Invalid(f"unknown melody style {x!r}")
                     s["melody"]["style"] = x
                 elif name == "line":
-                    s["melody"]["line"] = x  # check it below, after the harmony
+                    continue  # resolve it below, after the harmony, regardless of key order
                 elif name in ("phrase", "variation", "range", "leaps", "syncopation", "pickups", "pull",
                               "density"):
                     s["melody"][name] = _unit(x, name)
@@ -278,7 +278,10 @@ def merge(state: dict, change: dict) -> dict:
                         raise Invalid(f"unknown setting {f!r}")
         else:
             raise Invalid(f"unknown setting {k!r}")
-    return _check_line(s, "line" in change.get("melody", {}))
+    explicit = "line" in change.get("melody", {})
+    if explicit:
+        s["melody"]["line"] = change["melody"]["line"]
+    return _check_line(s, explicit)
 
 
 def _check_line(s, explicit=False):

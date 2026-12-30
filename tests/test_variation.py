@@ -108,6 +108,8 @@ def test_a_private_score_and_its_edits_stay_local_and_are_forgotten():
         assert r.state["melody"]["line"] is None and r.saved["mine"]["values"]["melody.line"] is None
         assert all(not item["before"]["melody"]["line"] for item in r.history)
         assert not tunes.playing(r.state)
+        settings = r.link()["settings"]
+        assert "Air" not in json.dumps(link._unpacked(settings["set"]))
     finally:
         tunes.forget("Air")
 
@@ -154,6 +156,21 @@ def test_one_edit_at_a_time_two_rooms_links_saving_and_recovery():
     assert r.state["melody"]["line"] is None
     r.undo()
     assert r.state["melody"] == first["melody"]
+
+
+def test_the_view_distinguishes_a_written_edit_from_fitting_the_whole_line_to_the_player():
+    s = attached("Mode Collapse")
+    line = s["melody"]["line"]
+    current, original = variation.scores(s, line)
+    current = copy.deepcopy(current)
+    current["notes"][2]["midi"] = 42  # the fiddle takes everything one octave higher
+    patch = variation._difference(original, current)
+    app = App()
+    app.room.change(merge(s, {"melody": {"line": {**line, "generation": 1, "patch": patch}}}))
+    data = json.loads(app.request(0, 0, "GET", "/api/melody"))["data"]
+    here, ghost = data["current"]["notes"], data["original"]["notes"]
+    assert here[0]["midi"] != compose.tune(s)["notes"][0]["midi"]
+    assert [i for i, (a, b) in enumerate(zip(here, ghost)) if a["midi"] != b["midi"]] == [2]
 
 
 def test_no_legal_edit_has_no_history(monkeypatch):

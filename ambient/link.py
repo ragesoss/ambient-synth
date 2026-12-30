@@ -124,8 +124,11 @@ def _shared(state: dict) -> dict:
     if state["evolve"]["rate"] > 0:
         out["evolve"] = state["evolve"]
     chart = out["harmony"]["loop"]
-    if isinstance(chart[0], dict) and chart[0].get("tune") in tunes.OWN:  # the chords of a score of somebody's own, changed: its name stays with them
-        out["harmony"]["loop"] = [{k: v for k, v in chart[0].items() if k != "tune"}, *chart[1:]]
+    if isinstance(chart[0], dict) and "tune" in chart[0]:
+        # A changed chart can outlive the import, including its arrangements.
+        t = tunes.named(chart[0]["tune"])
+        if not t or t.of in tunes.OWN:
+            out["harmony"]["loop"] = [{k: v for k, v in chart[0].items() if k != "tune"}, *chart[1:]]
     return out
 
 

@@ -79,7 +79,7 @@ def checked(state, explicit):
     if line["patch"]:
         try:
             _read(t.name, line["patch"])
-        except (ValueError, TypeError, AttributeError, KeyError, IndexError, OverflowError, RecursionError, UnboundLocalError):
+        except (ValueError, TypeError, AttributeError, KeyError, IndexError, OverflowError, RecursionError):
             raise Invalid("This melody cannot be restored.") from None
     return dict(line)
 
@@ -119,7 +119,8 @@ def _read(name, patch):
     if cuts:
         new["phrases"] = [{"beat": b, "arrival": a, "repeats": r} for b, a, r in cuts]
     score = material.inspect(new)
-    if ([p["phrases"] for p in score["parts"]] != [p["phrases"] for p in source["parts"]]
+    if (tunes.named(name).k == 2 and any((a["bar"] - b["bar"]) % 2 for a, b in zip(source["phrases"], score["phrases"]))
+            or [p["phrases"] for p in score["parts"]] != [p["phrases"] for p in source["parts"]]
             or any(a["arrival"] is not None and b["arrival"] is None for a, b in zip(source["phrases"], score["phrases"]))
             or patch != _difference(source, score)):
         raise Invalid("Invalid melody difference")
