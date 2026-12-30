@@ -351,7 +351,7 @@ async function bringRecord(f) {
 function leaveRecord(another = false) { if (!record) return; const its = record; record = null; if (!another) { art.sound = synth.engine; showSource(); } its.dispose(); }
 function showSource() {  // there is a recording now, or none any more
   $("app").classList.toggle("recorded", !!record); $("whereBox").hidden = $("pickRecord").hidden = !record;
-  if (record) { $("pickRecord").innerHTML = `Your recording: <b>${esc(record.name)}</b>. It is played as it is, and moves the pictures. Choose a tune or a genre to have our own music again, or <button>take it away</button>.`; $("pickRecord").querySelector("button").onclick = () => leaveRecord(); }
+  if (record) { $("pickRecord").innerHTML = `Your recording: <b>${esc(record.name)}</b>. It is played as it is, and moves the pictures. Choose a tune to have our own music again, or <button>take it away</button>.`; $("pickRecord").querySelector("button").onclick = () => leaveRecord(); }
   for (const b of [$("viewChips").firstChild, $("wall").querySelector('[data-value=""]')]) { b.disabled = !!record; b.title = record ? "The wheel is made of notes, and those of a recording are not known" : "The notes, by what they are to the home note"; }
   if (record && !art.study) see(last); else if (art.study) { buildPlacard(art.study); buildMix(art.study); }
   memo.pick = null; showTabs(); render(status);

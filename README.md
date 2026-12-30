@@ -14,7 +14,7 @@ ragesoss.github.io/ambient-synth/: links to it there, and modules imported from 
 
 "+ Your own score" takes a tune of yours: [MusicXML](https://www.musicxml.com/), which MuseScore, Sibelius, Finale, Dorico and
 others export. It is then one of the tunes, in every genre, for Evolve and for everything else. See
-[below](#a-score-of-your-own). "+ Your own recording" takes an audio file, which is played as it is and moves the pictures.
+[below](#a-score-of-your-own). "+ Your own audio" takes an audio file, which is played as it is and moves the pictures.
 
 The first visit downloads about 8 MB (compressed), and each recorded instrument 0.2 to 4 MB more when a preset or you
 choose it.
@@ -451,7 +451,7 @@ each move arrives on one, and only a melody note on a beat and outside the scale
 controls, gives it the scale and the beat, and has the credit under each picture, which it makes from what the collection says of it; a new picture needs a line in `web/about.html` and one in
 `licences/index.html`, a preview ([Links](#links)) with a small one for the gallery, and a text in `web/placards.js`. Beside a picture one of three is open (`openSide` in `web/page.js`): the gallery, which has every picture with its artist's name, and has room for many more; the placard, which is what the collection says of the picture, and then ours, how the music draws it here; and the controls. What one artist made is side by side in the gallery (`studies` in `web/art.js`), and ‹, › and a swipe go through it in that order. Voices, in a picture's corner, says which parts of the music move it; the sound stays as it is. A phone opens on a picture, that has all of the screen (`whole` in `web/page.js`): a swipe goes to the next, a tap shows and hides what there is to press, and the music's controls, and the gallery with what there is of the picture, come up from below (`openSheet`). Upright a picture is cut at its sides, or drawn long (`LONG`). On a tablet a tap on the picture has it fill the screen (`fill`), and a swipe down goes back; a wide one is turned while the tablet is upright.
 
-A recording of your own can move the pictures in place of the music (`web/recording.js`; "+ Your own recording"). The browser plays it as it is, and nothing of it is sent anywhere. Its notes are found by ear: the audio adapter of Stray Signals (`web/stray-signals-audio.js`, from the tag v0.12.1, as it is there; it is not in the ZIP, so take it anew with a newer version) says where a bass or a
+A recording of your own can move the pictures in place of the music (`web/recording.js`; "+ Your own audio"). The browser plays it as it is, and nothing of it is sent anywhere. Its notes are found by ear: the audio adapter of Stray Signals (`web/stray-signals-audio.js`, from the tag v0.12.1, as it is there; it is not in the ZIP, so take it anew with a newer version) says where a bass or a
 melody note, a chord, a drum or a plucked string begins, and what the beat may be. `Listener` makes the conductor's events of that, with the chord (`chordIn`) and the key (`Key`), so that `web/art.js` need not know the difference. What is found is held back until it is heard. None of it is a tune: there is no genre for it, the wheel has nothing to show, and a link cannot have it. `tests/made.cjs` makes a small piece whose notes are known, to test that with.
 
 Spectrogram is our own, after [Chrome Music Lab's](https://musiclab.chromeexperiments.com/Spectrogram/), with none of its code, and it is drawn from the sound and not from the notes. The guard (`web/guard.js`), the last that
