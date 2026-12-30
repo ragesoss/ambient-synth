@@ -1,12 +1,12 @@
 """What other pages may ask the synth's Python for (web/composer.js): the calls of ambient/compose.py, ambient/perform.py,
-ambient/material.py, ambient/alter.py and ambient/ensemble.py."""
+ambient/material.py, ambient/alter.py, ambient/mutations.py and ambient/ensemble.py."""
 
 import json
 
-from . import alter, asked, compose, ensemble, material, perform
+from . import alter, asked, compose, ensemble, material, mutations, perform
 from .state import Invalid
 
-CALLS = compose.CALLS | perform.CALLS | material.CALLS | alter.CALLS | ensemble.CALLS
+CALLS = compose.CALLS | perform.CALLS | material.CALLS | alter.CALLS | mutations.CALLS | ensemble.CALLS
 
 
 class App:

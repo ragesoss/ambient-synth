@@ -26,3 +26,11 @@ export const alter = (tune, options = {}) => ask("alter", [tune], options);
 // How much of a tune's melody is in another tune, or in a performance: of each property the share of its places at which both are the
 // same, how many places there are (`of`), and the notes at which they `differ`. `options.time`: which time through, of a performance
 export const likeness = (tune, other, options = {}) => ask("likeness", [tune, other], options);
+
+// One bounded, reversible change to a written melody. The dice and controls are separate from those of a performance.
+// mutations() lists the choices. mutate() returns { tune, edit, reason }; no edit means no generation was taken.
+export const mutations = () => ask("mutations", []);
+export const mutate = (tune, options = {}) => ask("mutate", [tune], options);
+export const applyEdit = (tune, edit) => ask("applyEdit", [tune, edit]);
+export const invertEdit = (edit) => ask("invertEdit", [edit]);
+export const spread = (tune, later) => ask("spread", [tune, later]);
