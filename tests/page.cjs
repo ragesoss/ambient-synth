@@ -484,7 +484,8 @@ const HOOK = () => {
         const now = (its) => { let most = 0, where = 0; for (let y = 63; y < 70; y++) for (let x = 0; x < 96; x++) { const i = 4 * (96 * y + x), light = its[i] + its[i + 1] + its[i + 2]; if (light > most) { most = light; where = x; } } return [most, where]; };  // how bright it is at the foot, and how far to the right
         const [rest] = now(look(false)); if (rest < 250) wrong.push(`there is nothing to see at rest: ${rest}`);
         const [silence] = now(await run(1.5)); midi = 45; const until = async (is) => { let its; for (const end = performance.now() + 4000; !is(its = now(await run(0.1))) && performance.now() < end;); return its; };
-        const [early] = now(await run(LATE - 0.15)), [heard, low] = await until(([light]) => light > 350); if (!(silence < 250 && early < 250 && heard > 350)) wrong.push(`before the tone it is ${silence}, before that is heard ${early}, and then ${heard}`);
+        const [early] = now(await run(LATE - 0.15)), [heard, low] = await until(([light, x]) => light > 350 && x < 36);  // (as it begins it is a click, at every pitch)
+        if (!(silence < 250 && early < 250 && heard > 350)) wrong.push(`before the tone it is ${silence}, before that is heard ${early}, and then ${heard}`);
         midi = 93; const [, high] = await until(([light, x]) => light > 350 && x > 50); if (!(low > 15 && low < 35 && high > 50 && high < 70)) wrong.push(`A2 is at ${low} of 96, and A6 at ${high}`);
         midi = null; let was, stands = false; for (const end = performance.now() + 4000; !stands && performance.now() < end; was = look(false).join()) { await run(0.3, false); stands = look(false).join() === was; } if (!stands) wrong.push("it goes on without a sound");
         art.show(null); if (port) wrong.push("it is sent the sound, and is not seen"); clearInterval(makes); box.remove(); return [...wrong, ...failed];
