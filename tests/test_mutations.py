@@ -8,6 +8,7 @@ from mutation_cases import (ANSWER, ASYMMETRIC, BINARY, BOUNDARY, CASES, FOUR, H
                             THREE, TRIPLETS, even, ids, weighted)
 
 from ambient import breaks, compose, material, mutations
+from ambient.alter import likeness
 from ambient.mutations import apply_edit, invert_edit, mutate, spread
 from ambient.perform import perform
 from ambient.state import MOODS, Invalid
@@ -202,6 +203,15 @@ def test_arrivals_are_protected_even_as_neighbours_and_on_the_return():
     child, _ = step(loop, dict(seed=1, move="pickup", site=ids(0), params={"mode": "add", "amount": 0.5}, arrivals=False))
     assert lead(child)[-1] == [2, 5.5, 62] and lead(child)[0][0] == -0.5
     assert all(n.end <= 8 + breaks.EPS for n in material.read(child).melody.into_another())
+
+
+def test_a_numbered_pickup_is_recognised_on_the_first_and_the_next_pass():
+    child, _ = step(score(FOUR), dict(seed=1, move="pickup", site=ids(0), params={"mode": "add", "amount": 0.5}))
+    assert ":" in child["notes"][0]["id"] and child["notes"][0]["beat"] == -0.5
+    played = perform(MOODS["Mode Collapse"], seed=1, tune=child, moves={}, fidelity=1, phrases=2)
+    for time in (1, 2):
+        heard = likeness(child, played, time=time)
+        assert heard["pitches"] == heard["rhythm"] == {"share": 1, "of": 5, "differ": []}
 
 
 @pytest.mark.parametrize("protect", [
