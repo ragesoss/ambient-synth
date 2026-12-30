@@ -9,7 +9,7 @@ from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from dataclasses import replace
 
-from . import alter, asked, breaks, edits, material
+from . import alter, asked, breaks, edits, material, tunes
 from .breaks import EPS, Note
 from .dice import Own
 from .edits import apply_edit, invert_edit
@@ -19,9 +19,12 @@ from .state import Invalid
 
 
 MARK = "; melody varied by Mode Collapse"
+UNLICENSED = tuple(t.credit for t in tunes.TUNES.values() if not t.terms)
 
 
 def credit_text(text):
+    if text.startswith(UNLICENSED) and "no licence" not in text.lower():
+        text = text.removesuffix(MARK) + ". No licence was given"
     return text if text.endswith(MARK) else text + MARK
 
 
@@ -51,10 +54,12 @@ class Line(alter.Melody):
             if n.t >= 0:
                 self.members[self.phrase(n.t)].append(i)
         self.lands = {self.phrase(self.notes[i].t): i for i in self.arrivals}
-        self.cuts = set(self.starts)
         self.subdivisions = {beat(t % 1) for t in self.times}
         self.roots = roots(original or score)
-        self.groups = [[k for k, other in enumerate(self.roots) if other == root] for root in self.roots]
+        grouped = defaultdict(list)
+        for j, root in enumerate(self.roots):
+            grouped[root].append(j)
+        self.groups = [grouped[root] for root in self.roots]
         self.source, self.at, self.born = {}, {}, {}
         # Map the ORIGINAL attacks of each phrase, even if a note has moved or been deleted since.
         ref = original or score
@@ -88,6 +93,9 @@ class Line(alter.Melody):
 
     def phrase(self, t):
         return max(0, bisect_right(self.starts, t + EPS) - 1)
+
+    def strong(self, t):
+        return super().strong(t + self.laid.beats if t < 0 else t)
 
     def distance(self, n):
         base = self.source.get(key(n))
@@ -162,19 +170,22 @@ class Line(alter.Melody):
 
     def new_note(self, seed, restore):
         """IDs never use a deleted original's name by accident. Linked insertions share a suffix."""
-        reserved = set()
+        reserved, used = set(), {k.partition(":")[2] for k in self.taken}
         salt = int(Own(f"melody {seed}").random() * 10**9) + 100
-        def fresh(t, dur, pitch, parent, nth):
+        suffixes = []
+        def fresh(t, dur, pitch, nth):
             missing = self.missing.get(t) if restore else None
             if missing and missing["midi"] == pitch and missing["id"] not in reserved:
                 name = missing["id"]
             else:
                 base = number(t if t >= 0 else t + self.laid.beats)
-                suffix = salt + nth
-                name = f"{base}:{suffix}"
-                while name in self.taken or name in reserved:
-                    suffix += 1
-                    name = f"{base}:{suffix}"
+                while len(suffixes) <= nth:
+                    suffix = suffixes[-1] + 1 if suffixes else salt
+                    while str(suffix) in used:
+                        suffix += 1
+                    suffixes.append(suffix)
+                name = f"{base}:{suffixes[nth]}"
+                require(name not in reserved, "the insertions would have the same identity")
             reserved.add(name)
             return Note(t, dur, pitch, id=name)
         return fresh
@@ -242,8 +253,9 @@ class Rules:
         self.count = self.pitch or self.rhythm or "count" in keep
         self.lo, self.hi = asked.span(protect.get("range", [12, 120]), "range", 12, 120, 0)
         long = asked.number(protect.get("long", 257), "long", 1/64, 257)
-        self.frozen = {i for i, n in enumerate(line.notes) if n.dur >= long or "strong" in keep and line.strong(n.t)}
-        if "openings" in keep:
+        self.strong, self.openings = "strong" in keep, "openings" in keep
+        self.frozen = {i for i, n in enumerate(line.notes) if n.dur >= long or self.strong and line.strong(n.t)}
+        if self.openings:
             self.frozen.update(v[0] for v in line.members if v)
         self.frozen.update(line.resolve(k) for k in asked.names(protect.get("notes", []), "notes"))
         self.spans = []
@@ -287,6 +299,9 @@ class Rules:
         notes = sorted([*retained, *patch.inserted], key=lambda n: n.t)
         require(notes and notes[-1].t >= 0, "the melody needs a note inside the loop")
         require(not self.count or len(old) == len(notes), "the number of notes is fixed")
+        require(all(self.lo <= n.midi <= self.hi for n in notes), "the melody would leave the allowed register")
+        if self.strong:
+            require([n for n in old if line.strong(n.t)] == [n for n in notes if line.strong(n.t)], "a protected strong beat would change")
         if self.pitch:
             require(all((a.t, a.dur) == (b.t, b.dur) for a, b in zip(notes, old)), "only pitches may change")
         if self.rhythm:
@@ -303,7 +318,14 @@ class Rules:
         require(any((a.t, a.dur, a.midi) != (b.t, b.dur, b.midi) for a, b in zip(old, notes)) or len(old) != len(notes),
                 "the selected music would be unchanged")
         self.playable(notes)
-        return notes, line.phrased(notes, patch.divisions, self.arrivals)
+        phrases = line.phrased(notes, patch.divisions, self.arrivals)
+        if self.openings:
+            times = [n.t for n in notes]
+            for j, members in enumerate(line.members):
+                if members:
+                    first = bisect_left(times, phrases[j]["beat"])
+                    require(notes[first] == old[members[0]], "a protected opening would change")
+        return notes, phrases
 
     def playable(self, notes):
         line = self.line
@@ -319,7 +341,6 @@ class Rules:
             if n != old:
                 require(n.t < end and (n.end <= end + EPS or old and n.end <= old.end + EPS),
                         "the note would extend beyond the loop")
-                require(self.lo <= n.midi <= self.hi, "the note would leave the allowed register")
                 for x in [n, *line.voices(n)]:
                     require(1/64 <= x.dur <= 256, "a note would be too short or too long")
                     require(12 <= x.midi <= 120, "a note would be out of range")
@@ -462,12 +483,16 @@ class Search:
     def target(self, move):
         if isinstance(self.site, Span):
             return self.site
-        if move == "space" and self.params.get("mode") == "fill":
-            gaps = [(a.end, b.t) for a, b in zip(self.line.notes, self.line.notes[1:]) if a.end < b.t - EPS
-                    and (self.site is None or self.line.phrase(a.end) == self.site)]
-            require(gaps, "there is no rest to fill")
-            a, b = self.rng.choice(gaps)
-            return self.line.selector({"beat": a, "beats": b - a})
+        if move == "space" and self.params.get("mode") != "leave":
+            required = self.params.get("mode") == "fill" or self.donor is not None
+            if required or self.rng.random() < 0.6:
+                ns = self.line.notes
+                gaps = [(a.end, b.t) for a, b in zip(ns, ns[1:]) if a.end + 1/64 <= b.t
+                        and (self.site is None or self.line.phrase(a.end) == self.site)]
+                if gaps:
+                    a, b = self.rng.choice(gaps)
+                    return self.line.selector({"beat": a, "beats": b - a})
+                require(not required, "there is no rest to fill")
         count = self.length(move)
         require(count, "a donor needs notes")
         if move == "sequence" and self.site is None and isinstance(self.donor, Span):
@@ -499,6 +524,8 @@ class Search:
         positions = self.positions("donor", count, self.donor)
         if site.indices:
             positions = [i for i in positions if i + count <= site.indices[0] or i > site.indices[-1]]
+        else:
+            positions = [i for i in positions if self.line.notes[i + count - 1].end - self.line.notes[i].t <= site.end - site.start + EPS]
         require(positions, "there is no other figure of that length")
         i = self.rng.choice(positions)
         return self.line.span(range(i, i + count))
@@ -536,6 +563,11 @@ class Search:
         groups = line.groups[site.phrase]
         js = [site.phrase]
         if self.repeats in ("linked", "related"):
+            for span in (site, donor):
+                if span and span.indices:
+                    last = line.phrase(line.notes[span.indices[-1]].t)
+                    require(last == span.phrase or len(groups) == len(line.groups[last]) == 1,
+                            "a linked figure cannot cross between repeated phrases")
             js.extend(j for j in groups if j != site.phrase)
         patch, sites, details = Patch(), [], []
         fresh = line.new_note(self.seed, self.attachment > 0)
@@ -543,7 +575,8 @@ class Search:
             here = line.counterpart(site, j, move)
             require(move == "exchange" or contiguous(here), "the corresponding figure has been interrupted")
             there = donor
-            if donor and j != site.phrase and (move == "sequence" or move == "rhythm" or donor.phrase == site.phrase):
+            if donor and j != site.phrase and (move == "sequence" or donor.phrase == site.phrase or
+                                              move == "rhythm" and details[0]["mode"] == "exchange"):
                 k = donor.phrase + j - site.phrase
                 require(k in line.groups[donor.phrase], "the matching donor is missing")
                 there = line.counterpart(donor, k, move)
@@ -551,18 +584,22 @@ class Search:
             variation = Figure(line, move, here, there, params, self.rng, self.size, fresh)
             proposed = variation.propose()
             require(proposed.changed or proposed.inserted, "the selection would be unchanged")
+            if move == "rhythm" and variation.params["mode"] == "exchange" and self.repeats in ("linked", "related"):
+                require(len(line.groups[there.phrase]) == len(js), "a rhythm exchange needs matching donor occurrences")
             # An edit to the edge of a selection must not rewrite a model by accident.
             if there and not (move == "rhythm" and variation.params["mode"] == "exchange"):
                 require(not proposed.changed.keys() & set(there.indices), "the edit would also change its model")
             patch.include(proposed)
             sites.append(here)
             details.append(variation.params)
+        if donor and not (move == "rhythm" and details[0]["mode"] == "exchange"):
+            require(not patch.changed.keys() & set(donor.indices), "a linked change would also change its model")
         if patch.inserted and (first := min(n.t for n in patch.inserted)) < 0 and move == "pickup":
             end = line.laid.beats + first
             last = line.notes[-1]
             if last.end > end + EPS:
                 require(last.t < end - EPS, "the returning pickup would erase the last attack")
-                patch.changed[len(line.notes) - 1] = replace(last, dur=beat(end - last.t))
+                patch.changed[len(line.notes) - 1] = replace(last, dur=round(end - last.t, 6))
         notes, phrases = self.rules.check(patch)
         return patch, sites, donor, details, notes, phrases
 
@@ -594,10 +631,16 @@ class Search:
             raise Cannot("no eligible melody choices with these weights and protections")
         tried, reason = 0, "there are no legal sites"
         order = list(ordered(family, wanted, self.rng))
+        explicit = len(order) == 1 and isinstance(self.site, Span)
+        sole = CHOICES[order[0]]
+        exact = explicit and set(self.params) == set(sole.parameters) and (
+            self.donor is not None or sole.name not in ("borrow", "rhythm", "resemble", "space"))
+        if exact:
+            return sole.name, self.proposal(sole.name)
         while tried < budget:
             for move in order:
                 best = None
-                for _ in range(min(budget - tried, 8)):
+                for trial in range(min(budget - tried, 8)):
                     tried += 1
                     try:
                         candidate = self.proposal(move)
@@ -609,16 +652,15 @@ class Search:
                         best = (cost, candidate)
                     if tried >= budget or self.site is not None and set(self.params) == set(CHOICES[move].parameters):
                         break
-                    if _ >= (5 if self.attachment else 2):
+                    if trial >= (5 if self.attachment else 2):
                         break
                 if best:
                     return move, best[1]
                 if tried >= budget:
                     break
-            if len(order) == 1 and isinstance(self.site, Span) and self.donor is not None or (
-                    len(order) == 1 and isinstance(self.site, Span) and set(self.params) == set(CHOICES[order[0]].parameters)):
+            if len(order) == 1 and reason.startswith("there is no eligible") and sole.least == sole.most and sole.least:
                 raise Cannot(reason)
-        raise Cannot(f"melody search limit ({budget} attempts): {reason}")
+        raise Cannot(reason if explicit and budget >= 8 else f"melody search limit ({budget} attempts): {reason}")
 
 
 def guard(line, site, donor):
