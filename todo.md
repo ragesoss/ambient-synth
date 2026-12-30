@@ -1,6 +1,6 @@
 # To do
 
-What is open, as of 2026-12-30. All that is finished is published. How to work here is in [CLAUDE.md](CLAUDE.md).
+What is open, as of 2026-12-30. The melody work is in local review. How to work here is in [CLAUDE.md](CLAUDE.md).
 
 ## Next
 
@@ -8,7 +8,7 @@ What is open, as of 2026-12-30. All that is finished is published. How to work h
 
 ## For review
 
-- **[Musicianship of Theseus](research/melody-evolution.md)** proposes 40 reversible ways to change a melody in experiments and in Evolve. Awaiting the owner's review before implementation.
+- **[Musicianship of Theseus](research/melody-walks.md)** is ready to try locally. Compare the three versions, try the written score and Undo in Melody and Flow, and decide whether to publish. Listener and matcher experiments, including a combined tune and chord recognizer, are still ahead.
 
 ## To try on real devices
 

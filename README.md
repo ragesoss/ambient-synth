@@ -25,6 +25,27 @@ Eight presets are fiddle tunes. The lead plays each as a player takes a break on
 moved to where the instrument plays it best. In the Melody tab, "The tune" sets how much of the melody is kept, from free to
 as written. The band around it is the synth's own.
 
+**Melody** shows the line the players know now. The strip above it is the whole tune. Select a phrase in the strip
+and tap a note for its pitch, bar, beat, length and chord. During playback the view follows the band until you browse.
+Tap Follow to go with it again. **Change one thing** works even when stopped. A white edge marks a changed note.
+A dotted outline shows where an original note was. **Next change** finds another affected phrase.
+
+**Flow → Evolve the melody** adds written edits to Evolve, off at first. Gentle favours small changes. Full also works
+on whole figures and phrases. Rate sets when Evolve steps. How often sets the chance of one melody edit at each step,
+up to melody alone. Step size affects the move. Protect phrase arrivals and Link matching repeats start on. Keep close
+to the original favours recovering details from the first score. The tune slider in Melody still sets how closely the
+player follows today's score, even down to playing freely over the chords.
+
+Pausing edits leaves the current version in place. The band can change chords, split one or join two while keeping
+the same form. A new version takes effect at a bar line. Lock just the written melody in Flow or the whole part in
+Melody. Undo includes linked repeats. Return to the original melody keeps the present chords and instruments.
+Choosing another tune, metre or incompatible chart can set the line aside. Undo can bring it back. Save it as a
+preset to keep it longer. Links carry a checked difference from a built-in arrangement. Oversized differences and
+imported scores stay in the browser.
+
+[Musicianship of Theseus](research/melody-walks.md) has the experiments, the local listening comparison and the
+[forty musical choices](research/melody-evolution.md#musical-vocabulary).
+
 - **Cognitive Surrender**, **Mode Collapse**, **Perplexity Waltz** and **Solventless Hop**: composed by Sage Ross,
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - **Red Wing**: composed by Kerry Mills, 1907; transcribed from Sage Ross's dobro playing. The tune is in the public domain.
@@ -225,8 +246,16 @@ From every preset to five targets, with `pull: 1`, half of the walks were within
 and how many notes it has (`melody.density`: 0 a quarter of the tune's, 0.5 as many, 1 up to twice as many) have no place on
 it, and Evolve never changes them. States that differ in nothing else take the same path from the same seeds.
 
-**To keep a tune, lock it**: its chords (`harmony.style`, `harmony.loop`) and its line (`melody.style`). Otherwise Evolve gets
-to them sooner or later, and the tune is gone.
+**To evolve the written line**, set `state.melody.line = true` on a tune to attach it. Set
+`state.evolve.melody` to the probability of an edit per step, for example 0.35, or 1 for melody alone. Keep the
+returned state for the next step. Its `melody.line` holds the current version. Setting the probability to 0
+pauses the edits. The other controls in `state.evolve` are `mix` (`"gentle"` or `"full"`), `arrivals` and `linked`
+(both true at first) and `attachment` (0 to 1). A melody edit uses one change even when several phrases move.
+The map does not affect its chance. While attached, Evolve keeps Tune, Loop and the form. An edited chart must
+still have lengths on the written half-beat grid and the same total length. Use `locks` with `melody.line` to hold
+the score still or `harmony.loop` for the chords. See [tunes.md](tunes.md) for selecting individual moves.
+
+With the feature unused, lock `harmony.style`, `harmony.loop` and `melody.style` to keep Evolve on a tune.
 
 There and back, against undoing:
 

@@ -2,13 +2,13 @@
 
 ## A plan for reversible melody evolution
 
-**For review, 2026-12-30.** This is a proposed implementation brief for Mode Collapse. Wait for the owner's approval before implementing it.
+**Implementation brief, 2026-12-30.** The owner approved the full catalogue. See the [walk report and local listening comparison](melody-walks.md).
 
 **How much of a tune can change, one small edit at a time, before we hear a different tune?** Make that a musical way to play with Evolve even if we never run a recognition experiment.
 
 Imagine a fiddler holding a note for two beats. On the next pass the fiddler strikes it twice. Later the second strike moves up a scale step. Later still it comes an eighth early. The next time through, the fiddler starts from the new version. The fiddler can ornament it differently every time. We can go back through those three edits, exactly, or take a different path from any of them.
 
-### Decisions proposed for approval
+### Decisions
 
 - **Build the full [catalogue of 40 musical choices](#musical-vocabulary) in one implementation.** Make every choice directly selectable, eligible for random walks and covered by a test. Several can share a function. The catalogue covers pitch, rhythm, note count, motifs and phrasing.
 - Add **Evolve the melody** to Flow, off initially. Start with a gentle mix of small edits. Let the player open up the whole vocabulary, or try just one melody edit immediately.
