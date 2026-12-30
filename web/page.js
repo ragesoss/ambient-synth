@@ -972,7 +972,7 @@ function build() {
     const rate = status.state.evolve.rate;
     if (rate > 0) { try { localStorage.setItem("ambient.rate", rate); } catch (e) {} patch({ evolve: { rate: 0 } }); }
     else {
-      let r = listening ? baked.first.state.evolve.rate : 0.45;
+      let r = baked.first.state.evolve.rate;
       try { r = parseFloat(localStorage.getItem("ambient.rate")) || r; } catch (e) {}
       const { melody, locks } = status.state;
       const attach = listening && status.explain.harmony.tune && melody.style === "Tune" && !melody.line && !locks.includes("melody.line");
@@ -2389,7 +2389,7 @@ function bindCompass() {
   box.addEventListener("pointerup", () => { setTimeout(() => { compassDrag = null; }, 400); });
 }
 
-let lastMelodyChance = 0.35;
+let lastMelodyChance = baked.first.state.evolve.melody;
 function buildMelodyEvolution() {
   const lock = lockBtn("melody.line");
   lock.setAttribute("aria-label", "Lock written melody");
@@ -2603,6 +2603,7 @@ buildArt().then(() => {
   openSide("controls");
   listener = startListening({
     options, gallery, views: baked.views, panels, picture, see, step, reshaped, opened, tab: firstTab,
+    openChange, changeColor: path => CAT[homeOf(path)],
     current: () => status, picked: () => PICKED[status.explain.harmony.tune] || [],
     address: () => renderAddress(status), playOrStop, bringMicrophone, leaveRecord,
     choose: async name => {

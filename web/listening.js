@@ -21,7 +21,7 @@ export function startListening(player) {
   const path = name => "share/" + slug(name) + ".jpg";
   const desk = wheelDesk(player, body, () => $("dock").querySelector('[data-action="music"]').click());
   let picture = player.picture, song = data.songs["Mode Collapse"];
-  let evolving = true, started = false, wheel = false, recording = null, external = "";
+  let evolving = true, wheel = false, recording = null, external = "";
   let draft, genre, lastScale, transition, timer, prints;
   const small = matchMedia("(max-width:999px), (max-height:619px)");
   const playing = () => body.classList.contains("playing");
@@ -116,16 +116,6 @@ export function startListening(player) {
     const art = album(picture);
     $("art").textContent = picture;
     $("song").textContent = external || song.tune + (song.genre ? " · " + genreName(song.genre) : "");
-    const s = player.current();
-    const original = song.id === "Mode Collapse" && s.state.key === "A" && s.state.harmony.metre === 3;
-    const first = started || s.state.melody.line?.generation ? "The current version is ready." : original ? "A fiddle starts a waltz in A minor." :
-      song.genre ? song.tune + " in the style of " + song.genre + "." : song.about + ".";
-    $("intro").textContent = recording?.live ? "Press Play to listen through the microphone again." :
-      recording ? "Your recording moves the artwork as it plays." :
-      external ? "The music follows your settings on the wheel." :
-      first + (evolving ? " Little by little, the notes, the chords, even the mode change until the tune falls apart." :
-        " The players improvise around the same tune.");
-    $("hint").textContent = evolving ? "Switching off keeps this version." : "The tune stays as it is.";
     screen();
     if (!picture) return;
     const credit = song.credit;
@@ -163,6 +153,33 @@ export function startListening(player) {
     if (on) { desk.update(player.current()); player.reshaped(); }
     screen(); wake(); player.address();
   }
+  // Mirror new steps from this performance. Keep each button in place while
+  // it fades, so polling neither steals focus nor repeats announcements.
+  let beforePlay = 0;
+  function changes(history, active) {
+    const log = $("changes");
+    if (!active) {
+      beforePlay = history[0]?.id ?? 0;
+      log.replaceChildren();
+      return;
+    }
+    // Two typical intervals. The older change dims as soon as another arrives.
+    const steps = history.filter(h => h.id > beforePlay && h.by === "evolution" && h.ago < 76).slice(0, 2);
+    for (const b of [...log.children]) if (!steps.some(h => h.id === Number(b.dataset.step))) b.remove();
+    steps.forEach((h, i) => {
+      let b = log.children[i];
+      if (Number(b?.dataset.step) !== h.id) {
+        const path = h.items[0].path;
+        b = document.createElement("button");
+        b.dataset.step = h.id;
+        b.textContent = h.items.map(item => item.text).join(" · ");
+        b.style.setProperty("--cat", player.changeColor(path));
+        b.onclick = () => { view(true); player.openChange(path); };
+        log.insertBefore(b, log.children[i] ?? null);
+      }
+      b.style.opacity = Math.min(i ? .75 : 1, (76 - h.ago) / 30);
+    });
+  }
   function update(s, source, starting) {
     const on = source ? source.playing : s.playing;
     const [title, style] = player.picked();
@@ -176,14 +193,13 @@ export function startListening(player) {
       if (next) song = next;
       recording = source; external = other;
       lastScale = transition = null;
-      started = false;
       if (source) view(false);
     }
-    if (on) started = true;
     evolving = rate;
     $("play").setAttribute("aria-busy", starting);
     $("play").setAttribute("aria-label", starting ? "Starting…" : "Play");
     control("panelPlay").disabled = $("silence").disabled = $("play").disabled = starting;
+    changes(s.evolving.history, on && !source && playing());
     body.classList.toggle("playing", on);
     if (refreshNeeded) { refresh(); wake(); }
     if (wheel) desk.update(s);

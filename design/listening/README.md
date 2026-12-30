@@ -22,12 +22,12 @@ Open [the player](http://127.0.0.1:8128/) for a random artwork or [Aestus Lagoon
 ## The first minute
 
 - **At rest.** Choose one supported artwork at random and show a still of it. Keep it until the listener chooses another. The default music is Mode Collapse as written with the melody attached, Evolve on. Play is the only large action. No sound, live input or moving background on arrival.
-- **Set expectations.** “A fiddle starts a waltz in A minor. Little by little, the notes, the chords, even the mode change until the tune falls apart.” The Evolve switch explains what happens when it goes off. The copy describes what the music will do and leaves listeners free to explore.
+- **Below Play** the artwork stays clear. Music, Evolve and Gallery share the bottom edge.
 - **On Play.** Sound and the picture start together. The invitation gives way to a short description of the low note and two strums, a music credit, and the artwork’s own description and credit. On a large screen these sit beside the picture and can be tucked away. At phone size, the two titles and credits sit above the controls briefly. Tap either for both placards. Leave a clear path to Stop.
-- **During playback.** Keep Music, Stop, Gallery and Evolve together. Let them fade after a few seconds. Keep focused controls visible for keyboard users. A tap on the picture toggles the controls. Opening a sheet, switching pictures or visiting a tab must preserve the performance, melody and Undo history.
+- **During playback.** Keep Music, Stop, Gallery and Evolve together. Let them fade after a few seconds. Keep focused controls visible for keyboard users. A tap on the picture toggles the controls. The latest two evolution steps stay visible over the artwork as the controls fade. Tap a step to open its setting on the Wheel. Steps fade away after about two normal intervals. Stop clears this list and leaves the full history in Evolution. Opening a sheet, switching pictures or visiting a tab must preserve the performance, melody and Undo history.
 - **Evolve off** keeps the current tune, harmony and settings. The players can still improvise. **Stop** ends playback and keeps the current version ready to play again. **Evolve on** resumes changing that version. Never replace the written line with free improvisation as an automatic step.
 
-The first release uses a rate of 0.66, roughly 18 seconds between opportunities with variation and downbeat alignment, and a 55% chance of attempting a gentle written edit. These are audition settings. Listen for whether the opening gets enough time to be learned. Try a whole first statement before the first large change as a second condition.
+The default matches turning on Evolve and melody evolution in the classic player. A rate of 0.45 gives about 38 seconds between opportunities, with a random spread of 30% either way and alignment to a downbeat. Each step has a 35% chance to try a gentle written edit. The fiddle can improvise from the first bar at the usual 75% fidelity. Check the played line on the Wheel to distinguish improvisation from a change to the score.
 
 ## Other ways in
 

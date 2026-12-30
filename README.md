@@ -5,7 +5,8 @@ written or in another genre.
 **[Play it](https://modecollapse.ragesoss.com/)**
 
 Press **Play**. On a first visit a fiddle starts Mode Collapse in A minor. Evolve changes the melody, the chords and
-the sound a little at a time. Switching Evolve off holds that version and the players still improvise.
+the sound a little at a time. The two most recent changes appear over the picture and fade. Tap one to see its
+setting on the Wheel. Switching Evolve off holds that version and the players still improvise.
 
 **Music** lets you choose a tune, then a genre. The cover of each tune is [drawn from its written melody](design/listening/README.md#one-sleeve-per-melody).
 **Gallery** lets you choose the picture. **Wheel** shows what the musicians are doing and opens the controls for

@@ -27,7 +27,9 @@ export class Synth {
 
   // As a web service would: (method, path, body) to its answer
   async request(method, path, body) {
-    if (path === "/api/play") await this.engine.resume();  // first, in the tap: a browser lets sound start only there
+    // Resume in the tap, but timestamp Play only once the conductor is
+    // ready too. Otherwise its next tick can skip the time spent loading.
+    if (path === "/api/play") await Promise.all([this.engine.resume(), this.loaded]);
     const { status, data } = await this.call("request", method, path, body && JSON.stringify(body));
     if (status >= 400) throw new Error(data.detail);
     return data;

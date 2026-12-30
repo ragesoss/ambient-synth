@@ -4,8 +4,9 @@ What is open, as of 2026-12-30. How to work here is in [CLAUDE.md](CLAUDE.md).
 
 ## For review
 
-- [Listening first](design/listening/README.md) is in the normal build for local review. Try Play, the Art and Wheel switch, the tune covers, genre and placards. Listen for whether Evolve leaves enough time to learn the waltz. Gradually retracing evolution and changing mode across the whole score remain proposals. The artwork that remembers the last pass is for Stray Signals.
+- [Listening first](design/listening/README.md) is in the normal build for local review. Try Play, the Art and Wheel switch, the tune covers, genre and placards. Check the last two changes on Art. The default rate and chance of a written edit match the classic player again. Gradually retracing evolution and changing mode across the whole score remain proposals. The artwork that remembers the last pass is for Stray Signals.
 - [Big Sciota](https://agpedia.org/big-sciota) has an Agpedia source in its placard. When Agpedia has articles for Red Wing and Down Yonder, add the links and use them to write the historical notes in [the placards](web/tune-notes.js).
+- [Full-screen rendering brief for Stray Signals](design/listening/stray-signals.md). Compare fine lines at desktop size with the same studies at their native resolution.
 
 ## Next
 
@@ -15,6 +16,7 @@ What is open, as of 2026-12-30. How to work here is in [CLAUDE.md](CLAUDE.md).
 
 Only tried in Chrome on a computer, at a phone's size and with a made-up microphone. Not in Safari, nor on a phone:
 
+- Press Play as soon as it appears on a first visit. Listen for a steady waltz across the first two bars while the recordings load. The conductor now takes the start time once it is ready.
 - the microphone, with real music in a room
 - on a phone: the Art and Wheel switch, the drawers, swiping up for placards, the microphone and the way back out of About
 

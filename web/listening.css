@@ -23,7 +23,7 @@ h1,h2,h3,p { margin:0 }
 #surface { position:relative; isolation:isolate; height:100vh; height:100dvh; overflow:hidden; min-height:420px }
 #shade,#live,#tap { position:absolute; inset:0; width:100%; height:100%; border:0 }
 #shade { background:linear-gradient(90deg,rgba(6,12,16,.91),rgba(6,12,16,.75) 27%,rgba(6,12,16,.32) 57%,transparent 82%),linear-gradient(0deg,#080d10db,transparent 25%,transparent 78%,#080d1055) }
-#mast,#choices,.top,footer { display:flex; justify-content:space-between; align-items:center }
+#mast,.top,footer { display:flex; justify-content:space-between; align-items:center }
 #mast,#choices { position:absolute; left:var(--gutter); right:var(--gutter) }
 .brand { display:flex; align-items:center; gap:12px; letter-spacing:-.04em; font-size:21px; font-weight:650; text-decoration:none }
 .brand svg { width:34px; height:26px; color:var(--sun) }
@@ -37,8 +37,7 @@ h1 { font:italic 400 clamp(110px,min(12vw,19vh),220px)/1.05 var(--serif) }
 #play[aria-busy=true] svg { background:transparent; color:var(--sun); border:3px solid #ffc26373; border-top-color:var(--sun); animation:wait 1s linear infinite }
 #play[aria-busy=true] use { visibility:hidden }
 @keyframes wait { to { transform:rotate(360deg) } }
-#intro { margin:clamp(20px,3.5vh,42px) 0 17px; font-size:clamp(17px,1.36vw,23px); line-height:1.55; max-width:41ch; color:#f4f2ed; text-wrap:pretty }
-.transport { display:flex; align-items:center; gap:16px }
+.transport { display:flex; align-items:center }
 .play,#silence { background:var(--sun); color:#171410; border-radius:80px; font-size:16px; font-weight:650; min-width:105px; padding:0 23px; height:48px; transition:background .2s }
 .play:hover,#silence:hover { color:black; background:#ffd493 }
 .evolve { height:46px; font-size:16px; font-weight:560 }
@@ -46,8 +45,11 @@ h1 { font:italic 400 clamp(110px,min(12vw,19vh),220px)/1.05 var(--serif) }
 .evolve span:after { content:""; position:absolute; left:4px; top:4px; background:white; width:17px; height:17px; border-radius:100%; transition:transform .2s }
 .evolve[aria-checked=true] span { background:#8ce2c3; box-shadow:none }
 .evolve[aria-checked=true] span:after { transform:translateX(18px); background:#0f2621 }
-#hint { color:#e2e5e2; font-size:14px }
-#choices { bottom:max(5.2vh,28px) }
+#choices { bottom:max(5.2vh,28px); display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:24px }
+#choices .transport { grid-column:2 }
+.choice:first-child { justify-self:start }
+.choice:last-child { grid-column:3; justify-self:end }
+.choice,.choice span { min-width:0 }
 .choice { gap:16px; text-align:left; color:#f5f6f3; padding:10px 0 }
 .choice>svg:first-child { width:27px; height:27px; stroke-width:1.45 }
 .choice>svg:last-child { color:#fff9; width:17px }
@@ -82,7 +84,13 @@ h1 { font:italic 400 clamp(110px,min(12vw,19vh),220px)/1.05 var(--serif) }
 .placard .pairing:hover { color:var(--paper) }
 .placard .setting { display:block; margin-bottom:5px; color:var(--mist); font-size:13px; font-style:italic }
 #live>* { transition:opacity .45s }
-.quiet:not(:has(:focus-visible)) #live>* { opacity:0 }
+.quiet:not(:has(:focus-visible)) #live>:not(#changes) { opacity:0 }
+#changes { position:absolute; top:26px; left:max(26px,env(safe-area-inset-left)); max-width:min(52%,480px);
+  display:flex; flex-direction:column; align-items:flex-start; gap:8px }
+#changes button { max-width:100%; padding:10px 15px; border-radius:20px; background:#0e1418db; backdrop-filter:blur(12px);
+  font-size:14px; font-weight:500; text-align:left; overflow-wrap:anywhere; transition:opacity 1s }
+#changes button:before { content:""; width:8px; height:8px; border-radius:50%; background:var(--cat); flex:none }
+#changes button:is(:hover,:focus-visible) { opacity:1 !important }
 
 #pocket { display:none }
 @media(min-width:1000px) and (min-height:620px) {
@@ -203,21 +211,17 @@ h2 { font:400 clamp(32px,3vw,50px)/1 var(--serif); letter-spacing:-.05em }
   .brand svg { width:26px }
   .glass { padding:0 13px; min-height:42px; gap:7px; font-size:13px }
   #shade { background:linear-gradient(180deg,#051018ce,transparent 22%,#060e1488 36%,#091014e0 66%,#091014f5 100%) }
-  #opening { top:auto; bottom:calc(112px + env(safe-area-inset-bottom)); transform:none; width:auto }
+  #opening { top:56%; width:auto }
   h1 { font-size:clamp(86px,25vw,130px) }
-  #intro { font-size:16px; line-height:1.5; margin:19px 0 9px }
-  #hint { font-size:13px }
-  .transport { gap:14px }
   #choices { bottom:calc(14px + env(safe-area-inset-bottom)); border-top:1px solid #ffffff40; padding-top:10px; gap:18px }
-  .choice { min-width:0; flex:1; gap:10px; justify-content:flex-start }
-  .choice span { min-width:0 }
+  .choice { gap:10px; justify-content:flex-start }
   .choice small { font-size:10px; color:#cdd3d0 }
   .choice strong { font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   .choice>svg:first-child { width:21px; height:21px }
   .choice>svg:last-child { display:none }
   #dock { padding:8px 18px; bottom:calc(18px + env(safe-area-inset-bottom)); gap:18px }
   #dock .transport { padding-left:16px }
-  #dock .evolve { gap:3px; font-size:12px; flex-direction:column }
+  .evolve { gap:3px; font-size:12px; flex-direction:column }
   #pocket { bottom:calc(104px + env(safe-area-inset-bottom)); padding:13px 15px; width:calc(100% - 36px); gap:12px }
   #pocket button { flex:1 }
   #pocket button+button { padding-left:12px }
@@ -262,8 +266,11 @@ h2 { font:400 clamp(32px,3vw,50px)/1 var(--serif); letter-spacing:-.05em }
   .caption b { font-size:20px }
   #inputs button,#pick .text { font-size:12px; gap:4px }
   #inputs svg { width:15px }
-  #hint { font-size:12px }
   #genre { font-size:13px }
+}
+@media(max-width:520px) {
+  .choice>svg:first-child { display:none }
+  #choices { gap:12px }
 }
 @media(max-width:379px) {
   #genre { display:grid; grid-template-columns:1fr auto; text-align:left; line-height:1.2; gap:1px 5px; padding:5px 12px; border-radius:15px; min-width:118px }
@@ -272,18 +279,14 @@ h2 { font:400 clamp(32px,3vw,50px)/1 var(--serif); letter-spacing:-.05em }
   #apply { padding:0 12px; font-size:13px }
 }
 @media(max-height:670px) {
-  #intro { font-size:15px; margin:14px 0 }
   h1 { font-size:min(24vw,15vh) }
-  #opening { bottom:auto }
   .playing #pocket { padding-block:9px }
-  @media(max-width:680px) { #opening { bottom:96px } }
 }
 @media(max-height:530px) and (orientation:landscape) {
   #surface { min-height:300px }
   #shade { background:linear-gradient(90deg,#060c10cd,#060c1088 70%,#060c1044) }
   #opening { top:51%; transform:translateY(-50%); bottom:auto; width:80% }
   h1 { font-size:clamp(48px,16vh,78px) }
-  #intro { max-width:64ch; margin:6px 0 0; font-size:14px }
   #selection { padding:8px 0 }
   #pick .top { position:relative }
   #pick { scroll-padding:8px 0 120px }
@@ -311,7 +314,7 @@ h2 { font:400 clamp(32px,3vw,50px)/1 var(--serif); letter-spacing:-.05em }
 #live[inert],#opening[inert],#choices[inert],.playing:not(.wheel) #mast,
 .quiet:not(:has(:focus-visible)) #views { opacity:0; visibility:hidden }
 :is(.playing,.wheel) #shade { opacity:0 }
-.wheel :is(#tap,#pocket) { display:none }
+.wheel :is(#tap,#pocket,#changes) { display:none }
 #views { z-index:3; top:23px; right:max(24px,env(safe-area-inset-right)); gap:14px }
 #viewSwitch { display:flex; align-items:center; padding:4px; gap:2px; border:1px solid #ffffff35; border-radius:48px; background:#101617b8; backdrop-filter:blur(22px) }
 #viewSwitch button { height:39px; font-size:14px; padding:0 17px; gap:7px; border-radius:44px }
@@ -320,18 +323,22 @@ h2 { font:400 clamp(32px,3vw,50px)/1 var(--serif); letter-spacing:-.05em }
 #mast { top:29px }
 #notesToggle { padding:0 }
 #notes .placard button+button,#pair button+button { margin-left:18px }
-#intro { overflow-wrap:anywhere }
 .choice strong { max-width:min(42vw,100%); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .quiet:not(:has(:focus-visible)) #live :is(#pocket,#dock) button { pointer-events:none }
 #dock,#pocket { pointer-events:auto }
 .quiet:not(:has(:focus-visible)) :is(#dock,#pocket) { pointer-events:none }
 #tap { pointer-events:none }
 @media(max-width:999px),(max-height:619px) {
+  #changes { left:max(16px,env(safe-area-inset-left)); top:calc(16px + env(safe-area-inset-top)) }
+  #changes button { font-size:13px; padding:9px 12px }
   #views { right:16px; top:calc(14px + env(safe-area-inset-top)); gap:9px }
   #mast { top:calc(22px + env(safe-area-inset-top)) }
   #viewSwitch button { padding:0 11px; font-size:13px; height:36px; gap:5px }
   #viewSwitch svg { width:16px }
   .inspecting #live,.art-tools :is(#opening,#choices) { visibility:hidden; opacity:0 }
+}
+@media(max-width:680px) {
+  #changes { top:calc(72px + env(safe-area-inset-top)); right:16px; max-width:none }
 }
 @media(max-width:400px) {
   #viewSwitch button { padding:0 10px }

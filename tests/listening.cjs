@@ -31,14 +31,46 @@ const made = require("./made.cjs");
   const chose = name => p.waitForFunction(name => document.getElementById("listening").shadowRoot.getElementById("song").textContent === name, name);
   const at = async (width,height) => p.setViewportSize({width,height});
   const failed = await run({
+    "Play during loading keeps both opening bars in time": async () => {
+      const fresh = await b.newContext();
+      const q = await fresh.newPage();
+      let release;
+      const blocked = new Promise(resolve => { release = resolve; });
+      try {
+        // Let the audio clock get well past the one-second lookahead while
+        // the conductor is still loading. A tap must unlock audio immediately.
+        await q.route("**/ambient.zip", async route => { await blocked; await route.continue(); });
+        await q.goto(ours.url+"?study=Aestus+Lagoon", {waitUntil:"domcontentloaded"});
+        await q.evaluate(async () => {
+          const app = JSON.parse(document.getElementById("baked").textContent).paths.app;
+          const { Synth } = await import(new URL(app+"/synth.js", document.baseURI));
+          const { request } = Synth.prototype;
+          window.steps = [];
+          Synth.prototype.request = async function(method, path, body) {
+            if (path === "/api/play") window.audio = this.engine.context;
+            const data = await request.call(this, method, path, body);
+            if (data.events) for (const e of data.events) if (e.kind === "step") steps.push(e.t);
+            return data;
+          };
+        });
+        await q.click("#play");
+        await q.waitForFunction(() => window.audio?.currentTime > 1.6, null, {timeout:8000});
+        release();
+        await q.waitForFunction(() => steps.length >= 24, null, {timeout:12000});
+        const times = await q.evaluate(() => steps.slice(0,24));
+        for (const [i,t] of times.entries()) assert(Math.abs(t - times[0] - i * .1) < .001, times.join(", "));
+      } finally { release(); await fresh.close(); }
+    },
     "a first visit is quiet, with Mode Collapse, Evolve and a supported artwork": async () => {
       await p.goto(ours.url);
       await ready();
       await wait("#play");
+      assert.equal((await text("#opening")).trim(), "Play");
+      assert.equal((await text("#choices .transport")).trim(), "Evolve");
       assert(await p.isChecked("#ev-line-on"));
-      assert.equal(await p.inputValue("#ev-rate"), "0.66");
-      assert.equal(await p.inputValue("#ev-melody"), "0.55");
-      assert.equal(new URL(p.url()).searchParams.get("evolve"), "66");
+      assert.equal(await p.inputValue("#ev-rate"), "0.45");
+      assert.equal(await p.inputValue("#ev-melody"), "0.35");
+      assert.equal(new URL(p.url()).searchParams.get("evolve"), "45");
       assert.equal(await text("#song"), "Mode Collapse");
       assert(await text("#art"));
       assert.equal(await p.evaluate(() => requests), 0);
@@ -68,8 +100,8 @@ const made = require("./made.cjs");
       assert.equal(await text("#song"), "Mode Collapse");
     },
     "the same canvas spans Play, placards and Wheel, and the live roll already knows what was played": async () => {
-      await click("#opening .evolve");
-      await wait('#opening [aria-checked="false"]');
+      await click("#choices .evolve");
+      await wait('#choices [aria-checked="false"]');
       await click("#play");
       await wait("#notes .tune");
       assert.match(await text("#notes"), /Sage Ross.*Aestus Lagoon/s);
@@ -90,6 +122,38 @@ const made = require("./made.cjs");
       await click("#silence");
       await ready();
       assert(await p.evaluate(() => original === document.querySelector("#art canvas")));
+    },
+    "Art keeps two evolutions after the controls fade, follows Undo and opens the changed setting": async () => {
+      await click("#play");
+      await wait('#silence[aria-label="Stop"]');
+      const entries = root.locator("#changes button");
+      assert.equal(await entries.count(), 0);
+      const ids = () => entries.evaluateAll(nodes => nodes.map(b => b.dataset.step));
+      const step = async (id, last) => {
+        await p.evaluate(id => document.getElementById(id).click(), id);
+        await p.waitForFunction(last => {
+          const top = document.getElementById("listening").shadowRoot.querySelector("#changes button");
+          return top && top.dataset.step !== last;
+        }, last);
+        return (await ids())[0];
+      };
+      const a = await step("nudge", null), b = await step("nudge", a), c = await step("nudge", b);
+      assert.deepEqual(await ids(), [c,b]);
+      await step("undo", c);
+      assert.deepEqual(await ids(), [b,a]);
+      await wait("#shell.quiet #changes button:first-child");
+      await p.waitForFunction(() => {
+        const root = document.getElementById("listening").shadowRoot;
+        return getComputedStyle(root.getElementById("dock")).opacity === "0" &&
+          getComputedStyle(root.getElementById("changes")).opacity === "1";
+      });
+      await entries.first().click();
+      await p.waitForSelector("html.wheel-open.show-detail");
+      await p.click("#collapsePanel");
+      await click("#artView");
+      await click("#silence");
+      await ready();
+      assert.equal(await entries.count(), 0);
     },
     "a different genre keeps the line, Evolve off and the chosen artwork": async () => {
       await click("#choices [data-action=music]");

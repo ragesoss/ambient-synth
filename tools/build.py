@@ -198,7 +198,7 @@ def main() -> None:
     baked = {"paths": {"app": folder, "csound": f"vendor/{CSOUND}/csound.js", "pyodide": f"vendor/{PYODIDE}/",
                        "recordings": "recordings/"},
              "options": options(), "status": App().room.status()}
-    first = merge(whole("Mode Collapse"), {"melody": {"line": True}, "evolve": {"rate": .66, "melody": .55}})
+    first = merge(whole("Mode Collapse"), {"melody": {"line": True}, "evolve": {"rate": .45, "melody": .35}})
     baked["first"] = App(json.dumps({"state": first, "tuning": None})).room.status()
     baked["views"] = json.loads((web / "share" / "views.json").read_text())
     text = json.dumps(baked, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
