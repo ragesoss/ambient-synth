@@ -3,18 +3,19 @@
 // Nobody knows its notes. The adapter of Stray Signals (stray-signals-audio.js) hears where something begins, in the bass, in the middle, or as a drum does, and what may be the beat. Here
 // that is made into what the conductor would say of our own music (ambient/conductor.py), and so art.js can do with it all that it does with that: which chord it is and which key is worked
 // out here. All of these are guesses. It stands in for the engine (engine.js) too, for a picture that is drawn from the sound (spectrogram.js): context, offset, latency() and tap().
-import { detector } from "./stray-signals-audio.js";
+import { detector, roomDetector } from "./stray-signals-audio.js";
 import { RATE } from "./boot.js";
 
 const SHORT = 1024, LONG = 4096;  // samples: a short piece of the sound shows when a note begins, and a long one which it is
 const between = (x, a, b) => Math.min(b, Math.max(a, x)), round12 = (n) => ((Math.round(n) % 12) + 12) % 12;
 
-// Which chord is in the sound, a major or a minor triad: {root, minor, notes}, from C, in semitones; or null. bins: how loud, in dB, each frequency is, `hz` apart
+// Which chord is in the sound, a major or a minor triad: {root, minor, notes}, from C, in semitones; or null. bins: how loud, in dB, each frequency is, `hz` apart. What is under
+// `least` is nothing
 const TRIADS = Array.from({ length: 24 }, (_, i) => ({ root: i % 12, minor: i > 11, notes: [0, i > 11 ? 3 : 4, 7].map((n) => (i + n) % 12) }));
-export function chordIn(bins, hz) {
+export function chordIn(bins, hz, least = -72) {
   const has = new Float64Array(12);
   for (let i = Math.max(2, Math.ceil(90 / hz)); i * hz < 1550 && i < bins.length - 2; i++) {
-    const [left, top, right] = [bins[i - 1], bins[i], bins[i + 1]]; if (!(top > -72 && top > left && top >= right && top - Math.max(bins[i - 2], bins[i + 2]) > 6)) continue;
+    const [left, top, right] = [bins[i - 1], bins[i], bins[i + 1]]; if (!(top > least && top > left && top >= right && top - Math.max(bins[i - 2], bins[i + 2]) > 6)) continue;
     const off = (left - right) / 2 / (left - 2 * top + right) || 0; has[round12(69 + 12 * Math.log2(hz * (i + off) / 440))] += 10 ** (top / 20);
   }
   const all = has.reduce((a, b) => a + b), much = ({ root, notes }) => notes.reduce((sum, n) => sum + has[n], 0.2 * has[root]);
@@ -55,19 +56,22 @@ export class Beat {
 // What the adapter heard, as the conductor's events: from the pulses of one frame, and the two spectra that they were found in
 const AS = { bass: "bass", melody: "melody", pluck: "arp", drum: "drum" }, MIDDLE = 1200;  // cents, from the home note under middle C
 export class Listener {
-  #detect; #rate; #key = new Key(); #beat = new Beat(); #chord = null;
-  key = 0; scale = this.#key.now.scale;
-  constructor(rate) { this.#rate = rate; this.#detect = detector(rate); }
+  #detect; #rate; #room; #key = new Key(); #beat = new Beat(); #chord = null;
+  key = 0; scale = this.#key.now.scale; level = 0;  // level: how much comes in, 0 to 1, where a room is listened to
+  // room: it is a microphone's sound, which has the room's noise in it, and is as loud as it happens to be
+  constructor(rate, room = false) { this.#rate = rate; this.#room = room; this.again(); }
+  again() { this.#detect = (this.#room ? roomDetector : detector)(this.#rate); }  // what is heard from now on may be somewhere else; its key and its beat go on
   get beat() { return this.#beat.long; }
   hear(time, short, long) {
-    const { pulses, bpm } = this.#detect(time, short, long), out = [], at = (cents) => cents - 100 * this.key + MIDDLE;
+    const { pulses, bpm, level = 0 } = this.#detect(time, short, long); this.level = level;
+    const least = this.#room ? long.reduce((a, b) => Math.max(a, b)) - 40 : -72, out = [], at = (cents) => cents - 100 * this.key + MIDDLE;
     for (const { name, t, amount, pitch } of [...pulses].sort((a, b) => (b.name === "chord") - (a.name === "chord"))) {  // the chord first, as it may bring another key
       if (name === "clock") continue;
       if (name !== "chord") {
         if (pitch != null) this.#key.hear(t, [pitch / 100], amount);
         out.push({ kind: AS[name], t, v: amount, ...(pitch != null && { at: at(pitch) }), ...(name === "drum" && { part: this.#drum(short) }) }); continue;
       }
-      const its = chordIn(long, this.#rate / 2 / long.length) ?? { root: round12(pitch / 100), notes: [round12(pitch / 100)] }, last = this.#chord; this.#key.hear(t, its.notes);
+      const its = chordIn(long, this.#rate / 2 / long.length, least) ?? { root: round12(pitch / 100), notes: [round12(pitch / 100)] }, last = this.#chord; this.#key.hear(t, its.notes);
       ({ home: this.key, scale: this.scale } = this.#key.now); this.#chord = { t };
       const above = its.notes.map((n) => (n - this.key + 12) % 12), root = above[0];  // each at the root or over it
       out.push({ kind: "chord", t, v: amount, key: this.key, root, name: `${its.root}${its.minor ? "m" : ""}`, notes: above.map((n) => ({ at: 100 * (n < root ? n + 12 : n) })), dur: between(t - (last?.t ?? t - 2), 0.8, 4) });
@@ -79,37 +83,25 @@ export class Listener {
   }
 }
 
-export class Recording {
+// What a recording has in common with the microphone (microphone.js). Each of them says where its sound comes from (sit), where it is in it (`at`), and whether it plays (`playing`)
+export class Heard {
   parts = false;  // it is not known who plays what
   offset = 0;  // from its time to the context's
-  #audio = new Audio(); #guard; #quiet; #short; #long; #hear; #queue = []; #clock = null; #begun = false; #take = 0; #sleep; #gone = false; #url; #tapping = null;
-  // file: a File. guard: where guard.js is. onChange: it plays, or not any more, or how long it is has become known. onFault(what is wrong): it cannot be played
-  constructor(file, guard, { onChange = () => {}, onFault = () => {} } = {}) {
-    this.name = file.name.replace(/\.[^.]+$/, ""); this.#guard = guard;
-    const a = this.#audio, context = this.context = new AudioContext({ latencyHint: "playback", sampleRate: RATE });
-    const from = context.createMediaElementSource(a), look = (size) => { const node = new AnalyserNode(context, { fftSize: size, smoothingTimeConstant: 0 }), bins = new Float32Array(size / 2); from.connect(node); return () => { node.getFloatFrequencyData(bins); return bins; }; };
-    this.#short = look(SHORT); this.#long = look(LONG); this.#quiet = new GainNode(context); from.connect(this.#quiet).connect(context.destination);
-    for (const what of ["play", "pause", "durationchange", "ended"]) a.addEventListener(what, () => { if (!this.#gone) onChange(); });
-    a.addEventListener("ended", () => { this.#begun = false; this.#anew(); });
-    a.addEventListener("seeking", () => this.#anew());
-    let asked = 0; const url = this.#url = URL.createObjectURL(file);
-    a.addEventListener("error", () => { if (!this.#gone && asked++ < 3) setTimeout(() => { if (!this.#gone) a.src = url; }, 150 * asked); else if (!this.#gone) onFault("This browser cannot play that file."); });  // (WebKit on Linux refuses one now and then, and plays it when it is asked again)
-    this.#anew(); a.preload = "auto"; a.src = url;
+  begun = false; #room; #guard; #guarded = null; #out; #short; #long; #hear; #queue = []; #clock = null; #take = 0; #tapping = null;
+  constructor(guard, room = false) { this.#guard = guard; this.#room = room; }  // guard: where guard.js is
+  // from: the node that is listened to. out: what a picture that is drawn from the sound gets (tap)
+  sit(context, from, out) {
+    this.context = context; this.#out = out; this.#guarded = null;
+    const look = (size) => {
+      const node = new AnalyserNode(context, { fftSize: size * (context.sampleRate > 64000 ? 2 : 1), smoothingTimeConstant: 0 }), bins = new Float32Array(node.frequencyBinCount);
+      from.connect(node); return () => { node.getFloatFrequencyData(bins); return bins; };
+    };
+    this.#short = look(SHORT); this.#long = look(LONG); this.anew();
   }
-  #anew() { this.#hear = new Listener(this.context.sampleRate); this.#queue = []; this.#clock = null; this.#take++; }
-
-  get playing() { return !this.#audio.paused && !this.#audio.ended; }
-  get held() { return this.#begun && !this.playing; }  // it goes on from there
-  get at() { return this.#audio.currentTime; }
-  set at(t) { this.#audio.currentTime = t; }
-  get long() { return Number.isFinite(this.#audio.duration) ? this.#audio.duration : 0; }  // seconds; 0: not known (yet)
-  set volume(db) { this.#quiet.gain.setTargetAtTime(Number.isFinite(db) ? 10 ** (db / 20) : 0, this.context.currentTime, 0.02); }
-  // In a tap, as a browser lets sound begin only there
-  async play() { clearTimeout(this.#sleep); this.#begun = true; await Promise.all([this.context.resume(), this.#audio.play()]); }
-  pause() { this.#audio.pause(); this.#sleep = setTimeout(() => this.context.suspend(), 1000); }
-  dispose() {
-    this.#gone = true; clearTimeout(this.#sleep); this.#audio.pause(); this.#audio.removeAttribute("src"); this.#audio.load(); URL.revokeObjectURL(this.#url); this.context.close();
-  }
+  anew() { this.#hear = new Listener(this.context.sampleRate, this.#room); this.#queue = []; this.#clock = null; this.#take++; }  // what is seen begins again
+  again() { this.#hear.again(); this.#queue = []; this.#clock = null; }  // it goes on, after a while
+  get level() { return this.playing ? this.#hear.level : 0; }
+  get held() { return this.begun && !this.playing; }  // it goes on from there
 
   // Seconds from when a sound is made to when it is heard
   latency() { return this.context.outputLatency || this.context.baseLatency || 0; }
@@ -119,21 +111,50 @@ export class Recording {
     this.#beside().then((node) => { if (this.#tapping === its) node.port.postMessage({ tap: port }, port ? [port] : []); }, () => {});
   }
   #beside() {
-    return this.guarded ??= this.context.audioWorklet.addModule(this.#guard).then(() => {
-      const node = new AudioWorkletNode(this.context, "guard", { channelCount: 2, channelCountMode: "explicit", outputChannelCount: [2] });
-      this.#quiet.connect(node).connect(new GainNode(this.context, { gain: 0 })).connect(this.context.destination); return node;
+    const { context } = this, out = this.#out;
+    return this.#guarded ??= context.audioWorklet.addModule(this.#guard).then(() => {
+      const node = new AudioWorkletNode(context, "guard", { channelCount: 2, channelCountMode: "explicit", outputChannelCount: [2] });
+      out.connect(node).connect(new GainNode(context, { gain: 0 })).connect(context.destination); return node;
     });
   }
 
   // Once a frame, what art.js is to be given: {now, events, how}. now: null before it is played and when it is over. What is found in the sound is found before that is heard, and waits until then
   frame() {
-    const a = this.#audio, page = performance.now() / 1000, how = { take: this.#take, held: !this.playing, beat: this.#hear.beat, metre: 4, key: this.#hear.key, scale: this.#hear.scale };
-    if (!this.#begun) return { now: null, events: [], how };
-    if (!this.playing || a.seeking || a.readyState < 2) { this.#clock = null; return { now: 0, events: [], how: { ...how, held: true } }; }
-    this.#queue.push(...this.#hear.hear(a.currentTime, this.#short(), this.#long()));
-    this.offset = this.context.currentTime - a.currentTime;
-    const its = a.currentTime - this.latency() - page; this.#clock = this.#clock == null || Math.abs(its - this.#clock) > 0.25 ? its : this.#clock + (its - this.#clock) * 0.05;  // (in some browsers its time goes in steps)
+    const page = performance.now() / 1000, how = { take: this.#take, held: !this.playing, beat: this.#hear.beat, metre: 4, key: this.#hear.key, scale: this.#hear.scale };
+    if (!this.begun) return { now: null, events: [], how };
+    if (!this.playing || this.waits) { this.#clock = null; return { now: 0, events: [], how: { ...how, held: true } }; }
+    const at = this.at; this.#queue.push(...this.#hear.hear(at, this.#short(), this.#long()));
+    this.offset = this.context.currentTime - at;
+    const its = at - this.latency() - page; this.#clock = this.#clock == null || Math.abs(its - this.#clock) > 0.25 ? its : this.#clock + (its - this.#clock) * 0.05;  // (in some browsers its time goes in steps)
     const now = Math.max(0, this.#clock + page), n = this.#queue.findIndex((e) => e.t > now);
     return { now, events: this.#queue.splice(0, n < 0 ? this.#queue.length : n), how };
+  }
+}
+
+export class Recording extends Heard {
+  #audio = new Audio(); #quiet; #sleep; #gone = false; #url;
+  // file: a File. onChange: it plays, or not any more, or how long it is has become known. onFault(what is wrong): it cannot be played
+  constructor(file, guard, { onChange = () => {}, onFault = () => {} } = {}) {
+    super(guard); this.name = file.name.replace(/\.[^.]+$/, "");
+    const a = this.#audio, context = new AudioContext({ latencyHint: "playback", sampleRate: RATE }), from = context.createMediaElementSource(a);
+    this.#quiet = new GainNode(context); from.connect(this.#quiet).connect(context.destination); this.sit(context, from, this.#quiet);
+    for (const what of ["play", "pause", "durationchange", "ended"]) a.addEventListener(what, () => { if (!this.#gone) onChange(); });
+    a.addEventListener("ended", () => { this.begun = false; this.anew(); });
+    a.addEventListener("seeking", () => this.anew());
+    let asked = 0; const url = this.#url = URL.createObjectURL(file);
+    a.addEventListener("error", () => { if (!this.#gone && asked++ < 3) setTimeout(() => { if (!this.#gone) a.src = url; }, 150 * asked); else if (!this.#gone) onFault("This browser cannot play that file."); });  // (WebKit on Linux refuses one now and then, and plays it when it is asked again)
+    a.preload = "auto"; a.src = url;
+  }
+  get playing() { return !this.#audio.paused && !this.#audio.ended; }
+  get waits() { return this.#audio.seeking || this.#audio.readyState < 2; }
+  get at() { return this.#audio.currentTime; }
+  set at(t) { this.#audio.currentTime = t; }
+  get long() { return Number.isFinite(this.#audio.duration) ? this.#audio.duration : 0; }  // seconds; 0: not known (yet)
+  set volume(db) { this.#quiet.gain.setTargetAtTime(Number.isFinite(db) ? 10 ** (db / 20) : 0, this.context.currentTime, 0.02); }
+  // In a tap, as a browser lets sound begin only there
+  async play() { clearTimeout(this.#sleep); this.begun = true; await Promise.all([this.context.resume(), this.#audio.play()]); }
+  pause() { this.#audio.pause(); this.#sleep = setTimeout(() => this.context.suspend(), 1000); }
+  dispose() {
+    this.#gone = true; clearTimeout(this.#sleep); this.#audio.pause(); this.#audio.removeAttribute("src"); this.#audio.load(); URL.revokeObjectURL(this.#url); this.context.close();
   }
 }

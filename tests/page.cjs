@@ -204,6 +204,25 @@ const HOOK = () => {
       return `${bass} and ${melody} of 24`;
     },
 
+    "a microphone's sound is as loud as it happens to be, with a room's noise in it: before anyone plays nothing is found, and then most of the same": async () => {
+      const its = await page.evaluate(async ([music, spectrum, chords]) => {
+        const { Listener } = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/recording.js`, document.baseURI)), RATE = 48000, QUIET = 1.5;  // s, before the music
+        [music, spectrum] = [music, spectrum].map((f) => eval(`(${f})`)); const its = music(chords), out = {}; let seed = 7; const noise = () => (seed = (seed * 16807) % 2147483647) / 1073741823 - 1;
+        for (const [name, gain] of [["near", 0.25], ["far", 0.02]]) {
+          const sound = new Float32Array(QUIET * RATE + its.length).map((_, i) => gain * (its[i - QUIET * RATE] ?? 0) + 0.0002 * noise()), hears = new Listener(RATE, true), all = []; let level = 0;
+          for (let t = 0.02; t < sound.length / RATE; t += 1 / 60) { all.push(...hears.hear(t, spectrum(sound, Math.round(t * RATE), 1024), spectrum(sound, Math.round(t * RATE), 4096))); level = Math.max(level, hears.level); }
+          out[name] = { before: all.filter((e) => e.kind !== "step" && e.t < QUIET).length, level, key: hears.key, beat: hears.beat, all: all.filter((e) => e.t > QUIET).map((e) => ({ ...e, t: e.t - QUIET })) };
+        }
+        return out;
+      }, [made.music.toString(), made.spectrum.toString(), made.CHORDS]);
+      const said = [];
+      for (const [name, { before, level, key, beat, all }] of Object.entries(its)) {
+        const near = (kind) => [...Array(24)].filter((_, b) => all.some((e) => e.kind === kind && Math.abs(e.t - b / 2 - 0.02) < 0.06)).length, chords = made.CHORDS.map((c, i) => all.filter((e) => e.kind === "chord" && e.t > 2 * i + 0.1 && e.t < 2 * i + 2).at(-1)?.name);
+        said.push(`${name}: ${near("bass")} and ${near("melody")} of 24, ${chords}, key ${key}, beat ${beat.toFixed(2)}, level ${level.toFixed(2)}`);
+        assert(before === 0 && level > 0.1 && level <= 1, said.at(-1)); assert(near("bass") > 18 && near("melody") > 18, said.at(-1)); assert(Math.abs(beat - 0.5) < 0.02, said.at(-1)); assert(["7", "0", "2", "4m", "0", "7"].filter((x, i) => x === chords[i]).length > 4, said.at(-1)); assert.equal(key, 7);
+      }
+      return said.join("; ");
+    },
     "a recording of your own is played as it is, and moves the pictures; it can be held and sought in, and a tune takes its place": async () => {
       const file = { name: "Down by the Test.wav", mimeType: "audio/wav", buffer: made.wav(made.music(made.CHORDS)) }, dim = (what) => page.evaluate((what) => [...document.querySelectorAll(what)].every((b) => b.disabled), what);
       await page.click("#playBoxBtn"); assert(await page.isVisible("#playDrop") && await page.isHidden("#bringBox"));
@@ -221,6 +240,36 @@ const HOOK = () => {
       await page.click("#playBtn"); await shows("Stop"); return `${heard.rms.toFixed(1)} dB`;
     },
 
+    "the microphone moves the pictures too: only once it may, unheard, and Stop turns it off": async () => {  // (its place is taken by music that is made here)
+      const text = (id, what) => page.waitForFunction(([id, what]) => new RegExp(what).test(document.getElementById(id).textContent), [id, what]), box = async () => { if (await page.isHidden("#playBox")) await page.click("#playBoxBtn"); };
+      await page.evaluate(async (data) => {
+        const context = new AudioContext(), music = await context.decodeAudioData(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)).buffer), room = context.createBuffer(1, context.sampleRate, context.sampleRate); room.getChannelData(0).forEach((_, i, x) => { x[i] = 0.0002 * (2 * Math.random() - 1); });
+        window.microphone = { asked: [], tracks: [], refuse: "NotAllowedError" };
+        navigator.mediaDevices.getUserMedia = async (what) => {
+          microphone.asked.push(what); if (microphone.refuse) throw new DOMException("no", microphone.refuse); await context.resume();
+          const to = context.createMediaStreamDestination(), gain = new GainNode(context, { gain: 0.3 }); gain.connect(to);
+          for (const [buffer, after, by] of [[music, 1.2, gain], [room, 0, to]]) { const from = new AudioBufferSourceNode(context, { buffer, loop: true }); from.connect(by); from.start(context.currentTime + after); }
+          microphone.tracks.push(...to.stream.getTracks()); return to.stream;
+        };
+      }, made.wav(made.music(made.CHORDS)).toString("base64"));
+      if (await page.textContent("#playBtn") === "Play") await page.click("#playBtn"); await text("status", "^playing$");
+      await page.evaluate(() => { const { connect } = AudioNode.prototype; window.outs = []; AudioNode.prototype.connect = function (to, ...a) { if (to instanceof AudioDestinationNode) outs.push(this); return connect.call(this, to, ...a); }; });  // all that goes to the speakers from now on
+      await box(); await page.click("#playMic"); await text("toast", "may not use the microphone"); assert.equal(await page.textContent("#status"), "playing"); assert(!await page.evaluate(() => document.getElementById("app").classList.contains("recorded")));  // refused: our music goes on
+      await page.evaluate(() => { microphone.refuse = ""; window.lit = {}; const { animate } = Element.prototype; Element.prototype.animate = function (...a) { const its = this.dataset?.value; if (its) lit[its] = (lit[its] ?? 0) + 1; return animate.apply(this, a); }; });
+      await page.click("#playMic"); await shows("Stop"); await text("status", "^listening$"); assert.equal(await page.title(), "Microphone · Mode Collapse"); assert(await page.isVisible("#levelBox") && await page.isHidden("#whereBox") && await page.isHidden("#volume") && await page.isVisible("#art canvas"));
+      assert.deepEqual(await page.evaluate(() => microphone.asked.at(-1)), { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      await page.click("#shareBtn"); await text("toast", "^What the microphone hears is only here");
+    },
+    "what it hears is not played, and Stop turns it off; so does pulling it out, and a tune": async () => {
+      const text = (id, what) => page.waitForFunction(([id, what]) => new RegExp(what).test(document.getElementById(id).textContent), [id, what]);
+      await pick(page, "Flow"); if (await page.isHidden("#mix")) await page.click("#mixBtn"); await page.evaluate(() => { lit = {}; }); await page.waitForFunction(() => ["bass", "chord", "melody", "drum"].every((name) => lit[name] > 0) && +document.getElementById("level").style.getPropertyValue("--level") > 0.1, null, { timeout: 12000 });
+      await pick(page, "Spectrogram"); await page.waitForTimeout(1500); const seen = await look(page); await page.waitForTimeout(500); assert.notDeepEqual(await look(page), seen);  // and what is drawn from the sound itself
+      assert.deepEqual(await page.evaluate(() => outs.map((node) => node.gain?.value)), [0]);  // that one is for the spectrogram, and is silent
+      await page.click("#playBtn"); await shows("Listen"); assert.equal(await page.textContent("#status"), "microphone off"); assert.deepEqual(await page.evaluate(() => microphone.tracks.map((t) => t.readyState)), ["ended"]);
+      await page.click("#playBtn"); await shows("Stop"); await page.evaluate(() => microphone.tracks.at(-1).dispatchEvent(new Event("ended"))); await shows("Listen"); await text("toast", "was disconnected");  // it was pulled out
+      await page.click("#playBtn"); await shows("Stop"); if (await page.isVisible("#controlsBtn")) await page.click("#controlsBtn"); await page.click('[data-tab="tune"]:visible'); await page.click('#pickTune [data-value="Big Sciota"]'); await page.waitForFunction(() => document.title === "Big Sciota · Mode Collapse"); assert(await page.isHidden("#levelBox") && await page.isVisible("#volume")); assert(await page.evaluate(() => microphone.tracks.length === 3 && microphone.tracks.every((t) => t.readyState === "ended")));
+      await page.click("#playBtn"); await shows("Stop");
+    },
     "the button for it says what it takes, and there a file can be chosen, or let go of": async () => {
       const box = () => page.isVisible("#bringBox"), tune = () => page.locator("#pickTune .own").count();
       await page.click('[data-tab="tune"]'); assert.equal(await box(), false);

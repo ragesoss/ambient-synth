@@ -4,9 +4,9 @@ import { INFO } from "./spectrogram.js";
 const SPECTRUM = INFO.choices[0];  // its voices, and their colours
 const link = (preset, text) => `<a href="#${preset}">${text}</a>`;
 const WAYS = "The tonic's is another each time the music begins, by chance, or the one that you choose under Voices. There you can also stay with one, or have them in random order.";
-// What is said first if a recording moves it (recording.js)
-export const HEARD = (name) => (name === "Spectrogram" ? "<b>Now it is a recording of yours.</b> It is drawn from the sound, as ever. But nobody has told this page who plays what in it, and so it is coloured by how loud it is, and where the bars lie is a guess."
-  : "<b>Now a recording of yours draws it.</b> Nobody has told this page its notes. So they are guessed from the sound: where one begins in the bass, in the middle, or as a drum or a plucked string does, and how high it is; which chord there is, which key, and where the beat may be. It is not known where a bar or a phrase begins. What follows is how it goes with our own music, where all of that is known.");
+// What is said first if a recording moves it (recording.js), or the microphone (live)
+export const HEARD = (name, live = false) => (name === "Spectrogram" ? `<b>Now it is ${live ? "what your microphone hears" : "a recording of yours"}.</b> It is drawn from the sound, as ever. But nobody has told this page who plays what in it, and so it is coloured by how loud it is, and where the bars lie is a guess.`
+  : `<b>Now ${live ? "what your microphone hears" : "a recording of yours"} draws it.</b> Nobody has told this page its notes. So they are guessed from the sound: where one begins in the bass, in the middle, or as a drum or a plucked string does, and how high it is; which chord there is, which key, and where the beat may be. It is not known where a bar or a phrase begins. What follows is how it goes with our own music, where all of that is known.`);
 export const OURS = {
   "Pale Circles": [
     "Every pitch that you hear has a stack of its own, and turns it: each note of a chord too. The twelve columns are the twelve notes, with C in the sixth, and an octave higher is one row up. A note is five rows below the one a semitone under it, so a chord is a few violet stacks far apart that turn together, and a melody that goes by steps leaps about the sheet.",

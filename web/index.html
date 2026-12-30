@@ -105,6 +105,9 @@ details.more[open] summary::before { content: "▾ "; }
 .drop button { font: inherit; font-weight: 600; color: var(--home); background: none; border: 0; padding: 0 2px; text-decoration: underline; cursor: pointer; }
 #app.recorded :is(#keys, #credit, #evoStrip, #sleep, #pickOwn, #pickTuneAbout, [data-id="tune"] .sect) { display: none; }  /* a recording has no notes that are known, and nothing that could be set */
 #whereBox { max-width: 420px; } #whereTime { min-width: 82px; }
+#app.live .vol:has(#volume) { display: none; }  /* nothing is played */
+#level { --level: 0; flex: 1; height: 6px; min-width: 60px; border-radius: 3px; background: linear-gradient(var(--home) 0 0) 0 / calc(100% * var(--level)) no-repeat color-mix(in srgb, var(--muted) 35%, transparent); }
+#playMic { display: block; margin: 0 auto 10px; } #playMic:disabled { opacity: .6; }
 .bytouch { display: none; }
 @media (hover: none) { .byhand { display: none; } .bytouch { display: inline; } }  /* (nobody drops a file with a finger) */
 #pickOwn select { font-size: 12.5px; padding: 1px 4px; max-width: 200px; }
@@ -371,6 +374,7 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
     <button id="playBtn">Play</button>
     <div class="vol"><span class="v label">Volume</span><input type="range" id="volume" min="0" max="1" step="0.01"><span class="v" id="volume-value"></span><span id="volumeLock"></span></div>
     <div class="vol" id="whereBox" hidden><input type="range" id="where" min="0" max="0" step="0.1" value="0" aria-label="Where in your recording"><span class="v" id="whereTime"></span></div>
+    <div class="vol" id="levelBox" hidden><span class="v label">Level</span><span id="level" title="How loud it is at the microphone"></span></div>
     <button id="moodsBtn" title="Moods, songs and styles, your own presets, and a part of any of them">Presets</button>
     <div id="evoStrip">
       <button id="evolveBtn" title="Evolution: the music changes its own settings">Evolve</button>
@@ -438,11 +442,12 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
     </div>
     <div class="inset" id="playBox" hidden>
       <div class="drop" id="playDrop"><span class="byhand">Drop your recording here, or</span> <button id="playChoose"><span class="byhand">choose</span><span class="bytouch">Choose</span> a file</button></div>
+      <button class="chip" id="playMic">Use the microphone</button>
       <input type="file" id="playFile" accept="audio/*,.mp3,.m4a,.aac,.flac,.wav,.ogg,.opus" hidden>
-      <p class="what"><b>What it does:</b> it is played as it is, and it moves the pictures, all but the wheel. It is not made into a tune, so it has no genre, and nothing in it can be changed.</p>
-      <p class="what"><b>What it takes:</b> an audio file that your browser can play: MP3, AAC (.m4a), WAV and FLAC work in nearly all.</p>
+      <p class="what"><b>What it does:</b> it moves the pictures, all but the wheel. A file is played as it is. It is not made into a tune, so it has no genre, and nothing in it can be changed.</p>
+      <p class="what"><b>What it takes:</b> an audio file that your browser can play: MP3, AAC (.m4a), WAV and FLAC work in nearly all. Or the microphone: an instrument, a voice, or music in the room.</p>
       <p class="what"><b>How it is heard:</b> bass, melody, chords, drums and the beat are guessed from the sound. That goes best where few play, and least well where it is dense or free in time.</p>
-      <p class="what">The file is played here in your browser, and is not sent anywhere.</p>
+      <p class="what">All of it stays here in your browser, and is not sent anywhere. What the microphone hears is not kept or played either, and Stop turns it off.</p>
     </div>
     <p class="what" id="pickRecord" hidden></p>
     <p class="what" id="pickTuneAbout">None now: the music is made up as it goes.</p>
