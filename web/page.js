@@ -315,13 +315,13 @@ function renderMelodyShape(s) {
 // how closely a player follows the melody do not change a single written note.
 const written = melodyView($, sv);
 const reading = () => !panels.melody.hidden && !record && (onPhone() ? sheet === "music" : !art?.study || side === "controls");
-let scoreRequest = 0;
+let scoreRequest = 0, scoreSource = null;
 async function renderScore(s) {
   if (loading || !reading()) return;
   const st = s.state, source = st.melody.style === "Tune" && s.explain.harmony.tune;
   const box = $("writtenMelody"), intro = $("melodyIntro");
   if (!source) {
-    scoreRequest++; memo.score = null;
+    scoreRequest++; memo.score = scoreSource = null;
     box.hidden = true; intro.hidden = false;
     write(intro, s.explain.harmony.tune ? "The player makes up the line. Choose Tune below to follow the written melody."
       : "The player makes up the line. Choose a tune to see its written melody.");
@@ -332,10 +332,14 @@ async function renderScore(s) {
   const locked = st.locks.includes("melody.line");
   $("scoreEdit").disabled = locked;
   write($("scoreEdit"), locked ? "Line locked" : "Change one thing");
-  write($("scoreMeaning"), st.melody.pull === 0 ? "The player is going freely over the chords. The score stays here."
-    : "The players can vary this line each time through.");
+  write($("scoreMeaning"), st.melody.pull === 0 ? "Playing freely over the chords. The score stays here."
+    : "Players can vary the written line.");
   if (!changed("score", [source, st.melody.line, st.key, st.tones, st.harmony.loop, st.harmony.size, st.harmony.plain, st.layers.melody.voice, s.own])) return;
   const request = ++scoreRequest;
+  if (scoreSource !== source) {
+    scoreSource = source; panels.melody.scrollTop = 0;
+    box.hidden = true; intro.hidden = false;
+  }
   if (box.hidden) write(intro, "Reading the score…");
   try {
     const data = await api("GET", "/api/melody");
