@@ -2,6 +2,7 @@
 
 import { address as addressOf, opened, seenAs, setAsOpened, setTonic, settings as openedWith, slug } from "./link.js";  // first: it keeps where the page was opened
 import { Synth } from "./synth.js";
+import { melodyView } from "./melody.js";
 
 // from the build: where everything is, and the controls and first settings, to show before the conductor has loaded
 const baked = JSON.parse(document.getElementById("baked").textContent);
@@ -119,7 +120,7 @@ function showTabs() {
     panels[b.dataset.tab].hidden = !on;
   }
   memo.wheel = memo.stage = null;
-  if (status) renderStage(status);
+  if (status) { renderStage(status); renderScore(status); }
 }
 function markPicture(open) {  // the one that is seen is in sight in the gallery; as that is opened, in the middle
   const wall = $("wall"), its = wall.querySelector(".sel"); if (!its?.offsetParent) return;
@@ -307,7 +308,52 @@ function renderMelodyShape(s) {
   write($("melodyStyleAbout"), ex.style);
   $("melodyParams").style.opacity = m.style === "Scattered" ? 0.4 : 1;
   for (const q of options.melody.params) setRange(`mel-${q.id}`, m[q.id], ex[q.id]);
+  renderScore(s);
 }
+
+// Fetch the written score only when it can be seen. Performance settings such as
+// how closely a player follows the melody do not change a single written note.
+const written = melodyView($, sv);
+const reading = () => !panels.melody.hidden && !record && (onPhone() ? sheet === "music" : !art?.study || side === "controls");
+let scoreRequest = 0;
+async function renderScore(s) {
+  if (loading || !reading()) return;
+  const st = s.state, source = st.melody.style === "Tune" && s.explain.harmony.tune;
+  const box = $("writtenMelody"), intro = $("melodyIntro");
+  if (!source) {
+    scoreRequest++; memo.score = null;
+    box.hidden = true; intro.hidden = false;
+    write(intro, s.explain.harmony.tune ? "The player makes up the line. Choose Tune below to follow the written melody."
+      : "The player makes up the line. Choose a tune to see its written melody.");
+    return;
+  }
+  written.playing(s.playing);
+  $("scorePending").hidden = !s.evolving.next_bar;
+  const locked = st.locks.includes("melody.line");
+  $("scoreEdit").disabled = locked;
+  write($("scoreEdit"), locked ? "Line locked" : "Change one thing");
+  write($("scoreMeaning"), st.melody.pull === 0 ? "The player is going freely over the chords. The score stays here."
+    : "The players can vary this line each time through.");
+  if (!changed("score", [source, st.melody.line, st.key, st.tones, st.harmony.loop, st.harmony.size, st.harmony.plain, st.layers.melody.voice, s.own])) return;
+  const request = ++scoreRequest;
+  if (box.hidden) write(intro, "Reading the score…");
+  try {
+    const data = await api("GET", "/api/melody");
+    if (request !== scoreRequest) return;
+    if (!data) { box.hidden = true; intro.hidden = false; write(intro, "There is no written melody for this line."); return; }
+    box.hidden = false; intro.hidden = true;
+    written.show(data, s.explain.scale.names, (midi) => slotColor(s, (midi + 12 - KEY_PC[st.key]) % 12));
+  } catch (e) {
+    if (request !== scoreRequest) return;
+    box.hidden = true; intro.hidden = false;
+    write(intro, `Could not read the score. ${e.message}`);
+  }
+}
+$("scoreEdit").onclick = () => send("POST", "/api/evolve/melody");
+$("scoreFlow").onclick = () => {
+  document.querySelector('[data-tab="flow"]').click();
+  $("melodyEvolution")?.scrollIntoView({ block: "start" });
+};
 
 /* ---------- the tune and the genre ---------- */
 const GENRES = [{ id: "", name: "As written", about: "the tune as it was written, with a string band", metres: options.metres.map((m) => m.id) }, ...options.genres.map((g) => ({ ...g, name: g.id[0].toUpperCase() + g.id.slice(1) }))];
@@ -1147,7 +1193,7 @@ function noteName(e) {
 /* ---------- events become effects ---------- */
 function spawn(e, ghost = 0) {
   const t0 = e.t, L = look();
-  if (e.kind === "step") { lastStep = { k: e.k, t: e.t }; return; }
+  if (e.kind === "step") { lastStep = e; return; }
   if (e.kind === "chord") { heardChord = { ...e }; renderProgStrips(); if (status) renderCorners(status); return; }
   if (e.kind === "bassheld") { heldBass = { ...e }; return; }
   if (e.kind === "drum") { drumHit(e, L); return; }
@@ -1820,7 +1866,7 @@ document.addEventListener("fullscreenchange", () => {
   if (document.fullscreenElement) barless = filled; else if (barless) fill(false);  // the phone's own way back; ours is told of late, when the picture may be there again
 });
 document.addEventListener("keydown", (e) => {
-  if ($("aboutBox").open) return;  // (what is under it stays as it is)
+  if ($("aboutBox").open || e.defaultPrevented) return;  // (what is under it stays as it is)
   if (sheet && e.key === "Escape") { const b = $(`${sheet}Btn`); openSheet(null); b.focus({ preventScroll: true }); return; }
   if (!whole()) return;
   if (e.key === "Escape") fill(false); else if (/^Arrow(Left|Right)$/.test(e.key) && !e.target.closest("input, select")) step(e.key === "ArrowLeft" ? -1 : 1); else stir();
@@ -1935,6 +1981,10 @@ function frame() {
     while (queue.length && queue[0].t <= now) {
       const e = queue.shift();
       if (now - e.t < 1.5) { spawn(e, e.ghost || 0); heard.push(e); }  // skip what is long past (a hidden tab)
+    }
+    if (status.playing && clockOffset != null && reading() && !$("writtenMelody").hidden) {
+      const step = 15 / (50 + 100 * status.state.shape.tempo);
+      written.move(lastStep, Math.min(.999, Math.max(0, (now - lastStep.t) / step)));
     }
     if (art) art.tune = named;
     if (art?.study) sayPattern();
@@ -2183,7 +2233,7 @@ function renderPitchList(s) {
 
 /* ---------- render ---------- */
 function render(s) {
-  if (s.playing && !(status && status.playing)) { queue.length = fx.length = sparks.length = 0; clockOffset = null; }  // its time is from 0 again
+  if (s.playing && !(status && status.playing)) { queue.length = fx.length = sparks.length = 0; clockOffset = null; lastStep = { k: 0, t: 0 }; }  // its time is from 0 again
   if (!status || s.version !== status.version) remember(s);
   if (status?.state.melody.line?.generation && !s.state.melody.line && s.evolving.history[0]?.id > (status.evolving.history[0]?.id || 0)) {
     toast("The previous melody was set aside. Undo in Flow brings it back.");
@@ -2385,6 +2435,7 @@ function elementsFor(path) {
   else if (path === "harmony.plain") els.push($("plain"));
   else if (g === "shape") els.push($(`shape-${k}`) && $(`shape-${k}`).closest(".slider"));
   else if (path === "melody.style") els.push($("melodyStyles"));
+  else if (path === "melody.line") els.push($("writtenMelody"));
   else if (path === "harmony.metre") els.push($("metre"));
   else if (path === "harmony.style") els.push($("progStyles"), $("cTL"));
   else if (path === "harmony.loop") els.push($("loopEdit"), $("cTL"));

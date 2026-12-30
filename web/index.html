@@ -216,6 +216,49 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 .loopedit .c small { color: var(--muted); font-size: 11px; white-space: nowrap; }
 .loopedit .c.sel { border-color: var(--text); }
 .loopedit .c.now { box-shadow: 0 0 0 2px var(--home); }
+
+/* The written line, a phrase at a time. Both strips use the wheel's pitch colours. */
+#writtenMelody { padding-bottom: 8px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+#writtenMelody .hrow { min-height: 34px; }
+#scoreLength { color: var(--muted); margin-right: auto; }
+#writtenMelody button { cursor: pointer; min-height: 34px; padding: 0 6px; border: 0; background: none; color: var(--home); }
+#writtenMelody button:hover { background: var(--chip); border-radius: 8px; }
+#writtenMelody #scoreEdit { background: var(--chip); border-radius: 8px; color: var(--text); padding: 0 10px; }
+#writtenMelody #scoreEdit:enabled:hover { background: var(--chip-on); color: var(--chip-on-text); }
+#writtenMelody #scoreFlow { flex: none; }
+#writtenMelody svg { display: block; width: 100%; background: var(--bg); border-radius: 8px; touch-action: pan-y; cursor: pointer; }
+#writtenMelody svg:focus-visible { outline: 2px solid var(--home); }
+#writtenMelody text { fill: #adb5c9; font-size: 11px; pointer-events: none; }
+#scoreForm { height: 48px; }
+#writtenMelody .phraseNav { margin: 3px 0; justify-content: center; }
+#writtenMelody .phraseNav button { background: var(--chip); border-radius: 8px; color: var(--text); }
+#writtenMelody .phraseNav .step { min-width: 38px; font-size: 24px; line-height: 1; padding-bottom: 3px; }
+#writtenMelody button:disabled { opacity: .4; cursor: default; }
+#writtenMelody #scoreFollow[aria-pressed="true"] { color: var(--home); background: hsl(38 90% 50% / .12); }
+#phraseName { flex: 1; font-weight: 600; text-align: center; }
+#writtenMelody #scoreRoll { height: 140px; cursor: crosshair; }
+#scoreRoll .guide { stroke: var(--chip); }
+#scoreRoll .bar { stroke: #424a60; }
+#scoreRoll .chord { font-size: 12px; font-weight: 650; }
+#scoreRoll .pitch { fill: #0b0d12; font-size: 10px; font-weight: 700; }
+#scoreRoll .changed, #scoreRoll .marked { stroke: white; stroke-width: 1.3; }
+#scoreRoll .marked { filter: drop-shadow(0 0 4px white); }
+#scoreRoll .former { fill: none; stroke: #aeb6c9; stroke-dasharray: 3 2; }
+#scoreNote { min-height: 18px; }
+#scoreChanges { justify-content: flex-start; gap: 12px; color: #c9cedb; }
+#scoreChanges span::before { content: ""; display: inline-block; vertical-align: 1px; width: 14px; height: 6px; margin-right: 5px; border-radius: 3px; border: 1px solid white; background: #747a97; }
+#scoreChanges span + span::before { background: none; border: 1px dashed #aeb6c9; }
+#scoreChanges button { margin-left: auto; }
+#scorePending { color: var(--home); }
+#scoreMeaning { margin-bottom: 0; }
+[data-id="melody"] { container: melody / inline-size; }
+@container melody (min-width: 600px) {
+  #writtenMelody { display: grid; grid-template-columns: minmax(300px, 38%) 1fr; column-gap: 16px; align-items: center; }
+  #writtenMelody > :is(.hrow:first-child, #scoreForm, #scoreChanges, #scoreInfo, #scorePending) { grid-column: 1; }
+  #writtenMelody > .phraseNav { grid-column: 2; grid-row: 1; }
+  #writtenMelody > #scoreRoll { grid-column: 2; grid-row: 2 / 6; }
+  #writtenMelody > #scoreNote { grid-column: 2; grid-row: 6; }
+}
 .loopedit .c.add { border-style: dashed; background: transparent; }
 .degpick .chip.sub { opacity: .65; font-style: italic; }
 .degpick .chip.borrowed { border-style: dashed; }
@@ -326,6 +369,23 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 #artSheet #mix { background: none; border: 0; padding: 0; } #artSheet #mix::before { content: attr(data-says); font-size: 12.5px; color: var(--muted); text-align: center; }
 #app.phone.sheeted :is(#nowBtn, #workBtn, #fillCredit) { display: none; } #app.phone.sheeted .fillbar { padding-top: 0; background: var(--bg2); } #app.phone.sheeted #layout { transform: translateY(calc((var(--sheet) + var(--row)) / -2)); }
 #musicSheet #keys { grid-template-columns: repeat(7, 1fr); justify-items: stretch; margin: 6px 0 10px; } #musicSheet #keys .lock { justify-self: center; } #musicSheet [data-id="tune"]:not([hidden]) { display: flex; flex-direction: column; } #musicSheet [data-id="tune"] > .sect:has(#pickMetre) { order: 1; } #musicSheet .picks { margin-bottom: 4px; } #musicSheet .credit { text-align: left; margin: 0 0 8px; }
+/* Keep the music sheet from sliding sideways on a small phone. */
+#musicSheet { container: sheet / inline-size; }
+@container sheet (max-width: 400px) {
+  #sheetRow { gap: 4px; }
+  #sheetRow .vol { gap: 2px; }
+  #sheetRow .vol input { min-width: 0; margin-inline: 0; }
+  #sheetRow :is(#evolveBtn, #moodsBtn) { font-size: 13px; padding-inline: 7px; }
+  #sheetRow #evoStrip { gap: 2px; }
+}
+@container sheet (max-width: 330px) {
+  #sheetRow :is(#evolveBtn, #moodsBtn) { font-size: 12px; padding-inline: 5px; }
+  #sheetRow #sleep { font-size: 12px; padding-inline: 2px; max-width: 86px; }
+  #sheetRow #evoRing { width: 16px; }
+}
+@media (orientation: portrait) {
+  #app.phone:has(#musicSheet:not([hidden]) :is([data-id="melody"], [data-id="flow"]):not([hidden])) { --sheet: max(54dvh, min(535px, 100dvh - 136px)); }
+}
 @media (orientation: landscape) {
   #app.phone { --side: calc(min(400px, 48vw) + env(safe-area-inset-right)); --row: calc(70px + env(safe-area-inset-bottom)); } #app.phone .stage:not(:has(> .show-art)) { inset: 46px 0 var(--row); padding: 0 12px; } #phone.plain #nowBtn { display: none; } #app.phone .stagebody { min-height: 0; }
   #sheet { left: auto; top: 0; bottom: 0; height: auto; width: var(--side); padding: 0 env(safe-area-inset-right) 0 0; border: 0; border-left: 1px solid var(--line); border-radius: 18px 0 0 18px; }
@@ -546,7 +606,25 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 
   <section class="panel" data-id="melody" data-title="Melody">
     <div class="parthead"><h2>Melody</h2><span id="partlock-melody"></span></div>
-    <p class="what">The line a listener follows: its shape, how busy it is, where it sits. Its voice is under Sound.</p>
+    <p class="what" id="melodyIntro">The player makes up the line. Choose a tune to see its written melody.</p>
+    <div id="writtenMelody" hidden>
+      <div class="hrow"><h3 id="scoreVersion"></h3><span id="scoreLength"></span><button id="scoreEdit">Change one thing</button></div>
+      <svg id="scoreForm" role="slider" aria-label="Phrase in the whole tune" tabindex="0"></svg>
+      <div class="hrow phraseNav">
+        <button class="step" id="prevPhrase" aria-label="Previous phrase">‹</button>
+        <span id="phraseName"></span>
+        <button id="scoreFollow" aria-pressed="true" title="Follow the music from phrase to phrase">Follow</button>
+        <button class="step" id="nextPhrase" aria-label="Next phrase">›</button>
+      </div>
+      <svg id="scoreRoll" role="slider" aria-label="Note in this phrase" tabindex="0"></svg>
+      <div class="value" id="scoreNote"></div>
+      <div class="hrow" id="scoreChanges" hidden>
+        <span>Changed</span><span>Original</span>
+        <button id="nextChange">Next change ›</button>
+      </div>
+      <p class="value" id="scorePending" hidden>New line from the next bar.</p>
+      <div class="hrow" id="scoreInfo"><p class="what" id="scoreMeaning"></p><button id="scoreFlow">Evolve in Flow ›</button></div>
+    </div>
     <p class="value" id="melodyVoiceNote"></p>
     <div id="slot-line"></div>
     <div id="slot-notes"></div>

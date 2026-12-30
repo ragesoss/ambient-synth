@@ -514,7 +514,7 @@ class Conductor:
             if self.breaker is not None:  # the Tune line: the break's bar, or the free line's
                 self.plan_break()
         tp = t + self.swung(k)
-        self.emit(t, "step", k=k)
+        self.emit(t, "step", k=k, bar=self.bar)  # the score follows the bar being heard, including any introduction
         self.drums(tp, k)
         self.bass_line(tp, k)
         self.chords(tp, k, new_chord)
