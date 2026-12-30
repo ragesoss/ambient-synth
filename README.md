@@ -494,6 +494,8 @@ python3 -m http.server -d _site 8000   # and serves it at http://localhost:8000
 
 [Other projects that do the same, or a part of it](ecosystem.md), and the ideas they are based on, have a page of their own.
 
+[How to work on it](CLAUDE.md), for people and for agents, and [what is left to do](todo.md). What was looked into before building is in [research](research/).
+
 Tests: `python3 -m pytest` for the music (needs pytest; with pytest-xdist, `-n auto` runs them side by side; with `EVERY=1`
 each rule is tried on every tune, genre and key, and not on a few; for its sound without a browser also NumPy and
 `csound`), and `node tests/page.cjs`, `node tests/notes.cjs`,
