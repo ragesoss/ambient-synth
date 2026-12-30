@@ -94,6 +94,43 @@ const path = require("path"), { serve, site, browser, here, few, together, examp
       assert.equal(calls.filter(([, answer]) => answer.startsWith('{"error"')).length, 11);  // no melody, no ornaments, a dose of 2
       return `${calls.length} of them, ${took.toFixed(0)} ms to alter one`;
     },
+    "all forty melody edits, weighted choices, refusals and inverses agree with native Python": async () => {
+      const cases = JSON.parse(require("child_process").execFileSync("python3", ["-B", path.join(__dirname, "mutation_cases.py")]));
+      const [tape, names, ms] = await page.evaluate(async (cases) => {
+        const out = [], names = [], took = [];
+        const keep = async (name, given, options) => {
+          const start = performance.now(), answer = await T[name](...given, ...(options ? [options] : []));
+          if (name === "mutate") took.push(performance.now() - start);
+          out.push([[name, given, options || {}], answer]);
+          return answer;
+        };
+        const choices = await keep("mutations", []);
+        for (const [tune, ask, weighted, refused] of cases) {
+          const { tune: child, edit } = await keep("mutate", [tune], ask);
+          const either = await keep("mutate", [tune], weighted), no = await keep("mutate", [tune], refused);
+          if (!edit || either.edit?.move !== ask.move || no.edit || !no.reason) throw new Error(ask.move);
+          names.push(edit.move);
+          await keep("applyEdit", [tune, JSON.parse(JSON.stringify(edit))]);
+          await keep("applyEdit", [child, await keep("invertEdit", [edit])]);
+        }
+        const tune = cases.find(([, o]) => o.move === "resemble")[0];
+        const one = await keep("mutate", [tune], { seed: 3, move: "diatonic", site: { ids: ["1"] }, repeats: "spread" });
+        await keep("spread", [one.tune, one.edit.later]);
+        const chain = await C.tune(await C.preset("Perplexity Waltz"));
+        let current = chain;
+        for (let seed = 1; seed <= 6; seed++) {
+          const other = await keep("mutate", [current], { original: chain, seed, mix: "full", attachment: 0.6 });
+          if (!other.edit) throw new Error(other.reason);
+          current = other.tune;
+        }
+        return [JSON.stringify(out), [names, choices.map((x) => x.name)], took.slice(-6).reduce((a, b) => a + b) / 6];
+      }, cases);
+      assert.equal(names[0].length, 40);
+      assert.deepStrictEqual(...names);
+      const calls = JSON.parse(tape), native = here(calls.map(([call]) => call));
+      calls.forEach(([call, answer], i) => assert.deepStrictEqual(answer, native[i].answer, JSON.stringify(call).slice(0, 80)));
+      return `${calls.length} calls, ${ms.toFixed(0)} ms per waltz edit`;
+    },
     "the same performance is the same samples, and its parts are the mix": async () => {
       const r = await page.evaluate(async () => {
         window.one = await P.perform(await C.preset("Solventless Hop"), { seed: 42, phrases: 2, recordings: false });
