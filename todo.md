@@ -4,7 +4,8 @@ What is open, as of 2026-12-30. How to work here is in [CLAUDE.md](CLAUDE.md).
 
 ## For review
 
-- [Listening first](design/listening/README.md) is in the normal build for local review. Try Play, the Art and Wheel switch, the tune covers, genre and placards. Check the last two changes on Art. The default rate and chance of a written edit match the classic player again. Gradually retracing evolution and changing mode across the whole score remain proposals. The artwork that remembers the last pass is for Stray Signals.
+- [Listening first](design/listening/README.md) is in the normal build for local review. Try Play, the Art and Wheel switch, the tune covers, genre and placards. Check the last two changes on Art. The default rate and chance of a written edit match the classic player again. Gradually retracing evolution and changing mode across the whole score remain proposals.
+- Try Entropy with the Stray Signals 0.14.0-melody.1 preview. Listen through a repeat with a single pattern selected to see improvisation and Evolve change the print.
 - [Big Sciota](https://agpedia.org/big-sciota) has an Agpedia source in its placard. When Agpedia has articles for Red Wing and Down Yonder, add the links and use them to write the historical notes in [the placards](web/tune-notes.js).
 - [Full-screen rendering brief for Stray Signals](design/listening/stray-signals.md). Compare fine lines at desktop size with the same studies at their native resolution.
 
@@ -36,7 +37,7 @@ Only tried in Chrome on a computer, at a phone's size and with a made-up microph
 - **The author's own SoundFonts:** how they were made from the takes, and a place to get them. `recordings/README.md` has the rest.
 - **Ambient:** an octave-up shimmer, a longer swell.
 - **Reviews of the other genres** by somebody who did not write them. Math rock has had one.
-- **Stray Signals:** its packaged audio adapter does not export `detector` and `roomDetector`, so `web/stray-signals-audio.js` comes from the tag's source. It could be asked to.
+- **Stray Signals:** its packaged audio adapter does not export `detector` and `roomDetector`, so `web/stray-signals-audio.js` comes from the kit's source archive. It could be asked to.
 
 ## Backlog: ask before starting
 

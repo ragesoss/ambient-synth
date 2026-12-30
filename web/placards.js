@@ -53,7 +53,9 @@ export const OURS = {
     "The beat carries the waves along. The bass lifts a ridge that rolls on through the ones beside it, the melody throws up spray, notes of the arpeggio skip along a crest, and drums send ripples out both ways, the hi-hats the finest. The higher a note lies in the octave above the home note, the further to the right it begins.",
     "The chord moves the whole sea: the chord on the home note raises the water, one a tritone from it lowers it, and those in between tilt it to one side or the other."],
   "Entropy": [
-    "It goes from one pattern to another with the harmony, and each new pattern has fully arrived just as the chord changes. There are two ways, under Voices.",
+    "Each chord brings its own pattern, and the lines and colours remember the tune. A variation stays in the picture until the player comes round to that part again.",
+    "With a written melody, the picture begins with the whole line. An extra note leaves a mark, a rest clears one, and playing a passage as written brings back its original lines. To see just the changes the melody leaves behind, choose one pattern in Art controls and turn Drift and Response down to zero.",
+    "Each new pattern has fully arrived just as the chord changes. There are two ways, under Voices.",
     "<b>One for each chord:</b> every chord has a pattern of its own, that is there whenever the chord is. So from one chord to another it is always the same change, and you can see a progression come round. The first tonic's is another each time the music begins, by chance, or the one that you choose.",
     "<b>In another key:</b> a pattern belongs to the chord that you hear, not to its place in the key. So if you change the key, at the top, there is another pattern for the tonic; and if the old tonic is a chord of the new key, it still has its own. Go back, and all is as it was.",
     "<b>In random order:</b> a change takes most of the time that a chord has. All 90 changes that there can be, from each pattern to each of the others, are seen once before any is seen again.",

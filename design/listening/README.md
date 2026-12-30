@@ -51,11 +51,11 @@ Time goes around once, starting at the angle of the first pitch on a twelve-note
 
 Run `python3 -m pytest tests/test_sleeves.py` to check repeatability and the effect of changing a note. The build writes the SVG rings to a module that loads when Music first opens.
 
-### For Stray Signals
+### Entropy and the last pass
 
-The future artwork could remember the last performance. Seed it with the written melody. As each lead note sounds, replace the corresponding part of that memory with what the player actually played. Use musical time within the form so a tempo change leaves the drawing alone. On the first pass an exact reading leaves the image still. On a later pass, playing the written note again can repair a previous variation.
+The Stray Signals preview gives Entropy a memory of the tune. At Play the whole written line is there. An extra attack adds a mark, a rest clears one when its time has passed, and playing the written note again can repair a variation. The part of the previous pass still ahead of the player stays in the print. The chord patterns and immediate gestures keep moving over these slower changes.
 
-One possible rule is to replace just the interval the playhead crosses. An extra attack divides the interval, an early release leaves space and a skipped note clears only when its time has passed. Keep the unheard portion of the previous pass, even over a loop boundary. A written edit reaches the image as the player reaches the edited notes. Identical inputs at the same musical time produce the same marks. A new tune starts a new picture. This belongs to the future artwork in Stray Signals. The catalogue covers here stay fixed.
+A written edit reaches the image as the player reaches the edited notes. Stop restores the current score. If the tune is already edited, its original line supplies the reference print. A new tune starts a new picture. Recordings and the microphone still supply only immediate gestures. The catalogue covers stay fixed.
 
 ## Tune placards
 

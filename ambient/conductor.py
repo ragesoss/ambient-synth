@@ -438,6 +438,8 @@ class Conductor:
             by = getattr(lead[5], "by", None) if len(lead) > 5 else "free"
             data["line"] = {"edition": self.on_stage, "bar": self.bar, "k": self.steps % self.steps_in_bar() + offset,
                             "length": length, "midi": midi, "by": by}
+            if len(lead) > 4 and lead[4] == "double":
+                data["line"]["double"] = True  # the second string is heard but doesn't replace the lead
         self.seq += 1
         self.events.append({"seq": self.seq, "t": round(t, 4), "kind": kind, **data})
 

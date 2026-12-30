@@ -61,6 +61,108 @@ const made = require("./made.cjs");
         for (const [i,t] of times.entries()) assert(Math.abs(t - times[0] - i * .1) < .001, times.join(", "));
       } finally { release(); await fresh.close(); }
     },
+    "Entropy remembers the lead across changes, rests, repeats and picture switches": async () => {
+      const q = await b.newPage();
+      q.on("pageerror", e => errors.push(e.message));
+      try {
+        await q.route("**/page.js*", async route => {
+          const response = await route.fetch();
+          await route.fulfill({response, body: await response.text() + "\nwindow.pictureView = () => art;"});
+        });
+        await q.goto(ours.url + "?study=Entropy");
+        await q.waitForFunction(() => window.pictureView?.()?.melody && document.getElementById("status").textContent === "stopped");
+        const opening = await q.evaluate(() => pictureView().melody);
+        assert(opening.written.notes.length > 40);
+        assert.deepEqual(opening.played, opening.written);
+        await q.evaluate(() => {
+          const art = pictureView(), frame = art.frame.bind(art);
+          art.frame = (...args) => {
+            const given = frame(...args);
+            for (const pulse of given) if (pulse.name === "melody" && pulse.position >= 0) {
+              window.attack = [pulse.position, pulse.length, pulse.pitch];
+            }
+            return given;
+          };
+        });
+        await q.click("#play");
+        await q.waitForFunction(() => window.attack && pictureView().melody.played.notes.some(
+          n => n.every((value, i) => Math.abs(value - attack[i]) < .001)));
+        await q.click("#silence");
+        await q.waitForFunction(() => document.getElementById("status").textContent === "stopped");
+        await q.evaluate(() => document.getElementById("scoreEdit").click());
+        await q.waitForFunction(() => {
+          const {written, binding} = pictureView().melody;
+          return JSON.stringify(written) !== JSON.stringify(binding);
+        });
+        const edited = await q.evaluate(() => pictureView().melody);
+        assert.deepEqual(edited.played, edited.written);
+        assert.deepEqual(edited.binding.notes.map(n => n.slice(0,2)), opening.written.notes.map(n => n.slice(0,2)));
+
+        // Give the real mount one short form in two. Musical positions are
+        // independent of seconds, tuning, instrument decay and visual echoes.
+        const at = await q.evaluate(() => {
+          const art = pictureView(), snapshots = {};
+          const note = (beat, midi, how) => ({beat, beats:1, midi, how});
+          const original = {name:"Test", metre:2, in_two:true, beats:4,
+            notes:[note(0,60),note(0,55,"double"),note(1,62),note(2,65),note(3,67)]};
+          const current = {...original, notes:[...original.notes.slice(0,-1),note(3,68)]};
+          const step = (bar,k) => ({kind:"step",bar,k});
+          const hit = (bar,k,midi,length=2) => ({kind:"melody", at:297, dur:1, line:{bar,k,length,midi}});
+          const hear = (t,...events) => art.frame(t,events.map(e=>({...e,t})));
+          const save = name => snapshots[name] = art.melody?.played.notes ?? null;
+          art.setScore({current:original}, 5);
+          hear(0,step(-1,0),hit(-1,0,62));
+          const second = hit(0,0,55);
+          second.line.double = true;
+          hear(.1,step(0,0),hit(0,0,60),second,{...hit(0,0,72),ghost:1});
+          save("exact");
+          art.setScore({current, original},5);
+          hear(.2,hit(0,1,61,1),step(0,2));
+          save("fill");
+          hear(.3,step(0,3));
+          save("rest");
+          art.show("Flow");
+          hear(.4,step(0,4),hit(0,4,64));
+          save("other");
+          art.show("Entropy");
+          hear(.6,step(0,6),hit(0,6,68));
+          save("back");
+          hear(.8,step(1,0),hit(1,0,60));
+          save("next");
+          hear(.9,step(1,2),hit(1,2,62));
+          save("repair");
+          art.muted.add("melody");
+          hear(1,step(1,4),hit(1,4,65));
+          save("muted");
+          art.muted.delete("melody");
+          hear(1.1);
+          save("unmuted");
+          art.skipped({...hit(1,6,66), t:1.2});
+          hear(4, step(2,0));
+          save("resumed");
+          hear(null);
+          save("stop");
+          art.setScore(null);
+          hear(2,step(0,0),hit(0,0,60));
+          save("noScore");
+          return snapshots;
+        });
+        const original = [[0,1,700],[1,1,900],[2,1,1200],[3,1,1400]];
+        const fill = [.5,.5,800], changed = [2,1,1100], edit = [3,1,1500];
+        assert.deepEqual(at.exact, original);
+        assert.deepEqual(at.fill, [original[0],fill,...original.slice(1)]);
+        assert.deepEqual(at.rest, [original[0],fill,...original.slice(2)]);
+        assert.equal(at.other, null);
+        assert.deepEqual(at.back, [original[0],fill,changed,edit]);
+        assert.deepEqual(at.next, at.back);
+        assert.deepEqual(at.repair, [...original.slice(0,2),changed,edit]);
+        assert.equal(at.muted, null);
+        assert.deepEqual(at.unmuted, [...original.slice(0,3),edit]);
+        assert.deepEqual(at.resumed, [...original.slice(0,3),[3,1,1300]]);
+        assert.deepEqual(at.stop, at.unmuted);
+        assert.equal(at.noScore, null);
+      } finally { await q.close(); }
+    },
     "a first visit is quiet, with Mode Collapse, Evolve and a supported artwork": async () => {
       await p.goto(ours.url);
       await ready();

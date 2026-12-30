@@ -2,6 +2,7 @@
 // knows nothing of this music: a picture takes signals, by name, and the time. Here is which of our notes is which signal, and when one is given.
 // The notes are the conductor's events (ambient/conductor.py), and the time is that of what is heard, in seconds, from its beginning.
 import { mountStudy, studies as theirs, studyInfo as theirInfo, placardFor as theirPlacard, collectionInfo } from "./stray-signals.js";
+import { position, noteLength } from "./melody.js";
 import * as spectrogram from "./spectrogram.js";
 export { collectionInfo };
 // Pictures of our own, that are not in the collection. Each has its INFO, as studyInfo() of the collection says it, and a mount(). They are given the sound, and what the notes are in
@@ -65,16 +66,33 @@ const centsOf = ({ at, octave = 0 }) => at == null ? undefined : at + 1200 * oct
 // chord: the last there was; one that is struck again is on its root too. each: a chord is each of its notes, and what has no pitch is left out, but for the drums. Then it is
 // softer each time that it is struck again, or there would be so much of it that nothing else is seen
 const AGAIN = 0.4;
-export function signals(events, chord = null, each = false) {
+// The score and the lead use the same pitch grid. Fine tuning and the ring of
+// the instrument change the sound without changing what was played.
+const pitchOf = (midi, key) => 100 * (midi - 48 - key);
+const lineOf = (score, key) => ({
+  beats: score.beats,
+  notes: score.notes.filter(n => n.how !== "double").map(n => [n.beat, n.beats, pitchOf(n.midi, key)]),
+});
+export function signals(events, chord = null, each = false, score = null) {
   const out = [];
   for (const e of events) {
     const { kind, t, v, dur, part, ghost } = e;
     if (ghost) continue;  // an echo, for the wheel
-    if (kind === "step") { out.push({ name: "clock", t, beats: 0.25 }); continue; }
+    if (kind === "step") {
+      const clock = { name: "clock", t, beats: 0.25 };
+      if (score && e.bar >= 0) clock.position = position(score, e);
+      out.push(clock);
+      continue;
+    }
     if (!Object.hasOwn(KINDS, kind)) continue;
     const [name, strong] = KINDS[kind];
     if (kind === "chord") chord = e;
     const its = { name, t, amount: v ?? strong, pitch: name !== "chord" ? centsOf(e) : chord ? 100 * chord.root : undefined, duration: dur, source: part ?? kind };
+    if (score && name === "melody" && e.line?.bar >= 0 && !e.line.double) {
+      its.position = position(score, e.line);
+      its.length = noteLength(score, e.line);
+      its.pitch = pitchOf(e.line.midi, score.key);
+    }
     if (!each) out.push(its); else if (name === "chord") out.push(...(chord?.notes ?? []).map((n) => ({ ...its, amount: its.amount * (kind === "stab" ? AGAIN : 1), pitch: centsOf(n) }))); else if (its.pitch != null || name === "drum") out.push(its);
   }
   return out;
@@ -378,6 +396,53 @@ export class Art {
   settings = {};          // each one's own, by its name: studyInfo(name).control and .patterns; and `tonics`, their patterns ByChord, for each key, from C, that one was chosen in
   #still = matchMedia("(prefers-reduced-motion: reduce)");  // then a picture stays at one pattern
   #root; #failed; #sound; #view = null; #last = null; #k = 0; #pace = null; #backbeat = null; #changes = null; #way; #chord = null; #held = 0; #tune; #voyage = null; #rounds = null; #sway = null; #timed = null; #take;  // #last: the time it was given last, or null at rest; #k: the step that sounds; #way: the pattern that is chosen, or how they change; #held: when the chord was last given; #timed: since when, and how many pictures there were
+  // Start with the score at Play. During a take, a written edit reaches the
+  // print only when the player gets there. Stop returns to the latest score.
+  #score = null; #opening = null; #bound = null; #running = false;
+  #remembers = false; #catchUp = false; #leads = []; #step = null;
+  get melody() { return this.#view?.melody ?? null; }
+  setScore(data, key) {
+    const s = data?.current, start = this.#opening;
+    if (!s && !this.#score) return;
+    this.#score = s ? {
+      name: s.name, metre: s.metre, in_two: s.in_two, key,
+      written: lineOf(s, key), binding: data.original ? lineOf(data.original, key) : undefined,
+    } : null;
+    if (!this.#running || !s || !start || s.name !== start.name || s.metre !== start.metre ||
+        s.in_two !== start.in_two || s.beats !== start.written.beats) this.#begin();
+  }
+  #begin() {
+    this.#opening = this.#score;
+    this.#leads = []; this.#step = null;
+    this.#bind();
+  }
+  #bind() {
+    const score = this.#view && this.#remembers && !this.muted.has("melody") ? this.#opening : null;
+    if (score === this.#bound) return;
+    this.#view.setMelody(score && { written: score.written, binding: score.binding });
+    this.#bound = score;
+    this.#catchUp = !!score;
+  }
+  // Changing pictures mid-tune (or changing renderer) starts a fresh clock.
+  // Only the last pass and this one can still contribute notes to the print.
+  #remember(e) {
+    if (e.ghost) return;
+    if (e.kind === "melody" && e.line?.bar >= 0) this.#leads.push(e);
+    if (e.kind !== "step" || !(e.bar >= 0)) return;
+    const score = this.#opening, span = score.written.beats, pass = Math.floor(position(score, e) / span);
+    if (this.#step && pass !== Math.floor(position(score, this.#step) / span)) {
+      this.#leads = this.#leads.filter(n => position(score, n.line) >= (pass - 1) * span);
+    }
+    this.#step = e;
+  }
+  // Notes heard while the tab was hidden are too old for a gesture, but
+  // still belong to the tune when the picture comes back.
+  skipped(e) {
+    if (!this.#opening) return;
+    this.#remember(e);
+    if (this.#bound) this.#catchUp = true;
+  }
+
   // What plays, by name. Another tune is another island
   set tune(name) {
     if (name === this.#tune) return;
@@ -386,7 +451,7 @@ export class Art {
   }
 
   // Where the sound comes from: the engine, or a recording (recording.js). What is seen begins again with it
-  set sound(its) { if (its === this.#sound) return; this.#sound = its; this.show(this.study); }
+  set sound(its) { if (its === this.#sound) return; this.#sound = its; this.setScore(null); this.show(this.study); }
 
   // root: the element that it fills. failed(name): it could not be drawn. sound: the engine (engine.js), for those that are drawn from it
   constructor(root, failed, sound) {
@@ -395,7 +460,9 @@ export class Art {
   }
   show(name) {
     this.#view?.dispose();
-    this.#view = this.#last = null; this.study = name;
+    this.#view = this.#last = this.#bound = null; this.study = name;
+    this.#catchUp = false;
+    this.#remembers = name && studyInfo(name)?.supportsMelody;
     if (!name) return;
     this.#mount();
   }
@@ -403,6 +470,8 @@ export class Art {
     const name = this.study; this.#timed = null;
     const onError = () => { if (this.study !== name) return; if (name !== LEAVES || onPage) { this.#failed(name); return; } onPage = true; this.#mount(); };
     try { this.#view = OWN.get(name)?.mount(this.#root, { onError, sound: this.#sound, still: this.#still.matches }) ?? mount(this.#root, name, { onError, quality: "playback", ...(BY_CARD.has(name) && inSoftware() ? { renderer: "canvas" } : {}), values: this.#named }); } catch (e) { queueMicrotask(onError); }
+    this.#bound = null;
+    if (this.#view) this.#bind();
     this.#edge = null; if (this.beside && this.#byCard) this.#look();
   }
   get #byCard() { return this.#root.querySelector("canvas")?.dataset.renderer === "webgl2"; }
@@ -425,7 +494,10 @@ export class Art {
       const [r, green, b, there] = g.getImageData(0, 0, 1, 1).data; if (there === 255) this.#edge = [r, green, b];
     } catch (e) {}
   }
-  get #named() { return this.study === ISLANDS && this.#tune ? { seed: this.#tune } : {}; }
+  get #named() {
+    if (this.#remembers) return this.values;  // a pinned print is there before Play
+    return this.study === ISLANDS && this.#tune ? { seed: this.#tune } : {};
+  }
   get island() { const { seed, phase, loading } = (this.study === ISLANDS && this.#root.querySelector("canvas")?.dataset) || {}; return seed && !loading ? { name: seed, phase } : null; }  // the one that is seen, and what is being done to it
   get even() { return this.study === LEAVES && !this.values.pattern; }  // then no part of it is more than another
   get pattern() { return this.#root.querySelector("canvas")?.dataset.pattern; }  // the one that is seen, or most of it, in a picture that has patterns
@@ -434,9 +506,21 @@ export class Art {
   // Once a frame: the time, or null if there is no music, the events that have come due since the last, and of the music: its scale, in cents above
   // the home note, how long a beat is, and how many a bar has; its key, from C, and the root of the chord, from the home note. Of a recording also whether it is held, and then the picture stands
   // still, and `take`: with another it begins again. Returns the signals it was given
-  frame(now, events, how) { const given = this.#given(now, events, how); if (this.#asked && now != null && this.#byCard) this.#look(); return given; }
+  frame(now, events, how) {
+    if (this.#running && now == null) this.#begin();
+    this.#running = now != null;
+    if (this.#remembers && this.#view) this.#bind();
+    const given = this.#given(now, events, how);
+    if (this.#running && this.#opening) for (const e of events) this.#remember(e);
+    if (this.#asked && now != null && this.#byCard) this.#look();
+    return given;
+  }
   #given(now, events, { scale = [], beat = 0.5, metre = 4, key = 0, root = 0, held = false, take } = {}) {
-    if (!this.#view || !this.#root.clientWidth) return [];  // on a phone another tab may be in front
+    if (!this.#view) return [];
+    if (now != null && !this.#root.clientWidth) {  // on a phone another tab may be in front
+      if (this.#bound) this.#catchUp = true;
+      return [];
+    }
     if (take !== this.#take) { this.#take = take; this.#last = this.#chord = null; }
     if (held && now != null) { now = OWN.has(this.study) ? null : this.#last; events = []; }
     if (OWN.has(this.study)) { this.#view.frame(now, events, { scale, beat, metre, key, root }, this.values); return []; }
@@ -445,12 +529,13 @@ export class Art {
       this.#last = null;
       return [];
     }
+    if (this.#catchUp && this.#last != null) this.#view.frame(null);
     if (this.#last == null) { this.#changes = null; this.#backbeat = this.study === "Harmonium" ? new Backbeat() : null; this.#view.frame(null); this.#voyage = this.study === ISLANDS ? new Voyage() : null; this.#rounds = this.study === LEAVES ? new Rounds() : null; this.#sway = this.#rounds && new Sway(); this.#pace = MOVES[this.study] ? new Pace(this.study) : null; if (this.#pace) this.#view.frame(0); }
     else if (now < this.#last && this.#last - now < 1) now = this.#last;  // the page's clock is put right now and then, by a little; to a picture an earlier time is a new beginning
     const passed = this.#last == null ? 0 : now - this.#last; this.#last = now; this.#keepUp(); if (!this.#view) return [];
     const lead = LEADS[this.study];
     this.#k = events.findLast((e) => e.kind === "step")?.k ?? this.#k;
-    let given = signals(events, this.#chord, EACH_NOTE.has(this.study)).filter(({ name }) => !this.muted.has(name) && (!lead || lead.includes(name)));
+    let given = signals(events, this.#chord, EACH_NOTE.has(this.study), this.#bound).filter(({ name }) => !this.muted.has(name) && (!lead || lead.includes(name)));
     this.#chord = events.findLast((e) => e.kind === "chord") ?? this.#chord;
     if (AS_IT_SOUNDS.has(this.study)) given = given.map((s) => asItSounds(s, this.#chord?.key));
     const upright = this.#root.clientWidth < UPRIGHT * this.#root.clientHeight;
@@ -481,7 +566,16 @@ export class Art {
       this.#view.frame(t, given.map((s) => ({ ...s, t })), { drift: this.values.drift, tune: { photos: this.values.photos ?? PHOTOS.initial }, pattern });
       return given;
     }
-    if (!this.#pace) { this.#view.frame(now, given, pattern ? { ...this.values, pattern } : this.values); return given; }
+    if (!this.#pace) {
+      let pulses = given;
+      if (this.#catchUp) {
+        const past = this.#step ? [...this.#leads, this.#step] : this.#leads;
+        pulses = signals(past, null, false, this.#bound).concat(given);
+        this.#catchUp = false;
+      }
+      this.#view.frame(now, pulses, pattern ? { ...this.values, pattern } : this.values);
+      return given;
+    }
     // These two go another way at a note from outside the scale. That is for what is heard as one: a note of the melody, on the beat. The rest is without its pitch, and only lights them
     const t = this.#pace.time(now, events, beat, metre);
     this.#view.frame(t, given.map((s) => {

@@ -37,7 +37,8 @@ function arrows(key, index, count) {
   if (key === "ArrowRight" || key === "ArrowUp") return Math.min(count - 1, index + 1);
 }
 
-const position = (score, step, fraction = 0) =>
+export const noteLength = (score, line) => line.length * (score.in_two ? .5 : .25);
+export const position = (score, step, fraction = 0) =>
   (step.bar * score.metre + (step.k + fraction) / 4) * (score.in_two ? 2 : 1);
 const axis = (width, p) => (beat) => 30 + (width - 34) * (beat - p.beat) / p.beats;
 
@@ -356,7 +357,7 @@ export function performanceView($, sv) {
       if (!line || ghost || line.edition !== score.edition) continue;
       const onset = position(score, line) - pass * score.beats;
       if (onset < -1e-5 || onset >= score.beats) continue;
-      const n = { ...line, beat: onset, beats: line.length * (score.in_two ? .5 : .25) };
+      const n = { ...line, beat: onset, beats: noteLength(score, line) };
       played.push(n);
       if (crosses(score.phrases[index], n)) dirty = true;
     }

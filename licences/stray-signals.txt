@@ -1,4 +1,4 @@
-Stray Signals 0.13.0
+Stray Signals 0.14.0-melody.1
 Original project code · BSD-2-Clause
 
 SF12 · Igor Spasić · Gȧrt
@@ -46,7 +46,7 @@ Stray Signals code · BSD-2-Clause
 Upstream · MIT
 https://git.ediblemonad.dev/art-playground-love/tree/art/entropy?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f
 Adaptation · Stray Signals
-Ten compute shaders reinterpreted as one study with Canvas and WebGL 2 renderers, seeded ink, independent circle packing, adjustable musical gestures, reduced motion and optional blends of contour fields based on shared chord tones.
+Ten compute shaders reinterpreted as one study with Canvas and WebGL 2 renderers, seeded ink, independent circle packing, adjustable musical gestures, reduced motion and chord-tone blends. An optional melody input reshapes each print and its inks as the tune changes.
 
 Harmonium · Jeff Palmer
 Stray Signals code · BSD-2-Clause
@@ -100,7 +100,7 @@ Stray Signals code · BSD-2-Clause
 Upstream · MIT
 https://git.ediblemonad.dev/art-playground-love/tree/art/kaleidoscope?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f
 Adaptation · Stray Signals
-Fold six animated patterns into mirrored wedges with smoother timing and transitions that open from the centre.
+Fold six animated patterns into mirrored wedges. Both inks follow one moving set of mirrors through a transition.
 
 Fractals · Akshay Nair
 Stray Signals code · BSD-2-Clause

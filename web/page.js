@@ -330,7 +330,7 @@ function renderMelodyShape(s) {
   renderScore(s);
 }
 
-// Fetch the written score only when it can be seen. Performance settings such as
+// The Wheel and pictures with melody memory share this score. Settings such as
 // how closely a player follows the melody do not change a single written note.
 const written = melodyView($, sv), take = performanceView($, sv);
 const reading = () => !panels.melody.hidden && !record && (listening ? listener?.panelName === "melody" : onPhone() ? sheet === "music" : !art?.study || side === "controls");
@@ -342,13 +342,13 @@ async function renderScore(s) {
   const box = $("writtenMelody"), intro = $("melodyIntro");
   if (!source) {
     scoreRequest++; memo.score = scoreSource = null;
+    art?.setScore(null);
     if (!$("wheelMelody").hidden) take.clear();
     box.hidden = true; intro.hidden = false;
     write(intro, s.explain.harmony.tune ? "The player makes up the line. Choose Tune below to follow the written melody."
       : "The player makes up the line. Choose a tune to see its written melody.");
     return;
   }
-  if (!listening && art?.study && !reading()) return;
   written.playing(s.playing);
   $("scorePending").hidden = !s.evolving.next_bar;
   const locked = st.locks.includes("melody.line");
@@ -359,7 +359,7 @@ async function renderScore(s) {
   if (!changed("score", [source, s.edition, st.tones, st.harmony.size, st.harmony.plain, s.own])) return;
   const request = ++scoreRequest;
   if (scoreSource !== source) {
-    take.clear();
+    take.clear(); art?.setScore(null);
     scoreSource = source; panels.melody.scrollTop = 0;
     box.hidden = true; intro.hidden = false;
   }
@@ -367,6 +367,7 @@ async function renderScore(s) {
   try {
     const data = await api("GET", "/api/melody");
     if (request !== scoreRequest) return;
+    art?.setScore(data, KEY_PC[st.key]);
     if (!data) { take.clear(); box.hidden = true; intro.hidden = false; write(intro, "There is no written melody for this line."); return; }
     box.hidden = false; intro.hidden = true;
     const colour = (midi) => slotColor(s, (midi + 12 - KEY_PC[st.key]) % 12);
@@ -375,7 +376,7 @@ async function renderScore(s) {
   } catch (e) {
     if (request !== scoreRequest) return;
     box.hidden = true; intro.hidden = false;
-    take.clear();
+    take.clear(); art?.setScore(null);
     write(intro, `Could not read the score. ${e.message}`);
   }
 }
@@ -1826,7 +1827,13 @@ const LAST_KEY = "ambient.picture";
 function kept() { try { const name = localStorage.getItem(LAST_KEY); return gallery.studies.includes(name) ? name : null; } catch (e) { return null; } }
 async function buildArt() {
   try { gallery = await import("./art.js"); }
-  catch (e) { looked = true; picture = null; $("look").remove(); $("app").classList.remove("waiting"); if (linked || listening) toast("The art could not be loaded, so here is the wheel."); return; }
+  catch (e) {  // Leave a known picture in the address so a reload can try again.
+    looked = true; picture = Object.hasOwn(baked.views, linked) ? linked : null;
+    $("look").remove(); $("app").classList.remove("waiting");
+    if (linked || listening) toast("The art could not be loaded, so here is the wheel.");
+    return;
+  }
+  memo.score = null;  // the score may have arrived before the gallery
   last = onPhone() ? kept() ?? FIRST : gallery.studies[0];
   art = new gallery.Art($("art"), (name) => { see(null); toast(`${name} could not be drawn here, so this is the wheel again.`); }, synth.engine);
   for (const [id, label, title] of [["", "Wheel", "The notes, by what they are to the home note"], ["art", "Art", "Pictures that the music draws"]]) {
@@ -2024,7 +2031,8 @@ function frame() {
     const heard = [];
     while (queue.length && queue[0].t <= now) {
       const e = queue.shift();
-      if (now - e.t < 1.5) { spawn(e, e.ghost || 0); heard.push(e); }  // skip what is long past (a hidden tab)
+      if (now - e.t < 1.5) { spawn(e, e.ghost || 0); heard.push(e); }
+      else art?.skipped(e);
     }
     if (status.playing && clockOffset != null && !$("writtenMelody").hidden) {
       const step = 15 / (50 + 100 * status.state.shape.tempo);
@@ -2038,6 +2046,7 @@ function frame() {
     tendWhere(); const its = art?.study && record?.frame();
     if (art?.study && tonicKey !== status.state.key) sayTonic();
     if (art?.study) lightMix(its ? art.frame(its.now, its.events, its.how) : art.frame(status.playing && clockOffset != null ? now : null, heard, { scale: Object.entries(status.state.tones).map(([slot, its]) => centsOf(+slot, its[0])), beat: 60 / (50 + 100 * status.state.shape.tempo), metre: status.state.harmony.metre, key: KEY_PC[status.state.key], root: heardChord?.root }));
+    else if (art) art.frame(status.playing && clockOffset != null ? now : null, heard);
     if (art) tendGround(tnow);
     if (art?.study && !listener?.wheel) {
       // Keep only live wheel effects, so a switch back can pick them up.
@@ -2602,7 +2611,7 @@ buildArt().then(() => {
   if (!listening) return;
   openSide("controls");
   listener = startListening({
-    options, gallery, views: baked.views, panels, picture, see, step, reshaped, opened, tab: firstTab,
+    options, gallery, views: baked.views, panels, picture: gallery ? picture : null, see, step, reshaped, opened, tab: firstTab,
     openChange, changeColor: path => CAT[homeOf(path)],
     current: () => status, picked: () => PICKED[status.explain.harmony.tune] || [],
     address: () => renderAddress(status), playOrStop, bringMicrophone, leaveRecord,

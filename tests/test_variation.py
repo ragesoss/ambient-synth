@@ -212,6 +212,17 @@ def test_the_wheel_tracks_the_played_score_including_edited_notes_and_bars_in_tw
         assert n["midi"] == written["midi"]
 
 
+def test_the_lead_distinguishes_the_added_string_of_a_double_stop():
+    state = attached("Red Wing")
+    score = compose.tune(state)
+    c, _ = play(state, score["duration"])
+    heard = [e["line"] for e in c.events if e["kind"] == "melody"]
+    assert any(n["how"] == "double" for n in score["notes"])
+    assert len(heard) >= len(score["notes"])
+    for played, written in zip(heard, score["notes"]):
+        assert played.get("double", False) == (written["how"] == "double")
+
+
 def test_the_wheel_only_takes_the_lead_and_recognises_free_play():
     free = merge(attached(), {"melody": {"pull": 0}})
     c, _ = play(free, 12)
