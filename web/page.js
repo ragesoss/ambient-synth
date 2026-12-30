@@ -827,9 +827,10 @@ const creditHtml = (c) => esc(c.text) + (c.url ? `, <a href="${esc(c.url)}" targ
 function renderCredit(s) {
   const tune = s.explain.tune, chords = !tune && s.state.harmony.style === "Loop" && options.presets.find((p) => p.credit && s.explain.preset_match[p.id].includes("harmony"));
   const credit = tune?.credit || chords?.credit;
+  const noLicence = credit && (tune?.name || chords?.id)?.startsWith("Cedar Point Reel") && !credit.text.includes("No licence");
   if (!changed("credit", [tune?.name || chords?.id || null, credit])) return;
   $("credit").hidden = !credit;
-  if (credit) $("credit").innerHTML = (tune ? `<b>${esc(tune.name)}</b> ` : "") + creditHtml(credit);
+  if (credit) $("credit").innerHTML = (tune ? `<b>${esc(tune.name)}</b> ` : "") + creditHtml(credit) + (noLicence ? " No licence was given." : "");
 }
 
 function build() {

@@ -252,7 +252,9 @@ def _candidate(state, w, rng, size, merge):
         path = rng.choices(list(free), weights=list(free.values()))[0]
         change, text = _move(path, state, rng, size)
         if change:
-            return path, merge(state, change), text
+            new = merge(state, change)
+            if not state["melody"].get("line") or new["melody"]["line"]:
+                return path, new, text
         tried.add(path)
     return None
 

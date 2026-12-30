@@ -27,7 +27,10 @@ def observation(score, chords=False):
 
 def load(name):
     if tunes.named(name):
-        return variation._source(name)[0]
+        score = variation._source(name)[0]
+        if tunes.named(name).of == "Cedar Point Reel" and "No licence" not in score["credit"]["text"]:
+            score = {**score, "credit": {**score["credit"], "text": score["credit"]["text"] + ". No licence was given"}}
+        return score
     return material.inspect(json.loads(Path(name).read_text()))
 
 

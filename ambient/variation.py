@@ -134,7 +134,7 @@ def _read(name, patch):
 
 def playing(line, loop):
     t = tunes.named(line["source"])
-    if not t:
+    if not t or _source(t.name)[1] != line["version"]:
         return None
     melody = _read(t.name, line["patch"])[1] if line["patch"] else t.melody
     credit = t.credit

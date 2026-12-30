@@ -82,7 +82,7 @@ def options() -> dict:
                               {"id": "leaps", "name": "Leaps", "what": "steps from note to note, or jumps", "lo": "stepwise", "hi": "leaping"},
                               {"id": "syncopation", "name": "Syncopation", "what": "notes off the beat: offbeat starts, anticipations, snaps", "lo": "on the beat", "hi": "off the beat"},
                               {"id": "pickups", "name": "Pickups", "what": "how often a phrase starts with notes leading into its first bar", "lo": "never", "hi": "often"},
-                              {"id": "pull", "name": "The tune", "what": "with the Tune line, over a tune's chart: how much of the tune's own melody it keeps", "lo": "free", "hi": "as written"},
+                              {"id": "pull", "name": "The tune", "what": "how closely the player follows the current written melody", "lo": "free", "hi": "as written"},
                               {"id": "density", "name": "Note density", "what": "with the Tune line: how many notes the break plays against the tune's own; fewer simplifies the tune, more fills it", "lo": "simpler", "hi": "busier"}]},
         "layers": {layer: {"name": LABELS[layer][0], "about": LABELS[layer][1],
                            "voices": [{"id": OFF, "about": "silent"}] * (layer not in ("drums", "pulse")) +

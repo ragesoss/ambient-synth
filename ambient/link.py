@@ -25,7 +25,7 @@ HALF = 3  # a preset with so many of the five aspects the same gives its name
 def of(state: dict) -> dict | None:
     """{preset: its name or None, settings: {name: text}}. None: there is no link to it, as it plays a score of somebody's own."""
     tune = tunes.playing(state)
-    if tune and tune.of in tunes.OWN:
+    if (tune and tune.of in tunes.OWN) or (not tune and state["melody"].get("line")):
         return None
     settings = {}
     if tune:

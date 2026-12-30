@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="icon.svg">
+<title>Musicianship of Theseus · Mode Collapse</title>
+<style>
+  * { box-sizing: border-box }
+  body { color-scheme: dark; color: #f2f4fa; background: #0b0e14; font: 15px/1.5 system-ui,sans-serif; margin: 0 auto; width: min(780px,92%) }
+  header { display: flex; justify-content: space-between; margin: 4vh 0 2vh; align-items: center; color: #ffa932 }
+  a { color: inherit }
+  h1 { font-size: clamp(24px,5vw,37px); letter-spacing: -.04em; margin: 0 }
+  p { margin: 4px 0 16px; color: #c2cadb; text-wrap: pretty }
+  button { font: inherit; color: inherit; cursor: pointer; border-radius: 10px; padding: 10px 14px; border: 1px solid #343947; background: #191d29 }
+  button:hover { border-color: #fff }
+  #scores button { width: 100%; padding: 8px 14px; margin: 0 0 8px; display: block; position: relative; text-align: left }
+  #scores span { display: flex; justify-content: space-between; align-items: center }
+  small,footer { font-size: 13px; color: #afb9cd }
+  svg { display: block; height: clamp(54px,10vh,94px); width: 100%; margin-top: 4px; background: #0f1320; border-radius: 6px }
+  button[aria-pressed=true] { background: #2e2822; border-color: #ffb344; color: #ffbf61 }
+  #play { color: #100c02; font-weight: 700; background: #ffb344; min-width: 100px; border: none; border-radius: 30px }
+  #play:disabled { background: #8391a7 }
+  .controls { display: flex; gap: 14px; align-items: center; margin: 8px 0; flex-wrap: wrap }
+  input { accent-color: #ffb344 }
+  input[type=range] { width: 100%; margin: 10px 0 0; height: 22px }
+  label { margin-left: auto }
+  @media (max-width: 420px) { #play { min-width: 64px } .controls label { font-size: 13px } }
+  output { font-variant-numeric: tabular-nums }
+  footer { padding-top: 14px; margin: 2vh 0; border-top: 1px solid #343947 }
+  @media (max-width: 500px) { body { font-size: 14px } header { margin: 12px 0 } .controls { gap: 8px } .controls button { padding: 8px 12px } }
+</style>
+<header><strong>Mode Collapse</strong><a id="open">Open the tune ↗</a></header>
+<h1>Musicianship of Theseus</h1>
+<p>How far can the melody travel before you hear a different tune? Switch lines as the band plays. The chords and the players stay in place.</p>
+<main>
+  <section id="scores" aria-label="Versions"></section>
+  <input type="range" id="seek" aria-label="Position in the tune" min="0" max="1" value="0" step="0.001">
+  <div class="controls">
+    <button id="play" disabled>Play</button><button id="home">From top</button>
+    <output id="clock"></output><label><input type="checkbox" id="solo"> Lead only</label>
+  </div>
+  <p role="status" id="status">Preparing the players…</p>
+</main>
+<footer><b id="info"></b><div id="credit"></div></footer>
+<script type="module">
+import { render } from "./notes-1.js";
+const data = /*DATA*/;
+const $ = id => document.getElementById(id), player = $("play"), seek = $("seek");
+$("open").href = "./#" + data.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+$("info").textContent = [data.name, data.tempo + " BPM", "Performance seed " + data.seed].join(" · ");
+$("credit").textContent = [data.credit.text, data.credit.terms].filter(Boolean).join(" · ");
+const pitches = data.takes.flatMap(t => t.notes.map(n => n[2]));
+const lo = Math.min(...pitches), height = Math.max(...pitches) - lo + 2;
+let selected = 0, context, buffers, voices = [], playing = false, offset = 0, began = 0;
+const heads = [], buttons = data.takes.map(({step, notes}, i) => {
+  const b = document.createElement("button");
+  const trace = notes.map(([beat, beats, p]) => `<rect x="${beat}" y="${height - 1 - p + lo}" width="${Math.max(.02, beats - .06)}" height="0.8" rx=".1"/>`).join("");
+  b.innerHTML = `<span><b>${step ? step + " edits" : "Original"}</b><small>${notes.length} attacks</small></span>
+    <svg aria-hidden="true" viewBox="0 0 ${data.beats} ${height}" preserveAspectRatio="none">
+    <g fill="${["#65d6e3", "#96e9a0", "#e6a1ef"][i]}">${trace}</g><rect width=".25" height="100%" fill="white"/></svg>`;
+  b.onclick = () => { selected = i; choose(); };
+  heads.push(b.querySelector("svg > rect"));
+  $("scores").append(b);
+  return b;
+});
+function choose() {
+  buttons.forEach((b, i) => b.setAttribute("aria-pressed", i === selected));
+  voices.forEach(({gain}, i) => gain.gain.setTargetAtTime(+(i === 0 ? !$("solo").checked : i - 1 === selected), context.currentTime, .01));
+}
+function draw() {
+  const now = playing ? Math.max(0, context.currentTime - began) % data.duration : offset;
+  seek.value = now / data.duration;
+  for (const head of heads) head.setAttribute("x", now / data.duration * data.beats);
+  $("clock").textContent = now.toFixed(1) + " / " + data.duration.toFixed(1) + " s";
+}
+function stop() {
+  for (const v of voices) { v.gain.gain.setTargetAtTime(0, context.currentTime, .005); v.source.stop(context.currentTime + .03); }
+  voices = [];
+}
+function start() {
+  stop();
+  const when = context.currentTime + .035;
+  began = when - offset;
+  voices = buffers.map(buffer => {
+    const source = context.createBufferSource(), gain = context.createGain();
+    source.buffer = buffer; source.loop = true; gain.gain.value = 0;
+    source.connect(gain).connect(context.destination);
+    source.start(when, offset);
+    return {source, gain};
+  });
+  choose();
+}
+function move(by) { offset = by * data.duration; if (playing) start(); draw(); }
+player.onclick = async () => {
+  context ??= new AudioContext();
+  await context.resume();
+  playing = !playing;
+  if (playing) start();
+  else { offset = Math.max(0, context.currentTime - began) % data.duration; stop(); }
+  player.textContent = playing ? "Pause" : "Play";
+  draw();
+};
+$("home").onclick = () => move(0);
+seek.oninput = () => move(Number(seek.value));
+$("solo").onchange = choose;
+choose(); draw();
+setInterval(() => { if (playing) draw(); }, 40);
+try {
+  buffers = [];
+  for (const events of [data.band, ...data.takes.map(t => t.lead)]) buffers.push(await render(events, {duration: data.duration}));
+  player.disabled = false;
+  $("status").textContent = "The tune loops. Tap any version to switch at the same beat.";
+} catch (e) { $("status").textContent = e.message; }
+</script>
+</html>
