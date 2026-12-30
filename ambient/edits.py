@@ -112,7 +112,7 @@ def seal(edit):
 def record(line, child, move, seed, options, sites, details, ancestry, later):
     score = line.score
     a, b = groups(score), groups(child)
-    metadata = {k: {"before": score[k], "after": child[k]} for k in ("phrases", "credit") if score[k] != child[k]}
+    metadata = {k: {"before": score[k], "after": child[k]} for k in ("phrases", "credit", "found") if score[k] != child[k]}
     delta = changes(a, b, line)
     phrases = {s.phrase for s in sites}
     for k in delta["attacks"]:
@@ -173,7 +173,7 @@ def apply_edit(tune, edit):
             spans.append((i, j, part["after"]))
         updated = {}
         for k, pair in body["metadata"].items():
-            if k not in ("phrases", "credit") or score[k] != pair["before"]:
+            if k not in ("phrases", "credit", "found") or score[k] != pair["before"]:
                 raise Invalid("the tune's phrases or credit have changed")
             updated[k] = pair["after"]
         notes, start = [], 0
