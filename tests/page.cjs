@@ -760,6 +760,42 @@ const HOOK = () => {
       await pick(page, "Entropy"); await page.click("#placardBtn"); await page.click("#mixBtn"); await page.selectOption("#mix select >> nth=0", "Halo"); await page.click("#playBtn"); await shows("Stop");
       await page.waitForFunction(() => /^Halo: \S+/.test(document.querySelector("#placard .pattern").textContent), null, { timeout: 9000 }); await page.click("#playBtn"); await shows("Play");
     },
+    "the written melody is there at rest, can follow the band or stay put, and stays the same as the player goes free": async () => {
+      const context = await b.newContext({ viewport: { width: 1280, height: 800 } }), score = watch(await context.newPage());
+      score.setDefaultTimeout(9000);
+      try {
+        await score.goto(ours.url + "red-wing/");
+        await score.waitForFunction(() => document.getElementById("status").textContent === "stopped");
+        await score.evaluate(() => {
+          window.reads = 0;
+          const post = Worker.prototype.postMessage;
+          Worker.prototype.postMessage = function (message, ...rest) {
+            if (message.args?.includes?.("/api/melody")) reads++;
+            return post.call(this, message, ...rest);
+          };
+        });
+        await score.click('[data-tab="melody"]'); await score.waitForSelector("#scoreRoll .written");
+        assert.equal(await score.innerText("#scoreVersion"), "Original score");
+        assert.equal(await score.locator("#scoreRoll .written").count(), 11);
+        assert.deepEqual(await score.locator("#scoreRoll .chord").allTextContents(), ["G", "C", "G"]);
+        await score.press("#scoreRoll", "Home"); assert.match(await score.textContent("#scoreNote"), /G3 · bar 1, beat 1 · 2 beats/);
+        await score.press("#scoreRoll", "ArrowRight"); assert.match(await score.textContent("#scoreNote"), /beat 3 · 1½ beats/);
+        await score.press("#scoreForm", "End"); assert.equal(await score.textContent("#phraseName"), "Part B · Phrase 8 of 8");
+        await score.evaluate(() => { const pull = document.getElementById("mel-pull"); pull.value = 0; pull.dispatchEvent(new Event("input")); });
+        await score.waitForFunction(() => /freely/.test(document.getElementById("scoreMeaning").textContent));
+        assert.equal(await score.textContent("#playBtn"), "Play");
+        await score.click("#playBtn"); await score.waitForSelector('#scoreRoll .playhead[visibility="visible"]');
+        assert.equal(await score.textContent("#phraseName"), "Part A · Phrase 1 of 8");
+        await score.click("#prevPhrase"); assert.equal(await score.getAttribute("#scoreFollow", "aria-pressed"), "false");
+        assert.equal(await score.getAttribute("#scoreRoll .playhead", "visibility"), "hidden");
+        await score.click("#scoreFollow"); await score.waitForSelector('#scoreRoll .playhead[visibility="visible"]');
+        await score.click("#playBtn"); await score.waitForSelector("#scoreFollow", { state: "hidden" });
+        assert.equal(await score.evaluate(() => reads), 1);
+        await score.click('#melodyStyles [data-value="Phrases"]'); await score.waitForSelector("#writtenMelody", { state: "hidden" });
+        await score.click('#melodyStyles [data-value="Tune"]'); await score.click("#scoreFlow");
+        assert(await score.isVisible('[data-id="flow"]'));
+      } finally { await context.close(); }
+    },
     "a link can open on the art, on a phone too": async () => {
       const phone = watch(await (await b.newContext({ viewport: { width: 360, height: 640 }, reducedMotion: "reduce" })).newPage());
       await phone.goto(ours.url + "?study=Reflections#disco"); await phone.waitForSelector("#art canvas");
@@ -807,6 +843,20 @@ const HOOK = () => {
       await phone.tap("#fillPlay"); await mic(false, "Microphone, Off"); await phone.tap("#micBtn"); await mic(true, "Microphone, Not kept, not sent, not played");
       await phone.tap("#micBtn"); await mic(false, "Red Wing, As written · 4/4"); assert.deepEqual(await phone.evaluate(() => tracks.map((t) => t.readyState)), ["ended", "ended"]);
       await phone.tap("#musicBtn"); await phone.tap("#playBoxBtn"); await phone.waitForTimeout(300); assert(await phone.evaluate(() => { const at = document.getElementById("playMic").getBoundingClientRect(); return document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2)?.id === "playMic"; }));  // the other way to it: its box is in sight as it opens
+      }], ["on a phone the written melody fits, even a six-bar phrase, and a note can be read with a tap", async (phone, open) => {
+      await phone.setViewportSize({ width: 360, height: 740 });
+      await open("solventless-hop/"); await phone.tap("#musicBtn"); await phone.tap('[data-tab="melody"]');
+      await phone.tap("#prevPhrase"); assert.equal(await phone.textContent("#phraseName"), "Part B · Phrase 4 of 4");
+      assert.equal(await phone.locator("#scoreRoll .bar").count(), 6);
+      await phone.locator("#scoreRoll .written").first().tap();
+      assert.match(await phone.textContent("#scoreNote"), /bar 13, beat/);
+      assert(await phone.evaluate(() => {
+        const sheet = document.getElementById("musicSheet"), roll = document.getElementById("scoreRoll").getBoundingClientRect();
+        return sheet.scrollWidth <= sheet.clientWidth && roll.x > 0 && roll.right < innerWidth && roll.bottom < sheet.getBoundingClientRect().bottom;
+      }));
+      await phone.tap("#scoreForm", { position: { x: 5, y: 22 } });
+      assert.equal(await phone.textContent("#phraseName"), "Part A · Phrase 1 of 4");
+      assert.equal(await phone.textContent("#playBtn"), "Play");
       }], ["on a phone the music and the pictures come up over the picture, and go", async (phone, open, is, swipe) => {
       await open("#red-wing");
       // The music's controls come up over the lower half of it, with the key among them; a tap on what is left of the picture, or on what opened them, has them go

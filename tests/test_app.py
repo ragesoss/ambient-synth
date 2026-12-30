@@ -200,15 +200,30 @@ def test_the_tuning_that_you_chose_is_kept_for_the_next_visit(page):
         assert tuning(earlier.ok("GET", "/api/status")) == now and tuning(earlier.ok("POST", "/api/preset/Drift")) == then
 
 
+def test_the_written_melody_is_independent_of_what_the_lead_plays(page):
+    assert page.ok("GET", "/api/melody") is None
+    s = page.ok("POST", "/api/preset/Red%20Wing")
+    read = page.ok("GET", "/api/melody")
+    assert read["generation"] == 0 and read["current"]["name"] == "Red Wing"
+    assert read["current"]["in_two"] and len(read["current"]["phrases"]) == 8
+    assert page.ok("GET", "/api/status")["version"] == s["version"]
+    page.ok("PATCH", "/api/state", melody={"pull": 0, "density": 1})
+    assert page.ok("GET", "/api/melody")["current"]["notes"] == read["current"]["notes"]
+    page.ok("PATCH", "/api/state", melody={"style": "Phrases"})
+    assert page.ok("GET", "/api/melody") is None
+
+
 def test_events_follow_the_music(page):
     page.ok("PATCH", "/api/state", beat={"drums": "House"}, shape={"tempo": 0.7})
     page.ok("POST", "/api/play")
     page.listen(1)
     e = page.ok("GET", "/api/events?since=0")
     assert {"step", "drum"} <= {x["kind"] for x in e["events"]} and e["audible"] is not None
+    assert next(x["bar"] for x in e["events"] if x["kind"] == "step") == 0
     page.listen(1)
     later = page.ok("GET", f"/api/events?since={e['seq']}")
     assert later["events"] and all(x["seq"] > e["seq"] for x in later["events"])
+    assert any(x["bar"] == 1 for x in later["events"] if x["kind"] == "step")
 
 
 def test_your_changes_are_in_the_history_and_undo_covers_them(page):

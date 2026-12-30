@@ -50,7 +50,7 @@ export function melodyView($, sv) {
     return l;
   }
   function playhead(parent, y, height) {
-    return sv("rect", { y, height, width: 1.5, fill: "white", visibility: "hidden" }, parent);
+    return sv("rect", { y, height, width: 1.5, class: "playhead", fill: "white", visibility: "hidden", "pointer-events": "none" }, parent);
   }
   function overview() {
     mapWidth = form.clientWidth; width = roll.clientWidth;
@@ -108,8 +108,11 @@ export function melodyView($, sv) {
     }
     function note(n, old) {
       const left = x(Math.max(p.beat, n.beat)), right = x(Math.min(p.beat + p.beats, n.beat + n.beats)), row = y(n.midi);
-      const box = sv("rect", { x: left + .6, y: row - (old ? 8 : 6), width: Math.max(1, right - left - 1.5),
-        height: old ? 16 : 12, rx: 2.5, fill: colour(n.midi), class: old ? "former" : changed.has(n) ? "changed" : "note" }, roll);
+      const bounds = { x: left + .6, y: row - (old ? 9 : 6), width: Math.max(1, right - left - 1.5),
+        height: old ? 18 : 12, rx: 2.5 };
+      // A dark hairline inside the white rim keeps even a bright pitch distinct.
+      if (changed.has(n)) sv("rect", { ...bounds, fill: "none", stroke: "white", "stroke-width": 3.5 }, roll);
+      const box = sv("rect", { ...bounds, fill: colour(n.midi), class: old ? "former" : changed.has(n) ? "written changed" : "written" }, roll);
       const letter = pitch(n.midi).replace(/-?\d+$/, "");
       if (!old && right - left >= 10 + 6 * letter.length) label(roll, letter, (left + right) / 2, row + 3.5, "middle", "pitch");
       return { n, left, right, row, box };
@@ -129,9 +132,9 @@ export function melodyView($, sv) {
     let text = "Rest";
     if (n) {
       const chord = score.chords.find((c) => inside(c, n.beat));
-      text = `${pitch(n.midi)} · bar ${1 + Math.floor(n.beat / score.metre)}, beat ${beats(1 + n.beat % score.metre)} · ${beats(n.beats)} beat${n.beats === 1 ? "" : "s"}`;
+      text = `${pitch(n.midi)} · bar ${1 + Math.floor(n.beat / score.metre)}, beat ${beats(1 + n.beat % score.metre)} · ${beats(n.beats)} beat${n.beats <= 1 ? "" : "s"}`;
       if (chord) text += ` · ${chord.name}`;
-      if (n.how !== "pick") text += ` · ${n.how}`;
+      if (n.how && n.how !== "pick") text += ` · ${n.how}`;
       if (changed.has(n)) text += " · changed";
     }
     slider(roll, Math.max(0, i), places.length, text);
@@ -165,6 +168,7 @@ export function melodyView($, sv) {
     if (!follow.hidden) setFollow(false);
     inspect(places.indexOf(nearest));
   };
+  roll.onfocus = () => { if (marked < 0 && places?.length) inspect(0); };
   form.onkeydown = (e) => {
     const i = arrows(e.key, index, score.phrases.length);
     if (i != null) { e.preventDefault(); browse(i); }
@@ -188,7 +192,7 @@ export function melodyView($, sv) {
     changes = [...changed, ...former].sort((a, b) => a.beat - b.beat);
     if (source) { index = 0; setFollow(true); }
     if (changes.length && (source || score.generation !== generation) && follow.hidden) {
-      const latest = !source && differences(current.notes, score.notes)[0];
+      const latest = !source && (differences(current.notes, score.notes)[0] || differences(score.notes, current.notes)[0]);
       index = phraseAt(current, (latest || changes[0]).beat);
     }
     index = Math.min(index, current.phrases.length - 1);
