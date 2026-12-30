@@ -33,7 +33,7 @@ export const missing = (name) => NEEDS_CARD.has(name) && (inSoftware() || !webgl
 export const artistOf = (name) => placardFor(name).artist;
 const shown = all.filter((name) => !Object.hasOwn(INSTEAD, name) && !missing(name)), artists = [...new Set(shown.map(artistOf))];
 export const studies = artists.flatMap((artist) => shown.filter((name) => artistOf(name) === artist));
-export { OURS } from "./placards.js";  // what is said there is how it is done here
+export { HEARD, OURS } from "./placards.js";  // what is said there is how it is done here
 
 // Most pictures are drawn by a worker, from a file beside this one, that Stray Signals asks for whenever one is begun. But a page may be open for days, and when there is
 // a newer version of the site the files of this one are gone. So the file is fetched now, and each worker is made from what the page has kept
@@ -267,9 +267,9 @@ export function everyChange(names, first) {
 }
 // And both go with the harmony: the new pattern has fully arrived as the chord changes. So a change has to begin before, and it can, as a chord says how long it is and
 // which progression it is in. Where the next cannot be told, as the harmony is made up on the way, the change begins with the chord
-// A chord's name, as it sounds: its root, from C, and its kind, from its numeral. So the V of C and the I of G are one
+// A chord's name, as it sounds: its root, from C, and its kind, from its numeral. So the V of C and the I of G are one. In a recording (recording.js) it has a name and no numeral
 const named = (numeral, root, key = 0) => `${(root + key) % 12}${numeral.replace(/^[♭♯]+|\/.*$/g, "").replace(/^[IV]+|^[iv]+/, (x) => (x < "a" ? "" : "m"))}`;
-const called = (e) => named(e.prog?.[e.pos] ?? "", e.root, e.key);
+const called = (e) => e.name ?? named(e.prog?.[e.pos] ?? "", e.root, e.key);
 // The chord after `e`, or null. From the last of a progression it is the first, if that is known to come round: `before` is the progression there was at the last chord
 function following(e, before) {
   if (!e.prog || (e.pos + 1 === e.prog.length && before !== e.prog.join())) return null;
@@ -377,13 +377,16 @@ export class Art {
   muted = new Set();      // the signals that are kept from it
   settings = {};          // each one's own, by its name: studyInfo(name).control and .patterns; and `tonics`, their patterns ByChord, for each key, from C, that one was chosen in
   #still = matchMedia("(prefers-reduced-motion: reduce)");  // then a picture stays at one pattern
-  #root; #failed; #sound; #view = null; #last = null; #k = 0; #pace = null; #backbeat = null; #changes = null; #way; #chord = null; #held = 0; #tune; #voyage = null; #rounds = null; #sway = null; #timed = null;  // #last: the time it was given last, or null at rest; #k: the step that sounds; #way: the pattern that is chosen, or how they change; #held: when the chord was last given; #timed: since when, and how many pictures there were
+  #root; #failed; #sound; #view = null; #last = null; #k = 0; #pace = null; #backbeat = null; #changes = null; #way; #chord = null; #held = 0; #tune; #voyage = null; #rounds = null; #sway = null; #timed = null; #take;  // #last: the time it was given last, or null at rest; #k: the step that sounds; #way: the pattern that is chosen, or how they change; #held: when the chord was last given; #timed: since when, and how many pictures there were
   // What plays, by name. Another tune is another island
   set tune(name) {
     if (name === this.#tune) return;
     this.#tune = name;
     if (this.study === ISLANDS) this.show(ISLANDS);
   }
+
+  // Where the sound comes from: the engine, or a recording (recording.js). What is seen begins again with it
+  set sound(its) { if (its === this.#sound) return; this.#sound = its; this.show(this.study); }
 
   // root: the element that it fills. failed(name): it could not be drawn. sound: the engine (engine.js), for those that are drawn from it
   constructor(root, failed, sound) {
@@ -429,10 +432,13 @@ export class Art {
   get blend() { return this.#view?.blend ?? []; }  // all that are, and how much of it each is
   get values() { return this.settings[this.study] ??= {}; }
   // Once a frame: the time, or null if there is no music, the events that have come due since the last, and of the music: its scale, in cents above
-  // the home note, how long a beat is, and how many a bar has; its key, from C, and the root of the chord, from the home note. Returns the signals it was given
+  // the home note, how long a beat is, and how many a bar has; its key, from C, and the root of the chord, from the home note. Of a recording also whether it is held, and then the picture stands
+  // still, and `take`: with another it begins again. Returns the signals it was given
   frame(now, events, how) { const given = this.#given(now, events, how); if (this.#asked && now != null && this.#byCard) this.#look(); return given; }
-  #given(now, events, { scale = [], beat = 0.5, metre = 4, key = 0, root = 0 } = {}) {
+  #given(now, events, { scale = [], beat = 0.5, metre = 4, key = 0, root = 0, held = false, take } = {}) {
     if (!this.#view || !this.#root.clientWidth) return [];  // on a phone another tab may be in front
+    if (take !== this.#take) { this.#take = take; this.#last = this.#chord = null; }
+    if (held && now != null) { now = OWN.has(this.study) ? null : this.#last; events = []; }
     if (OWN.has(this.study)) { this.#view.frame(now, events, { scale, beat, metre, key, root }, this.values); return []; }
     if (now == null) {
       if (this.#last != null && !STAYS.has(this.study)) { this.#view.frame(null); if (this.beside && this.#byCard) this.#look(); }

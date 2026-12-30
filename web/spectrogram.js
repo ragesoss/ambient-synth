@@ -292,7 +292,7 @@ export function mount(root, { onError = console.error, sound = null, still = fal
         for (const i of surface.since(at)) surface.tell(i, barsAt(surface.at[i % ROWS]), chord());
       }
       if (came >= 0) { const due = clock + page() + shift; late = between(Math.max(late - CATCHES * Math.min(0.1, page() - (drawn?.t ?? 0)), due - surface.last), 0, WAITS); front = between(due - late, front, surface.last); }
-      const v = look(), t = page(), color = values.color ?? "voice", says = [color, front, still && surface.count, top, v.seconds, v.turn, v.tilt, v.high, v.range, wide, tall].join(); if (says === drawn?.says || t - drawn?.t < FRAME[coarse]) return;
+      const v = look(), t = page(), color = sound?.parts === false ? "loudness" : values.color ?? "voice", says = [color, front, still && surface.count, top, v.seconds, v.turn, v.tilt, v.high, v.range, wide, tall].join(); if (says === drawn?.says || t - drawn?.t < FRAME[coarse]) return;
       if (drawn && playing && sound && !still && t - drawn.t < 0.5) { slow.sum += t - drawn.t; slow.many++; if (slow.sum > WATCHES) tryLess(slow.sum / slow.many); }
       const at = `${v.shape} ${v.turn} ${v.tilt} ${v.deep} ${v.high}`, matrix = drawn?.at === at ? drawn.matrix : viewed(v.shape, v.turn, v.tilt, v.deep, v.high, fitted(v.shape, viewOf(v.shape).turn, viewOf(v.shape).tilt, v.deep, v.high).far); drawn = { says, t, at, matrix };
       surface.draw({ ...v, metre: music.metre, behind: Math.cos(v.turn * Math.PI / 180) < 0, now: still ? surface.last : front, top: top + OVER, matrix, width: wide, height: tall, sweep: still, coarse, color }); if (!canvas.dataset.ready) canvas.dataset.ready = "true";

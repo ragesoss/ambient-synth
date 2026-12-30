@@ -1,6 +1,6 @@
 // The page itself, in a browser:  node tests/page.cjs [chromium|webkit]
 const fs = require("fs"), path = require("path");
-const { serve, site, browser, run, assert } = require("./site.cjs");
+const { serve, site, browser, run, assert } = require("./site.cjs"), made = require("./made.cjs");
 const TUNES = { "Cedar Point Reel": "Marcel Ardans", "Cognitive Surrender": "Sage Ross", "Mode Collapse": "Sage Ross", "Perplexity Waltz": "Sage Ross", "Solventless Hop": "Sage Ross",
   "Red Wing": "Kerry Mills", "Down Yonder": "L. Wolfe Gilbert", "Big Sciota": "West Virginia" };
 
@@ -187,6 +187,40 @@ const HOOK = () => {
       assert(await page.isHidden("#pickOwn"));
       return `${heard.rms.toFixed(1)} dB`;
     },
+    "in a recording the notes, the chords, the key and the beat are found, where they are plain": async () => {
+      const its = await page.evaluate(async ([music, spectrum, chords]) => {
+        const { Listener } = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/recording.js`, document.baseURI)), RATE = 48000;
+        [music, spectrum] = [music, spectrum].map((f) => eval(`(${f})`)); const sound = music(chords), hears = new Listener(RATE), all = [];
+        for (let t = 0.02; t < 2 * chords.length; t += 1 / 60) all.push(...hears.hear(t, spectrum(sound, Math.round(t * RATE), 1024), spectrum(sound, Math.round(t * RATE), 4096)));
+        return { all, key: hears.key, beat: hears.beat };
+      }, [made.music.toString(), made.spectrum.toString(), made.CHORDS]);
+      const of = (kind) => its.all.filter((e) => e.kind === kind), known = (from) => [...Array(24)].map((_, b) => from(made.CHORDS[Math.floor(b / 4)], b % 4)), key = (e) => of("chord").findLast((c) => c.t <= e.t)?.key ?? 0;
+      const found = (kind, notes) => notes.filter((n, b) => of(kind).some((e) => Math.abs(e.t - b / 2 - 0.02) < 0.06 && Math.abs(e.at - 1200 + 100 * e.key_ - 100 * n) < 40)).length;
+      for (const e of its.all) e.key_ = key(e);  // (what is told of a pitch is from the home note that there is then)
+      const bass = found("bass", known((chord) => chord[0] - 24)), melody = found("melody", known((chord, b) => chord[b % 3] + 12)), names = made.CHORDS.map((c, i) => of("chord").filter((e) => e.t > 2 * i + 0.1 && e.t < 2 * i + 2).at(-1)?.name);
+      assert(bass > 20 && melody > 20, `${bass} notes of the bass and ${melody} of the melody, of 24 each`);
+      assert.deepEqual(names, ["7", "0", "2", "4m", "0", "7"]); assert.equal(its.key, 7); assert(Math.abs(its.beat - 0.5) < 0.01, its.beat);
+      const beats = of("step").filter((e) => e.k % 4 === 0 && e.t > 6).map((e) => Math.abs(e.t * 2 - Math.round(e.t * 2)) / 2); assert(Math.max(...beats) < 0.05, beats.join()); assert(of("drum").length > 8);
+      return `${bass} and ${melody} of 24`;
+    },
+
+    "a recording of your own is played as it is, and moves the pictures; it can be held and sought in, and a tune takes its place": async () => {
+      const file = { name: "Down by the Test.wav", mimeType: "audio/wav", buffer: made.wav(made.music(made.CHORDS)) }, dim = (what) => page.evaluate((what) => [...document.querySelectorAll(what)].every((b) => b.disabled), what);
+      await page.click("#playBoxBtn"); assert(await page.isVisible("#playDrop") && await page.isHidden("#bringBox"));
+      await page.setInputFiles("#playFile", { name: "no.mp3", mimeType: "audio/mpeg", buffer: Buffer.from("not a sound") }); await page.waitForFunction(() => /cannot play that file/.test(document.getElementById("toast").textContent) && !document.getElementById("app").classList.contains("recorded"));
+      await page.evaluate(([name, type, data]) => { const to = new DataTransfer(); to.items.add(new File([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], name, { type })); document.body.dispatchEvent(new DragEvent("drop", { dataTransfer: to, bubbles: true, cancelable: true })); }, [file.name, file.mimeType, file.buffer.toString("base64")]);  // let go of anywhere
+      await page.waitForFunction(() => document.getElementById("whereTime").textContent === "0:00 / 0:12"); assert.equal(await page.title(), "Down by the Test · Mode Collapse"); assert(await page.isVisible("#art canvas"));  // a picture is there by itself, as the wheel has nothing to show
+      assert(await dim('.tabrow button, #viewChips [data-value=""], #wall [data-value=""]') && await page.isHidden("#pickGenre") && await page.isHidden("#keys")); await page.click("#shareBtn"); assert.match(await page.textContent("#toast"), /^Your own recording is only on this computer/);
+      await pick(page, "Flow"); await page.evaluate(() => { window.lit = {}; const { animate } = Element.prototype; Element.prototype.animate = function (...a) { const its = this.dataset?.value; if (its) lit[its] = (lit[its] ?? 0) + 1; return animate.apply(this, a); }; });
+      await page.click("#mixBtn"); await page.click("#playBtn"); await shows("Pause"); await page.waitForFunction(() => ["bass", "chord", "melody", "drum"].every((name) => lit[name] > (name === "chord" ? 0 : 2)), null, { timeout: 9000 });  // it is heard, and moves the picture
+      const heard = await page.evaluate(() => listen(1)); assert(heard.bad === 0 && heard.rms > -45, JSON.stringify(heard));
+      await page.evaluate(() => { const its = document.getElementById("where"); its.value = 10; its.dispatchEvent(new Event("input")); }); await page.waitForFunction(() => /^0:1[01] /.test(document.getElementById("whereTime").textContent));
+      await page.click("#playBtn"); await shows("Play"); assert.equal(await page.textContent("#status"), "paused"); await page.waitForTimeout(500); const held = await look(page); await page.waitForTimeout(700); assert.deepEqual(await look(page), held);  // the picture stands still, and has not gone to rest
+      await page.click("#playBtn"); await page.waitForFunction(() => document.getElementById("status").textContent === "stopped" && document.getElementById("playBtn").textContent === "Play", null, { timeout: 9000 });  // to its end
+      if (await page.isVisible("#controlsBtn")) await page.click("#controlsBtn"); await page.click('[data-tab="tune"]:visible'); await page.click('#pickTune [data-value="Big Sciota"]'); await page.waitForFunction(() => document.title === "Big Sciota · Mode Collapse"); assert(await page.isHidden("#whereBox") && !await dim(".tabrow button"));
+      await page.click("#playBtn"); await shows("Stop"); return `${heard.rms.toFixed(1)} dB`;
+    },
+
     "the button for it says what it takes, and there a file can be chosen, or let go of": async () => {
       const box = () => page.isVisible("#bringBox"), tune = () => page.locator("#pickTune .own").count();
       await page.click('[data-tab="tune"]'); assert.equal(await box(), false);

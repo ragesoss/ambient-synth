@@ -96,17 +96,19 @@ details.more[open] summary::before { content: "▾ "; }
 .picks .chip { text-align: left; border-radius: 10px; font-weight: 600; min-width: 0; }
 .picks .chip.add { border-style: dashed; color: var(--muted); }
 .picks .chips { display: contents; }
-#bringBtn[aria-expanded="true"] { color: var(--text); border-color: var(--home); }
-#bringBox { margin-bottom: 8px; }
-#bringBox b { color: var(--text); font-weight: 600; }
-#bringBox .what:last-child { margin-bottom: 0; }
-#bringDrop { border: 2px dashed color-mix(in srgb, var(--muted) 70%, transparent); border-radius: 10px; padding: 18px 10px; margin-bottom: 10px; text-align: center; }
-#bringDrop.over { border-color: var(--home); background: color-mix(in srgb, var(--home) 12%, transparent); }
-#bringChoose { font: inherit; font-weight: 600; color: var(--home); background: none; border: 0; padding: 0 2px; text-decoration: underline; cursor: pointer; }
+.picks .add[aria-expanded="true"] { color: var(--text); border-color: var(--home); }
+:is(#bringBox, #playBox) { margin-bottom: 8px; }
+:is(#bringBox, #playBox, #pickRecord) b { color: var(--text); font-weight: 600; }
+:is(#bringBox, #playBox) .what:last-child { margin-bottom: 0; }
+.drop { border: 2px dashed color-mix(in srgb, var(--muted) 70%, transparent); border-radius: 10px; padding: 18px 10px; margin-bottom: 10px; text-align: center; }
+.drop.over { border-color: var(--home); background: color-mix(in srgb, var(--home) 12%, transparent); }
+.drop button { font: inherit; font-weight: 600; color: var(--home); background: none; border: 0; padding: 0 2px; text-decoration: underline; cursor: pointer; }
+#app.recorded :is(#keys, #credit, #evoStrip, #sleep, #pickOwn, #pickTuneAbout, [data-id="tune"] .sect) { display: none; }  /* a recording has no notes that are known, and nothing that could be set */
+#whereBox { max-width: 420px; } #whereTime { min-width: 82px; }
 .bytouch { display: none; }
 @media (hover: none) { .byhand { display: none; } .bytouch { display: inline; } }  /* (nobody drops a file with a finger) */
 #pickOwn select { font-size: 12.5px; padding: 1px 4px; max-width: 200px; }
-#pickOwn button { font: inherit; color: inherit; background: none; border: 0; padding: 0 2px; text-decoration: underline; cursor: pointer; }
+:is(#pickOwn, #pickRecord) button { font: inherit; color: inherit; background: none; border: 0; padding: 0 2px; text-decoration: underline; cursor: pointer; }
 
 /* layout */
 #layout { display: grid; gap: 10px; padding: 10px; min-height: 0; min-width: 0; }
@@ -211,7 +213,7 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 .aspects .chip, .genres .chip { border-radius: 999px; padding: 6px 14px; font-weight: 600; }
 .aspects .chip.sel::before { content: "✓ "; }
 .moods .chip.part, .genres .chip.part { border-style: dashed; }
-.genres .chip:disabled { opacity: .4; cursor: default; }
+:is(.genres .chip, #viewChips .chip, .tile, .tabrow button):disabled { opacity: .4; cursor: default; }
 .subhead { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 6px 0 2px; }
 [data-tab].partlocked::after { content: " 🔒"; font-size: 10px; }
 .savebox { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
@@ -368,6 +370,7 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
     <span class="title">Mode Collapse</span>
     <button id="playBtn">Play</button>
     <div class="vol"><span class="v label">Volume</span><input type="range" id="volume" min="0" max="1" step="0.01"><span class="v" id="volume-value"></span><span id="volumeLock"></span></div>
+    <div class="vol" id="whereBox" hidden><input type="range" id="where" min="0" max="0" step="0.1" value="0" aria-label="Where in your recording"><span class="v" id="whereTime"></span></div>
     <button id="moodsBtn" title="Moods, songs and styles, your own presets, and a part of any of them">Presets</button>
     <div id="evoStrip">
       <button id="evolveBtn" title="Evolution: the music changes its own settings">Evolve</button>
@@ -421,9 +424,9 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 
   <section class="panel" data-id="tune" data-title="Tune &amp; genre">
     <h2>Tune</h2>
-    <div class="picks"><div class="chips" id="pickTune"></div><button class="chip add" id="bringBtn" aria-expanded="false" aria-controls="bringBox">+ Your own score</button></div>
+    <div class="picks"><div class="chips" id="pickTune"></div><button class="chip add" id="bringBtn" aria-expanded="false" aria-controls="bringBox">+ Your own score</button><button class="chip add" id="playBoxBtn" aria-expanded="false" aria-controls="playBox">+ Your own recording</button></div>
     <div class="inset" id="bringBox" hidden>
-      <div id="bringDrop"><span class="byhand">Drop your score here, or</span> <button id="bringChoose"><span class="byhand">choose</span><span class="bytouch">Choose</span> a file</button></div>
+      <div class="drop" id="bringDrop"><span class="byhand">Drop your score here, or</span> <button id="bringChoose"><span class="byhand">choose</span><span class="bytouch">Choose</span> a file</button></div>
       <input type="file" id="bringFile" accept=".musicxml,.xml,.mxl,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml" hidden>
       <p class="what"><b>What it takes:</b> MusicXML (.musicxml, .xml or .mxl), up to 12 MB. MuseScore, Sibelius, Finale, Dorico and others
         export it. A PDF, a picture or a MIDI file cannot be read.</p>
@@ -433,6 +436,15 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
       <p class="what"><b>Then</b> it is one of the tunes: as written or in any genre, and Evolve and every control work on it. The file is read
         here in your browser, and is not sent anywhere.</p>
     </div>
+    <div class="inset" id="playBox" hidden>
+      <div class="drop" id="playDrop"><span class="byhand">Drop your recording here, or</span> <button id="playChoose"><span class="byhand">choose</span><span class="bytouch">Choose</span> a file</button></div>
+      <input type="file" id="playFile" accept="audio/*,.mp3,.m4a,.aac,.flac,.wav,.ogg,.opus" hidden>
+      <p class="what"><b>What it does:</b> it is played as it is, and it moves the pictures, all but the wheel. It is not made into a tune, so it has no genre, and nothing in it can be changed.</p>
+      <p class="what"><b>What it takes:</b> an audio file that your browser can play: MP3, AAC (.m4a), WAV and FLAC work in nearly all.</p>
+      <p class="what"><b>How it is heard:</b> bass, melody, chords, drums and the beat are guessed from the sound. That goes best where few play, and least well where it is dense or free in time.</p>
+      <p class="what">The file is played here in your browser, and is not sent anywhere.</p>
+    </div>
+    <p class="what" id="pickRecord" hidden></p>
     <p class="what" id="pickTuneAbout">None now: the music is made up as it goes.</p>
     <p class="what" id="pickOwn" hidden></p>
     <div class="sect">
