@@ -28,21 +28,23 @@ export class Microphone extends Heard {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error("This browser gives no microphone to this page.");
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: AS_IT_IS }); } catch (e) { throw new Error(WRONG[e.name] ?? "The microphone could not be opened."); }
     if (turn !== this.#turn) { off(stream); return; }  // not wanted any more
-    let source;
-    try { source = this.context.createMediaStreamSource(stream); } catch (e) {  // Firefox wants the computer's own rate
-      if (this.begun) { off(stream); throw new Error("The microphone is another one now. Choose it again."); }
-      this.context.close(); this.#on(); source = this.context.createMediaStreamSource(stream);
-    }
-    await this.context.resume();
-    if (turn !== this.#turn) { off(stream); return; }
-    this.#stream = stream; this.#source = source; source.connect(this.#input); this.#since = this.context.currentTime;
+    this.#stream = stream;
+    try {
+      let source;
+      try { source = this.context.createMediaStreamSource(stream); } catch (e) {  // Firefox wants the computer's own rate
+        if (this.begun) throw new Error("The microphone is another one now. Choose it again.");
+        this.context.close(); this.#on(); source = this.context.createMediaStreamSource(stream);
+      }
+      await this.context.resume(); if (turn !== this.#turn) { off(stream); return; }
+      this.#source = source; source.connect(this.#input); this.#since = this.context.currentTime;
+    } catch (e) { off(stream); if (turn === this.#turn) this.pause(); throw e instanceof DOMException ? new Error("The microphone could not be listened to.") : e; }
     if (this.begun) this.again(); this.begun = true;
     stream.getAudioTracks()[0].onended = () => { this.pause(); this.#fault("The microphone was disconnected."); };
     this.#changed();
   }
-  pause() {  // it is off then, and not only unheard
-    this.#turn++; if (!this.#source) return;
-    this.#before = this.at; this.#source.disconnect(); off(this.#stream); this.#source = this.#stream = null; this.context.suspend(); this.#changed();
+  pause() {  // it is off then, and not only unheard; also if it was only just let
+    this.#turn++; const at = this.at; off(this.#stream); this.#stream = null; if (!this.#source) return;
+    this.#before = at; this.#source.disconnect(); this.#source = null; this.context.suspend(); this.#changed();
   }
   dispose() { this.#changed = this.#fault = () => {}; this.pause(); this.context.close(); }
 }

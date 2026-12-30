@@ -1,5 +1,5 @@
 /*!
-Stray Signals 0.12.1
+Stray Signals 0.13.0
 Original project code · BSD-2-Clause
 
 SF12 · Igor Spasić · Gȧrt
@@ -624,7 +624,7 @@ For more information, please refer to <http://unlicense.org>
 */
 
 // package.json
-var version = "0.12.1";
+var version = "0.13.0";
 
 // timing.js
 function envelope() {

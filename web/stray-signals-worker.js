@@ -1,5 +1,5 @@
 /*!
-Stray Signals 0.12.1
+Stray Signals 0.13.0
 Original project code · BSD-2-Clause
 
 SF12 · Igor Spasić · Gȧrt
