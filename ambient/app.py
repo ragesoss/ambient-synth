@@ -15,7 +15,7 @@ import base64
 import json
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from . import evolve, explain, genres, harmony, metres, music, samples, tunes
+from . import compose, evolve, explain, genres, harmony, metres, music, samples, tunes
 from .engine import Engine
 from .presets import ASPECTS, BANDS, CREDITS, FIRST, WHOLE
 from .room import NOT_KEPT, STOP_FADE_S, Room
@@ -110,6 +110,9 @@ class App:
                 return options()
             case ("GET", "status"):
                 return room.status()
+            case ("GET", "melody"):
+                current = compose.tune(room.state) if room.state["melody"]["style"] == "Tune" else None
+                return current and {"current": current, "original": None, "generation": 0}
             case ("GET", "events"):  # notes and drum hits as scheduled, with the score time being heard
                 return room.events(int(parse_qs(url.query).get("since", ["0"])[0]))
             case ("PATCH", "state"):
