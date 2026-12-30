@@ -3,24 +3,24 @@
 Each `.flac` file holds one instrument's samples, end to end, in mono. `recordings.json` says where each sample begins and how
 long it is, which keys it is for, the frequency it sounds at (`root`), its gain, and its loop if it has one; of a drum kit, which
 stroke it is (`stroke`: the drum, and how hard, 0 to 1). The files are marked 48 kHz whatever rate a sample was recorded at, so that a
-browser decodes them unaltered; `root` allows for it. `tools/cut_recordings.py` made them from SoundFonts, and the last two were made from
-single takes, by `tools/cut_takes.py` and `tools/cut_kit.py`.
+browser decodes them unaltered; `root` allows for it. `tools/cut_recordings.py` and `tools/cut_mandolin.py` made them from SoundFonts, and the last two were
+made from single takes, by `tools/cut_takes.py` and `tools/cut_kit.py`.
 
 | Files | What | Terms |
 | --- | --- | --- |
-| `dobro.flac`, `banjo.flac`, `guitar.flac`, `upright.flac` | recordings of the author's own squareneck resonator guitar, five-string banjo, steel-string guitar and upright bass | CC0: free for any use (`CC0-1.0.txt`) |
-| `fiddle.flac`, `nylon.flac`, `harmonica.flac`, `trumpet.flac`, `clarinet.flac`, `trombone.flac`, `tuba.flac` | from FluidR3 GM, by Frank Wen (2000-2002, 2008) and Toby Smithe (2008), one velocity of each, mixed to mono | MIT (`FluidR3-LICENSE.txt`) |
+| `dobro.flac`, `banjo.flac`, `guitar.flac`, `upright.flac`, `mandolin.flac`, `harmonica.flac` | recordings of the author's own squareneck resonator guitar, five-string banjo, steel-string guitar, upright bass, mandolin and chromatic harmonica | CC0: free for any use (`CC0-1.0.txt`) |
+| `fiddle.flac`, `nylon.flac`, `trumpet.flac`, `clarinet.flac`, `trombone.flac`, `tuba.flac` | from FluidR3 GM, by Frank Wen (2000-2002, 2008) and Toby Smithe (2008), one velocity of each, mixed to mono | MIT (`FluidR3-LICENSE.txt`) |
 | `electric.flac` | from FSBS Electric Guitar, direct (2022), by FreePats: a Fender electric guitar, as it comes out of its socket | CC0: free for any use (`CC0-1.0.txt`) |
 | `kit.flac` | from Virtuosity Drums (2021), by Versilian Studios and Karoryfer Samples: a jazz drum kit, played by Austin McMahon | CC0: free for any use (`CC0-1.0.txt`) |
 
 ## How each was made
 
-Each file was cut out of a SoundFont, or for the electric guitar and the drum kit out of single takes, and these are the commands. All seven of the first
-table were run again on 2026-12-28 (flac 1.5.0) and gave the same bytes and the same entries in `recordings.json`.
+Each file was cut out of a SoundFont, or for the electric guitar and the drum kit out of single takes, and these are the commands. The first six of the first
+table were run again on 2026-12-28, and the harmonica twice on 2026-12-29 (flac 1.5.0), and gave the same bytes and the same entries in `recordings.json`.
 
 ### The dobro, the banjo, the guitar, the upright bass, the fiddle, the nylon-string guitar and the harmonica
 
-`python3 tools/cut_recordings.py SOURCE BANK PROGRAM NAME`, and for the dobro a LONGEST of 6 seconds after that.
+`python3 tools/cut_recordings.py SOURCE BANK PROGRAM NAME`, and for the dobro a LONGEST of 6 seconds after that, and for the harmonica `--even --speaks 40`.
 
 | File | Source, bank, program, name | Samples | Seconds in the file | Bytes | SHA-256 |
 | --- | --- | --- | --- | --- | --- |
@@ -30,18 +30,45 @@ table were run again on 2026-12-28 (flac 1.5.0) and gave the same bytes and the 
 | `upright.flac` | `upright.sf2`, 0, 32, Upright bass | 8 | 18.3 | 613,206 | `4e106cc768aa7a1f779c4b0ceb27f2256c1728514aba7635d31fbb5fee428ed9` |
 | `fiddle.flac` | `FluidR3_GM.sf2`, 0, 110, Fiddle | 14 | 15.9 | 1,095,493 | `d07312dd39b3d424f1983f256368f7574c90f1dd6f3508ae948c86512b6e9b4c` |
 | `nylon.flac` | `FluidR3_GM.sf2`, 0, 24, Nylon String Guitar | 10 | 17.5 | 536,174 | `9eb0d2af28ff46c68baec9c4569acd8f1db4ec18c566864546ea90f0f905c6fc` |
-| `harmonica.flac` | `FluidR3_GM.sf2`, 0, 22, Harmonica | 8 | 2.8 | 192,212 | `6c24205de8c25f44676ec3f01cfb5d2d9c8ef92c827a05f9e1cf713e32711892` |
+| `harmonica.flac` | `harmonica-own.sf2`, 0, 22, Other draft 3 | 12 | 21.6 | 1,631,112 | `8c3e93517a4a814735b3a7718ed42b3c9c98030fdab0724e3a502736b82fb0c2` |
 
-The first four sources are SoundFonts that the author made of recordings of their own instruments. How those were made is not written down here yet, and they
+The first four sources, and the harmonica's, are SoundFonts that the author made of recordings of their own instruments. How those were made is not written down here yet, and they
 cannot be had from here yet. The files that were cut have these SHA-256 sums:
 
 - `dobro.sf2`: `3b01ac185ff1fae6455734f46ffce9b02d656ddff6ca0739ff05bacf8b41d1c5`
 - `banjo-own.sf2`: `d7477a4973a3001f35fdd44474add349f6c6b42a27c36c60acc4e4fd0d4e18fb`
 - `guitar-d1.sf2`: `4b83be721334eacf62173ae9a060092ac10f022ab0842939fa0597e94532b5c0`
 - `upright.sf2`: `5edd1a7ae47942f5aa33fff6fb49458e1bc2f6d5793e85d5cdad7247f471c2c8`
+- `harmonica-own.sf2`: `e5439949a2bc1315baee1006909400948b9e9a6d2006f4bd05059bc8bd77e8da`
 
-`FluidR3_GM.sf2` is the one that the horns are from, below. What was done to the sound is what is said there of the horns, but that the four of the author's
-have no loops: each sample is as long as its string rang, or for the dobro 6 seconds at most, with a fade over the last 0.3.
+`FluidR3_GM.sf2` is the one that the horns are from, below. What was done to the sound is what is said there of the horns, but that the author's four with
+strings have no loops: each sample is as long as its string rang, or for the dobro 6 seconds at most, with a fade over the last 0.3.
+
+The harmonica has loops. Two things more were done to it, with the two options:
+
+- `--even`: the `gain` of each sample makes its loudest 0.4 s as loud (ITU-R BS.1770) as those of the others are on average, so that the keys are even.
+- `--speaks 40`: some reeds took longer to speak than others. Of those the beginning is left out, as much as it takes for them to be there within 40 ms.
+
+(Until 2026-12-29 the synth had another harmonica, FluidR3 GM's, bank 0, program 22.)
+
+### The mandolin
+
+**The source** is `mandolin-flatiron.sf2`, a SoundFont that the author made of recordings of their own mandolin, a Flatiron: 1,376,154 bytes, SHA-256
+`76d0b9754d6122ade70fdbb76fb6b59026466dc15559fec8b3fa394a8988c1d6`. It cannot be had from here yet either. It has two presets: "Mandolin draft 3" (program 25), which is single
+notes, and "Mandolin chucks" (program 27). Each of those is a whole major chord, struck over all its strings and damped at once.
+
+**The command:** `python3 tools/cut_mandolin.py mandolin-flatiron.sf2 mandolin`. It was run twice (Python 3.13, NumPy 2.4.4, flac 1.5.0), with the same bytes and the same entry
+both times: `mandolin.flac`, 16 samples, 14.3 seconds, 454,873 bytes, SHA-256 `ebc69efe5f60daa9760a6026e3f68e338a42d2cb6732557e73076f68d666c30f`.
+
+**Which key is what.** Four of the samples are single notes, for the keys from 36 up. The other twelve are the chops: chords on C, E, G and A, each struck in three ways, which
+the SoundFont has by velocity (60, 100 and 127 were taken). They lie at the keys 0 to 35, where no mandolin has a note, by the chord's root: a chop on C is key 0, 12 or 24, whichever
+of the three, on C sharp 1, 13 or 25, and so on. **So a chop is not to be played for each note of a chord, but once.**
+
+**What was done to the sound** is what is said of the horns, and the `gain` of each sample makes its loudest 0.4 s as loud (ITU-R BS.1770) as those of the others.
+
+**What the synth adds when it plays them** is in `ambient/samples.py` (`VOICES`, `CHOPS`, `chop` and the instrument at 800 + n): the voice's trims (32.3 dB for a melody, 28.3 for the rhythm part,
+29.0 for chords, and 5.2 more for a chop); the three chops of a chord in turn; and the softer a string is struck, the duller. There is no minor chop: minor chords are struck string by
+string from the single notes, and as short.
 
 ### The trumpet, the clarinet, the trombone and the tuba
 
@@ -144,18 +171,19 @@ and "Published under the terms of Creative Commons CC0 public domain dedication"
 ### The drum kit
 
 **The source** is [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums), at commit `9f04cf9a734527edfbb0a4eee1f674e45bbf71bc` of 2026-04-21. The takes are 48 kHz, 24 bits,
-one file to a stroke and a microphone. The 73 that are used here were fetched one at a time from raw.githubusercontent.com at that commit, and have the sums that the repository's own listing has.
+one file to a stroke and a microphone. The 85 that are used here were fetched one at a time from raw.githubusercontent.com at that commit, and have the sums that the repository's own listing has.
 
 **The commands.** A clone of the repository has the same files. It is large (1.2 GB):
 
 ```
 git clone https://github.com/sfzinstruments/virtuosity_drums && git -C virtuosity_drums checkout 9f04cf9a734527edfbb0a4eee1f674e45bbf71bc
-mkdir takes && cp virtuosity_drums/Samples/{kickmic,mid,oh,snaremic}/*/*.flac takes/
+mkdir takes
+cp virtuosity_drums/Samples/{kickmic,mid,oh,snaremic}/*/*.flac virtuosity_drums/Samples/{oh,snaremic}/snare/*.wav virtuosity_drums/Samples/perc/oh/woodblock/*.wav takes/
 python3 -I tools/cut_kit.py takes kit
 ```
 
-The last one was run twice (Python 3.13, NumPy 2.4.4, flac 1.5.0), with the same bytes and the same entry both times: `kit.flac`, 46 samples, 23.3 seconds, 1,088,708 bytes, SHA-256
-`44de219bd308ca048511360344822df5f8fb8dfe6eadf8c6c37761eac7480760`. The table `STROKES` in `tools/cut_kit.py` says which takes and which microphones each stroke is from:
+The last one was run twice (Python 3.13, NumPy 2.4.4, flac 1.5.0), with the same bytes and the same entry both times: `kit.flac`, 58 samples, 34.4 seconds, 1,795,032 bytes, SHA-256
+`b4c63ee96da4879f8da7632864a92ba388df82a82bc17f62cee5a7b878b2d7ab`. (The first 46 are as they were before the roll and the woodblock came.) The table `STROKES` in `tools/cut_kit.py` says which takes and which microphones each stroke is from:
 
 | Drum | How hard, and how many takes of it | Microphones | Seconds |
 | --- | --- | --- | --- |
@@ -167,6 +195,8 @@ The last one was run twice (Python 3.13, NumPy 2.4.4, flac 1.5.0), with the same
 | ride | 0.4, 0.8: 2 each | the overheads | 0.80, 0.90 |
 | crash | 0.9: 2 | the overheads | 2.20 |
 | high tom, low tom | 0.5, 0.9: 2 each | the middle one, and the overheads | 0.40 to 0.65 |
+| press roll | 0.35, 0.6, 1.0: 2 each, from 2 and from 7 s on in one long roll | the snare's own, and the overheads | 1.60 |
+| woodblock, the low one | 0.35, 0.55, 0.95: 2 each | its own | 0.25 |
 
 How hard a stroke is, 0 to 1, is what the synth goes by. It says about where the take stands among the strengths that the library has, and was not measured. The takes were chosen by
 measurement, not by ear: alike in loudness and colour, so that taking turns is not heard as an accent.
@@ -175,14 +205,18 @@ measurement, not by ear: alike in loudness and colour, so that taking turns is n
 
 - The two channels of a pair of microphones are added together, and so are the near microphone and the farther one, as loud as they are. The farther one is moved by up to 8 ms to where it is
   most like the near one, for sound takes a while to get there.
-- Each sample begins 1 ms before the stick is there and is as long as the table says, with a fade over the last third. (The cymbals rang for longer than that.)
+- Each sample begins 1 ms before the stick is there and is as long as the table says, with a fade over the last third. (The cymbals rang for longer than that.) A roll begins at the
+  quietest moment between two of its strokes, and fades over its last 0.1 s.
 - Its `gain` makes its loudest 0.4 s as loud (ITU-R BS.1770) as those of the others. How loud the drums are beside each other is therefore not in the files, but in `DRUMS` in `ambient/samples.py`.
 - There was no filtering, compression, retuning or reverberation. What room there is was in the microphones.
 
 **What the synth adds when it plays them** is not in the files. It is in `ambient/samples.py` (`stroke`, `DRUMS`, `TOMS` and the instrument at 900 + n):
 
 - which sample: the one that was struck about as hard, and of those the next in turn;
-- loudness: the voice's trim (16.5 dB), a level for each drum, and how hard it is struck;
+- loudness: the voice's trim (16.5 dB), a level for each drum, and how hard it is struck. In dub, New Orleans jazz and bossa nova that is another mix (`MIXED`), where each drum is as loud
+  as the modelled one that the genre was made with, and not brightened;
+- a roll that grows until it stops, for as long as the band wants it;
+- a parade's bass drum: the kick, read at 0.6 of its speed;
 - brightness, as whoever mixes a rock band adds it: 12 dB above 3 kHz for the kick, 3 for the snare and the toms;
 - toms at other pitches: a sample is read faster or slower, 183 Hz being the high one's own and 117 the low one's;
 - a place for each, a little reverberation, and the hand or the foot that stops a cymbal.
@@ -198,9 +232,11 @@ the instruments work, and by ear nobody has compared them yet.
 - `instr 38`, trumpet and trombone until their recordings are in: a sawtooth behind a low-pass filter that opens at the attack, and a resonance at 1300 Hz for the bell.
 - `instr 39`, the clarinet until its recording is in: a square wave, for a clarinet's strong odd partials, and a little sawtooth, behind a low-pass filter.
 - `instr 40`, the tuba until its recording is in: a sawtooth behind a filter that opens for a moment, and a sine at its pitch.
-- `instr 93`, a press roll: noise from 1500 to 7500 Hz for the snare wires and a sine at 215 Hz for the head, struck 29.3 and 25.1 times a second by two sticks that bounce.
+- Until the drum kit's recording is in, and on the other kits, these three too. `instr 93`, a press roll: noise from 1500 to 7500 Hz for the snare wires and a sine at 215 Hz for the head, struck 29.3 and 25.1 times a second by two sticks that bounce.
 - `instr 95`, a woodblock: two sines, at its pitch and 1.72 times that, gone in 55 and 25 ms, and a click of noise.
 - `instr 97`, a cymbal, choked or left to ring: noise, and three products of square waves whose pitches have nothing to do with each other.
-- The big bass drum is the acoustic kit's kick (`instr 91`), at 47 Hz and longer.
+- The big bass drum is the acoustic kit's kick (`instr 91`), at 47 Hz and longer, until the recording is in.
+- In bossa nova the snare drum that stands in for the brushes (`instr 92`), always: the recorded kit was played with sticks.
+- The mandolin until its recording is in: a plucked string like the others.
 - `instr 89` and `instr 90`, the electric guitar until its recording is in: a plucked string (Csound's `pluck`) through the loudspeaker above, and for a band through its amplifier too.
 - The drum kit has the acoustic kit (`instr 91` to `97`) in its place until its recording is in.

@@ -832,12 +832,21 @@ class Conductor:
         dur = length * step * 0.9
         notes = list(self.voicing)
         delay = 0.0
+        short = pat in ("Offbeat", "Stabs", "Chop")
+        if short and self.bands and (key := samples.chop("pad", v, self.pcs, self.sticks)) is not None:  # all of it is in one recording
+            self.engine.note(t, instr("pad", v), samples.CHOP_S, self.hz(key), 0.11 * trim("pad", v) * gain("chords", pat) * h * 10 ** (samples.CHOPS["pad", v][1] / 20),
+                             LEVEL["pad"], 0)
+            self.emit(t, "stab", v=round(h, 2))
+            return
         shape = self.guitar_chord() if v in GUITARS and not held else None
         if shape:  # a guitar: its chord's strings, strummed down; a chop or a stab damped short
-            notes = shape[1:] if pat in ("Offbeat", "Stabs", "Chop") else shape
+            notes = shape[1:] if short else shape
             delay = STRUM_S
-            if pat in ("Offbeat", "Stabs", "Chop"):
+            if short:
                 dur = CHICK_S
+        damped = bool(shape) or short and self.bands and ("pad", v) in samples.CHOPS and samples.sampled("pad", v) is not None
+        if damped and not shape:  # a chord that the recording has no chop of: string by string, and as short
+            delay, dur = STRUM_S, CHICK_S
         amp = 0.11 * trim("pad", v) * (4 / len(notes)) ** 0.5 * gain("chords", pat) * h * (STRUM_GAIN if shape else 1)
         if pat == "Strum":  # down: low to high; up: the top notes, high to low
             notes = notes if way == "down" else notes[::-1][:3]
@@ -847,7 +856,7 @@ class Conductor:
             if held:
                 self.engine.note(at, instr("pad", v), dur + 0.08, self.hz(n), amp, 0.006, 0.08, self.gen)
             else:
-                self.engine.note(at, instr("pad", v), max(dur, 0.1 if shape else 0.25), self.hz(n), amp, LEVEL["pad"],
+                self.engine.note(at, instr("pad", v), max(dur, 0.1 if damped else 0.25), self.hz(n), amp, LEVEL["pad"],
                                  dur * 0.5)
         self.emit(t, "stab", v=round(h, 2))
 
@@ -921,7 +930,7 @@ class Conductor:
         """A stroke on the kit, `v` how hard. A kick at another pitch (Hz) is a tom. `seconds`: how long, if it is a roll."""
         kit, seen = self.voice("drums"), TRAPS[part][-1] if part in TRAPS else "tom" if hz else part
         recorded = samples.sampled("drums", kit) if self.bands else None
-        its = samples.stroke(recorded, part, v, hz, self.sticks) if recorded else None
+        its = samples.stroke(recorded, part, v, hz, self.sticks, self.pattern("drums"), seconds) if recorded else None
         if its:
             length, (level, *how) = its
             g = gain("drums", self.pattern("drums")) * trim("drums", kit)

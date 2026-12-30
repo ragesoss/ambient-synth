@@ -404,7 +404,7 @@ def _loop(h: dict, slots, rng: random.Random, size: float, nums):
 
 def _layer(layer: str, s: dict, rng: random.Random, size: float):
     lc, name, genre = s["layers"][layer], VOICE_NAMES[layer], genres.of(tunes.playing(s))
-    voices = [v for v in LAYERS[layer] if FOR_BANDS.get((layer, v)) in (None, genre and genre.name)]
+    voices = [v for v in LAYERS[layer] if (layer, v) not in FOR_BANDS or genre and genre.name in FOR_BANDS[layer, v]]
     if lc["voice"] == OFF or rng.random() < 0.35 + 0.3 * size:
         # a new voice; the chords never go silent, the melody, bass and atmosphere sometimes do
         # (drums and the rhythm part go quiet by their pattern)

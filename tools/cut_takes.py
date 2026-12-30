@@ -11,6 +11,7 @@ the `flac` program.
 """
 import subprocess
 import sys
+import wave
 from pathlib import Path
 
 import numpy as np
@@ -30,15 +31,19 @@ def key(take: str) -> int:
 
 
 def read(path: Path) -> np.ndarray:
-    """Its samples, a column to a channel, at the rate that the synth has."""
+    """The samples of a FLAC or a WAVE file, a column to a channel, at the rate that the synth has."""
     head = path.read_bytes()[:42]
-    if head[:4] != b"fLaC":
-        raise SystemExit(f"{path} is not a FLAC file")
-    facts = int.from_bytes(head[18:26], "big")
-    rate, channels, bits = facts >> 44, (facts >> 41 & 7) + 1, (facts >> 36 & 31) + 1
+    if head[:4] == b"RIFF":
+        with wave.open(str(path)) as w:
+            rate, channels, bits, raw = w.getframerate(), w.getnchannels(), 8 * w.getsampwidth(), w.readframes(w.getnframes())
+    elif head[:4] == b"fLaC":
+        facts = int.from_bytes(head[18:26], "big")
+        rate, channels, bits, raw = facts >> 44, (facts >> 41 & 7) + 1, (facts >> 36 & 31) + 1, b""
+    else:
+        raise SystemExit(f"{path} is neither a FLAC nor a WAVE file")
     if rate != RATE or bits not in (16, 24):
         raise SystemExit(f"{path}: {rate} Hz, {bits} bits: not handled")
-    raw = subprocess.run(["flac", "-sdc", "--force-raw-format", "--endian=little", "--sign=signed", str(path)], capture_output=True, check=True).stdout
+    raw = raw or subprocess.run(["flac", "-sdc", "--force-raw-format", "--endian=little", "--sign=signed", str(path)], capture_output=True, check=True).stdout
     b = np.frombuffer(raw, np.uint8).reshape(-1, bits // 8).astype(np.int64)
     x = sum(b[:, i] << 8 * i for i in range(bits // 8))
     return ((x - (x >> bits - 1 << bits)) / 2 ** (bits - 1)).reshape(-1, channels)

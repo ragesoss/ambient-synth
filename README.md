@@ -143,7 +143,7 @@ up all sound for as long as a second, and many more can stop it altogether.
 
 `synth.stop()` lets go of everything that sounds within a few milliseconds and drops what is still to come.
 
-`voices` lists what there is: `{ name, about, recorded, pitched }` each, 81 in all. The recorded ones are downloads: name them
+`voices` lists what there is: `{ name, about, recorded, pitched }` each, 82 in all. The recorded ones are downloads: name them
 in `open()`. Opening the same context again gives the same synth with the voices added, so a page can fetch one when it is
 chosen. "(model)" after a name is the synthesised version of a recorded instrument, which needs no download. `Dobro (string)` is
 one too, made of what was measured in the recordings: six strings, each with its stiffness and its losses, on one body
@@ -502,7 +502,7 @@ each rule is tried on every tune, genre and key, and not on a few; for its sound
 `tools/see.py` prints what a preset's players play, bar by bar, and `tools/hear.py` makes it a sound file without a browser and says how
 loud each part is (needs NumPy, `flac` and Csound's Python module).
 
-`tools/cut_recordings.py`, `tools/cut_takes.py`, `tools/cut_kit.py`, `tools/measure_strings.py`, `tools/level_notes.py` and `tools/level_parts.py` made files
+`tools/cut_recordings.py`, `tools/cut_mandolin.py`, `tools/cut_takes.py`, `tools/cut_kit.py`, `tools/measure_strings.py`, `tools/level_notes.py` and `tools/level_parts.py` made files
 that are kept here (`recordings/`, `tools/strings.json`, `tools/levels.json`, `ambient/balance.json`); each says how, and is only needed to make them again.
 
 ## Licences

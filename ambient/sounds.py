@@ -227,16 +227,16 @@ BASS_GROUPS = {
 # Which parts' patterns can be Off (no drums, no rhythm part); the others
 # go quiet by their voice
 PATTERN_OFF = {"drums", "pulse"}
-# A genre's band's own patterns, and whose they are ("": any band's); and the voices that a part has for one. Evolution leaves them to it
+# A genre's band's own patterns, and whose they are ("": any band's); and the voices that a part has for some. Evolution leaves them to those
 # (ambient/genres.py)
 OF_BANDS = {"La pompe": "gypsy jazz", "Swing two": "gypsy jazz", "Marcato": "tango", "Riddim": "dub", "Skank": "dub", "Bossa nova": "bossa nova",
             "Acid techno": "acid techno", "Techno punk": "techno punk", "New Orleans": "New Orleans jazz", "Math rock": "math rock", "Ambient": "ambient",
             "Second line": ""}
-FOR_BANDS = {("pulse", "Harmonica"): "tango", ("pulse", "Dobro"): "ambient", ("melody", "Acid"): "acid techno", ("pulse", "Guitar"): "techno punk",
+FOR_BANDS = {("pulse", "Harmonica"): ("tango",), ("pulse", "Dobro"): ("ambient",), ("melody", "Acid"): ("acid techno",), ("pulse", "Guitar"): ("techno punk",),
              **dict.fromkeys([("melody", "Trumpet"), ("melody", "Clarinet"), ("melody", "Trombone"), ("pulse", "Clarinet"), ("pulse", "Trombone"),
-                              ("bass", "Tuba")], "New Orleans jazz"),
-             **dict.fromkeys([("melody", "Electric guitar"), ("pulse", "Electric guitar"), ("pad", "Electric guitar"),
-                              ("drums", "Jazz kit")], "math rock")}
+                              ("bass", "Tuba")], ("New Orleans jazz",)),
+             **dict.fromkeys([("melody", "Electric guitar"), ("pad", "Electric guitar")], ("math rock",)), ("pulse", "Electric guitar"): ("math rock", "dub"),
+             ("drums", "Jazz kit"): ("math rock", "dub", "bossa nova", "New Orleans jazz")}
 # The level channel a struck instrument reads (p6), when it plays another part
 LEVEL = {"melody": 0, "pulse": 1, "pad": 2, "bass": 3}
 

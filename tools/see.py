@@ -30,6 +30,7 @@ DRUMS = {(i, length): (name, hz) for kit in KITS.values() for name, (i, _, lengt
 DRUMS |= {(i, length): (name, hz) for name, (i, _, length, _, hz, _) in TRAPS.items()}
 ROLL = TRAPS["roll"][0]
 CLOSE = 0.03  # s: what begins this near together is one stroke
+LOWEST = 35.5  # MIDI number: what is below that among the chords is a recording of a whole one (samples.chop)
 
 
 def written(x: float, metre: int, swing: float, per: int) -> float:
@@ -67,6 +68,7 @@ def drum(instrument: int, length: float, *p: float) -> str:
         return f"roll:{p[1]:.1f}" + way(p[OWN:])
     if instrument // 100 == samples.KIT // 100:
         name = samples.PARTS[list(samples.SAMPLES)[int(instrument) - samples.KIT]][int(p[1])]["stroke"][0]
+        name = "boom" if name == "kick" and p[2] == samples.BIG else f"roll:{length:.1f}" if name == "roll" else name
         return name.replace("high ", "").replace("low ", "") + way(p[OWN:])
     name, hz = DRUMS[instrument, length]
     return ("tom" if hz != p[2] else name) + way(p[OWN:])
@@ -84,7 +86,8 @@ def bars_of(state: dict, first: int, bars: int, seed: int) -> tuple[list[str], l
     chords = [music.chord_symbol(list(c), names) for c in tunes.by_beat(state, tune)[0]] if tune else []
     did = hear.played(state, start + (first - 1 + bars) * bar_s, seed)
     how = lambda n: "x" * bool(n.get("muted")) + step(n.get("turn")) + way(n.get("desk", [])) + blown(n.get("breath"))
-    notes = [(n["part"], n["at"] + n.get("speaks", 0), n["seconds"], music.note_name(round(n["midi"]), names) + how(n)) for n in hear.listed(did) if "midi" in n]
+    called = lambda n: (lambda name: f"{name.rstrip('-0123456789')} chop" if n["part"] == "pad" and n["midi"] < LOWEST else name)(music.note_name(round(n["midi"]), names))
+    notes = [(n["part"], n["at"] + n.get("speaks", 0), n["seconds"], called(n) + how(n)) for n in hear.listed(did) if "midi" in n]
     notes += [("drums", n[0], 0, drum(*n[1:])) for n, part in zip(did["notes"], did["parts"]) if part == "drums"]
     strokes: dict[str, list[list]] = {}  # part -> [[at, seconds, what] of the notes that begin together]
     for part, at, seconds, what in sorted(notes, key=lambda n: n[1]):

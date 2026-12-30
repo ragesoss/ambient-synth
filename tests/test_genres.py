@@ -561,11 +561,11 @@ def test_evolve_leaves_a_band_its_own():
                              ("drums", ("Riddim", "Bossa nova", "Acid techno", "Techno punk", "New Orleans", "Math rock"))):
             met = {evolve._move(f"beat.{part}", s, rng, 0.5)[0]["beat"][part] for _ in range(300)} | {s["beat"][part]}
             assert met & set(OF_BANDS) == {p for p in theirs if own and OF_BANDS[p] == own.name}, (name, part)
-        for part, voice, whose in (("pulse", "Harmonica", TANGO), ("melody", "Acid", ACID), ("pulse", "Guitar", TECHNO_PUNK), ("melody", "Trumpet", NEW_ORLEANS),
-                                   ("melody", "Clarinet", NEW_ORLEANS), ("pulse", "Clarinet", NEW_ORLEANS), ("bass", "Tuba", NEW_ORLEANS),
-                                   ("melody", "Electric guitar", MATH_ROCK), ("pulse", "Electric guitar", MATH_ROCK), ("pad", "Electric guitar", MATH_ROCK)):
+        for part, voice, *whose in (("pulse", "Harmonica", TANGO), ("melody", "Acid", ACID), ("pulse", "Guitar", TECHNO_PUNK), ("melody", "Trumpet", NEW_ORLEANS),
+                                    ("melody", "Clarinet", NEW_ORLEANS), ("pulse", "Clarinet", NEW_ORLEANS), ("bass", "Tuba", NEW_ORLEANS),
+                                    ("melody", "Electric guitar", MATH_ROCK), ("pulse", "Electric guitar", MATH_ROCK, DUB), ("pad", "Electric guitar", MATH_ROCK)):
             met = {evolve._layer(part, s, rng, 1.0)[0]["layers"][part].get("voice") for _ in range(300)} | {s["layers"][part]["voice"]}
-            assert (voice in met) == (name == whose), (name, part)
+            assert (voice in met) == (name in whose), (name, part)
 
 
 def test_marcato_without_a_band(monkeypatch):
@@ -818,6 +818,13 @@ BEAT = 60 / 132  # s
 OF_KIT = {which: what for what, (which, *_) in KITS["Acoustic"].items() if what not in ("clap", "ohat")}
 
 
+def of_recorded(which, p):
+    """Which drum a note is a stroke on, if it is one on the recorded kit."""
+    if which != samples.KIT + samples.INDEX["kit"]:
+        return None
+    return "boom" if p[2] == samples.BIG else samples.PARTS["kit"][p[1]]["stroke"][0]
+
+
 def group(beats, seed=1, **change):
     """What the band sends in so many beats of the tune, and the introduction: the conductor, and [(which beat from the tune's first, part or drum,
     beats long, MIDI number, the note's own values)]."""
@@ -830,8 +837,9 @@ def group(beats, seed=1, **change):
     first, out = min(n[0] for n in clock.notes if n[2] > 1.2 * BEAT), []  # (the thumb is on the beat, the fingers a hair before it)
     for at, which, long, *p in clock.notes:
         low = which // 100 == samples.BASS // 100 or which == instr("bass", "Upright")
-        part = OF_KIT.get(which) or ("bass" if low else ("melody", "pulse", "pad", "bass")[int(p[2])])
-        out.append(((at - first) / BEAT - 32, part, long / BEAT, None if which in OF_KIT else round(69 + 12 * math.log2(p[0] / 440)), p))
+        drum = OF_KIT.get(which) or of_recorded(which, p)
+        part = drum or ("bass" if low else ("melody", "pulse", "pad", "bass")[int(p[2])])
+        out.append(((at - first) / BEAT - 32, part, long / BEAT, None if drum else round(69 + 12 * math.log2(p[0] / 440)), p))
     return c, sorted(out, key=lambda n: n[0])
 
 
@@ -1693,7 +1701,7 @@ def street(times, name=NEW_ORLEANS, seed=1, recorded=False, monkeypatch=None):
     beat = 60 / neworleans.pace(tunes.TUNES[t.of])
     run(c, clock, (16 + times * t.melody.beats + 8) * beat)
     assert c.error is None, c.error
-    first = min(at for at, which, *_ in clock.notes if which == TRAPS["boom"][0])  # the big drum begins, and is on the beat
+    first = min(at for at, which, _, *p in clock.notes if which == TRAPS["boom"][0] or of_recorded(which, p) == "boom")  # the big drum begins, and is on the beat
     return c, [((at - first) / beat - 16, which, long / beat, p) for at, which, long, *p in clock.notes]
 
 
@@ -1723,9 +1731,9 @@ def test_a_break_belongs_to_one_player(monkeypatch):
     c, notes = street(1, recorded=True, monkeypatch=monkeypatch)
     end = tunes.ARRANGED[NEW_ORLEANS].melody.beats
     here = [n for n in notes if end - 7.5 < n[0] < end - 0.3]
-    who = {n[1] for n in here}
-    assert samples.BREATH + samples.INDEX["clarinet"] in who and who <= {samples.BREATH + samples.INDEX["clarinet"], TRAPS["roll"][0]}
-    assert len([n for n in here if n[1] >= samples.BREATH]) >= 7
+    who = {of_recorded(n[1], n[3]) or n[1] for n in here}
+    assert samples.BREATH + samples.INDEX["clarinet"] in who and who <= {samples.BREATH + samples.INDEX["clarinet"], "roll"}
+    assert len([n for n in here if n[1] == samples.BREATH + samples.INDEX["clarinet"]]) >= 7
 
 
 def test_stop_time():
@@ -1803,7 +1811,7 @@ def test_a_horn_s_notes_are_as_long_as_the_swing_leaves_them(monkeypatch):
 def test_the_third_player_s_recording_is_asked_for_with_the_others(monkeypatch):
     monkeypatch.setattr(samples, "LOADED", set())
     s = MOODS[NEW_ORLEANS]
-    assert set(samples.wanted(s["layers"], genres.besides(s))) == {"trumpet", "clarinet", "trombone", "tuba", "banjo"}
+    assert set(samples.wanted(s["layers"], genres.besides(s))) == {"trumpet", "clarinet", "trombone", "tuba", "banjo", "kit"}
     for name in MOODS:
         if not name.endswith("New Orleans jazz"):
             assert genres.besides(MOODS[name]) == () and not {"trumpet", "clarinet", "trombone", "tuba"} & set(samples.wanted(MOODS[name]["layers"])), name
@@ -1960,7 +1968,7 @@ def test_a_recorded_kit_has_other_samples_for_a_softer_stroke(monkeypatch):
     """No two strokes that follow each other are the same one, and a tom is the one that is nearest in pitch. Until the recording is in there is the kit that needs none."""
     its, turns = samples.PARTS["kit"], samples.Counter()
     which = lambda *how: samples.stroke("kit", *how, turns)[1][1]
-    assert {x["stroke"][0] for x in its} == set(samples.DRUMS)
+    assert {x["stroke"][0] for x in its} == set(samples.DRUMS) - {"boom"} and all(set(m) <= set(samples.DRUMS) for m in samples.MIXED.values())
     assert [its[which("snare", v, 0)]["stroke"] for v in (0.2, 0.45, 0.65, 1)] == [["snare", hard] for hard in (0.2, 0.45, 0.65, 0.9)]
     assert [its[which("kick", 0.8, hz)]["stroke"][0] for hz in mathrock.TOMS] == ["high tom", "low tom", "low tom"]
     for part in samples.DRUMS:
@@ -1969,6 +1977,43 @@ def test_a_recorded_kit_has_other_samples_for_a_softer_stroke(monkeypatch):
         monkeypatch.setattr(samples, "LOADED", loaded)
         notes = play(whole(MATH_ROCK), 20)[1]
         assert [sum(n[1] == x for n in notes) > 60 for x in (KITS["Acoustic"]["hat"][0], samples.KIT + samples.INDEX["kit"])] == [not loaded, bool(loaded)]
+
+
+def test_a_recorded_kit_has_rolls_a_woodblock_and_a_big_drum(monkeypatch):
+    """A roll is as long as it is asked to be, and as long as it was cut at most; it grows, and nothing else does. The big drum is the kick, read more slowly. In
+    another genre the drums are mixed otherwise, and what was played with sticks is not there for brushes."""
+    its, turns = samples.PARTS["kit"], samples.Counter()
+    for long, comes in ((0.3, 0.3), (0.95, 0.95), (9, 1.6)):
+        seconds, (_, i, fast, *_, own) = samples.stroke("kit", "roll", 0.4, 0, turns, "New Orleans", long)
+        assert (seconds, its[i]["stroke"], fast, own) == (pytest.approx(comes, abs=0.01), ["roll", 0.35], 1, 3)
+    assert all(samples.stroke("kit", part, 0.5, 0, turns)[1][-1] != 3 for part in samples.DRUMS if part not in ("roll", *samples.TOMS))
+    (short, kick), (long, big) = (samples.stroke("kit", part, 0.9, 0, turns, "New Orleans") for part in ("kick", "boom"))
+    assert its[big[1]]["stroke"] == its[kick[1]]["stroke"] and big[2] == samples.BIG and long == pytest.approx(its[big[1]]["length"] / 48000 / samples.BIG)
+    assert samples.stroke("kit", "hat", 0.6, 0, turns, "Riddim")[1][0] < 0.5 * samples.stroke("kit", "hat", 0.6, 0, turns)[1][0]
+    assert samples.stroke("kit", "snare", 0.3, 0, turns, "Bossa nova") is None and samples.stroke("kit", "rim", 0.7, 0, turns, "Bossa nova")
+    monkeypatch.setattr(samples, "LOADED", {"kit"})
+    kit = samples.KIT + samples.INDEX["kit"]
+    for name, theirs, models in ((NEW_ORLEANS, {"boom", "snare", "roll", "block"}, set()), (DUB, {"kick", "rim", "hat"}, set()), (BOSSA, {"rim"}, {KITS["Acoustic"]["snare"][0]})):
+        notes = play(whole(name), 120)[1]
+        assert theirs <= {of_recorded(n[1], n[3:]) for n in notes if n[1] == kit}, name
+        assert {n[1] for n in notes} & {i for i, *_ in (*KITS["Acoustic"].values(), *TRAPS.values())} == models, name
+
+
+def test_a_mandolin_s_chop_is_one_recording_of_a_whole_chord(monkeypatch):
+    """Three of them take turns. A minor chord has none: it is struck string by string, and as short. Without the recording, and in the notes that are given to
+    another page, there are no keys that no mandolin has."""
+    which, root = samples.STRUCK + samples.INDEX["mandolin"], lambda n: round(69 + 12 * math.log2(n[3] / 440))
+    monkeypatch.setattr(samples, "LOADED", {"mandolin"})
+    s = MOODS["Cedar Point Reel"]
+    notes = [n for n in play(s, 40)[1] if n[1] == which]
+    chops, strings = [n for n in notes if root(n) < 36], [n for n in notes if root(n) >= 36]
+    assert {root(n) % 12 for n in chops} >= {2, 7, 9} and {root(n) // 12 for n in chops} == {0, 1, 2}  # D, G and A
+    assert strings and {root(n) % 12 for n in strings} == {11, 2, 6, 4, 7} and all(n[2] <= 0.2 for n in strings)  # B minor and E minor
+    assert not {round(n[0], 2) for n in chops} & {round(n[0], 2) for n in strings}
+    keys = [part["keys"] for part in samples.PARTS["mandolin"]]
+    assert keys[0][0] == 0 and keys[-1][1] == 127 and all(b[0] == a[1] + 1 for a, b in zip(keys, keys[1:]))
+    monkeypatch.setattr(samples, "LOADED", set())
+    assert not [n for n in play(s, 10)[1] if n[1] < 300 and n[3] < 50 and n[1] == instr("pad", "Mandolin")]
 
 
 def test_math_rock_without_a_band():

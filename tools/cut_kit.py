@@ -5,8 +5,9 @@
 
 FOLDER has the files of Virtuosity Drums that STROKES says, by their own names (recordings/README.md says where they are from). A stroke here is two of them, a
 microphone near the drum and one farther away, added up as they are, with the second one moved to where it is most like the first: sound takes a while to get
-there. A cymbal is what hangs over the kit heard. What has two channels is made into one. Of each this keeps what comes from 1 ms before the stick is there to
-as long as the table says, with a fade over the last third. Its `gain` makes its loudest 0.4 s as loud (ITU-R BS.1770) as those of the others; how loud they
+there. A cymbal is what hangs over the kit heard, and so is the woodblock. What has two channels is made into one. Of each this keeps what comes from 1 ms before
+the stick is there to as long as the table says, with a fade over the last third, or for a roll over its last 0.1 s. A roll goes on for a dozen seconds, and
+what is kept begins in the middle of it: `snare_roll_vl3@2` is that take from the first stroke after 2 s on. Its `gain` makes its loudest 0.4 s as loud (ITU-R BS.1770) as those of the others; how loud they
 are beside each other is in ambient/samples.py. Nothing else is done to them. Needs NumPy and the `flac` program.
 """
 import sys
@@ -42,20 +43,33 @@ STROKES = [
     ("high tom", 0.9, ("mid", "oh"), 0.5, ("htom_center_vl14", "htom_center_vl15")),
     ("low tom", 0.5, ("mid", "oh"), 0.5, ("ltom_center_vl10", "ltom_center_vl11")),
     ("low tom", 0.9, ("mid", "oh"), 0.65, ("ltom_center_vl14", "ltom_center_vl15")),
+    ("roll", 0.35, ("snaremic", "oh"), 1.6, ("snare_roll_vl2@2", "snare_roll_vl2@7")),
+    ("roll", 0.6, ("snaremic", "oh"), 1.6, ("snare_roll_vl3@2", "snare_roll_vl3@7")),
+    ("roll", 1.0, ("snaremic", "oh"), 1.6, ("snare_roll_vl4@2", "snare_roll_vl4@7")),
+    ("block", 0.35, ("woodblock",), 0.25, ("lo_vl3_rr2", "lo_vl3_rr4")),
+    ("block", 0.55, ("woodblock",), 0.25, ("lo_vl4_rr1", "lo_vl4_rr2")),
+    ("block", 0.95, ("woodblock",), 0.25, ("lo_vl5_rr3", "lo_vl5_rr4")),
 ]
+ROLL_FADES = 0.1  # s
 
 
 def heard(folder: Path, mics: tuple[str, ...], take: str) -> np.ndarray:
-    """A stroke by its microphones, in one channel."""
-    near, *far = (read(folder / f"{mic}_{take}.flac").mean(axis=1) for mic in mics)
+    """A stroke by its microphones, in one channel; or a roll from where it is to begin, between two of its strokes."""
+    take, _, start = take.partition("@")
+    files = [next(f for f in (folder / f"{mic}_{take}{x}" for x in (".flac", ".wav")) if f.exists()) for mic in mics]
+    near, *far = (read(f).mean(axis=1)[round(float(start or 0) * RATE):] for f in files)
     for x in far:
         most = round(APART * RATE)
-        stretch, size = near[most:RATE // 8], 1 << 15
-        like = np.fft.irfft(np.fft.rfft(x[:RATE // 8 + most], size) * np.conj(np.fft.rfft(stretch, size)), size)[:2 * most]  # with each shift
+        long, size = (2 * RATE, 1 << 18) if start else (RATE // 8, 1 << 15)  # (in a roll each stroke is like the next: a short stretch of it says little)
+        stretch = near[most:long]
+        like = np.fft.irfft(np.fft.rfft(x[:long + most], size) * np.conj(np.fft.rfft(stretch, size)), size)[:2 * most]  # with each shift
         d = int(np.argmax(np.abs(like))) - most
         x = np.concatenate([np.zeros(max(0, -d)), x[max(0, d):]])
         size = min(len(near), len(x))
         near = near[:size] + x[:size]
+    if start:
+        ms = RATE // 1000
+        near = near[int(np.argmin(np.convolve(near[:RATE // 10] ** 2, np.ones(4 * ms), "valid"))) + 2 * ms:]
     return near
 
 
@@ -68,7 +82,7 @@ def main() -> None:
             x = heard(folder, mics, take)
             at = max(0, struck(x) - round(BEFORE * RATE))
             x = x[at:at + round(longest * RATE)]
-            fade = len(x) // 3
+            fade = round(ROLL_FADES * RATE) if part == "roll" else len(x) // 3
             x = x * np.minimum(1, np.arange(1, len(x) + 1) / (RATE // 2000)) * np.minimum(1, np.arange(len(x), 0, -1) / fade)
             its = np.sqrt(powers(np.concatenate([x, np.zeros(RATE // 2)])[:, None]).max())
             out.append({"keys": [len(out)] * 2, "root": 1.0, "loop": None, "stroke": [part, hard], "sound": x * LOUD / its})

@@ -2,10 +2,12 @@
 """Cut an instrument out of a SoundFont, into what the synth plays it from: one FLAC file of its samples end to end,
 and its entry in recordings/recordings.json (where each sample starts, the keys it is for, its pitch and its loop).
 
-    tools/cut_recordings.py SOURCE.sf2 BANK PROGRAM NAME [LONGEST]
+    tools/cut_recordings.py SOURCE.sf2 BANK PROGRAM NAME [LONGEST] [--even] [--speaks MS]
 
 The synth plays every recording at one velocity (100) and in mono, so other velocities' samples are left out and a
-left and right pair is mixed. LONGEST (seconds) shortens longer samples, with a fade. What is in recordings/ was made
+left and right pair is mixed. LONGEST (seconds) shortens longer samples, with a fade. With --even each
+sample's loudest 0.4 s is as loud (ITU-R BS.1770) as those of the others are on average. With --speaks
+a note that takes longer than so many ms to speak loses that much of its slow beginning. What is in recordings/ was made
 with this; it only runs again to change one. Needs NumPy and the `flac` program.
 """
 import json
@@ -131,11 +133,47 @@ def store(name: str, samples: list[dict]) -> None:
           f"({len(raw) / 1e6:.2f} before)")
 
 
+def even(samples: list[dict]) -> None:
+    """Make each as loud as they are on average."""
+    from level_notes import powers
+    loud = [10 * np.log10(powers(np.concatenate([s["sound"], np.zeros(RATE // 2)])[:, None]).max()) for s in samples]
+    for s, its in zip(samples, loud):
+        print(f"{s['keys']}: {np.mean(loud) - its:+.1f} dB")
+        s["sound"] = s["sound"] * 10 ** ((np.mean(loud) - its) / 20)
+
+
+def speaks(sound: np.ndarray) -> float:
+    """How long it takes to come to 70% of its level a quarter of a second on, ms (SPEAKS in ambient/samples.py)."""
+    e = np.sqrt(np.convolve(sound[:RATE] ** 2, np.ones(RATE // 100) / (RATE // 100), "same"))
+    return float(np.argmax(e > 0.7 * np.sqrt((sound[RATE * 9 // 40:RATE * 11 // 40] ** 2).mean()))) * 1000 / RATE
+
+
+def hurry(samples: list[dict], ms: float) -> None:
+    """Leave out what makes any of them take longer than that to speak."""
+    for s in samples:
+        off = 0
+        while (late := speaks(s["sound"][off:]) - ms) > 0.5:  # (what is left can still be growing)
+            off += round(late * RATE / 1000)
+        if off:
+            print(f"{s['keys']}: its first {1000 * off / RATE:.0f} ms are left out")
+            s["sound"] = s["sound"][off:] * np.minimum(1, np.arange(1, len(s["sound"]) - off + 1) / (RATE // 200))
+            s["loop"] = s["loop"] and (s["loop"][0] - off, s["loop"][1] - off)
+    print("ms to speak:", ", ".join(f"{speaks(s['sound']):.0f}" for s in samples))
+
+
 def main() -> None:
-    if len(sys.argv) not in (5, 6):
+    given = [a for a in sys.argv[1:] if a != "--even"]
+    most = float(given.pop(given.index("--speaks") + 1)) if "--speaks" in given else None
+    given = [a for a in given if a != "--speaks"]
+    if len(given) not in (4, 5):
         raise SystemExit(__doc__)
-    source, bank, program, name = sys.argv[1:5]
-    store(name, cut(*read(Path(source)), int(bank), int(program), float(sys.argv[5]) if len(sys.argv) > 5 else None))
+    source, bank, program, name = given[:4]
+    samples = cut(*read(Path(source)), int(bank), int(program), float(given[4]) if len(given) > 4 else None)
+    if "--even" in sys.argv:
+        even(samples)
+    if most:
+        hurry(samples, most)
+    store(name, samples)
 
 
 if __name__ == "__main__":

@@ -30,12 +30,12 @@ SWELLS = {"held": (0.3, 0.6), "texture": (0.3, 0.6), "bass": (0.004, 0.05)}
 # So long before its end one of the others begins to fade out, s. Those that are not here do in the last moment
 FADES = {"Flute": 0.6, "Strings": 0.4, "Voice": 0.35, "Lead": 0.3, "Brass": 0.2, "Harp": 0.15, "Pluck": 0.1, "Guitar": 0.1, "Dobro (model)": 0.1,
          **dict.fromkeys(("Dobro", "Dobro (string)", "Banjo", "Acoustic guitar", "Acoustic guitar (model)", "Nylon guitar", "Fiddle", "Fiddle (model)",
-                          "Harmonica", "Sync lead", "Trumpet", "Clarinet", "Trombone", "Electric guitar", "Electric guitar (model)"), 0.08),
-         "Trumpet (model)": 0.09, "Clarinet (model)": 0.09, "Harmonica (model)": 0.07, "Saw stack": 0.06, "Organ lead": 0.06, "Chip": 0.05, "Mandolin": 0.05, "Short pluck": 0.05, "Banjo (model)": 0.04}
+                          "Harmonica", "Sync lead", "Trumpet", "Clarinet", "Trombone", "Electric guitar", "Electric guitar (model)", "Mandolin"), 0.08),
+         "Trumpet (model)": 0.09, "Clarinet (model)": 0.09, "Harmonica (model)": 0.07, "Saw stack": 0.06, "Organ lead": 0.06, "Chip": 0.05, "Mandolin (model)": 0.05, "Short pluck": 0.05, "Banjo (model)": 0.04}
 LAST_S = 0.005
 # Before that these sound the same however long they last. The others have a shape that hangs on their length: on the one that they were
 # meant to have, if a note says that (`meant`)
-EVEN = {"Dobro", "Dobro (model)", "Dobro (string)", "Banjo", "Acoustic guitar", "Acoustic guitar (model)", "Nylon guitar", "Fiddle", "Harmonica",
+EVEN = {"Dobro", "Dobro (model)", "Dobro (string)", "Banjo", "Mandolin", "Acoustic guitar", "Acoustic guitar (model)", "Nylon guitar", "Fiddle", "Harmonica",
         "Trumpet", "Clarinet", "Trombone", "Tuba", "Electric guitar", "Electric guitar (model)", "Guitar", "Pluck", "Short pluck", "Flute", "Lead", "Organ lead", "Upright", "Sub", "Soft", "Fifths", "Reese",
         "Warm", "Glass", "Choir", "Organ", "Air", "Supersaw", "String section", "Wind", "Rain", "Waves", "Vinyl", "Stream"}
 MODELS = "", " (model)", " (string)"  # what else can play what a voice plays: one of these after its name

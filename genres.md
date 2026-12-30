@@ -175,7 +175,7 @@ begins again. What it needed that gypsy jazz did not:
 A dub is a version of a record that is made at the mixing desk: parts are taken out and put back at once, a stroke is thrown into the echo and
 left to repeat over the bass and the drums, a filter is turned. `ambient/dub.py` has the tune at 75, two of its bars to one of the synth's, four
 times through in three and a half minutes: the tune; the drums and the bass, with what is left of it; the bass has it; everyone, to one last
-stroke. The band is an organ, a guitar, a bass and drums, and a harmonica in a melodica's place. What it needed that the other two did not:
+stroke. The band is an organ, an electric guitar, a bass and drums, and a harmonica in a melodica's place. What it needed that the other two did not:
 
 - **A way of its own through the desk, for any note.** An instrument sends always as much of itself to the reverb and to the echo, and `space` and
   `echo` are for all of them and take four seconds. Now a note can say it: `Play(..., desk=Desk(dry, hall, echo, cut))`, how much of it is heard as
@@ -340,7 +340,7 @@ joins it on the right, then everybody does, and there is one stroke and a hole. 
   all strings of a part go through the same (`instr 7`), so it breaks up when they are struck hard, or when it is turned up. `Amp` has three more fields for that: `drive`,
   `chime` (a harmonic) and `other` (the second guitar, which is another guitar on another amplifier).
 - **Drums that were played.** On the kits that are made here a harder stroke is the same sound, only louder. A snare drum that is hardly touched does not sound like one that is hit, and these drums live by
-  that. So there is a recorded kit, with a few strengths of each stroke, and two or three of each strength, which take turns (`samples.stroke`). It is called "Jazz kit", and any preset can have it.
+  that. So there is a recorded kit, with a few strengths of each stroke, and two or three of each strength, which take turns (`samples.stroke`). It is called "Jazz kit", and any preset can have it. Dub, bossa nova and New Orleans jazz have it since 2026-12-29.
   The backbeat is some milliseconds behind the kick (`lies`), and the strokes between that are hardly heard are loose, and not the same from one bar to the next.
 
 What it was read up in: Wikipedia on [math rock](https://en.wikipedia.org/wiki/Math_rock), its metres, its stops, its tapping and how much its drums have to do;
@@ -419,9 +419,11 @@ And one thing that they do not ask: `self.pull` is the page's control "The tune"
 ## What else it touches
 
 - **An instrument that the synth does not have.** Take the nearest that it has, and say so. A harmonica stands in for the tango's bandoneon, and
-  for the melodica in dub. In bossa nova a flute stands in for the singer, and a snare drum hit very softly for the brushes. In techno punk a guitar
+  for the melodica in dub. In bossa nova a flute stands in for the singer, and a modelled snare drum hit very softly for the brushes (the recorded kit was played with sticks). In techno punk a guitar
   does, another one for the gang, an open hat in the reverb for the crash cymbal, and a kick drum tuned up for the toms.
-  In New Orleans jazz a trumpet is there for the cornet, and the press roll, the woodblock and the cymbal are models that nobody has compared with real ones.
+  In New Orleans jazz a trumpet is there for the cornet, and the parade's bass drum is a small kit's kick, played slower.
+- **The recorded drums** ("Jazz kit") are mixed for math rock: near, and bright. A band that was made with the modelled kit has a mix of its own for them, by the name of its pattern
+  for the drums (`MIXED` in `ambient/samples.py`), or its hi-hat is 10 dB too loud. A drum that is `None` there stays modelled.
 - **A voice that is new to a part** needs its level in `ambient/balance.json`. `/usr/bin/python3 tools/level_parts.py "Harmonica"` measures it.
   If the voice is new to the synth, `tools/level_notes.py` has to have measured it before that.
 - **A drum that no kit has** (`TRAPS` in `ambient/conductor.py`) needs a name in `DRUMS` in `ambient/players.py` too, and one in `BY_CHANCE` in

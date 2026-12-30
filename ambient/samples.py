@@ -46,7 +46,7 @@ SAMPLES = {
     "banjo": Sample("Recorded: a five-string banjo."),
     "guitar": Sample("Recorded: a steel-string acoustic guitar."),
     "nylon": Sample("Recorded: a nylon-string classical guitar (FluidR3 GM).", 3.5),
-    "harmonica": Sample("Recorded: a harmonica (FluidR3 GM)."),
+    "harmonica": Sample("Recorded: a chromatic harmonica in C."),
     "dobro": Sample("Recorded: a squareneck resonator guitar, in open G.", strings=(62, 59, 55, 50, 47, 43)),
     "upright": Sample("Recorded: an upright bass, plucked."),
     "trumpet": Sample("Recorded: a trumpet (FluidR3 GM).", horn=Horn(5.7, (3.5, 24), (5.5, 3, 3.3, 2.2, 2, 2))),
@@ -55,10 +55,11 @@ SAMPLES = {
     "tuba": Sample("Recorded: a tuba (FluidR3 GM).", horn=Horn(4.8, (4, 16), (4, 3.9, 2.6, 0.5, 0.3, -3.5, -2, -2))),
     "electric": Sample("Recorded: an electric guitar (FreePats), through a clean amplifier's loudspeaker.", wired=True),
     "kit": Sample("Recorded: a jazz drum kit, played with sticks (Virtuosity Drums).", kit=True),
+    "mandolin": Sample("Recorded: a mandolin."),
 }
 INDEX = {name: n for n, name in enumerate(SAMPLES)}
 # How long each sample of a recording that begins slowly takes to speak, ms: to 70% of its level a quarter of a second on
-SPEAKS = {"fiddle": (110, 123, 101, 136, 89, 160, 55, 150, 104, 51, 160, 160, 109, 160), "harmonica": (66, 22, 25, 29, 11, 10, 10, 21),
+SPEAKS = {"fiddle": (110, 123, 101, 136, 89, 160, 55, 150, 104, 51, 160, 160, 109, 160), "harmonica": (23, 40, 20, 18, 37, 40, 16, 21, 18, 24, 40, 31),
           "trumpet": (10, 12, 7, 4, 4, 2), "clarinet": (75, 59, 61, 46, 26, 33, 51, 33, 25, 26, 11, 22, 17, 18),
           "trombone": (28, 50, 41, 87, 46, 39, 53, 88, 32, 62, 47, 46, 38), "tuba": (26, 20, 33, 40, 59, 27, 26, 15),
           "electric": (14,) * 14}  # (this one speaks at once: it is how long its pick is heard, which a string that is hammered does not have)
@@ -74,16 +75,21 @@ KEYMAP, FACTS, SOUND = 1000, 1100, 2000  # Csound's table numbers: a recording's
 VOICES = {
     ("melody", "Fiddle"): ("fiddle", 7.6), ("melody", "Banjo"): ("banjo", 23.5),
     ("melody", "Acoustic guitar"): ("guitar", 28.4), ("melody", "Nylon guitar"): ("nylon", 25.0),
-    ("melody", "Harmonica"): ("harmonica", 20.2), ("melody", "Dobro"): ("dobro", 27.4),
+    ("melody", "Harmonica"): ("harmonica", 20.7), ("melody", "Dobro"): ("dobro", 27.4),
     ("pad", "Acoustic guitar"): ("guitar", 29.1), ("pad", "Nylon guitar"): ("nylon", 23.1),
     ("pad", "Banjo"): ("banjo", 26.8),
-    ("pulse", "Banjo"): ("banjo", 23.5), ("pulse", "Acoustic guitar"): ("guitar", 21.0), ("pulse", "Harmonica"): ("harmonica", 19.0),
+    ("pulse", "Banjo"): ("banjo", 23.5), ("pulse", "Acoustic guitar"): ("guitar", 21.0), ("pulse", "Harmonica"): ("harmonica", 17.9),
     ("bass", "Upright"): ("upright", 23.4),
     ("melody", "Trumpet"): ("trumpet", 16.0), ("melody", "Clarinet"): ("clarinet", 11.0), ("melody", "Trombone"): ("trombone", 13.0),
     ("pulse", "Clarinet"): ("clarinet", 11.0), ("pulse", "Trombone"): ("trombone", 13.0), ("bass", "Tuba"): ("tuba", 11.0),
     ("melody", "Electric guitar"): ("electric", 36.2), ("pulse", "Electric guitar"): ("electric", 29.2), ("pulse", "Dobro"): ("dobro", 22.0), ("pad", "Electric guitar"): ("electric", 37.3),
     ("drums", "Jazz kit"): ("kit", 16.5),
+    ("melody", "Mandolin"): ("mandolin", 32.3), ("pad", "Mandolin"): ("mandolin", 29.0), ("pulse", "Mandolin"): ("mandolin", 28.3),
 }
+# A mandolin's chop is one stroke over all its strings, damped at once, and was recorded as that, three times for each chord. These lie below the keys that it has, by
+# the chord's root (tools/cut_mandolin.py). They are major chords; whatever else there is to be chopped is struck string by string. How loud one is, dB beside a chord of four strings
+CHOPS = {("pad", "Mandolin"): (3, 5.2)}
+CHOP_S = 0.4
 
 # Melody voices playing phrases, against their scattered level (dB), as PHRASE in ambient/sounds.py
 PHRASE: dict[str, float] = {"Fiddle": 9.1, "Banjo": 1.6, "Acoustic guitar": -1.1, "Nylon guitar": 0.1,
@@ -98,7 +104,16 @@ RING_S = 4.0  # a note held by string sounds at most this long
 # A recorded kit's drums: how loud one is that is struck as hard as can be, dB beside the snare drum; where it stands, 0 (left) to 1; and how much brighter
 # than it was recorded it is made, dB above 3 kHz, as whoever mixes a rock band does
 DRUMS = {"kick": (1, 0.5, 12), "snare": (0, 0.46, 3), "rim": (-9, 0.42, 0), "hat": (-13, 0.68, 0), "ohat": (-9, 0.68, 0), "ride": (-14, 0.3, 0),
-         "crash": (-4, 0.62, 0), "high tom": (0, 0.6, 3), "low tom": (0, 0.36, 3)}
+         "crash": (-4, 0.62, 0), "high tom": (0, 0.6, 3), "low tom": (0, 0.36, 3), "roll": (-2, 0.46, 0), "block": (-9, 0.38, 0), "boom": (1, 0.5, 0)}
+# In a genre whose drummer plays otherwise (its pattern for the drums) that is another mix: each drum is as loud as the modelled kit's that the genre was made with, and none is
+# brightened. None: not from this kit, which was played with sticks
+MIXED: dict[str, dict[str, tuple | None]] = {
+    "Riddim": {"kick": (2, 0.5, 0), "snare": (-7.5, 0.46, 0), "rim": (-18.3, 0.42, 0), "hat": (-23, 0.68, 0), "ohat": (-14, 0.68, 0), "high tom": (4, 0.6, 0), "low tom": (3, 0.36, 0)},
+    "New Orleans": {"boom": (2.5, 0.5, 0), "snare": (-7.7, 0.46, 0), "rim": (-18.5, 0.42, 0), "roll": (-0.5, 0.46, 0), "block": (-13.5, 0.38, 0), "crash": (-6.7, 0.62, 0),
+                    "high tom": (3.6, 0.6, 0), "low tom": (3.8, 0.36, 0)},
+    "Bossa nova": {"snare": None, "rim": (-18.4, 0.42, 0)},  # brushes: the modelled snare drum, struck very softly, is nearer to them
+}
+BIG = 0.6  # a parade's bass drum is the kit's, read so much slower
 TOMS = {"high tom": 183.0, "low tom": 117.0}  # Hz
 CHOKED = 0.25  # s: a cymbal that a hand takes hold of at once
 
@@ -238,7 +253,7 @@ instr 90, {{wired}} ; an electric guitar's string, when somebody says how it is 
 endin
 
 instr {{kit}} ; a stroke on a recorded drum or cymbal: p4 level, p5 which sample, p6 how fast it is read (1: as it was), p7 where it stands, p8 how much brighter
-  ; than it was, dB above 3 kHz, p9 1: a kick, 2: a hi-hat, which the next stroke on it cuts off
+  ; than it was, dB above 3 kHz, p9 1: a kick, 2: a hi-hat, which the next stroke on it cuts off, 3: a roll, which grows until it stops
   aS = p4 * Recording(p6, p5, int(p1) - {KIT}) * gkDrums * linseg:a(1, max(p3 - 0.03, 0.001), 1, 0.03, 0)
   if p8 != 0 then
     aS rbjeq aS, 3000, ampdb(p8), 0.7, 1, 12
@@ -250,6 +265,8 @@ instr {{kit}} ; a stroke on a recorded drum or cymbal: p4 level, p5 which sample
     iMine = i(gkHat)
     kOpen lineto (gkHat > iMine ? 0 : 1), 0.02
     aS = aS * interp(kOpen, 1)
+  elseif p9 == 3 then
+    aS = aS * linseg:a(0.55, p3, 1)
   endif
   aL, aR Place aS, p7
   Hit aL, aR, 0.2
@@ -373,22 +390,33 @@ def slow(name: str, midi: int) -> float:
     return next((ms / 1000 for ms, part in zip(SPEAKS.get(name, ()), PARTS[name]) if part["keys"][0] <= midi <= part["keys"][1]), 0.0)
 
 
-def stroke(name: str, part: str, v: float, hz: float, turns: Counter) -> tuple[float, tuple] | None:
+def stroke(name: str, part: str, v: float, hz: float, turns: Counter, genre: str = "", seconds: float = 0.0) -> tuple[float, tuple] | None:
     """A stroke on a recorded kit, `v` how hard: how long it sounds, s, and the values of its note. It has the sample that was struck about as hard, and of those that
     were each in its turn (`turns`: whose it was, for each drum), so that no two that follow each other are the same. A kick at another pitch (Hz) is a tom.
-    None: there is no such drum."""
+    `genre`: the pattern that it is in (MIXED). `seconds`: how long, if it is a roll. None: there is no such drum, or not for this."""
     drum = min(TOMS, key=lambda t: abs(math.log(hz / TOMS[t]))) if part == "kick" and hz else {"choke": "crash", "clap": "snare"}.get(part, part)
-    its = [(i, *p["stroke"], p["length"]) for i, p in enumerate(PARTS[name]) if p["stroke"][0] == drum]
-    if not its:
+    how = MIXED.get(genre, {}).get(drum, DRUMS.get(drum))
+    its = [(i, *p["stroke"], p["length"]) for i, p in enumerate(PARTS[name]) if p["stroke"][0] == ("kick" if drum == "boom" else drum)]
+    if not its or not how:
         return None
     as_hard = min({hard for _, _, hard, _ in its}, key=lambda x: abs(x - v))
     its = [x for x in its if x[2] == as_hard]
     turns[drum] += 1
     i, _, _, length = its[turns[drum] % len(its)]
-    level, place, brighter = DRUMS[drum]
-    fast = hz / TOMS[drum] if drum in TOMS else 1.0
-    seconds = CHOKED if part == "choke" else length / 48000 / fast
-    return seconds, (10 ** (level / 20) * v, i, fast, place, brighter, {"kick": 0 if hz else 1, "hat": 2, "ohat": 2}.get(part, 0))
+    level, place, brighter = how
+    fast = hz / TOMS[drum] if drum in TOMS else BIG if drum == "boom" else 1.0
+    whole = length / 48000 / fast
+    return CHOKED if part == "choke" else min(seconds or whole, whole), (
+        10 ** (level / 20) * v, i, fast, place, brighter, {"kick": 0 if hz else 1, "boom": 1, "hat": 2, "ohat": 2, "roll": 3}.get(part, 0))
+
+
+def chop(layer: str, voice: str, pcs: list[int], turns: Counter) -> int | None:
+    """The key that has a voice's chop of a chord (CHOPS), one after the other in turn. None: it has none, or its recording is not in."""
+    third, fifth = ((pcs[0] + x) % 12 in pcs for x in (4, 7))
+    if not (sampled(layer, voice) and (layer, voice) in CHOPS and third and fifth):
+        return None
+    turns["chop"] += 1
+    return pcs[0] % 12 + 12 * (turns["chop"] % CHOPS[layer, voice][0])
 
 
 def wanted(layers: dict, others: tuple = ()) -> list[str]:
