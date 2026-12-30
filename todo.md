@@ -2,6 +2,10 @@
 
 What is open, as of 2026-12-30. How to work here is in [CLAUDE.md](CLAUDE.md).
 
+## For review
+
+- [Listening first](design/listening/README.md) is a local design study of opening on art and playing Mode Collapse with Evolve on and the tune kept. Try it on a phone and a large screen. The mode cue is in the study. Changing mode across the whole score and gradually retracing evolution are proposals.
+
 ## Next
 
 - **[AI transparency](https://github.com/ragesoss/mode-collapse/issues/1):** a typography that tells a person's words from a robot's, a real introduction to About and a real preamble to the README. Later, quotes of the artists, and of the owner about each work. The introduction, the preamble and the owner's quotes are the owner's to write: ask for them, and do not make them up.
