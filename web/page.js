@@ -106,9 +106,10 @@ function openSheet(which) {
   if (which === "music") showTabs(); else markPicture(true);
   stir();
 }
-function placeMix() {  // what moves the picture: on a phone it is in the sheet, over the placard
+function openArt(its) { pane = its; placeSide(); $("artPane").scrollTop = 0; openSheet("art"); }
+function placeMix() {  // what moves the picture: on a phone it is in the sheet, beside the placard
   if (onPhone()) $("artPane").prepend($("mix")); else $("mixBtn").after($("mix"));
-  $("mix").hidden = !onPhone(); press($("mixBtn"), false);
+  $("mix").hidden = !onPhone() || pane !== "mix"; press($("mixBtn"), false);
 }
 
 function showTabs() {
@@ -350,7 +351,7 @@ async function bringRecord(f) {
 }
 const guard = () => new URL("./guard.js", import.meta.url).href, noPictures = () => !art && (toast("The pictures could not be loaded, and your own audio is only for them."), true);
 async function bringMicrophone() {
-  const b = $("playMic"), says = b.textContent; let its = null; b.disabled = true; write(b, "Starting…");
+  const b = $("playMic"), says = b.textContent; let its = null; b.disabled = $("micBtn").disabled = true; write(b, "Starting…"); toast(null);
   try {
     await followed; if (noPictures()) return;
     const was = record;
@@ -358,9 +359,9 @@ async function bringMicrophone() {
     its = new Microphone(guard(), { onChange: () => { if (record === its) render(status); }, onFault: toast });
     await its.play();  // the browser asks first, and until then everything goes on
     if (record !== was) { its.dispose(); return; }
-  } catch (e) { its?.dispose(); toast(e.message); return; } finally { b.disabled = false; write(b, says); }
+  } catch (e) { its?.dispose(); toast(e.message); return; } finally { b.disabled = $("micBtn").disabled = false; write(b, says); }
   leaveRecord(true); if (status.playing) send("POST", "/api/stop");
-  record = its; quietFor = 0; art.sound = record; showPlayBox(false); openTune(); showSource();
+  record = its; quietFor = 0; art.sound = record; showPlayBox(false); openTune(); showSource(); stir();
 }
 function leaveRecord(another = false) { if (!record) return; const its = record; record = null; if (!another) { art.sound = synth.engine; showSource(); } its.dispose(); }
 function showSource() {  // there is a recording now, or none any more
@@ -375,7 +376,7 @@ let quietFor = 0;  // since when nothing at all has come from the microphone, s;
 function tendWhere() {  // each frame
   if (!record) return;
   if (record.live) {
-    const { level, playing } = record, t = performance.now() / 1000; $("level").style.setProperty("--level", level.toFixed(2));
+    const { level, playing } = record, t = performance.now() / 1000; for (const id of ["level", "micBtn"]) $(id).style.setProperty("--level", level.toFixed(2));
     if (!playing || level) quietFor = 0; else if (!quietFor) quietFor = t; else if (quietFor > 0 && t - quietFor > 4) { quietFor = -1; toast("No sound comes from the microphone. See whether it is on, and which one your browser uses."); }
     return;
   }
@@ -386,8 +387,9 @@ function tendWhere() {  // each frame
 
 /* a score of your own, read by ambient/musicxml.py here in the browser */
 const openTune = () => { for (const b of document.querySelectorAll('[data-tab="tune"]')) if (!b.classList.contains("sel")) b.click(); };
-function showBring(on) { $("bringBox").hidden = !on; $("bringBtn").setAttribute("aria-expanded", on); if (on) showPlayBox(false); }
-function showPlayBox(on) { $("playBox").hidden = !on; $("playBoxBtn").setAttribute("aria-expanded", on); if (on) showBring(false); }
+function showBring(on) { $("bringBox").hidden = !on; $("bringBtn").setAttribute("aria-expanded", on); if (on) { showPlayBox(false); inSight($("bringBox")); } }
+function showPlayBox(on) { $("playBox").hidden = !on; $("playBoxBtn").setAttribute("aria-expanded", on); if (on) { showBring(false); inSight($("playBox")); } }
+const inSight = (box) => { if (onPhone()) box.scrollIntoView({ block: "nearest" }); };  // (the sheet is low, and it would open under its edge)
 const scores = {};  // tune -> its file, for as long as the page is open: then another part can have the melody
 async function bringFile(f) {
   if (f.size > 12e6) { toast("That file is too large: 12 MB is the most."); return; }
@@ -429,7 +431,7 @@ function renderOwn(s) {
 let named = null;  // what plays, by name: the tune, in whichever genre, or else the preset
 function sayNow(s, metre) {  // on a phone, over the picture: what plays, or will when it is loaded
   const [tune, genre, put] = PICKED[following || s.explain.harmony.tune] || [];
-  const now = over.querySelector("#nowBtn"); if (record) { named = record.name; write(now.firstChild, named); write(now.lastChild, record.live ? "Your own audio" : "Your recording"); return; }
+  const now = over.querySelector("#nowBtn"); if (record) { named = record.name; write(now.firstChild, named); write(now.lastChild, record.live ? record.playing ? "Not kept, not sent, not played" : "Off" : "Your recording"); return; }
   named = (PICKED[s.explain.harmony.tune] ?? PICKED[s.link?.preset])?.[0] || s.link?.preset || null;
   write(now.firstChild, tune || following || s.link?.preset || "Made up as it goes");
   write(now.lastChild, !tune ? "Choose a tune" : [(genre || !put) && GENRES.find((g) => g.id === genre).name, !following && (put || !genre) && metre.name].filter(Boolean).join(" · "));
@@ -760,7 +762,8 @@ function renderCredit(s) {
 function build() {
   bindRange($("volume"), "volume", (x) => patch({ volume: x }));
   $("playBtn").onclick = playOrStop; $("fillPlay").onclick = () => $("playBtn").click();
-  for (const id of ["music", "art"]) $(`${id}Btn`).onclick = () => openSheet(sheet === id ? null : id);
+  $("musicBtn").onclick = () => openSheet(sheet === "music" ? null : "music"); $("artBtn").onclick = () => { if (sheet === "art") openSheet(null); else openArt(tabbed); }; $("workBtn").onclick = () => openArt("about");
+  $("micBtn").onclick = () => { if (!record?.live) bringMicrophone(); else if (record.playing) leaveRecord(); else $("playBtn").click(); };
   $("nowBtn").onclick = () => { openSheet("music"); $("musicSheet").querySelector('[data-tab="tune"]').click(); };
   { let from = null; const shut = $("sheetClose"); shut.onclick = () => openSheet(null); shut.onpointerdown = (e) => { from = e.clientY; }; shut.onpointerup = (e) => { if (e.clientY - from > 24) openSheet(null); }; }  // a tap on it, or it is drawn down
   over.addEventListener("click", stir);
@@ -1732,7 +1735,7 @@ async function buildArt() {
   buildFill(); placeMix(); for (const b of $("stepper").querySelectorAll("[data-step]")) b.onclick = () => step(+b.dataset.step);
   $("wallBtn").onclick = $("wallOpen").onclick = () => openSide(side === "wall" ? before : "wall"); $("placardBtn").onclick = () => openSide(side === "about" ? "controls" : "about");
   $("controlsBtn").onclick = () => { openSide("controls"); $("placardBtn").focus({ preventScroll: true }); };
-  for (const b of $("artTabs").children) b.onclick = () => { pane = b.value; placeSide(); };
+  for (const b of $("artTabs").children) b.onclick = () => { openArt(tabbed = b.value); };
   const info = gallery.studyInfo(gallery.INSTEAD[linked] ?? linked), its = gallery.studies.includes(info?.name) ? info.name : null;  // one that has another name now is still found by its old one
   if (info && gallery.missing(info.name)) toast(`${info.name} needs a graphics card, and this browser has none to use. So this is the wheel.`);
   if (its) { setAsOpened(art, info, gallery.waysOf(its).map(([way]) => way)); followed.then(() => { setTonic(art, info, KEY_PC[status.state.key]); sayTonic(); }); }
@@ -1747,7 +1750,7 @@ function see(name) {
   if (name && onPhone()) try { localStorage.setItem(LAST_KEY, name); } catch (e) {}
   $("stagebody").classList.toggle("show-art", !!name);
   for (const b of [...$("viewChips").children, ...$("wall").querySelectorAll("button")]) press(b, [name || "", name && "art"].includes(b.dataset.value));
-  $("artTabs").lastElementChild.textContent = name ?? "";
+  write($("workBtn").firstChild, name ?? ""); $("workBtn").setAttribute("aria-label", `About ${name}`);
   $("fillCredit").innerHTML = "";
   if (name) { $("artCredit").innerHTML = $("fillCredit").innerHTML = artCredit(name); buildPlacard(name); buildMix(name); }
   $("phone").classList.toggle("plain", !name); placeSide(); markPicture();
@@ -1805,6 +1808,7 @@ function buildFill() {
     if (!from) return;
     const dx = e.clientX - from[0], dy = e.clientY - from[1]; from = null; swiped = Math.hypot(dx, dy) > 14;
     if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) step(dx < 0 ? 1 : -1); else if (dy > 90 && dy > 1.5 * Math.abs(dx)) { if (sheet) openSheet(null); else fill(false); }
+    else if (onPhone() && !sheet && dy < -70 && -dy > 1.5 * Math.abs(dx)) openArt("about");
   });
   box.addEventListener("click", (e) => {
     if (pressed(e)) { if (filled) stir(); return; }
@@ -1823,15 +1827,15 @@ function artCredit(name) {
   return `<b>${esc(name)}</b> ${link(credit.href, credit.text)}; ${credit.relation === "interpretation" ? "made anew and " : ""}set in motion by ${ours}, ${link("licences/stray-signals.txt", terms.join(" and "))}.`;
 }
 // Beside a picture there is one of three: the gallery, to choose from while it is seen; its placard; and the controls. The others are folded, and a tap opens them. On a phone the
-// first two are in the sheet, each with a tab
-let side = "about", before = "about", pane = "wall";  // before: what there was before the gallery, for when that is folded
+// first two are in the sheet, each with a tab, and what moves the picture has the third; the placard is also a tap on the picture's name away, or a swipe up
+let side = "about", before = "about", pane = "wall", tabbed = "wall";  // before: what there was before the gallery, for when that is folded. tabbed: what was chosen last with a tab, which "Art" opens
 function openSide(which) { side = which; if (which !== "wall") before = which; placeSide(); if (which === "wall") markPicture(true); }
 function placeSide() {
   const on = !!art?.study, phone = onPhone(), col = phone ? null : document.querySelector(".tabhead").parentElement, bar = $("controlsBtn"), its = on ? pane : "wall";
   if (col) { if (col.firstChild !== $("wallBox")) col.prepend($("wallBox"), $("placardBox")); if (col.lastChild !== bar) col.append(bar); } else { $("artTabs").after($("wallBox")); $("artPane").append($("placardBox")); }
-  $("wallBox").hidden = phone ? its !== "wall" : !on; $("placardBox").hidden = !on; bar.hidden = !on || phone || side === "controls"; col?.classList.toggle("folded", on && side !== "controls");
+  $("wallBox").hidden = phone ? its !== "wall" : !on; $("placardBox").hidden = phone ? its !== "about" : !on; if (phone) $("mix").hidden = its !== "mix"; bar.hidden = !on || phone || side === "controls"; col?.classList.toggle("folded", on && side !== "controls");
   for (const [box, open, buttons] of [["wall", phone ? its === "wall" : side === "wall", ["wallBtn", "wallOpen"]], ["placard", phone ? its === "about" : side === "about", ["placardBtn"]]]) { $(box).hidden = !open; for (const b of buttons) $(b)?.setAttribute("aria-expanded", open); }
-  $("artPane").hidden = its !== "about"; for (const b of $("artTabs").children) { press(b, b.value === its); b.hidden = b.value === "about" && !on; }
+  $("artPane").hidden = its === "wall"; for (const b of $("artTabs").children) { press(b, b.value === its); b.hidden = b.value !== "wall" && !on; }
 }
 // It says how it is made, as Stray Signals does, and how our music draws it (placards.js)
 function buildPlacard(name) {
@@ -1839,12 +1843,12 @@ function buildPlacard(name) {
   const size = ({ byLanguage }) => Object.entries(byLanguage).map(([language, lines], i) => `${lines} ${i ? "" : "lines "}of ${esc(language)}`).join(" and "), { original, adaptation, shared } = p.code;
   const made = adaptation ? `${credit.relation === "interpretation" ? "Made anew" : "Adapted"} by Stray Signals: ${size(adaptation)}${shared ? ", for this and others" : ""} (${link("licences/stray-signals-source.zip", "source")})` : `Made anew here, with none of that code (${link(credit.source, "source")})`;
   $("placardBtn").textContent = `About ${p.title}`;
-  $("placard").innerHTML = `<p class="small">${esc(credit.by ?? p.artist)}${p.date ? `, ${link(p.date.href, p.date.kind === "source" ? `revision of ${p.date.value}` : p.date.value)}` : ""}</p>
+  $("placard").innerHTML = `<h3>${esc(p.title)}</h3><p class="small">${esc(credit.by ?? p.artist)}${p.date ? `, ${link(p.date.href, p.date.kind === "source" ? `revision of ${p.date.value}` : p.date.value)}` : ""}</p>
     <h4>How it is made</h4><p>${esc(p.description)}</p><p class="pattern" hidden></p><p>${esc(p.response)}</p>
     <h4>How the music draws it here</h4>${record ? `<p>${gallery.HEARD(name, record.live)}</p>` : ""}${gallery.OURS[name].map((x) => `<p>${x}</p>`).join("")}
     ${of ? `<h4>${esc(p.collection)}</h4><p>${esc(of.description)}</p>` : ""}
     <h4>Code</h4><p class="small">${esc(p.artist)}: ${original.files.length ? `${size(original)} (${original.files.map((f) => link(f.href, f.name)).join(", ")})` : `none published, but ${link(p.href, "how it is made")}`}. ${made}.</p>`;
-  $("placard").scrollTop = 0; patternSaid = null;
+  $("placard").scrollTop = $("artPane").scrollTop = 0; patternSaid = null;
 }
 let patternSaid = null;  // the pattern that is seen, of a picture that has them: by its name, as they come and go; and all that there is to say of it, if it is chosen
 function sayPattern() {
@@ -1859,7 +1863,7 @@ function sayPattern() {
 // Which parts of the music move it, and its own settings. The sound stays as it is
 function buildMix(name) {
   const { inputs, controls, patterns, choices = [] } = gallery.studyInfo(name), voices = el("div", "chips"), heard = !inputs.length;  // heard: it is drawn from the sound, all of it, and no part can be kept from it
-  Object.assign($("mixBtn"), { textContent: heard ? "View" : "Voices", title: `${heard ? "How the sound is drawn" : "Which parts of the music move the picture"}; the sound stays as it is` });
+  $("artTabs").lastElementChild.textContent = heard ? "View" : "Voices"; Object.assign($("mixBtn"), { textContent: heard ? "View" : "Voices", title: `${heard ? "How the sound is drawn" : "Which parts of the music move the picture"}; the sound stays as it is` });
   $("mix").setAttribute("aria-label", heard ? "How the sound is drawn" : "What moves the picture"); $("mix").dataset.says = heard ? "How it is drawn" : "Voices: what moves it";
   for (const v of Object.keys(gallery.VOICES).filter((v) => inputs.includes(v) && (gallery.LEADS[name] ?? [v]).includes(v))) {
     const b = chip(v, record && v === "pluck" ? "Plucks" : gallery.VOICES[v], "", () => { if (!art.muted.delete(v)) art.muted.add(v); press(b, !art.muted.has(v)); });
@@ -2162,6 +2166,7 @@ function render(s) {
   $("playBtn").classList.toggle("on", on);
   $("playBtn").disabled = starting;
   const play = over.querySelector("#fillPlay"); play.disabled = starting; play.classList.toggle("on", on); write(play, $("playBtn").textContent);
+  const hears = on && !!record?.live, mic = $("micBtn"); if (changed("mic", hears)) { press(mic, hears); mic.title = hears ? "Turn the microphone off" : "Use the microphone"; mic.setAttribute("aria-label", mic.title); }
   let text = record?.live ? (on ? "listening" : "microphone off") : record ? (on ? "playing" : record.held ? "paused" : "stopped") : s.playing ? "playing" : loading ? "loading…" : s.fading ? "fading out" : "stopped";
   if (s.sleep_s != null) text += ` · sleep in ${Math.ceil(s.sleep_s / 60)} min`;
   write($("status"), text);

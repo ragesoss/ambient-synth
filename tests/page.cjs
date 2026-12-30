@@ -766,8 +766,8 @@ const HOOK = () => {
       assert.deepEqual(await seen(phone), ART("Reflections")); assert.equal(await phone.innerText("#playBtn"), "Play");
       const inSight = (what) => phone.evaluate((what) => { const at = document.querySelector(what).getBoundingClientRect(); return document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2)?.closest("button")?.textContent; }, what);
       assert.deepEqual([await inSight("#nowBtn"), await inSight("#fillPlay"), await inSight("#musicBtn"), await inSight("#artBtn")], ["DiscoChoose a tune", "Play", "Music", "Art"]);
-      await phone.click("#artBtn"); assert.equal(await inSight("#artChips .sel"), "ReflectionsAkshay Nair"); await phone.click("#artTabs >> text=Reflections"); assert.deepEqual([await inSight("#mix button"), await phone.isVisible("#placard h4"), await phone.isVisible("#wall")], ["Bass", true, false]); await phone.click("#artTabs >> text=Gallery");  // the others are one tap away, and what moves it and what there is to say of it are beside them
-      await phone.click('#wall [data-value=""]'); assert.equal((await seen(phone)).art, null); assert.equal(await phone.isVisible('#artTabs [value="about"]'), false); await phone.click('#artChips >> text=Reflections'); assert.equal((await seen(phone)).art, "Reflections");
+      await phone.click("#artBtn"); assert.equal(await inSight("#artChips .sel"), "ReflectionsAkshay Nair"); const open = async (tab) => { await phone.click(`#artTabs >> text=${tab}`); return phone.evaluate(() => ["wall", "placard", "mix"].filter((x) => document.getElementById(x).offsetParent).join()); }; assert.deepEqual([await open("About"), await phone.innerText("#placard h3"), await open("Voices"), await inSight("#mix button"), await open("Gallery")], ["placard", "Reflections", "mix", "Bass", "wall"]);  // the others are one tap away, and what there is to say of it and what moves it are beside them
+      await phone.click('#wall [data-value=""]'); assert.equal((await seen(phone)).art, null); assert.deepEqual(await phone.locator("#artTabs button:visible").allTextContents(), ["Gallery"]); await phone.click('#artChips >> text=Reflections'); assert.equal((await seen(phone)).art, "Reflections");
       await phone.setViewportSize({ width: 1280, height: 800 }); await phone.waitForTimeout(200); assert.deepEqual(await seen(phone), ART("Reflections")); assert.equal(await inSight('#viewChips [data-value=""]'), "Wheel"); assert.equal(await inSight("#playBtn"), "Play");
       await phone.context().close();
     },
@@ -790,6 +790,23 @@ const HOOK = () => {
       await swipe(300, 400, 100, 410); await is("Pale Circles", "spread"); await swipe(100, 400, 300, 410); await phone.tap('#fillRow [data-step="-1"]'); await is("Harmongraph", "spread"); await phone.tap('#fillRow [data-step="1"]'); await is("Licium Waves", "spread long");
       await phone.tap("#artBtn"); await phone.tap("#artChips >> text=SF12"); await phone.tap("#musicBtn"); await phone.tap("#pickTune >> text=Red Wing"); await phone.tap("#pickGenre >> text=Dub");
       await phone.waitForFunction(() => location.pathname.endsWith("/red-wing-dub/sf12/")); await phone.evaluate(() => history.replaceState(null, "", document.baseURI)); await open(); await is("SF12", "spread", "Red Wing, Dub");
+      }], ["on a phone the placard is a tap on the picture's name away, or a swipe up, and its words are at the top", async (phone, open, is, swipe) => {
+      await open("mode-collapse-dub/entropy/"); await is("Entropy", "spread");
+      const says = () => phone.evaluate(() => { const its = document.querySelector("#placard h3"), at = its.getBoundingClientRect(), pane = document.getElementById("artPane").getBoundingClientRect(); return its.offsetParent && at.top >= pane.top && at.top - pane.top < 30 ? its.textContent : null; });
+      assert.equal(await says(), null); assert.equal(await phone.innerText("#workBtn"), "Entropy"); await phone.tap("#workBtn"); assert.equal(await says(), "Entropy");
+      await phone.evaluate(() => { document.getElementById("artPane").scrollTop = 200; }); assert.equal(await says(), null); await phone.tap('#fillRow [data-step="1"]'); assert.equal(await says(), await phone.evaluate(() => document.querySelector("#artChips .sel").dataset.value));  // and the next one's, from its beginning
+      await phone.tap("#sheetClose"); await phone.tap("#artBtn"); assert(await phone.isVisible("#wall")); await phone.tap("#artBtn"); assert.equal(await says(), null);  // "Art" is still the gallery
+      await swipe(200, 420, 210, 300); assert(await says()); await swipe(200, 100, 205, 220); assert.equal(await says(), null); await swipe(200, 420, 205, 380); assert.equal(await says(), null);  // (that was hardly one)
+      await phone.tap("#artBtn"); await phone.tap("#artTabs >> text=Voices"); await phone.tap("#sheetClose"); await phone.tap("#artBtn"); assert(await phone.isVisible("#mix"));  // or what was chosen there last
+      }], ["on a phone the microphone is a tap away, and another turns it off", async (phone, open, is) => {
+      await open("red-wing/sf12/"); await is("SF12", "spread", "Red Wing, As written · 4/4");
+      await phone.evaluate(() => { window.tracks = []; window.refuse = true; navigator.mediaDevices.getUserMedia = async () => { if (refuse) throw new DOMException("no", "NotAllowedError"); const context = new AudioContext(); await context.resume(); const to = context.createMediaStreamDestination(); tracks.push(...to.stream.getTracks()); return to.stream; }; });
+      const mic = async (on, says) => { await phone.waitForFunction(([on, says]) => { const b = document.getElementById("micBtn"); return !b.disabled && b.getAttribute("aria-pressed") === String(on) && document.getElementById("nowBtn").innerText.replace(/\s*\n\s*/g, ", ") === says; }, [on, says]); };
+      await phone.tap("#micBtn"); await phone.waitForFunction(() => /may not use the microphone/.test(document.getElementById("toast").textContent)); await mic(false, "Red Wing, As written · 4/4");
+      await phone.evaluate(() => { refuse = false; }); await phone.tap("#micBtn"); await mic(true, "Microphone, Not kept, not sent, not played"); assert.equal(await phone.isVisible("#sheet"), false); assert.equal(await phone.textContent("#toast"), ""); await is("SF12", "spread");  // the picture is what there is to see
+      await phone.tap("#fillPlay"); await mic(false, "Microphone, Off"); await phone.tap("#micBtn"); await mic(true, "Microphone, Not kept, not sent, not played");
+      await phone.tap("#micBtn"); await mic(false, "Red Wing, As written · 4/4"); assert.deepEqual(await phone.evaluate(() => tracks.map((t) => t.readyState)), ["ended", "ended"]);
+      await phone.tap("#musicBtn"); await phone.tap("#playBoxBtn"); await phone.waitForTimeout(300); assert(await phone.evaluate(() => { const at = document.getElementById("playMic").getBoundingClientRect(); return document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2)?.id === "playMic"; }));  // the other way to it: its box is in sight as it opens
       }], ["on a phone the music and the pictures come up over the picture, and go", async (phone, open, is, swipe) => {
       await open("#red-wing");
       // The music's controls come up over the lower half of it, with the key among them; a tap on what is left of the picture, or on what opened them, has them go
@@ -841,7 +858,7 @@ const HOOK = () => {
         assert.deepEqual(await seen(its), { ...WHEEL, link: there ? "disco" : "sf12" });  // if none could be loaded, to load the page again is to try again
         await its.click("#playBtn"); await its.waitForFunction(() => document.getElementById("playBtn").textContent === "Stop");
         if (there) { await its.click("#viewChips >> text=Art"); await its.waitForSelector("#art canvas[data-ready]"); assert.equal((await seen(its)).art, "SF12"); }  // and it can be tried again
-        else { await its.setViewportSize({ width: 390, height: 844 }); await its.waitForTimeout(200); assert.deepEqual(await its.evaluate(() => ["wheel", "nowBtn", "musicBtn", "fillPlay", "artBtn"].map((x) => getComputedStyle(document.getElementById(x)).visibility)), ["visible", "visible", "visible", "visible", "hidden"]); await its.click("#fillPlay"); await its.waitForFunction(() => document.getElementById("fillPlay").textContent === "Play"); }
+        else { await its.setViewportSize({ width: 390, height: 844 }); await its.waitForTimeout(200); assert.deepEqual(await its.evaluate(() => ["wheel", "nowBtn", "musicBtn", "fillPlay", "artBtn", "micBtn"].map((x) => getComputedStyle(document.getElementById(x)).visibility)), ["visible", "visible", "visible", "visible", "hidden", "hidden"]); await its.click("#fillPlay"); await its.waitForFunction(() => document.getElementById("fillPlay").textContent === "Play"); }
         await its.context().close();
       }])),
     "Spectrogram is turned by a drag, and a quick one goes to the next picture; the music goes on as it was, and that it is turned is in the link": async () => {
@@ -855,7 +872,7 @@ const HOOK = () => {
       await drag(300, 300, 210, 330, 550); assert.equal(await its(), "Spectrogram"); await phone.waitForFunction(() => location.search === "?turn=-30&tilt=10");
       const { rms, bad } = await phone.evaluate(() => listen(0.6)); assert(rms > -45 && bad === 0, `${rms} dB`);
       await drag(300, 300, 150, 310, 0); assert.equal(await its(), "SF12"); await drag(150, 300, 300, 310, 0); assert.equal(await its(), "Spectrogram"); await phone.waitForFunction(() => location.search === "?turn=-30&tilt=10");  // as it was before that swipe
-      await phone.evaluate(() => { for (const its of ["#artBtn", '#artTabs [value="about"]']) document.querySelector(its).click(); }); assert.deepEqual(await phone.evaluate(() => [...document.querySelectorAll("#mix label")].map((l) => l.firstChild.textContent.trim())), ["Colour", "Height", "Soft sounds", "Time"]); assert.equal(await phone.locator("#mix button").count(), 0);  // no part of the music can be kept from it
+      await phone.evaluate(() => { for (const its of ["#artBtn", '#artTabs [value="mix"]']) document.querySelector(its).click(); }); assert.deepEqual(await phone.evaluate(() => [...document.querySelectorAll("#mix label")].map((l) => l.firstChild.textContent.trim())), ["Colour", "Height", "Soft sounds", "Time"]); assert.equal(await phone.locator("#mix button").count(), 0);  // no part of the music can be kept from it
       await context.close();
     },
     "where Spectrogram cannot be drawn, or not any more, there is the wheel": async () => {

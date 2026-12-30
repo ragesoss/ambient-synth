@@ -86,7 +86,7 @@ async function run(tests, seconds = 15) {
     if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) continue;  // to try some of them by themselves: ONLY="microphone|what it hears" node tests/page.cjs
     const began = Date.now(), late = new Promise((_, no) => setTimeout(no, 1000 * seconds, new Error(`not done in ${seconds} s`)).unref());
     try { const said = await Promise.race([test(), late]); console.log(`ok    ${name}${said ? `: ${said}` : ""} (${((Date.now() - began) / 1000).toFixed(1)} s)`); }
-    catch (e) { failed += 1; console.log(`FAIL  ${name}: ${e.message.split("\n").slice(0, 6).join("\n      ")}`); }
+    catch (e) { failed += 1; console.log(`FAIL  ${name}: ${e.message.split("\n").slice(0, 24).join("\n      ")}`); }
   }
   return failed;
 }
