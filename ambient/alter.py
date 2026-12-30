@@ -505,7 +505,11 @@ class Seen:
             if n["part"] != "melody":
                 continue
             name, nth = named(n["id"])
-            if nth != time and not (nth == time - 1 and name.partition(":")[0] in leads):
+            # A pickup's written ID can be "7.5:2". Keep that number, dropping only performance suffixes.
+            base, _, more = name.partition(":")
+            suffix = more.partition(":")[0]
+            anchor = f"{base}:{suffix}" if suffix.isdigit() else base
+            if nth != time and not (nth == time - 1 and anchor in leads):
                 continue
             i = min(len(c["beats"]) - 1, int(n["beat"] + EPS))
             on, lead = form.source(c["beats"][i]), "@0" if nth != time else ""
