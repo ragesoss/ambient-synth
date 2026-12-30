@@ -58,6 +58,7 @@ def played(state: dict, seconds: float, seed: int = 1) -> dict:
     samples.LOADED.update(samples.SAMPLES)
     engine = Engine()
     c = Conductor(engine, random.Random(seed))
+    c.break_seed = seed  # (the solos' own dice: without it they are the system's, and no two runs have the same)
     now = [None]  # none of these: a band's lead, which the conductor sends itself, or the atmosphere
     for name, part in SENDS.items():
         def sends(*a, _was=getattr(c, name), _part=part, **k):
