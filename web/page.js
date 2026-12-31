@@ -1968,7 +1968,7 @@ async function buildArt() {
   const info = gallery.studyInfo(gallery.INSTEAD[linked] ?? linked), its = gallery.studies.includes(info?.name) ? info.name : null;  // one that has another name now is still found by its old one
   if (info && gallery.missing(info.name)) toast(`${info.name} needs a graphics card, and this browser has none to use. So this is the wheel.`);
   if (its) { setAsOpened(art, info, gallery.waysOf(its).map(([way]) => way)); followed.then(() => { setTonic(art, info, KEY_PC[status.state.key]); sayTonic(); }); }
-  const random = () => gallery.studies[Math.floor(Math.random() * gallery.studies.length)];
+  const random = () => gallery.openings[Math.floor(Math.random() * gallery.openings.length)];
   looked = true;
   const choice = its ?? (listening ? random() : onPhone() && !linked ? last : null);
   see(choice);
@@ -2169,6 +2169,39 @@ function lightMix(given) {  // a part's chip lights when it moves the picture
 }
 
 /* ---------- each frame ---------- */
+// Sample the same M the player draws. Only the small square is read back,
+// and the installed app always uses the static SVG in the manifest.
+const tabIcon = document.querySelector('link[rel="icon"]');
+const stillIcon = tabIcon.getAttribute("href");
+let iconBrush, nextIcon = 0;
+function favicon(time) {
+  const mark = time != null && sounds() && art?.liveMark;
+  if (!mark) {
+    if (nextIcon) { tabIcon.href = stillIcon; nextIcon = 0; }
+    return;
+  }
+  if (time < nextIcon || mark.width <= 1 || document.hidden) return;
+  nextIcon = time + 200;
+  try {
+    if (!iconBrush) {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 32;
+      iconBrush = canvas.getContext("2d", { willReadFrequently:true });
+      iconBrush.fillStyle = "#101617";
+      iconBrush.roundRect(0, 0, 32, 32, 6);
+      iconBrush.fill();
+      iconBrush.imageSmoothingQuality = "high";
+    }
+    iconBrush.fillRect(0, 5, 32, 22);
+    iconBrush.drawImage(mark, 0, 5, 32, 22);
+    const url = iconBrush.canvas.toDataURL();
+    if (tabIcon.href !== url) tabIcon.href = url;
+  } catch {
+    // A browser can block canvas readback. Leave the SVG in place until Stop.
+    tabIcon.href = stillIcon;
+    nextIcon = Infinity;
+  }
+}
 let lastFrame = performance.now();
 function frame() {
   if (resting) {
@@ -2210,6 +2243,7 @@ function frame() {
     if (art?.study) lightMix(its ? art.frame(its.now, its.events, its.how) : art.frame(status.playing && clockOffset != null ? now : null, heard, { scale: Object.entries(status.state.tones).map(([slot, its]) => centsOf(+slot, its[0])), beat: 60 / (50 + 100 * status.state.shape.tempo), metre: status.state.harmony.metre, key: KEY_PC[status.state.key], root: heardChord?.root }));
     else if (art) art.frame(status.playing && clockOffset != null ? now : null, heard, { key: KEY_PC[status.state.key] });
     if (art) tendGround(tnow);
+    favicon(tnow);
     if (art?.study && !listener?.wheel) {
       // Keep only live wheel effects, so a switch back can pick them up.
       for (let i = sparks.length - 1; i >= 0; i--) if (now - sparks[i].t0 > sparks[i].life) sparks.splice(i, 1);
@@ -2804,7 +2838,15 @@ layout();
 render(status);
 const followed = follow(true);
 const uiLoaded = buildArt().then(() => {
-  if (!listening) return;
+  if (!listening) {
+    if (!art) return;
+    // The classic layout has no visible header mark.
+    const mark = el("div");
+    mark.style.cssText = "position:fixed;visibility:hidden;width:48px;height:32px";
+    document.body.append(mark);
+    art.badge(mark);
+    return;
+  }
   openSide("controls");
   listener = startListening({
     presenting, get resting() { return !!resting; }, options, gallery, views: baked.views, panels, picture: gallery ? picture : null, see, step, reshaped, opened, tab: firstTab,
@@ -2822,7 +2864,7 @@ const uiLoaded = buildArt().then(() => {
 });
 function showDisplay(mode) {
   if (staticMode(mode)) {
-    if (!resting) { art?.badge(null); art?.show(null); }
+    if (!resting) { favicon(null); art?.badge(null); art?.show(null); }
     resting = mode;
     showCover();
     return;

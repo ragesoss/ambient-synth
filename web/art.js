@@ -50,6 +50,8 @@ export const missing = (name) => NEEDS_CARD.has(name) && (inSoftware() || !webgl
 export const artistOf = (name) => placardFor(name).artist;
 const shown = all.filter((name) => !Object.hasOwn(INSTEAD, name) && !missing(name)), artists = [...new Set(shown.map(artistOf))];
 export const studies = artists.flatMap((artist) => shown.filter((name) => artistOf(name) === artist));
+// The paired logos are an explicit choice in the gallery or a shared link.
+export const openings = studies.filter(name => name !== INK);
 export { HEARD, OURS } from "./placards.js";  // what is said there is how it is done here
 
 // Most pictures are drawn by a worker, from a file beside this one, that Stray Signals asks for whenever one is begun. But a page may be open for days, and when there is
@@ -528,6 +530,7 @@ export class Art {
   // The small M and the gallery print share the attacks as heard, before
   // a picture chooses its own voices, changes pitches or stretches time.
   #badgeRoot; #badge; #inkTime = null; #inkChord;
+  get liveMark() { return this.#still.matches ? null : this.#badge?.canvas; }
   badge(root) {
     this.#badge?.dispose();
     this.#badge = null;

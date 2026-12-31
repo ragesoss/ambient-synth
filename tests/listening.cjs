@@ -337,6 +337,44 @@ const made = require("./made.cjs");
         await q.click("#silence");
       } finally { await q.close(); }
     },
+    "Light & Ink stays out of random openings, and the tab follows the M during play": async () => {
+      const q = await context.newPage();
+      q.on("pageerror", e => errors.push(e.message));
+      try {
+        await q.goto(ours.url);
+        await q.evaluate(() => modeCollapse.ready);
+        const { pool, choices, selected } = await q.evaluate(async () => {
+          const app = JSON.parse(document.getElementById("baked").textContent).paths.app;
+          const { openings } = await import(new URL(app + "/art.js", document.baseURI));
+          return { pool:openings, choices:modeCollapse.menu().pictures, selected:modeCollapse.status().picture };
+        });
+        assert(pool.includes(selected) && choices.includes("Light & Ink"));
+        assert.deepEqual(pool, choices.filter(name => name !== "Light & Ink"));
+        await q.click("#choices [data-action=gallery]");
+        await q.click('[data-picture="Light & Ink"]');
+        await q.waitForSelector("#art.ink canvas");
+        const icon = q.locator('link[rel="icon"]');
+        const still = await icon.getAttribute("href");
+        assert.equal(still, "icon.svg");
+        const changed = previous => q.waitForFunction(last => {
+          const url = document.querySelector('link[rel="icon"]').href;
+          return url.startsWith("data:image/png") && last !== url;
+        }, previous);
+        const restored = () => q.waitForSelector('link[rel="icon"][href="icon.svg"]', {state:"attached"});
+        await q.click("#play");
+        await changed(still);
+        const first = await icon.getAttribute("href");
+        await q.click("#wheelView");
+        await changed(first);
+        await q.emulateMedia({reducedMotion:"reduce"});
+        await restored();
+        await q.emulateMedia({reducedMotion:"no-preference"});
+        await changed(still);
+        await q.evaluate(() => modeCollapse.command("stop"));
+        await restored();
+        assert.equal(await icon.count(), 1);
+      } finally { await q.close(); }
+    },
     "Light & Ink shares the clock and key with the header M, which keeps its own voices": async () => {
       const q = await b.newPage();
       q.on("pageerror", e => errors.push(e.message));

@@ -362,7 +362,8 @@ h2 { font:400 clamp(32px,3vw,50px)/1 var(--serif); letter-spacing:-.05em }
 #live { transition:opacity .5s, visibility .5s, width .42s }
 #live[inert],#opening[inert],#choices[inert],
 .quiet:not(:has(:focus-visible)) #views { opacity:0; visibility:hidden }
-.quiet.immersive:not(:has(:focus-visible)) #mast { display:none }
+/* Keep the M sized for the tab icon when the controls are out of sight. */
+.quiet.immersive:not(:has(:focus-visible)) #mast { opacity:0; visibility:hidden }
 :is(.playing,.wheel) #shade { opacity:0 }
 .wheel :is(#tap,#pocket) { display:none }
 #views { z-index:3; top:23px; right:max(24px,env(safe-area-inset-right)); gap:14px }
@@ -376,7 +377,8 @@ h2 { font:400 clamp(32px,3vw,50px)/1 var(--serif); letter-spacing:-.05em }
 /* The full Wheel has its own transport. Keep the three choosers beside
    the view switch, leaving the entire lower edge for the score. */
 @media(min-width:1000px) and (min-height:620px) {
-  .wheel #mast,.wheel #dock :is(#silence,.transport) { display:none }
+  .wheel #mast { visibility:hidden; opacity:0 }
+  .wheel #dock :is(#silence,.transport) { display:none }
   .playing:not(.wheel,.immersive,.art-tools) #mast { left:calc(100% - var(--rail) + 18px) }
   .playing:not(.wheel,.immersive,.art-tools) #mark { filter:none }
   .wheel #views { top:8px; right:12px }
@@ -386,7 +388,7 @@ h2 { font:400 clamp(32px,3vw,50px)/1 var(--serif); letter-spacing:-.05em }
     border:0; padding:0; background:none; box-shadow:none; backdrop-filter:none }
 }
 @media(min-width:1460px) and (min-height:620px) {
-  .wheel #mast { display:flex; left:14px; top:10px }
+  .wheel #mast { visibility:visible; opacity:1; left:14px; top:10px }
   .wheel .brand { height:44px }
   .wheel .brand span + span { display:none }
 }
@@ -402,7 +404,7 @@ h2 { font:400 clamp(32px,3vw,50px)/1 var(--serif); letter-spacing:-.05em }
   #mast { top:calc(22px + env(safe-area-inset-top)) }
   .playing:not(.wheel) #mast { top:calc(15px + env(safe-area-inset-top)); left:max(14px,env(safe-area-inset-left)) }
   .playing:not(.wheel) .brand { background:#101617b8; padding:0 10px; border-radius:28px }
-  .quiet:not(:has(:focus-visible)) #mast { display:none }
+  .quiet:not(:has(:focus-visible)) #mast { opacity:0; visibility:hidden }
   #viewSwitch button { padding:0 11px; font-size:13px; height:36px; gap:5px }
   #viewSwitch svg { width:16px }
   .inspecting #live,.art-tools :is(#opening,#choices) { visibility:hidden; opacity:0 }
