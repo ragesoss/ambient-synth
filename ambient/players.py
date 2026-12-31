@@ -136,6 +136,11 @@ class Players(Conductor):
         slot = self.slot_at(self.steps)
         return slot, t + (self.chord_end_step(slot) - self.steps) * self.step_s()
 
+    def slash_bass(self, slot):
+        if 0 <= slot < len(self.chords_there):
+            return self.chords_there[slot].get("bass")
+        return None
+
     def chord_end_step(self, slot: int) -> int:
         return self.starts[slot + 1] if slot + 1 < len(self.starts) else len(self.grid)
 

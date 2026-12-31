@@ -81,7 +81,11 @@ def test_it_has_a_preset_that_plays_it_and_the_tune_s_own_credit(name):
 @every_one
 def test_its_chart_is_as_long_as_the_tune_and_says_what_can_be_played(name):
     t, own = tunes.ARRANGED[name], own_of(name)
-    assert sum(e["beats"] for e in t.loop) * t.k == t.melody.beats and t.melody.bars == own.melody.bars * (1 + own.melody.bars % 2)
+    bars = own.melody.bars
+    # A change of metre can pack a short reel into fewer than the band's minimum number of bars.
+    while bars % 2 or (own is not tunes.TUNES[t.of] and bars < genres.LEAST):
+        bars *= 2
+    assert sum(e["beats"] for e in t.loop) * t.k == t.melody.beats and t.melody.bars == bars
     assert all(harmony.valid_chord(e["chord"]) for e in t.loop)
 
 
@@ -1866,7 +1870,7 @@ def test_a_tune_gets_bars_that_it_was_never_counted_in():
     a_waltz, a_reel, a_song = (5,), (3.5, 3.5), (4, 3)
     assert {name: mathrock.bars(t) for name, t in tunes.TUNES.items()} == {
         "Mode Collapse": a_waltz, "Perplexity Waltz": a_waltz, "Red Wing": a_song, "Down Yonder": a_song, "Big Sciota": a_reel, "Cedar Point Reel": a_reel,
-        "Cognitive Surrender": a_reel, "Solventless Hop": a_reel}
+        "Chatbot Psychosis": a_reel, "Cognitive Surrender": a_reel, "Solventless Hop": a_reel}
     for t in tunes.TUNES.values():
         assert [sum(mathrock.bars(t, metre)) for metre in (3, 4, 5, 7)] == [3, 4, 5, 7]
         assert mathrock.bars(genres.replace(t, tempo=0.2, k=1)) == ((7,) if t.metre == 4 else (5,))  # a slow one has time for all seven

@@ -4,6 +4,7 @@ What is open, as of 2026-12-30. How to work here is in [CLAUDE.md](CLAUDE.md).
 
 ## For review
 
+- Chatbot Psychosis is ready to hear in the player. Check the fiddle over the two B/G changes at the ends of the second and third parts, and the chromatic run in the third part.
 - [Listening first](design/listening/README.md) includes melody memory in Entropy, Flow and Kaleidoblot. The mirrors of Far afield now move across chord changes. The arrow beside Evolve opens Amount and Speed. Silent atmosphere stays off. Gradually retracing evolution and changing mode across the whole score remain proposals.
 - [Big Sciota](https://agpedia.org/big-sciota) has an Agpedia source in its placard. When Agpedia has articles for Red Wing and Down Yonder, add the links and use them to write the historical notes in [the placards](web/tune-notes.js).
 - Check the [full-screen rendering changes](design/listening/stray-signals.md) in Stray Signals 0.14.0 on a physical high-resolution display, especially at a change of chord in Kaleidoblot.
@@ -24,6 +25,7 @@ Only tried in Chrome on a computer, at a phone's size and with a made-up microph
 
 ## Faults
 
+- MusicXML import drops the written swing and slash bass. In a MuseScore export of Chatbot Psychosis, the opening comes out straight and both B/G chords become B. Use a single pass when comparing with the built-in tune, since the final repeat doubles the form on import.
 - **Listening preview, unconfirmed.** The fiddle and accompaniment can sound uneven in pitch and rhythm across multiple bars of the first pass of Mode Collapse. The listener heard it only in the preview. The fixed gap on an early Play was a separate problem. With instruments loaded, Aestus Lagoon and the same random choices, the preview and the published player (b2855ab) scheduled the same 451 notes over 32 bars in Chromium. Check on the affected device with the artwork running and paused. Note the bar, audio underruns and whether the recorded instruments have loaded.
 - **Dawn:** Stop in its first 10 seconds makes it louder for about 2.5 s before it fades. Probably `lineto` in Csound.
 - **genres.md:** the link to Esa Lilja's paper on distortion (`iipc.utu.fi/MHM/Lilja2.pdf`) is dead.

@@ -764,7 +764,11 @@ function drawLoopEdit(s) {
   if (loopSel == null) { pick.append(el("span", "what", "Tap a chord to change it.")); progSig = null; return; }
   // a chart's chord keeps its length when it changes
   const setChord = (d) => { const loop = [...h.loop], e = loop[loopSel];
-    loop[loopSel] = e && typeof e === "object" ? { ...e, chord: d } : d; patch({ harmony: { loop } }); };
+    if (e && typeof e === "object") {
+      loop[loopSel] = { ...e, chord: d };
+      delete loop[loopSel].bass;
+    } else loop[loopSel] = d;
+    patch({ harmony: { loop } }); };
   const chordAt = (i) => { const e = h.loop[i]; return e && typeof e === "object" ? e.chord : e; };
   for (const g of ex.degrees) {
     const b = chip(String(g.d), g.numeral, g.chord, () => setChord(g.d), g.sub ? "sub" : "");
@@ -802,10 +806,13 @@ function drawLoopEdit(s) {
   // how long this chord lasts: its own length, or the harmonic rhythm's
   pick.append(el("div", "subhead", "Length"));
   const cur = h.loop[loopSel], curBeats = cur && typeof cur === "object" ? cur.beats : null;
-  for (const [label, beats] of [["harmonic rhythm", null], ...(B === 4 ? [["½ bar", 2]] : [["1 beat", 1], ["2 beats", 2]]), ["1 bar", B], ["2 bars", 2 * B], ["4 bars", 4 * B]]) {
+  for (const [label, beats] of [["harmonic rhythm", null], ["½ beat", 0.5], ["1 beat", 1], [B === 4 ? "½ bar" : "2 beats", 2], ["1 bar", B], ["2 bars", 2 * B], ["4 bars", 4 * B]]) {
     const b = chip(String(beats), label, "", () => {
       const loop = [...h.loop], c = chordAt(loopSel);
-      loop[loopSel] = beats == null ? c : { chord: c, beats }; patch({ harmony: { loop } }); });
+      const entry = typeof cur === "object" ? { ...cur } : { chord: c };
+      if (beats == null) delete entry.beats; else entry.beats = beats;
+      loop[loopSel] = Object.keys(entry).length === 1 ? c : entry;
+      patch({ harmony: { loop } }); });
     b.classList.add("duration");
     b.classList.toggle("sel", (curBeats ?? null) === beats);
     pick.append(b);

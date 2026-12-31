@@ -548,7 +548,7 @@ def test_every_preset_is_reachable_by_hand_and_by_evolution():
         vocab = vocabulary(slots_of(v["tones"]))
         for e in v["harmony.loop"]:
             assert chord_of(e) in vocab, (name, e)
-            assert beats_of(e) is None or 1 <= beats_of(e) <= 32, (name, e)
+            assert beats_of(e) is None or 0.5 <= beats_of(e) <= 32, (name, e)
 
 
 def test_evolution_reaches_what_a_chart_holds():
@@ -567,6 +567,11 @@ def test_evolution_reaches_what_a_chart_holds():
         seventh |= any(isinstance(chord_of(e), str) and chord_of(e) not in BORROWED and roman(chord_of(e))[2] for e in loop)
         long |= len(loop) > 8
     assert half and seventh and long
+
+    # The band can get from one beat to the half beats in a tune played in two.
+    one = merge(DEFAULT, {"harmony": {"chart": "C G F G"}})
+    changes = [evolve._harmony("loop", one, rng, 0.4)[0] for _ in range(80)]
+    assert any(beats_of(e) == 0.5 for change in changes if change for e in change["harmony"]["loop"])
 
 
 def test_every_voice_and_pattern_is_known_to_the_conductor_and_orchestra():

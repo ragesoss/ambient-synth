@@ -67,7 +67,8 @@ there too, with the melody alone. When another time through follows, the pickup 
 one. `/` is the chord that goes on, and `%` the bar before again. A chord can be named as `C`, `Cm`, `C7`, `Cmaj7`, `Cm7`, `C6`, `Cm6`,
 `C9`, `Cadd9`, `Csus2`, `Csus4`, `C7sus4`, `Cdim`, `Cdim7`, `Cm7b5`, `Caug`, `C5`, and in some other ways that are common, and it is these
 notes and no more. `C/E` has the E in the bass. Any other chord is `{ beat, beats, pitches }`: its notes from 0 (C) to 11 (B), the
-bass first. Chords begin on a beat or half way to the next.
+bass first. A chord with a separate `bass` (0 to 11) keeps its upper notes in `pitches`. For example, the two endings in
+Chatbot Psychosis put a G under a B major triad. Chords begin on a beat or half way to the next.
 
 **A bar can have any length** from 1 to 16 beats, and a phrase any number of bars. The band's pattern begins again after a bar that is
 shorter or longer than the others and, in two, with each phrase. A bar that is longer than the pattern begins it again too.
@@ -122,8 +123,8 @@ Each note has an `id` there, the beat that it is named after: in a performance `
 ## A melody alone, or chords alone
 
 A melody alone is given chords: major and minor triads of its key, one to a bar or to half of one, so that its long and its strong notes
-are in them, and that it ends at home. It is a simple guess. Given only the melodies of the eight tunes here, it has their charts' own chord, but for
-the sevenths, on 71 of 100 beats. It was tuned on five of them and one more: on those five it has 67, and on the other three 76.
+are in them, and that it ends at home. It is a simple guess. Given only the melodies of the eight tunes in the original test, it has their charts' own chord, but for
+the sevenths, on 71 of 100 beats. On Chatbot Psychosis it matches 60 of 96 beats.
 
 Over chords alone the lead makes up a line, as it does in the presets that have no tune, in phrases as long as the tune's: another one
 each time through.
@@ -231,7 +232,7 @@ const band = await preset("Mode Collapse"), played = await perform(band, { seed:
 (await likeness(await tune(band), played)).contour.share;  // 0.4824
 ```
 
-Of the eight tunes here, each played 20 times, this much was left in the lead's first time through (only Red Wing, Down Yonder and Big
+Of the eight tunes in this test, each played 20 times, this much was left in the lead's first time through (only Red Wing, Down Yonder and Big
 Sciota have ornaments that are written down):
 
 | fidelity | rhythm | contour | intervals | strong beats | arrivals | ornaments | chords |

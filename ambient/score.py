@@ -288,7 +288,8 @@ class Band(Conductor):
         return out
 
     def symbol(self) -> str:
-        key = tuple(self.pcs)
+        bass = self.slash_bass(self.slot)
+        key = (tuple(self.pcs), bass)
         if key not in self.symbols:
-            self.symbols[key] = music.chord_symbol(self.pcs, music.spell(self.state["key"], self.slots()))
+            self.symbols[key] = music.chord_symbol(self.pcs, music.spell(self.state["key"], self.slots()), bass)
         return self.symbols[key]

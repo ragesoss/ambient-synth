@@ -33,7 +33,7 @@ The default matches turning on Evolve and melody evolution in the classic player
 
 | Choice | Result |
 | --- | --- |
-| Music → Tunes | Tunes come first. Each of the eight tunes has a sleeve, title and a few words about the original performance. The genre row starts at As written. Tap Genre to see the instruments in each band. Closing Music cancels the draft. A live genre change uses the same arrangement as Tune & genre on the Wheel. It keeps the key and Evolve settings. The new arrangement has its own written melody and can start at the top. Undo restores the previous version. Keep the artwork. |
+| Music → Tunes | Tunes come first. Each tune has a sleeve, title and a few words about the original performance. The genre row starts at As written. Tap Genre to see the instruments in each band. Closing Music cancels the draft. A live genre change uses the same arrangement as Tune & genre on the Wheel. It keeps the key and Evolve settings. The new arrangement has its own written melody and can start at the top. Undo restores the previous version. Keep the artwork. |
 | Music → Microphone | Explain local listening, no playback and how to stop. Ask only on **Use microphone**. On denial or cancellation leave the previous choice intact. In use show the input and Stop, plus the artwork credit. |
 | Music → Your files | A score goes through MusicXML import. Offer melody edits only when the resulting score supports them. Audio drives the picture as recorded, with Play and Pause. Hide Evolve and Wheel for audio and live input. |
 | Gallery | Fill the screen with large thumbnails, titles, artists and an obvious current selection. Retain the device’s existing support checks. Wheel has its own switch. Exclude it from the random draw. |

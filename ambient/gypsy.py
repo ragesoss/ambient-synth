@@ -288,9 +288,11 @@ class HotClub(Band):
             if j - i >= 8:
                 runs.append((i, j))
             i = max(j, i + 1)
+        # A repeated run may return only in the stop, when the fiddle is alone.
+        last_run = max((i for i, _ in runs if notes[i].t < self.stop() - EPS), default=None)
         for i, j in runs:
             part = next(p for p, (x, y) in enumerate(self.tune.part_bars()) if bar * x <= notes[i].t < bar * y)
-            if part in heard or pass_i:
+            if part in heard or pass_i or (not out and i == last_run):
                 goal, at = (notes[j].midi, notes[j].t) if j < len(notes) else (notes[0].midi, 0.0)
                 third = lambda m, t: self.above(self.above(m, t), t)
                 land = third(goal, at) - 12

@@ -184,17 +184,28 @@ def test_over_chords_alone_the_line_is_made_up():
         perform(BAND, seed=1, tune=CHART, fidelity=1)
 
 
+def test_the_written_bass_sounds_between_the_bands_beats_and_resolves():
+    s = MOODS["Chatbot Psychosis"]
+    for tune in (None, compose.tune(s)):
+        played = perform(s, seed=3, tune=tune, fidelity=1)
+        for start in (60, 92):
+            bass = [(n["beat"] - start, n["beats"], n["midi"] % 12) for n in played["notes"]
+                    if n["part"] == "bass" and start <= n["beat"] < start + 4]
+            assert bass == [(0, 1, 11), (1, 1, 7), (2, 2, 4)]
+
+
 def test_a_melody_alone_is_given_chords():
     t = material.inspect(MELODY)
     assert [c["name"] for c in t["chords"]] == ["Am", "Dm", "E", "Am"] and "chords" in t["found"]
-    right = beats = 0
+    # Keep the original comparison stable as more tunes join the catalogue.
+    matches = {}
     for name in tunes.TUNES:  # against their own charts, whose sevenths it does not give
         t = compose.tune(MOODS[name])
         found = material.inspect({k: t[k] for k in ("key", "scale", "metre", "tempo", "notes", "bars")})["chords"]
         at = lambda chords, b: set(next(c for c in reversed(chords) if c["beat"] <= b)["pitches"])
-        right += sum(at(found, b) <= at(t["chords"], b) for b in range(t["beats"]))
-        beats += t["beats"]
-    assert round(100 * right / beats) == 71
+        matches[name] = sum(at(found, b) <= at(t["chords"], b) for b in range(t["beats"]))
+    assert matches == {"Big Sciota": 104, "Cedar Point Reel": 70, "Chatbot Psychosis": 60, "Cognitive Surrender": 90,
+                       "Down Yonder": 120, "Mode Collapse": 66, "Perplexity Waltz": 137, "Red Wing": 92, "Solventless Hop": 36}
 
 
 def test_a_chord_is_the_notes_that_its_name_says():

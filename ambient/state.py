@@ -331,7 +331,9 @@ def _in_metre(e, by: float):
 def _entry_ok(e) -> bool:
     if isinstance(e, dict):
         b = e.get("beats")
-        return (set(e) <= {"chord", "beats", "tune"} and valid_chord(e.get("chord")) and isinstance(e.get("tune", ""), str)
+        return (set(e) <= {"chord", "beats", "tune", "bass"}
+                and ("bass" not in e or type(e["bass"]) is int and 0 <= e["bass"] < 12)
+                and valid_chord(e.get("chord")) and isinstance(e.get("tune", ""), str)
                 and (b is None or (isinstance(b, (int, float)) and not isinstance(b, bool) and 0.25 <= b <= 64)))
     return valid_chord(e)
 

@@ -2,11 +2,10 @@
 
 import copy
 import json
-import math
 
 import pytest
 
-from ambient import breaks, material, tunes
+from ambient import breaks, material, music, tunes
 from ambient.breaks import Break, FreeSpan, Note
 from ambient.conductor import GRACE_S
 from ambient.presets import CREDITS, WHOLE
@@ -17,7 +16,7 @@ from playing import play
 from test_material import SLIDES
 from turns import a_few
 
-OWN = ["Cognitive Surrender", "Mode Collapse", "Perplexity Waltz", "Solventless Hop"]
+OWN = ["Chatbot Psychosis", "Cognitive Surrender", "Mode Collapse", "Perplexity Waltz", "Solventless Hop"]
 FROM_A_DOBRO = {"Big Sciota": ("Traditional, from West Virginia", "tune traditional"), "Down Yonder": ("Composed by L. Wolfe Gilbert, 1921", "tune public domain in the US"),
                 "Red Wing": ("Composed by Kerry Mills, 1907", "tune public domain in the US")}
 NAMES = sorted(["Cedar Point Reel", *OWN, *FROM_A_DOBRO])
@@ -178,9 +177,13 @@ def test_the_conductor_plays_it_as_written_the_first_time_through(name):
     got = [n for n in notes if int(n[1]) == lead and n[0] < end and n[2] != GRACE_S * 1.2]  # a slide in begins with one
     want = c.breaker.tune.notes
     assert len(got) == len(want)
+    # Compare against the chosen tuning. A chromatic root in just intonation can be more than
+    # 30 cents from the piano, as in the third part of Chatbot Psychosis.
+    chords, _ = tunes.by_beat(s, t, grain=2)
     for g, w in zip(got, want):
         assert g[0] == pytest.approx(0.1 + w.t * beat, abs=0.03), (name, w)
-        assert abs(1200 * math.log2(g[3] / (440 * 2 ** ((w.midi - 69) / 12)))) < 30  # just intonation moves it a little
+        pitches = music.resolve_pitches(s["key"], s["tones"], list(chords[int(w.t * 2)]), s["adaptive"])
+        assert g[3] == pytest.approx(music.freq(w.midi, s["key"], pitches))
 
 
 @every_tune

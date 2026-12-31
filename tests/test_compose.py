@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 
 import pytest  # noqa: E402
 
-from ambient import calls, compose, evolve, music, score, tunes  # noqa: E402
+from ambient import calls, compose, evolve, material, music, score, tunes  # noqa: E402
 from ambient.engine import Engine  # noqa: E402
 from ambient.room import Room  # noqa: E402
 from ambient.state import MOODS, get_path, set_path  # noqa: E402
@@ -152,6 +152,7 @@ def test_it_heads_for_its_target():
 # as (part, bars, the earlier phrase it plays again): the parts' letters, the beats in a bar, beats a minute
 FORMS = {
     "Cedar Point Reel": ("AABB", 4, 180, [(0, 4, None), (0, 4, None), (1, 4, 0), (1, 4, 1), (2, 4, None), (2, 4, None), (3, 4, 4), (3, 4, 5)]),
+    "Chatbot Psychosis": ("ABC", 4, 170, [(0, 4, None), (0, 4, 0), (1, 4, None), (1, 4, None), (2, 4, None), (2, 4, 3)]),
     "Cognitive Surrender": ("AB", 4, 180, [(0, 4, None), (0, 4, None), (0, 4, 0), (0, 4, None), (1, 4, None), (1, 4, None), (1, 4, None), (1, 4, 3)]),
     "Mode Collapse": ("AB", 3, 150, [(0, 4, None), (0, 4, None), (0, 4, 0), (0, 4, None), (1, 4, None), (1, 4, 0), (1, 4, 4), (1, 4, None)]),
     "Perplexity Waltz": ("ABABC", 3, 75, [(0, 4, None), (0, 4, None), (0, 4, 0), (0, 4, 1), (1, 4, None), (1, 4, None), (2, 4, 0), (2, 4, 1),
@@ -178,10 +179,23 @@ def test_a_tune_is_told_as_it_is_written(name):
     for p in t["phrases"]:  # it lands on a note that sounds in its last bar
         lands = next(n for n in t["notes"] if n["beat"] == p["arrival"])
         assert p["beat"] <= p["arrival"] < p["beat"] + p["beats"] < p["arrival"] + lands["beats"] + metre
-    written = re.findall(r"[A-G][b#]?m?7?", " ".join(file["chart"]))
+    written = re.findall(r"[A-G][b#]?m?7?(?:/[A-G][b#]?)?", " ".join(file["chart"]))
     assert [c["name"].replace("♯", "#").replace("♭", "b") for c in t["chords"]] == written
-    assert sum(c["beats"] for c in t["chords"]) == t["beats"] and all(c["pitches"][0] == music.KEYS.index(re.match("[A-G][b#]?", w)[0].replace("D#", "Eb")) for c, w in zip(t["chords"], written))
+    assert sum(c["beats"] for c in t["chords"]) == t["beats"] and all(c["pitches"][0] == material.named(w.split("/")[0])[0] for c, w in zip(t["chords"], written))
     assert len(t["notes"]) == len(file["melody"]) + len(file["pickup"])
+
+
+def test_chatbot_psychosis_keeps_the_anticipations_and_both_bass_walks():
+    s = ask("preset", "Chatbot Psychosis")
+    t = ask("tune", s)
+    assert t["in_two"] and t["swing"] == 0.6 and t["key"] == "E" and t["scale"] == "minor"
+    assert len(t["notes"]) == 128 and len(t["chords"]) == 34
+    assert [(n["beat"], n["beats"]) for n in t["notes"][6:8]] == [(3.5, 1), (4.5, 0.5)]
+    assert [(c["beat"], c["beats"], c["name"], c["bass"]) for c in t["chords"] if "bass" in c] == [
+        (61, 1, "B/G", 7), (93, 1, "B/G", 7)]
+    transposed = ask("tune", {**s, "key": "G"})
+    assert [c["bass"] for c in transposed["chords"] if "bass" in c] == [10, 10]
+    assert material.inspect(t)["chords"] == t["chords"]
 
 
 def test_a_tune_is_told_in_the_state_s_key_and_at_its_tempo():

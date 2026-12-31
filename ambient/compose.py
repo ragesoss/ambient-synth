@@ -72,7 +72,7 @@ def _written(state, t, here) -> dict:
     slots, names, at, chords = music.slots_of(state["tones"]), _names(state), 0, []
     for i, e in enumerate(state["harmony"]["loop"]):
         pcs = harmony.loop_chord(state["key"], slots, state["harmony"], i)[0]
-        chords.append({"beat": at, "beats": e["beats"] * t.k, "name": music.chord_symbol(pcs, names), "pitches": pcs})
+        chords.append({"beat": at, "beats": e["beats"] * t.k, **music.written_chord(pcs, names, harmony.loop_bass(state["key"], e))})
         at += e["beats"] * t.k
     return {
         "name": t.name, "credit": tune_credit(t), "key": state["key"], "scale": material.scale_name(slots), "metre": t.metre,

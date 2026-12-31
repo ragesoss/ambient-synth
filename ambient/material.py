@@ -88,6 +88,7 @@ class Brought:
     melody: Laid
     chords: tuple[tuple[float, float, tuple[int, ...]], ...]  # from which beat, how long, and its notes: pitch classes, the bass first
     found: tuple[str, ...]  # what of it was not said
+    basses: dict[float, int]  # explicit bass under a root-first chord, by beat
     in_key = tunes.Tune.in_key
 
     def chart(self, state: dict) -> list[dict]:
@@ -97,7 +98,8 @@ class Brought:
         for i, (beat, beats, notes) in enumerate(self.chords):
             pitches = [(p + up) % 12 for p in notes]
             n = harmony.played_size(state["harmony"]["size"], (0.5 + 0.618034 * i) % 1, True)
-            out.append({"beat": beat, "beats": beats, "name": music.chord_symbol(pitches, names), "pitches": pitches,
+            bass = (self.basses[beat] + up) % 12 if beat in self.basses else None
+            out.append({"beat": beat, "beats": beats, **music.written_chord(pitches, names, bass),
                         "voices": min(5, len(pitches)) if n >= 3 else n, "item": item(state["key"], self.slots, pitches)})
         return out
 
@@ -141,7 +143,7 @@ def read(given) -> Brought:
     return Brought(
         text(given.get("name"), "a tune's name"), credit_of(given.get("credit")), key, slots, given.get("tuning"), metre, 2 if in_two else 1, bpm,
         None if given.get("swing") is None else asked.number(given["swing"], "a tune's swing", 0, 1), laid, lasting(whole.chords, laid.beats),
-        tuple(x for x in ("bars", "parts", "phrases", "arrivals", "chords") if x in (*whole.found, *found_before(given))))
+        tuple(x for x in ("bars", "parts", "phrases", "arrivals", "chords") if x in (*whole.found, *found_before(given))), whole.basses)
 
 
 def inspect(tune) -> dict:
@@ -163,7 +165,7 @@ def inspect(tune) -> dict:
         "parts": [{"name": m.names[i], **stretch(*p), "phrases": [j for j, (b0, _) in enumerate(spans) if p[0] <= b0 < p[1]]} for i, p in enumerate(parts)],
         "phrases": [{"part": next(i for i, p in enumerate(parts) if p[0] <= b0 < p[1]), **stretch(b0, b1), "repeats": m.repeats(j),
                      "arrival": land[j].t if land[j] else None} for j, (b0, b1) in enumerate(spans)],
-        "chords": [{"beat": beat, "beats": beats, "name": music.chord_symbol(list(pitches), named), "pitches": list(pitches)} for beat, beats, pitches in t.chords],
+        "chords": [{"beat": beat, "beats": beats, **music.written_chord(list(pitches), named, t.basses.get(beat))} for beat, beats, pitches in t.chords],
         "notes": [note(n) for n in (*m.lead, *m.notes)], "found": list(t.found), **({"altered": tune["altered"]} if tune.get("altered") else {})})
 
 
@@ -179,7 +181,8 @@ def stated(state: dict, t: Brought, key: str | None = None) -> dict:
         s["tones"] = music.default_tones(t.slots, t.family or family_of(s["tones"]))
     s["key"] = key or t.key
     s["harmony"] |= {"style": "Loop", "metre": t.metre}
-    loop = [{"chord": x["item"], "beats": x["beats"] / t.k} for x in t.chart(s)]
+    loop = [{"chord": x["item"], "beats": x["beats"] / t.k,
+             **({"bass": (x["bass"] - music.KEYS.index(s["key"])) % 12} if "bass" in x else {})} for x in t.chart(s)]
     if len(loop) <= harmony.MAX_LOOP and all(x["chord"] is not None and 0.25 <= x["beats"] <= 64 for x in loop):  # then the page has its chords too
         s["harmony"]["loop"] = loop
     if t.melody.notes:
@@ -198,6 +201,7 @@ class Whole:
 
     def __init__(self, metre: int):
         self.metre, self.lines, self.notes, self.lead, self.chords = metre, [0], [], [], []
+        self.basses = {}
         self.cuts, self.lands, self.again, self.parts, self.names, self.found = [], [], [], [], [], []
 
     def in_one(self, d: dict) -> None:
@@ -261,6 +265,9 @@ class Whole:
         if isinstance(chart, str) or isinstance(chart, list) and chart and all(isinstance(x, str) for x in chart):
             rows = in_bars(chart.split("\n") if isinstance(chart, str) else chart, where)
         listed_chords = [] if rows is not None else [chord(x, where) for x in listed(chart, f"the chords of {where}")]
+        for x, (beat, _, _) in zip(chart or [], listed_chords):
+            if "bass" in x:
+                self.basses[at + beat] = asked.whole(x["bass"], "a chord's bass", 0, 11)
         lengths = d.get("bars")
         if lengths is None:
             end = max([n.t + n.dur for n in notes if n.dur] + [n.t + 1 / 64 for n in notes] + [b + (n or 1 / 64) for b, n, _ in listed_chords], default=0)
@@ -466,7 +473,7 @@ def chord(x, where: str) -> tuple[float, float | None, tuple[int, ...]]:
     """{ beat, beats, name, pitches }: the pitches, if they are there."""
     if not isinstance(x, dict) or "beat" not in x or not ("name" in x or "pitches" in x):
         raise Invalid(f'a chord of {where} is an object, {{ beat: 0, beats: 4, name: "G" }}, not {said(x)}')
-    known(x, ("beat", "beats", "name", "pitches"), "a chord")
+    known(x, ("beat", "beats", "name", "pitches", "bass"), "a chord")
     notes = x.get("pitches")
     if notes is not None:
         if not isinstance(notes, list) or not 1 <= len(notes) <= 7:

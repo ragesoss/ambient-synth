@@ -17,7 +17,7 @@ from collections import Counter, deque
 
 from . import acid, ambient, bossa, breaks, dub, genres, gypsy, mathrock, music, neworleans, samples, tango, technopunk, tunes
 from .dice import Throw
-from .harmony import (Harmonist, at_step, bar_steps, chord_bars, chord_scale, item_slot, item_tones, loop_chord, numeral as
+from .harmony import (Harmonist, at_step, bar_steps, chord_bars, chord_scale, item_slot, item_tones, loop_bass, loop_chord, numeral as
                       degree_numeral, played, restarts, timeline)
 from .melody import Melodist
 from .patterns import (BASS_LINES, BASS_SHORT, CHORD_HITS, CHORD_LEN, COMPS, DRUMS, PICKED, ROLLS, STABS, STRUM,
@@ -527,6 +527,8 @@ class Conductor:
             self.chord(t, k)
         if top or new_chord:
             self.plan_bass(k)
+            if new_chord and self.pattern("bass") != "Held" and self.voice("bass") != OFF:
+                self.written_bass(t, k)
         if top and shaped and not leads:  # this bar's melody, against the chords sounding in it
             notes = self.scale_notes(*self.compass(s["melody"]["range"]))
             self.melodist.plan_bar(max(0, self.bar), self.steps, ms, notes, self.chord_in_bar, self.lead_in_bar,
@@ -605,11 +607,13 @@ class Conductor:
                                  self.hz(n), amp * self.luck("level", i).uniform(0.85, 1.1), att, rel, self.gen)
         bass = self.voice("bass")
         held_bass = bass != OFF and self.pattern("bass") == "Held"
+        low = self.slash_bass(self.slot)
+        bass_midi = music.bass_note(pcs[0] if low is None else low)
         if held_bass:
-            self.engine.note(t, instr("bass", bass), hold + rel, self.hz(music.bass_note(pcs[0])),
+            self.engine.note(t, instr("bass", bass), hold + rel, self.hz(bass_midi),
                              0.25 * trim("bass", bass), att, rel, self.gen, 0.5)
         self.now = {"t": t, "hold": hold, "pcs": pcs, "voicing": list(self.voicing),
-                    "bass": music.bass_note(pcs[0]) if bass != OFF else None}
+                    "bass": bass_midi if bass != OFF else None}
         self.show_chord(t, hold, bass if held_bass else None)
 
     def show_chord(self, t: float, hold: float, bass: str | None) -> None:
@@ -624,7 +628,7 @@ class Conductor:
                   prog=[degree_numeral(s["key"], slots, d) for d in degs], roots=[item_slot(slots, d) for d in degs],
                   tones=[item_tones(slots, d) for d in degs], form=self.chart_bar())
         if bass:
-            self.emit(t, "bassheld", dur=round(hold, 3), voice=bass, **self.pitch_of(music.bass_note(root)))
+            self.emit(t, "bassheld", dur=round(hold, 3), voice=bass, **self.pitch_of(self.now["bass"]))
 
     def acid_line(self, pcs: list[int]) -> list:
         """A bar of acid bass for this chord: (semitones above the bass note,
@@ -696,6 +700,26 @@ class Conductor:
         fifth = rel[2] if len(rel) > 2 else 7
         return root + {"R": 0, "3": rel[1] if len(rel) > 1 else fifth, "5": fifth,
                        "7": rel[3] if len(rel) > 3 else 12, "8": 12, "-5": fifth - 12}[name]
+
+    def slash_bass(self, slot: int) -> int | None:
+        h = self.state["harmony"]
+        if h["style"] == "Loop":
+            return loop_bass(self.state["key"], h["loop"][slot % len(h["loop"])])
+        return None
+
+    def written_bass(self, t: float, k: int) -> None:
+        """Sound a slash bass even between the pattern's beats. Leave room for it and its resolution."""
+        bass = self.slash_bass(self.slot)
+        resolving = self.slash_bass(self.slot - 1) is not None
+        if bass is None and not resolving and self.slash_bass(self.slot + 1) is None:
+            return
+        length = max(1, round((self.chord_end - t) / self.step_s()))
+        if bass is not None or resolving:
+            until = min((j - k for j in self.bass_plan if j > k), default=length)
+            self.bass_plan[k] = (self.now["bass"], min(until, length), 1.0)
+        for j, (note, dur, *rest) in self.bass_plan.items():
+            if 0 <= j - k < length and j + dur > k + length:
+                self.bass_plan[j] = (note, k + length - j, *rest)
 
     def plan_bass(self, k0: int) -> None:
         """The bass line's notes from step k0 to the bar's end, against the chord now sounding."""

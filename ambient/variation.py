@@ -155,7 +155,8 @@ def scores(state, line):
     at, chords = 0, []
     for i, e in enumerate(h["loop"]):
         pcs = harmony.loop_chord(t.key, slots, h, i)[0]
-        chords.append({"beat": at, "beats": e["beats"] * t.k, "pitches": pcs})
+        bass = harmony.loop_bass(t.key, e)
+        chords.append({"beat": at, "beats": e["beats"] * t.k, "pitches": pcs, **({"bass": bass} if bass is not None else {})})
         at += e["beats"] * t.k
     both = {"chords": chords, "scale": material.scale_name(slots)}
     current = _read(name, patch)[0] if patch else original

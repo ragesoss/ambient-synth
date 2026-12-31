@@ -325,15 +325,22 @@ def identify(pcs: list[int]) -> tuple[int, str | None]:
     return pcs[0], None
 
 
-def chord_symbol(pcs: list[int], names: dict[int, str]) -> str:
+def chord_symbol(pcs: list[int], names: dict[int, str], bass: int | None = None) -> str:
     """Cmaj7, Dm9, A7/E; or the root and its chord tones when the shape has
     no common name: E(1 ♭3 11 13)."""
     name = lambda pc: pretty(names.get(pc, KEYS[pc]))
+    if bass is not None and bass != pcs[0]:
+        return chord_symbol(pcs, names) + "/" + name(bass)
     root, sym = identify(pcs)
     if sym is None:
         rel = sorted({(p - root) % 12 for p in pcs})
         return name(root) + "(" + " ".join(CHORD_TONES[r] for r in rel) + ")"
     return name(root) + sym + ("" if root == pcs[0] else "/" + name(pcs[0]))
+
+
+def written_chord(pcs, names, bass=None) -> dict:
+    """Keep a written bass separate from the upper chord, even when the combination has another name."""
+    return {"name": chord_symbol(pcs, names, bass), "pitches": list(pcs), **({"bass": bass} if bass is not None else {})}
 
 
 def numeral(key: str, slots, pcs: list[int]) -> str:

@@ -33,7 +33,7 @@ choose it.
 
 ## The tunes
 
-Eight presets are fiddle tunes. The lead plays each as a player takes a break on it: varied, filled in or thinned out, and
+Each fiddle tune has a preset. The lead plays each as a player takes a break on it: varied, filled in or thinned out, and
 moved to where the instrument plays it best. In the Melody tab, "The tune" sets how much of the melody is kept, from free to
 as written. The band around it is the synth's own.
 
@@ -71,7 +71,7 @@ imported scores stay in the browser.
 [Musicianship of Theseus](research/melody-walks.md) has the experiments, the local listening comparison and the
 [forty musical choices](research/melody-evolution.md#musical-vocabulary).
 
-- **Cognitive Surrender**, **Mode Collapse**, **Perplexity Waltz** and **Solventless Hop**: composed by Sage Ross,
+- **[Chatbot Psychosis](https://modecollapse.ragesoss.com/chatbot-psychosis/)**, **Cognitive Surrender**, **Mode Collapse**, **Perplexity Waltz** and **Solventless Hop**: composed by Sage Ross,
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - **Red Wing**: composed by Kerry Mills, 1907; transcribed from Sage Ross's dobro playing. The tune is in the public domain.
 - **Down Yonder**: composed by L. Wolfe Gilbert, 1921; transcribed from Sage Ross's dobro playing. The tune is in the public
@@ -234,7 +234,7 @@ step.changes;   // [{ path: "shape.notes", from: 0.83, to: 0.9, text: "Notes 0.8
 
 | `compose.` | is |
 | --- | --- |
-| `presets` | the 111 presets: `{ name, about, energy, brightness, tune, genre, credit }` each. `tune`: it plays one of the tunes above; `genre`: in this genre, or `null` if as it was written |
+| `presets` | the 121 presets: `{ name, about, energy, brightness, tune, genre, credit }` each. `tune`: it plays one of the tunes above; `genre`: in this genre, or `null` if as it was written |
 | `settings` | the 43 settings of a state that can be locked: `{ path, name, evolves }` each. `evolves`: Evolve can change it |
 | `version` | the version of the composer that answers |
 | `preset(name)` | a preset's state |
@@ -326,7 +326,7 @@ tune.phrases[3];                     // { part: 1, bar: 12, bars: 6, beat: 48, b
 | `bars`, `beats`, `duration` | one time through it; `duration` in seconds |
 | `parts` | `{ name, bar, bars, beat, beats, start, duration, repeats, phrases }` each: `name` is a letter, the same one for a part that is played again, and `phrases` says which of the phrases are its own |
 | `phrases` | `{ part, bar, bars, beat, beats, start, duration, repeats, arrival }` each: `arrival` is the beat of the note it lands on |
-| `chords` | `{ beat, beats, name, pitches }` each: `pitches` count half steps up from C, the root first |
+| `chords` | `{ beat, beats, name, pitches }` each: `pitches` count half steps up from C, the root first. A slash chord also has a `bass` pitch class |
 | `notes` | the melody as written: `{ beat, beats, midi, how }` each, where the state's lead plays it. `how`: `pick`, `slide-in` (from `bend` half steps below), `slide`, `hammer`, `pull`, or `double` for the lower note of two |
 
 Everything counts from 0. `beat` and `bar` are where a thing begins, `beats` and `bars` how long it is, in the tune's own;
@@ -441,7 +441,7 @@ What a phrase leaves out:
   Their gains keep the balance between the parts, so that a whole band is about as loud as the synth at its usual volume.
 - A slide from one note to the next is two notes, and a slide into the phrase's very first note is left out.
 - A chord that sounds on from one phrase into the next is struck again.
-- The tunes are the eight above. A [performance](#performances-to-compare) can have a tune of your own.
+- The tunes are [listed above](#the-tunes). A [performance](#performances-to-compare) can have a tune of your own.
 
 `credit` says whose tune or chords a preset plays, under what terms (`terms`, or `null` where none are stated) and where to
 read about them (`url`). It goes for whatever is made from that preset: say it where that is heard.

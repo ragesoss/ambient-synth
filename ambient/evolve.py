@@ -353,7 +353,12 @@ def _loop(h: dict, slots, rng: random.Random, size: float, nums, tune=None):
     loop = list(h["loop"])
     bar = harmony.chord_bars(h["rhythm"]) * h["metre"]  # beats a chord without its own length lasts
     beats = lambda e: harmony.beats_of(e) or bar
-    entry = lambda c, b: c if b is None else {"chord": c, "beats": b}
+    def entry(c, b, source=None):
+        bass = {"bass": source["bass"]} if isinstance(source, dict) and "bass" in source else {}
+        if b is None:
+            return {"chord": c, **bass} if bass else c
+        return {"chord": c, "beats": b, **bass}
+
     vocab = harmony.vocabulary(slots)
     have = set(harmony._numbers(slots))  # degrees the scale has: its own chords, the likeliest
     own, named = [d for d in vocab if isinstance(d, int) and d in have], [d for d in vocab if d in harmony.BORROWED]
@@ -370,9 +375,11 @@ def _loop(h: dict, slots, rng: random.Random, size: float, nums, tune=None):
     n = len(loop)
     i = rng.randrange(n)
     c, b = harmony.chord_of(loop[i]), harmony.beats_of(loop[i])
-    moves = {"preset": 0.06 + 0.2 * size, "chord": 0.45, "seventh": 0.08, "split": 0.08 if beats(loop[i]) >= 2 and n < harmony.MAX_LOOP else 0,
+    # Half a beat of the band can be a whole beat of a tune played in two.
+    splittable = beats(loop[i]) >= (1 if tune and tune.k == 2 else 2)
+    moves = {"preset": 0.06 + 0.2 * size, "chord": 0.45, "seventh": 0.08, "split": 0.08 if splittable and n < harmony.MAX_LOOP else 0,
              "merge": 0.08 if n > 1 and beats(loop[min(i, n - 2)]) + beats(loop[min(i, n - 2) + 1]) <= 32 else 0,
-             "longer": 0.05 if beats(loop[i]) <= 16 else 0, "shorter": 0.05 if beats(loop[i]) >= 2 else 0,
+             "longer": 0.05 if beats(loop[i]) <= 16 else 0, "shorter": 0.05 if beats(loop[i]) >= 1 else 0,
              "insert": 0.05 if n < harmony.MAX_LOOP else 0, "remove": 0.05 if n > 1 else 0,
              "twice": 0.04 if 2 * n <= harmony.MAX_LOOP else 0, "half": 0.04 if n >= 4 and n % 2 == 0 else 0}
     if tune:
@@ -395,18 +402,18 @@ def _loop(h: dict, slots, rng: random.Random, size: float, nums, tune=None):
             kind = "dim" if ivs[2] == 6 else "min" if ivs[1] == 3 else "maj"
         else:  # add one: minor 7 on a minor chord, dominant on V and the secondary dominants' roots, else major 7
             kind = "m7" if ivs[1] == 3 else "7" if root in (7, 2, 4, 9, 11, 10) else "maj7"
-        new[i] = entry(harmony.any_chord(root, kind), b)
+        new[i] = entry(harmony.any_chord(root, kind), b, loop[i])
         what = " (a seventh " + ("dropped)" if r and r[2] else "added)")
     elif m == "split":  # two halves: the second a chord leading on
         half = beats(loop[i]) / 2
-        new[i:i + 1] = [entry(c, half), entry(a_chord({harmony.item_slot(slots, c)}), half)]
+        new[i:i + 1] = [entry(c, half, loop[i]), entry(a_chord({harmony.item_slot(slots, c)}), half)]
         what = " (a chord split in two)"
     elif m == "merge":  # this chord and the next (the last: with the one before), at most 8 bars
         j = min(i, n - 2)
-        new[j:j + 2] = [entry(harmony.chord_of(loop[j]), beats(loop[j]) + beats(loop[j + 1]))]
+        new[j:j + 2] = [entry(harmony.chord_of(loop[j]), beats(loop[j]) + beats(loop[j + 1]), loop[j])]
         what = " (two chords made one)"
     elif m in ("longer", "shorter"):
-        new[i] = entry(c, beats(loop[i]) * (2 if m == "longer" else 0.5))
+        new[i] = entry(c, beats(loop[i]) * (2 if m == "longer" else 0.5), loop[i])
         what = f" (a chord {'twice' if m == 'longer' else 'half'} as long)"
     elif m == "insert":
         new.insert(i + 1, entry(a_chord({harmony.item_slot(slots, c)}), b))

@@ -16,6 +16,11 @@ export const notes = {
     story: "The guitar keeps up a nearly unbroken stream of short notes. A mandolin chops between the bass notes, with a quiet banjo behind it.",
     pairing: ["Substrate", "Each pick stroke adds a line to Substrate. When a phrase comes back, so do its colors."],
   },
+  "Chatbot Psychosis": {
+    short: "A swinging fiddle tune in E minor",
+    story: "The fiddle rocks between two notes a half step apart, drops to a low note and takes a breath. Listen for the next run to start just before the downbeat. The last two parts take different routes to the same four-bar ending.",
+    pairing: ["Kaleidoblot", "Watch the E minor print return in Kaleidoblot as the fiddle picks up the opening figure again."],
+  },
   "Cognitive Surrender": {
     short: "A minor tune with swing",
     story: "A fiddle tune in a minor key, played here on the dobro. The short notes swing in pairs, with the first taking a little of the second’s time.",

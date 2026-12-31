@@ -192,7 +192,7 @@ def _harmony(state: dict) -> dict:
         "borrowed": [{"d": b, "numeral": b, "slot": harmony.BORROWED[b][0], "chord": chord(b),
                       "about": harmony.BORROWED[b][2]} for b in harmony.borrowable(slots)],
         "loop": [{"d": harmony.chord_of(e), "beats": harmony.beats_of(e), "numeral": harmony.numeral(key, slots, e),
-                  "slot": harmony.item_slot(slots, e), "chord": music.chord_symbol(harmony.loop_chord(key, slots, h, i)[0], names)}
+                  "slot": harmony.item_slot(slots, e), "chord": music.chord_symbol(harmony.loop_chord(key, slots, h, i)[0], names, harmony.loop_bass(key, e))}
                  for i, e in enumerate(h["loop"])],
         "loop_bars": round(harmony.timeline(h)[1] / harmony.bar_steps(h), 2),
         "tune": getattr(tunes.playing(state), "name", None),  # the tune whose chart this is
@@ -349,7 +349,7 @@ def _now(state: dict, c, names: dict[int, str], now_s: float | None) -> dict:
                  "roots": [harmony.item_slot(slots, d) for d in degs]},
         "numeral": music.numeral(key, slots, n["pcs"]),
         "root": (n["pcs"][0] - root) % 12,  # the chord's lowest stacked note, as a slot
-        "chord": music.chord_symbol(n["pcs"], names),
+        "chord": music.chord_symbol(n["pcs"], names, c.slash_bass(c.slot)),
         "notes": notes,
         "bass": music.note_name(n["bass"], names) if n["bass"] is not None else None,
         "next_s": left,

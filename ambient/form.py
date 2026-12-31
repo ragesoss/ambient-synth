@@ -295,12 +295,13 @@ def seeded(seeds: list[str]) -> list[dict]:
 def _chord(state: dict, i: int, at: float, lasts: float) -> dict:
     """A loop's chord, where it comes."""
     pcs, n = harmony.loop_chord(state["key"], music.slots_of(state["tones"]), state["harmony"], i)
-    return {"id": f"chord:{number(at)}", "beat": round(at, 6), "beats": round(lasts, 6), **_named(state, pcs), "voices": n,
-            "item": harmony.chord_of(state["harmony"]["loop"][i])}
+    entry = state["harmony"]["loop"][i]
+    return {"id": f"chord:{number(at)}", "beat": round(at, 6), "beats": round(lasts, 6), "voices": n,
+            "item": harmony.chord_of(entry), **_named(state, pcs, harmony.loop_bass(state["key"], entry))}
 
 
-def _named(state: dict, pcs: list[int]) -> dict:
-    return {"name": music.chord_symbol(pcs, music.spell(state["key"], music.slots_of(state["tones"]))), "pitches": list(pcs)}
+def _named(state: dict, pcs: list[int], bass=None) -> dict:
+    return music.written_chord(pcs, music.spell(state["key"], music.slots_of(state["tones"])), bass)
 
 
 def _lay(c: dict, name: str, item: dict, end: int) -> None:
@@ -393,9 +394,10 @@ def chord_at(c: dict, beat: float) -> dict:
 def chord(state: dict, name, voices: int) -> dict:
     """What a chord is, from its name. As a chart has it, "F#m" or "D7", it is these notes and no more; as the synth does, 4 or
     "♭VII", it has as many as the one that it replaces (`voices`: how many of a chord's notes are played)."""
-    slots, item, exact = music.slots_of(state["tones"]), name, False
+    slots, item, exact, bass = music.slots_of(state["tones"]), name, False, None
     try:
-        item, exact = harmony.chord_item(name, state["key"], slots), True
+        entry = harmony.chord_entry(name, state["key"], slots)
+        item, exact, bass = entry["chord"], True, harmony.loop_bass(state["key"], entry)
     except (ValueError, AttributeError, TypeError):
         if not harmony.valid_chord(name):
             raise Invalid(f"there is no chord {name!r}: a chord is named as in a chart, \"F#m\" or \"D7\", or by its place in the "
@@ -403,7 +405,7 @@ def chord(state: dict, name, voices: int) -> dict:
     plain = state["harmony"]["plain"]
     voices = max(voices, 4) if voices >= 3 and harmony.written_seventh(item) else min(voices, 3) if plain or exact else voices
     pcs = harmony.build(state["key"], slots, item, voices, plain, random.Random(f"{item}:{voices}"))
-    return {**_named(state, pcs), "voices": voices, "item": item}
+    return {**_named(state, pcs, bass), "voices": voices, "item": item}
 
 
 def rechorded(c: dict, state: dict, e: dict) -> dict:
@@ -437,6 +439,7 @@ def rechorded(c: dict, state: dict, e: dict) -> dict:
         del chords[i]
         this = before
     if "to" in e:
+        this.pop("bass", None)
         this |= {**chord(state, e["to"], this["voices"]), "asked": True}
     if "beat" in e:
         t0, end = position(c, e["beat"]), this["beat"] + this["beats"]

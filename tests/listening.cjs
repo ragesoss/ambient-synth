@@ -535,7 +535,11 @@ const made = require("./made.cjs");
     "a draft can be discarded, and the sleeve and credits stay with the composition": async () => {
       await click("#choices [data-action=music]");
       await wait("#pick[open]");
-      assert.equal(await root.locator(".cover").count(), 8);
+      assert.equal(await root.locator(".cover").count(), 9);
+      await click('[data-tune="Chatbot Psychosis"]');
+      await click("#readTune");
+      assert.match(await text("#liner"), /Sage Ross.*CC BY 4\.0/s);
+      await p.keyboard.press("Escape");
       await click('[data-tune="Big Sciota"]');
       await click("#readTune");
       assert.match(await text("#liner"), /Composer unknown/);

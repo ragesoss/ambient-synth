@@ -230,15 +230,18 @@ LETTERS = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 CHORD_RE = re.compile(r"^([A-G])([#♯b♭]?)(maj7|m7b5|m7|min|m|dim7|dim|°|aug|\+|7|sus4|sus2|sus|6|9|add9)?(?:/[A-G][#♯b♭]?)?$")
 
 
+def _relative(note: str, key: str) -> int:
+    return (LETTERS[note[0]] + {"#": 1, "♯": 1, "b": -1, "♭": -1}.get(note[1:], 0) - music.KEYS.index(key)) % 12
+
+
 def chord_item(name: str, key: str, slots):
-    """A chord in letter names (Am, E7, G/D: the bass note after / is left
-    out) as a loop item in this key and scale: the scale's own chord as a
+    """The upper chord in letter names (Am, E7, G/D) as a loop item in this key and scale: the scale's own chord as a
     degree, anything else as a Roman numeral. ValueError if not a chord."""
     m = CHORD_RE.match(name.strip())
     if not m:
         raise ValueError(f"not a chord: {name!r}")
     letter, acc, q = m.groups()
-    slot = (LETTERS[letter] + {"#": 1, "♯": 1, "b": -1, "♭": -1}.get(acc, 0) - music.KEYS.index(key)) % 12
+    slot = _relative(letter + acc, key)
     q = q or ""
     kind = {"m": "min", "min": "min", "m7": "min", "m7b5": "half", "dim": "dim", "dim7": "dim", "°": "dim",
             "aug": "aug", "+": "aug"}.get(q, "maj")
@@ -247,17 +250,23 @@ def chord_item(name: str, key: str, slots):
         d = slot_degree(slots, slot)
         if degree_slot(slots, d) == slot:
             return d  # the scale's own chord
-    if slot in music.MAJOR:
-        acc, num = "", music.ROMAN[music.MAJOR.index(slot)]
-    elif (slot + 1) % 12 in music.MAJOR:
-        acc, num = "♭", music.ROMAN[music.MAJOR.index((slot + 1) % 12)]
-    else:
-        acc, num = "♯", music.ROMAN[music.MAJOR.index(slot - 1)]
+    # Use the same spelling as the chord picker, including the raised fourth.
+    name = ROOT_NAMES[slot]
+    num = name.lstrip("♭♯")
+    acc = name[:-len(num)]
     if kind in ("min", "dim", "half"):
         num = num.lower()
     mark = {"dim": "°", "half": "ø", "aug": "+"}.get(kind, "")
     suffix = "maj7" if q == "maj7" else "7" if seventh and kind != "half" else ""
     return acc + num + mark + suffix
+
+
+def chord_entry(name: str, key: str, slots) -> dict:
+    """A chart symbol with its bass kept apart from the chord the band plays above it."""
+    entry = {"chord": chord_item(name, key, slots)}
+    if "/" in name:
+        entry["bass"] = _relative(name.strip().split("/")[1], key)
+    return entry
 
 
 def parse_chart(text: str, key: str, slots, metre: int = 4) -> list:
@@ -275,12 +284,19 @@ def parse_chart(text: str, key: str, slots, metre: int = 4) -> list:
             if tok in ("/", "%", "-", "."):
                 if not out:
                     raise ValueError("a chart starts with a chord")
-                out[-1][1] += b
+                out[-1]["beats"] += b
             else:
-                out.append([chord_item(tok, key, slots), b])
+                out.append({**chord_entry(tok, key, slots), "beats": b})
     if not out:
         raise ValueError("no chords in the chart")
-    return [{"chord": c, "beats": round(b, 3)} for c, b in out]
+    return [{**e, "beats": round(e["beats"], 3)} for e in out]
+
+
+def loop_bass(key: str, entry) -> int | None:
+    """A written bass note, stored relative to the key so that the chart transposes."""
+    if isinstance(entry, dict) and "bass" in entry:
+        return (music.KEYS.index(key) + entry["bass"]) % 12
+    return None
 
 
 def fitted(loop: list[dict]) -> list[dict]:

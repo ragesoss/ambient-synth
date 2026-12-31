@@ -193,7 +193,7 @@ class Alter(Melody):
         lands = [self.laid.arrival(j) for j in range(len(self.laid.cuts))]
         phrases = [{**p, "arrival": self.now[where[id(n)]].t if n else None} for p, n in zip(laid["phrases"], lands)]
         spelt = music.spell(self.t.key, self.t.slots)
-        chart = [{"beat": beat, "beats": beats, "name": music.chord_symbol(list(p), spelt), "pitches": list(p)} for beat, beats, p in self.chart]
+        chart = [{"beat": beat, "beats": beats, **music.written_chord(list(p), spelt, self.t.basses.get(beat))} for beat, beats, p in self.chart]
         steps = [*(laid.get("altered") or ()), {"seed": self.seed, **self.doses, "keep": [k for k in PROPERTIES if k in self.keep]}]
         return material.inspect({**laid, "notes": notes, "phrases": phrases, "chords": chart, "altered": steps})
 

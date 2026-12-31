@@ -40,11 +40,15 @@ def of(events, part):
 
 @pytest.mark.parametrize("recordings", [False, True])
 @every_tune
-def test_one_after_another_they_are_what_the_synth_plays(name, recordings):
+def test_one_after_another_they_are_what_the_synth_plays(name, recordings, monkeypatch):
     """Twice through, the line as written: its notes, the chords' and the rhythm's, as the synth sends them to Csound."""
     s = copy.deepcopy(MOODS[name])
     s["melody"]["pull"] = 1.0
     events, starts = joined(s, 2 * phrases(name), seed=1, parts=BAND, recordings=recordings)
+    # Compare single notes on both sides. A live band's recorded mandolin chop is a whole chord
+    # triggered by one key. Its pitches and timing have their own test in test_genres.py.
+    if recordings and ("pad", s["layers"]["pad"]["voice"]) in samples.CHOPS:
+        monkeypatch.setattr(score.Conductor, "bands", False)
     with score.recorded(samples.SAMPLES if recordings else ()):
         sent = [(at - 0.1, int(abs(i)), p) for at, i, _, *p in play(s, starts[-1] + 1)[1] if i > 0]
         strung = samples.strung("melody", s["layers"]["melody"]["voice"])

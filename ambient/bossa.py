@@ -149,9 +149,10 @@ class Conjunto(Band):
         self.phrases = [(a, inside(a), a // PAIR in runs) for a in range(0, beats, PAIR)]  # two bars each: from where, its notes, whether it runs
         self.enters = {"bass": PAIR * round(beats / 4 / PAIR), "brush": PAIR * round(beats / 2 / PAIR)}
         late = [(a, its, r) for a, its, r in self.phrases if a >= 0.75 * beats]
-        some = [a for a, its, _ in late if len(its) > 4 and its[0].t < a + EPS and a < beats - PAIR]  # (enough to be alone with, from the beat on)
-        # What they stop for: the last run, or where the tune does not run any more, two bars of it, about six before the end
-        self.stop = max((a for a, _, r in late if r), default=min(some, key=lambda a: abs(beats - 3 * PAIR - a), default=beats))
+        # A run can begin on a tie from the previous bar. Only stop the band if the flute attacks on the downbeat.
+        full = [(a, r) for a, its, r in late if len(its) > 4 and its[0].t < a + EPS]
+        some = [a for a, _ in full if a < beats - PAIR]
+        self.stop = max((a for a, run in full if run), default=min(some, key=lambda a: abs(beats - 3 * PAIR - a), default=beats))
         self.guitar: dict[int, dict[int, str]] = {}  # which time through -> from which beat -> the strokes of two bars
 
     # The form
