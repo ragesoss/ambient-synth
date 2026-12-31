@@ -4,6 +4,8 @@ What is open, as of 2026-12-31. How to work here is in [CLAUDE.md](CLAUDE.md).
 
 ## For review
 
+- [Seven electronic arrangements](genres.md#electronic-arrangements). Compare dubstep with brostep and electro house with bass house on Mode Collapse and Chatbot Psychosis. Check the hat rolls in trap, the chord swells in future bass and the swing of UK garage. Decide by ear which grooves to develop further.
+
 - [Em's Dash](https://modecollapse.ragesoss.com/em-s-dash/) opens with a fiddle and Irish guitar. Check how the new triplets lead into four and back to one, the accent on three and the quick change from F to B7. Try Irish traditional on a reel and a waltz too.
 
 - [TV app](tv/README.md). The first trial ran smoothly for 17 minutes on Still image. Moving pictures heated the unit too much. Keep to Still image and Sound only there. Check with ROOM that Play after a complete Stop starts promptly on the actual speakers with the new audio context, even after a long tune. Verify timing, speaker release, an idle update and rollback on the unit.

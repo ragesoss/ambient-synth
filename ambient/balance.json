@@ -78,7 +78,9 @@
   "Reese": 11.9,
   "Moog": -4.3,
   "Tuba (model)": 10.9,
-  "Tuba": -7.8
+  "Tuba": -7.8,
+  "Wobble": 8.7,
+  "Growl": 9.6
  },
  "pulse": {
   "Short pluck": -4.1,

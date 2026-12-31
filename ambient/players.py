@@ -271,6 +271,10 @@ class Players(Conductor):
         beat, beats, place, more = self.steps / self.per, self.written / self.per, self.place(self.steps), {}
         if v["kind"] == "drum":  # level, decay, Hz
             drum = DRUMS[v["instrument"]]
+            if pattern == "Trap rolls" and drum == "hat" and late > TICK:
+                # A second hat inside this sixteenth needs its own beat and name.
+                beat += late / self.step_s() / self.per
+                place = self.place(beat * self.per)
             name = f"drums:{place}:{'ohat' if drum == 'hat' and p[1] > 0.2 else drum}"
             ghost = self.dice.made.get(f"drums:{place}:ghost")
             if drum == "hat" and ghost and ghost.record["outcome"]:

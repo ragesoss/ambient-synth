@@ -153,7 +153,7 @@ const made = require("./made.cjs");
         await q.waitForSelector('#silence[aria-label="Stop"]');
         await click("#dock [data-action=music]");
         await click('[data-tune="Red Wing"]');
-        assert.equal(await shell.locator("#styles button").count(), 11);
+        assert.equal(await shell.locator("#styles button").count(), 18);
         await click('[data-genre="dub"]');
         assert.equal(await shell.locator("#apply").textContent(), "Switch");
         await click("#apply");
@@ -181,6 +181,14 @@ const made = require("./made.cjs");
         await click('#genres [aria-label="Irish traditional"]');
         await selected("Red Wing, Irish traditional");
         assert.equal(await q.evaluate(() => JSON.parse(localStorage.getItem("ambient.seen")).status.state.beat.chords), "Irish strum");
+        // The new band and the old standalone Trap beat have different patterns.
+        for (const [label, genre, pattern] of [["Trap", "trap", "Trap rolls"], ["UK garage", "UK garage", "UK garage"]]) {
+          await click("#liveGenre");
+          await click('#genres [aria-label="' + label + '"]');
+          await selected("Red Wing, " + genre);
+          const beat = await q.evaluate(() => JSON.parse(localStorage.getItem("ambient.seen")).status.state.beat);
+          assert.deepEqual([beat.chords, beat.bass, beat.drums], [pattern, pattern, pattern]);
+        }
         assert.deepEqual(await q.evaluate(() => transport), ["/api/play"]);
         assert.equal(await q.textContent("#status"), "playing");
       } finally { await q.close(); }

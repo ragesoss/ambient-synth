@@ -6,7 +6,7 @@ have listened to the Hot Club of France. Every tune can be had in every genre: a
 whoever wants to make another genre: a person, or an agent that a person has asked to.
 
 The synth's patterns go over any chords, a bar at a time. A genre's band knows the tune: which time through it is, who has the lead, where a
-note is long enough for someone to answer it, and where everyone stops. What all such bands share is `ambient/genres.py`. There are ten:
+note is long enough for someone to answer it, and where everyone stops. All seventeen bands share `ambient/genres.py`.
 `ambient/gypsy.py`, which this page goes through, `ambient/tango.py`, which does some things [otherwise](#another-one-tango),
 `ambient/dub.py`, where someone plays [the mixing desk](#a-third-dub), `ambient/bossa.py`, which is mostly about
 [what to leave out](#a-fourth-bossa-nova), `ambient/acid.py`, which does [without the chords](#a-fifth-acid-techno),
@@ -14,6 +14,7 @@ note is long enough for someone to answer it, and where everyone stops. What all
 [three horns play at once](#a-seventh-new-orleans-jazz), `ambient/mathrock.py`, which has every tune
 [in bars that it was never counted in](#an-eighth-math-rock), `ambient/ambient.py`, where
 [nobody keeps time](#a-ninth-ambient), and `ambient/irish.py`, where [one guitar backs a fiddle](#irish-traditional).
+Seven [electronic arrangements](#electronic-arrangements) share the players in `ambient/electronic.py`.
 
 ## What to decide
 
@@ -396,6 +397,24 @@ Here the guitar plays a four-bar pattern. In the first bar it lets the second ch
 The 6/8 score goes through the same reader as an upload. Two bars make four dotted beats. The `jig` flag keeps those groups distinct from a reel's pairs. With Swing at zero the eighths are even. With the 5:3 marking in Em's Dash the second eighth comes a little later, and the last eighth and next beat stay in place. The guitar and fiddle use the same timing.
 
 Choosing Irish traditional on another tune keeps the written changes. In a reel the guitar alternates low strokes and chords, and in a waltz the low note has the first beat to itself. On later passes, the fiddle can separate repeated notes with a brief higher note. Raising the melody's fidelity reduces those cuts.
+
+## Electronic arrangements
+
+Try switching between these on a tune you know. The opening pass keeps the melody, moving the whole line by octaves to sit above the bass. To fit a waltz into four, the first beat takes two, including any notes and chord changes within it. On later passes the lead can play a long note again, sometimes an octave higher. Fidelity and Notes govern how often it does so.
+
+| Genre | BPM | What to listen for |
+| --- | ---: | --- |
+| [Dubstep](https://www.edmprod.com/how-to-make-dubstep/) | 140 | A half-time clap and rim, a pulsing low bass and organ chords going to the echo |
+| [Brostep](https://splice.com/blog/what-is-dubstep-music/) | 146 | Short growls jumping up an octave in the spaces around the snare |
+| [Electro house](https://www.edmprod.com/genres/) | 128 | The saw lead and clipped chords over a kick on every beat with the bass between kicks |
+| [Trap](https://www.edmprod.com/how-to-make-trap-music/) | 144 | Runs of thirty-second notes on the hat over a ringing 808, with the tune on a bell |
+| [Future bass](https://www.edmprod.com/how-to-make-future-bass-like-flume/) | 150 | Chords spread across octaves that swell after the kick, under a plucked lead |
+| [UK garage](https://www.attackmagazine.com/technique/beat-dissected/uk-garage/) | 132 | A swung two-step beat, with electric piano over short organ chords |
+| [Bass house](https://www.edmprod.com/how-to-make-bass-house/) | 126 | Four steady kicks with the weight of the syncopation in the bass |
+
+Each row in `ambient/dance.py` gives a band two bars each of kit, chords and bass. The last beat of every eighth bar leaves room for a fill or an echo. The bass takes its notes from the chord actually sounding, even when the chord changes mid-bar. The three patterns can be chosen separately in Wheel. The trap band's patterns are called **Trap rolls** so that the older **Trap** beat, sound and preset keep their meaning.
+
+The two new bass voices are in `ambient/orc/ambient.orc`. Wobble runs saw waves through a moving filter over a steady sine. Growl uses frequency modulation with two moving resonances. Each counts its sweeps within the length of a note, so changing the tempo changes the articulation too.
 
 ## Checking it without hearing it
 

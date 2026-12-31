@@ -777,7 +777,10 @@ def test_the_page_sends_all_the_values_that_a_note_can_have():
 
 def test_nobody_else_touches_the_desk():
     """The notes of every preset but a dub's, and those of a genre that came after it, are as long as they were, and the echo is as it was."""
-    for name in {n for n in MOODS if not n.endswith((", dub", ", acid techno", ", techno punk", ", New Orleans jazz", ", math rock", ", ambient"))}:
+    from ambient import dance
+    with_desk = (", dub", ", acid techno", ", techno punk", ", New Orleans jazz", ", math rock", ", ambient",
+                 *(f", {s.NAME}" for s in dance.STYLES))
+    for name in {n for n in MOODS if not n.endswith(with_desk)}:
         clock = Clock()
         c = Conductor(clock, random.Random(1))
         c.apply(MOODS[name])

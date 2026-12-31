@@ -15,7 +15,7 @@ import math
 import random
 from collections import Counter, deque
 
-from . import acid, ambient, bossa, breaks, dub, genres, gypsy, irish, mathrock, music, neworleans, samples, tango, technopunk, tunes
+from . import acid, ambient, bossa, breaks, dance, dub, electronic, genres, gypsy, irish, mathrock, music, neworleans, samples, tango, technopunk, tunes
 from .dice import Throw
 from .harmony import (Harmonist, at_step, bar_steps, chord_bars, chord_scale, item_slot, item_tones, loop_bass, loop_chord, numeral as
                       degree_numeral, played, restarts, timeline)
@@ -91,6 +91,9 @@ BAND_BASS = {"Swing two": gypsy.swing_bass, "Marcato": tango.marcato_bass, "Ridd
              "Math rock": mathrock.riff, "Ambient": ambient.drone}
 BAND_DRUMS = {"Riddim": dub.riddim, "Bossa nova": bossa.kit, "Acid techno": acid.machine, "Techno punk": technopunk.bash,
               "New Orleans": neworleans.kit, "Math rock": mathrock.kit}
+BAND_CHORDS.update(dict.fromkeys(dance.PATTERNS, electronic.chords))
+BAND_BASS.update(dict.fromkeys(dance.PATTERNS, electronic.bass))
+BAND_DRUMS.update(dict.fromkeys(dance.PATTERNS, electronic.kit))
 
 
 def lerp(a: float, b: float, x: float) -> float:

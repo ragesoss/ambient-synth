@@ -21,6 +21,10 @@ from .harmony import at_step, chord_scale, fitted, loop_chord, parse_chart
 
 FOLDER = Path(__file__).parent.parent / "tunes"
 LEADS = ("Fiddle", "Acoustic guitar", "Dobro", "Banjo", "Harmonica", "Mandolin")
+# Only these arrangements were ever saved without their names. New arrangements
+# can share an old preset's chord changes without turning it into a tune.
+UNSIGNED_GENRES = {"acid techno", "ambient", "bossa nova", "dub", "gypsy jazz",
+                   "math rock", "New Orleans jazz", "tango", "techno punk"}
 
 
 @dataclass(frozen=True)
@@ -207,7 +211,8 @@ def on_chart(h: dict) -> Tune | None:
     # Only public tunes ever had unsigned charts. Try an exact match before a former spelling.
     if not isinstance(loop[0], dict):
         return None
-    public = [t for t in (*TUNES.values(), *ARRANGED.values()) if t.of not in OWN and t.metre == h["metre"]]
+    public = [t for t in (*TUNES.values(), *ARRANGED.values())
+              if t.of not in OWN and t.metre == h["metre"] and (not t.genre or t.genre in UNSIGNED_GENRES)]
     for t in public:
         if len(t.loop) == len(loop) and unsigned(t.loop) == loop:
             return t

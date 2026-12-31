@@ -12,7 +12,7 @@ level 1 and volume 1. Pattern gains (dB) make up for how much of the time a
 pattern sounds, measured with one voice.
 """
 
-from . import samples
+from . import dance, samples
 
 LABELS = {
     "pad": ("Chords", "the chord's notes: held as a pad, or played in a rhythm"),
@@ -59,6 +59,8 @@ LAYERS: dict[str, dict[str, tuple]] = {
         "Reese": (29, -6.1, "Two detuned saws beating against each other over a sine: drum and bass.", HELD),
         "Moog": (30, +9.6, "A saw and a square an octave down through a resonant ladder filter: a fat synth bass.", HELD),
         "Tuba": (40, -7.0, "A dull saw that opens for a moment as it is blown: round, and slow to speak.", HELD),
+        "Wobble": (46, -1.5, "A steady sub with a resonant filter pulsing over it, one to three sweeps per note.", HELD),
+        "Growl": (47, -3.0, "A deep sine under a voice made by frequency modulation and two moving resonances.", HELD),
     },
     "melody": {
         "Bell": (31, +1.7, "FM at an inharmonic 1 : 3.5 ratio plus a partial at 2.76×; the FM index decays like a struck bell."),
@@ -210,6 +212,9 @@ PATTERNS: dict[str, dict[str, tuple[float, str]]] = {
     },
 }
 
+for _part in ("drums", "bass", "chords"):
+    PATTERNS[_part].update({s.pattern: (0.0, s.about) for s in dance.STYLES})
+
 OFF = "Off"
 
 # The melody voices and bass lines in groups, for the page.
@@ -220,6 +225,7 @@ MELODY_GROUPS = {
     "Acoustic": ["Fiddle", "Mandolin", "Banjo", "Acoustic guitar", "Nylon guitar", "Dobro", "Harmonica", "Trumpet", "Clarinet", "Trombone"],
 }
 BASS_GROUPS = {
+    "Electronic": list(dance.PATTERNS),
     "Held": ["Held", "Root–fifth", "Walk-ups", "Swing two", "New Orleans", "Marcato", "Half-time", "Ambient"],
     "Driving": ["Eighths", "Octaves", "Offbeat", "Rolling", "Techno punk"],
     "Syncopated": ["Tresillo", "Funk", "Dub", "Riddim", "Bossa nova", "Math rock"],
@@ -232,12 +238,13 @@ PATTERN_OFF = {"drums", "pulse"}
 # (ambient/genres.py)
 OF_BANDS = {"La pompe": "gypsy jazz", "Swing two": "gypsy jazz", "Marcato": "tango", "Riddim": "dub", "Skank": "dub", "Bossa nova": "bossa nova",
             "Acid techno": "acid techno", "Techno punk": "techno punk", "New Orleans": "New Orleans jazz", "Math rock": "math rock", "Ambient": "ambient",
-            "Irish strum": "Irish traditional", "Second line": ""}
+            "Irish strum": "Irish traditional", "Second line": "", **{s.pattern: s.NAME for s in dance.STYLES}}
 FOR_BANDS = {("pulse", "Harmonica"): ("tango",), ("pulse", "Dobro"): ("ambient",), ("melody", "Acid"): ("acid techno",), ("pulse", "Guitar"): ("techno punk",),
              **dict.fromkeys([("melody", "Trumpet"), ("melody", "Clarinet"), ("melody", "Trombone"), ("pulse", "Clarinet"), ("pulse", "Trombone"),
                               ("bass", "Tuba")], ("New Orleans jazz",)),
              **dict.fromkeys([("melody", "Electric guitar"), ("pad", "Electric guitar")], ("math rock",)), ("pulse", "Electric guitar"): ("math rock", "dub"),
-             ("drums", "Jazz kit"): ("math rock", "dub", "bossa nova", "New Orleans jazz")}
+             ("drums", "Jazz kit"): ("math rock", "dub", "bossa nova", "New Orleans jazz"),
+             ("bass", "Wobble"): ("dubstep", "brostep"), ("bass", "Growl"): ("brostep", "bass house")}
 # The level channel a struck instrument reads (p6), when it plays another part
 LEVEL = {"melody": 0, "pulse": 1, "pad": 2, "bass": 3}
 

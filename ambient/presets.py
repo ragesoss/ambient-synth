@@ -16,11 +16,12 @@ A song is a harmony and a melody; a style is a beat and a sound; a mood is
 all four, in a key.
 """
 
-from . import acid, ambient, bossa, dub, genres, gypsy, irish, mathrock, neworleans, tango, technopunk, tunes
+from . import acid, ambient, bossa, dance, dub, electronic, genres, gypsy, irish, mathrock, neworleans, tango, technopunk, tunes
 from .sounds import OFF
 from .tunes import ARRANGED, TUNES
 
-BANDS = gypsy, tango, dub, bossa, acid, technopunk, neworleans, mathrock, ambient, irish  # each has added its tunes. A new one comes last here: the presets before it keep their places
+# Keep earlier presets in place for seeded choices.
+BANDS = gypsy, tango, dub, bossa, acid, technopunk, neworleans, mathrock, ambient, irish, *dance.STYLES
 FIRST = "Mode Collapse"  # the tune that comes first on the page: every genre was made with it
 IN_GENRES = {t.name: t for band in BANDS for t in ARRANGED.values() if t.genre == band.NAME}
 
@@ -301,6 +302,13 @@ SOUND = {
                           _s(("Acoustic guitar", 0.23), (OFF, 0.4), ("Fiddle", 1.0),
                              space=0.25, echo=0.0, bright=0.56, motion=0.1, drive=0.0)),
 }
+
+
+for _synth in dance.STYLES:
+    _name = _synth.pattern
+    BEAT[_name] = (_synth.about, _b((_synth.bpm - 50) / 100, _name, _name, _name, swing=_synth.swing, pump=_synth.pump))
+    SOUND[_name] = (_synth.about, _s(_synth.pad, _synth.bass, _synth.lead, drums=("Electronic", _synth.kit),
+                                    space=_synth.space, echo=_synth.echo, bright=_synth.bright, motion=_synth.motion, drive=_synth.drive))
 
 
 def credit(t) -> dict:

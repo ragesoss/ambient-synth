@@ -261,7 +261,7 @@ def test_in_what_time_a_held_note_grows_and_dies_away():
     for n in ({"voice": v, "frequency": 110, "duration": 0.008 * k, **more} for v in held for k in (2, 25, 500) for more in ({}, {"release": 0.2}, {"meant": 1.6}, {"attack": 0.1, "meant": 0.08})):
         fields = line(n, 48000).split()
         assert [float(x) for x in fields[9:11]] == pytest.approx(swell(n)), n
-    assert len(held) == 25
+    assert len(held) == 27
 
 
 def test_a_note_that_is_as_long_as_it_was_meant_to_be():

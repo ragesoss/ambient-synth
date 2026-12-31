@@ -48,7 +48,7 @@ gkApart init 0
 gkApartWet init 0
 gkApartHit init 0
 ; which of them an instrument plays, 0 to 4, from this number on up to the next; -1: its p6 says so, as to Lvl
-giWhose ftgen 0, 0, -1000, -17, 0, -1, 7, 0, 8, 1, 9, 2, 10, -1, 11, 2, 19, -1, 21, 3, 31, -1, 40, 3, 41, 4, 51, 1, 70, -1, 300, 3, 400, -1
+giWhose ftgen 0, 0, -1000, -17, 0, -1, 7, 0, 8, 1, 9, 2, 10, -1, 11, 2, 19, -1, 21, 3, 31, -1, 40, 3, 41, 4, 46, 3, 51, 1, 70, -1, 300, 3, 400, -1
 
 chn_k "volume", 1
 chn_k "fade", 1
@@ -685,6 +685,38 @@ instr 30 ; Moog: a saw and a square an octave down through a resonant ladder fil
   aF moogvcf2 (a1 + a2) * 0.6, limit(p4 * (2 + 5 * gkBright + 12 * kFE * (0.4 + p9)), 60, 8000), 0.35
   aS = aF * kD * kE * p5 * gkBass
   Send aS * 0.7, aS * 0.7, 1, 0.1, 0.05
+endin
+
+; The two bass voices count whole sweeps within the note. A change of
+; subdivision or tempo changes the rate without a second clock to drift.
+instr 46 ; Wobble: a steady low sine and two saws behind a moving filter
+  kE Env p6, max(p3 - p6 - p7, 0.01), p7
+  kE = kE * Cut(p8)
+  iRate = (p9 > 0.94 ? 3 : (p9 > 0.78 ? 2 : 1)) / max(0.16, p3 - p7)
+  kOpen oscili 0.5, iRate, giSine, 0.75
+  kSweep = (kOpen + 0.5)^2
+  aSub oscili 0.85, p4, giSine
+  aL vco2 0.65, p4 * 1.992
+  aR vco2 0.65, p4 * 2.008
+  aBody moogvcf2 aL + aR, limit(p4 * (1.5 + kSweep * (6 + 22 * gkBright)), 75, 5500), 0.30 + 0.18 * gkMotion
+  aS = (aSub + tanh(aBody * (2 + gkDrive))) * kE * p5 * gkBass
+  Send aS * 0.7, aS * 0.7, 1, 0.03, 0
+endin
+
+instr 47 ; Growl: FM through a moving pair of formants over a clean sub
+  kE Env p6, max(p3 - p6 - p7, 0.01), p7
+  kE = kE * Cut(p8)
+  iRate = (p9 > 0.94 ? 2 : 1) / max(0.12, p3 - p7)
+  kVowel oscili 0.5, iRate, giSine, 0.9
+  kMouth = 0.5 + kVowel
+  aSub oscili 0.68, p4, giSine
+  aMod oscili p4 * (2 + kMouth * (5 + 9 * gkMotion)), p4 * (p9 > 0.8 ? 2 : 1), giSine
+  aFM oscili 1, p4 * 3 + aMod, giSine
+  aForm1 butterbp aFM, 280 + 460 * kMouth, 180
+  aForm2 butterbp aFM, 1820 - 840 * kMouth, 310
+  aBite = tanh((aForm1 + aForm2 * (0.5 + gkBright)) * (2 + 4 * gkDrive))
+  aS = (aSub + aBite * (0.36 + 0.5 * p9)) * kE * p5 * gkBass
+  Send aS * 0.7, aS * 0.7, 1, 0.04, 0
 endin
 
 ; ---- melody ----

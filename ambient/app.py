@@ -32,7 +32,7 @@ def options() -> dict:
     """Everything the page builds itself from: the controls, and the presets, calm to energetic, each with where it
     sits on the compass, which tune it plays, in which genre if not as it was written, and who made that; and the genres and the metres."""
     o, plays = explain.options(), {k: tunes.playing(m) for k, m in MOODS.items()}
-    o["genres"] = [{"id": b.NAME, "name": b.NAME.capitalize(), "about": genres.GENRES[b.NAME].about, "metres": genres.GENRES[b.NAME].metres} for b in BANDS]
+    o["genres"] = [{"id": b.NAME, "name": b.NAME[0].upper() + b.NAME[1:], "about": genres.GENRES[b.NAME].about, "metres": genres.GENRES[b.NAME].metres} for b in BANDS]
     o["metres"] = [{"id": m, "word": word, "name": f"{m}/4", "about": harmony.METRES[m]} for m, word in metres.WORDS.items()]  # a tune can be in any of them
     o["tunes"] = sorted(({"id": t, "beats": metres.by_genre(tunes.TUNES[t]), "eighths": metres.in_eighths(tunes.TUNES[t]), "in": {p.genre or "": k for k, p in plays.items() if p and p.of == t}} for t in tunes.TUNES if t not in tunes.OWN),
                         key=lambda t: t["id"] != FIRST)  # what each is called in each genre ("": as it was written)

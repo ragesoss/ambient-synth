@@ -91,7 +91,7 @@ copyright, that does not change it.
 
 Each is one file in `tunes/`. Without it, and its preset in `ambient/presets.py`, the tune is gone.
 
-Each can be played in another genre: choose a tune and a genre under "Tune & genre". There are ten, each with a band
+Each can be played in another genre: choose a tune and a genre under "Tune & genre". There are seventeen, each with a band
 that knows the tune: who has the lead, when to answer, when to stop. Here is Mode Collapse as
 [gypsy jazz](https://modecollapse.ragesoss.com/#mode-collapse-gypsy-jazz), as a
 [tango](https://modecollapse.ragesoss.com/#mode-collapse-tango), as [dub](https://modecollapse.ragesoss.com/#mode-collapse-dub),
@@ -102,6 +102,13 @@ as [bossa nova](https://modecollapse.ragesoss.com/#mode-collapse-bossa-nova), as
 [math rock](https://modecollapse.ragesoss.com/#mode-collapse-math-rock), as
 [ambient](https://modecollapse.ragesoss.com/#mode-collapse-ambient) and as
 [Irish traditional](https://modecollapse.ragesoss.com/mode-collapse-irish-traditional/).
+Try the same tune in [dubstep](https://modecollapse.ragesoss.com/mode-collapse-dubstep/),
+[brostep](https://modecollapse.ragesoss.com/mode-collapse-brostep/),
+[electro house](https://modecollapse.ragesoss.com/mode-collapse-electro-house/),
+[trap](https://modecollapse.ragesoss.com/mode-collapse-trap/),
+[future bass](https://modecollapse.ragesoss.com/mode-collapse-future-bass/),
+[UK garage](https://modecollapse.ragesoss.com/mode-collapse-uk-garage/) or
+[bass house](https://modecollapse.ragesoss.com/mode-collapse-bass-house/).
 Cedar Point Reel is in all of them in the spirit of the folk process, and keeps its credit. [How a genre is made, and how to make another](genres.md).
 
 Each can be in another time signature too: in 3/4, 4/4, 5/4 or 7/4, under "Tune & genre". So Red Wing is
@@ -200,7 +207,7 @@ up all sound for as long as a second, and many more can stop it altogether.
 
 `synth.stop()` lets go of everything that sounds within a few milliseconds and drops what is still to come.
 
-`voices` lists what there is: `{ name, about, recorded, pitched }` each, 82 in all. The recorded ones are downloads: name them
+`voices` lists what there is: `{ name, about, recorded, pitched }` each, 84 in all. The recorded ones are downloads: name them
 in `open()`. Opening the same context again gives the same synth with the voices added, so a page can fetch one when it is
 chosen. "(model)" after a name is the synthesised version of a recorded instrument, which needs no download. `Dobro (string)` is
 one too, made of what was measured in the recordings: six strings, each with its stiffness and its losses, on one body
@@ -245,7 +252,7 @@ step.changes;   // [{ path: "shape.notes", from: 0.83, to: 0.9, text: "Notes 0.8
 
 | `compose.` | is |
 | --- | --- |
-| `presets` | the 141 presets: `{ name, about, energy, brightness, tune, genre, credit }` each. `tune`: it plays one of the tunes above; `genre`: in this genre, or `null` if as it was written |
+| `presets` | the 211 presets, each with `{ name, about, energy, brightness, tune, genre, credit }`. `tune` identifies the tune and `genre` is `null` for the original setting |
 | `settings` | the 43 settings of a state that can be locked: `{ path, name, evolves }` each. `evolves`: Evolve can change it |
 | `version` | the version of the composer that answers |
 | `preset(name)` | a preset's state |

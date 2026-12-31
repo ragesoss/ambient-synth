@@ -9,7 +9,7 @@ change.
 
 import random
 
-from . import genres, music, tunes
+from . import dance, genres, music, tunes
 from .presets import PARTS
 from .sounds import FOR_BANDS, LABELS, LAYERS, OF_BANDS, OFF, PATTERN_OFF, PATTERNS
 
@@ -123,7 +123,7 @@ BASS_LINE_ENERGY = {"Held": 0.1, "Root–fifth": 0.3, "Half-time": 0.45, "Eighth
                     "Acid line": 0.9, "Walk-ups": 0.35, "Swing two": 0.45, "Marcato": 0.55, "Riddim": 0.4, "Bossa nova": 0.3,
                     "Acid techno": 0.9, "Techno punk": 0.8, "New Orleans": 0.5, "Math rock": 0.65, "Ambient": 0.05}
 BASS_ENERGY = {"Off": 0, "Sub": 0.05, "Fifths": 0.05, "Soft": 0.15, "Upright": 0.3, "Synth": 0.5, "Electric": 0.5,
-               "808": 0.6, "Moog": 0.6, "Acid": 0.8, "Reese": 0.8, "Tuba": 0.4}
+               "808": 0.6, "Moog": 0.6, "Acid": 0.8, "Reese": 0.8, "Tuba": 0.4, "Wobble": 0.64, "Growl": 0.95}
 PULSE_ENERGY = {"Off": 0, "Heartbeat": 0.3, "Glints": 0.3, "Arp": 0.6, "Arp 16ths": 0.85, "Roll": 0.7, "Alternating roll": 0.7, "Second line": 0.6}
 PAD_ENERGY = {"Off": 0, "Air": 0.1, "Choir": 0.2, "Warm": 0.25, "Strings": 0.25, "Glass": 0.3, "Organ": 0.3,
               "Piano": 0.3, "Keys": 0.4, "Brass": 0.6, "Guitar": 0.7, "Supersaw": 0.8, "Synth stab": 0.8,
@@ -131,6 +131,8 @@ PAD_ENERGY = {"Off": 0, "Air": 0.1, "Choir": 0.2, "Warm": 0.25, "Strings": 0.25,
 CHORDS_ENERGY = {"Held": 0.1, "Comp": 0.6, "Offbeat": 0.7, "Strum": 0.7, "Stabs": 0.8, "Eighths": 0.8, "Chop": 0.6,
                  "Boom-chick": 0.55, "Travis": 0.45, "La pompe": 0.7, "Marcato": 0.65, "Skank": 0.65, "Bossa nova": 0.45,
                  "Acid techno": 0.3, "Techno punk": 0.9, "New Orleans": 0.65, "Math rock": 0.7, "Ambient": 0.05, "Irish strum": 0.62}
+for _energy in (DRUM_ENERGY, BASS_LINE_ENERGY, CHORDS_ENERGY):
+    _energy.update({s.pattern: s.energy for s in dance.STYLES})
 MELODY_ENERGY = {"Off": 0.1, "Flute": 0.2, "Felt": 0.2, "Bell": 0.3, "Kalimba": 0.4, "Pluck": 0.5,
                  "Synth pluck": 0.75, "Lead": 0.8, "E. piano": 0.35, "Vibes": 0.35, "Strings": 0.3, "Chip": 0.7,
                  "Brass": 0.65, "Sync lead": 0.9, "Saw stack": 0.85, "Acid": 0.9, "Marimba": 0.45, "Steel drum": 0.5, "Harp": 0.3,
