@@ -61,6 +61,57 @@ const made = require("./made.cjs");
         for (const [i,t] of times.entries()) assert(Math.abs(t - times[0] - i * .1) < .001, times.join(", "));
       } finally { release(); await fresh.close(); }
     },
+    "Kaleidoblot opens on Far afield and still understands fixed patterns and tonic links": async () => {
+      const q = await b.newPage();
+      q.on("pageerror", e => errors.push(e.message));
+      try {
+        const open = async (query = "") => {
+          await q.goto(ours.url + "mode-collapse/kaleidoblot/" + query);
+          await q.waitForSelector("#art canvas[data-ready]");
+          await q.waitForFunction(() => document.getElementById("status")?.textContent === "stopped");
+          return q.evaluate(() => {
+            const all = document.querySelector("#mix select"), home = document.getElementById("tonicMix");
+            return [all.selectedOptions[0].textContent, document.querySelector("#art canvas").dataset.pattern,
+              home.hidden ? null : home.querySelector("select").value];
+          });
+        };
+        assert.deepEqual(await open(), ["Far afield", "p3", null]);
+        // Use the on-page painter for synchronous comparisons. With drift
+        // off, wait out the brief gestures before checking the mirrors.
+        const result = await q.evaluate(async () => {
+          const app = JSON.parse(document.getElementById("baked").textContent).paths.app;
+          const {mount} = await import(new URL(app + "/far-afield.js", document.baseURI));
+          const root = document.createElement("div"), worker = window.Worker;
+          const create = reduced => mount(root, null, reduced, error => { throw error; }, {drift:0});
+          const play = (reduced, pattern) => {
+            const v = create(reduced), pulses = Array.from({length:75}, (_,i) =>
+              ({name:"melody",t:i/4,pitch:100*(i%7),amount:1}));
+            const image = () => root.firstChild.toDataURL();
+            const before = image(), settings = {drift:0, pattern};
+            v.frame(0,[],settings);
+            v.frame(18.25,pulses.slice(0,-1),settings);
+            v.frame(18.5,[pulses.at(-1)],settings);
+            v.frame(32,[],settings);
+            const changed = before !== image();
+            v.frame(null);
+            const restored = before === image();
+            v.dispose();
+            return [changed, restored];
+          };
+          try {
+            window.Worker = undefined;
+            return [play(false), play(true), play(false,"p3")];
+          } finally { window.Worker = worker; }
+        });
+        assert.deepEqual(result, [[true,true],[false,true],[false,true]]);
+        assert.deepEqual(await open("?pattern=p2"), ["p2","p2",null]);
+        assert.deepEqual(await open("?tonic=p5"), ["One for each chord","p3","p5"]);
+        await q.waitForFunction(() => new URLSearchParams(location.search).get("tonic") === "p5");
+        await q.click("#play");
+        await q.waitForSelector('#art canvas[data-pattern="p5"]');
+        await q.click("#silence");
+      } finally { await q.close(); }
+    },
     "Entropy remembers the lead across changes, rests, repeats and picture switches": async () => {
       const q = await b.newPage();
       q.on("pageerror", e => errors.push(e.message));

@@ -159,6 +159,12 @@ def main() -> None:
 
     web = ROOT / "web"
     app = {p.name: p.read_bytes() for p in web.glob("*.js")}
+    # Far afield uses the kit's canvas host and its main-thread fallback.
+    # Keep the source modules unchanged, including their relative imports.
+    with zipfile.ZipFile(ROOT / "licences" / "stray-signals-source.zip") as kit:
+        for name in ("canvas.js", "ink.js", "timing.js", "patterns.js",
+                     "studies/kaleidoblot/index.js", "studies/kaleidoblot/motifs.js"):
+            app[f"signals/{name}"] = kit.read(name)
     # One cover per written tune, including the pickup. Only Music needs these.
     prints = {}
     for path in sorted((ROOT / "tunes").glob("*.json")):
@@ -186,7 +192,9 @@ def main() -> None:
     folder = f"app-{digest}"
     (SITE / folder).mkdir()
     for name, data in app.items():
-        (SITE / folder / name).write_bytes(data)
+        path = SITE / folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
 
     # the addresses other pages import, each with the version of what it offers
     (SITE / "notes-1.js").write_text(f'export {{ voices, open, render, noteAt }} from "./{folder}/notes.js";\n')

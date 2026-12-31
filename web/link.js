@@ -21,8 +21,8 @@ export function address(preset, its, picture, seen = {}) {
 export function seenAs(art, info, key) {
   const { controls, patterns, choices = [] } = info, its = art.values, out = {}, without = [...art.muted].filter((v) => info.inputs.includes(v));
   if (without.length) out.without = without.join(" ");
-  if (patterns && its.pattern) out.pattern = its.pattern;
-  if (patterns && !its.pattern && its.tonics?.[key]) out.tonic = its.tonics[key];
+  if (patterns && (its.pattern ?? "") === (info.chordPattern ?? "") && its.tonics?.[key]) out.tonic = its.tonics[key];
+  else if (patterns && its.pattern) out.pattern = its.pattern;
   for (const { key: name, initial } of controls) if (Math.round(100 * (its[name] ?? initial)) !== Math.round(100 * initial)) out[name] = `${Math.round(100 * its[name])}`;
   for (const { key: name, options } of choices) if (its[name] && its[name] !== Object.keys(options)[0]) out[name] = its[name];
   return out;
@@ -31,6 +31,7 @@ export function setAsOpened(art, info, ways) {
   const { controls, patterns, inputs, choices = [] } = info, its = art.settings[info.name] ??= {};
   for (const v of (opened.get("without") ?? "").split(" ")) if (inputs.includes(v)) art.muted.add(v);
   if ([...(patterns ?? []), ...ways].includes(opened.get("pattern"))) its.pattern = opened.get("pattern");
+  else if (info.chordPattern && patterns.includes(opened.get("tonic"))) its.pattern = info.chordPattern;
   for (const { key, min, max } of controls) { const percent = opened.has(key) ? +opened.get(key) / 100 : NaN; if (percent >= min && percent <= max) its[key] = percent; }
   for (const { key, options } of choices) if (Object.hasOwn(options, opened.get(key) ?? "")) its[key] = opened.get(key);
 }

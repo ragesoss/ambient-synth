@@ -18,7 +18,7 @@ const TAKES = {
   Harmongraph: ["perplexity-waltz", 9, , "pattern=HD"], "Licium Waves": ["perplexity-waltz", 9], "Pale Circles": ["down-yonder-new-orleans-jazz", 9], Rugae: ["red-wing", 9], Awaking: ["perplexity-waltz", 10],
   Orb2: ["mode-collapse-dub", 9, "#33332d"], "Rects Over": ["red-wing", 9], Autobiography: ["mode-collapse-dub", 9, "#eae7df"],
   Soundings: ["red-wing", 20.3, FITS], "Autumn leaves composite": ["red-wing", 12],
-  Constraints: ["mode-collapse", 14, , "pattern=p7"], Kaleidoblot: ["red-wing", 9, , "pattern=p2"],
+  Constraints: ["mode-collapse", 14, , "pattern=p7"], Kaleidoblot: ["mode-collapse", 49],
   Fractals: ["red-wing", 9, "#00231f", "pattern=Candle+flame"], Systems: ["mode-collapse-dub", 9, , "pattern=Electronics"],
   Spectrogram: ["red-wing", 10.5, FITS],
 };
@@ -27,6 +27,7 @@ const TAKES = {
   const take = async ([name, [tune, seconds, beside, more]]) => {
     const page = await (await b.newContext({ viewport: name === "Wheel" ? { width: 1700, height: 800 } : { width: W, height: 1500 } })).newPage(), art = name !== "Wheel"; page.setDefaultTimeout(40000);
     if (name === "Autumn leaves composite") await page.addInitScript(() => { const P = WebGL2RenderingContext.prototype, { getParameter } = P; P.getParameter = function (x) { const its = getParameter.call(this, x); return typeof its === "string" ? "A card" : its; }; });  // it is not shown without a graphics card. Here it may be slow
+    await page.addInitScript(() => { if (location.protocol === "http:") sessionStorage.setItem("ambient.classic", "1"); });
     await page.goto(`${ours.url}${art ? `?study=${encodeURIComponent(name)}${more ? `&${more}` : ""}` : ""}#${tune}`);
     await page.waitForFunction((art) => document.getElementById("status").textContent === "stopped" && (!art || document.querySelector("#art canvas")), art);
     await page.click("#playBtn"); await page.waitForFunction(() => document.getElementById("playBtn").textContent === "Stop");

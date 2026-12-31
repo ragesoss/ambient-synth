@@ -3,13 +3,19 @@
 // The notes are the conductor's events (ambient/conductor.py), and the time is that of what is heard, in seconds, from its beginning.
 import { mountStudy, studies as theirs, studyInfo as theirInfo, placardFor as theirPlacard, collectionInfo } from "./stray-signals.js";
 import { position, noteLength } from "./melody.js";
+import * as afield from "./far-afield.js";
 import * as spectrogram from "./spectrogram.js";
 export { collectionInfo };
 // Pictures of our own, that are not in the collection. Each has its INFO, as studyInfo() of the collection says it, and a mount(). They are given the sound, and what the notes are in
 const OWN = new Map([spectrogram].map((its) => [its.INFO.name, its])), all = [...theirs, ...OWN.keys()];
-// Autumn leaves composite has one control more, that the collection has apart from the others (`tuning.dial`): from 0, where the photographs are one colour together, to 1, where each note shows one
+const BLOT = "Kaleidoblot";
+// Autumn leaves composite has one additional control for its photographs.
 const LEAVES = "Autumn leaves composite", PHOTOS = { key: "photos", label: "Photographs", min: 0, max: 1, initial: 0.5 };
-export const studyInfo = (name) => { const its = OWN.get(name)?.INFO ?? theirInfo(name); return name === LEAVES ? { ...its, controls: [PHOTOS, ...its.controls] } : its; };
+export const studyInfo = (name) => {
+  const its = OWN.get(name)?.INFO ?? theirInfo(name);
+  if (name === BLOT) return { ...its, chordPattern: afield.CHORDS };
+  return name === LEAVES ? { ...its, controls: [PHOTOS, ...its.controls] } : its;
+};
 export const placardFor = (name, pattern) => OWN.get(name)?.INFO.placard ?? theirPlacard(name, pattern);
 // Those of the collection that are not shown here, and the one that a link to such a one opens now (web/share/views.json, `was`, has its page do so too)
 export const INSTEAD = { Licium: "Licium Waves" };
@@ -267,12 +273,20 @@ export class Pace {
 
 // Entropy has ten patterns, and it can be told which two it is between, and how far. So can some others. So here they go with the harmony, in one of two ways: ByChord, or, if
 // SHUFFLED is chosen where a pattern can be, Changes. Both go on from the pattern that is seen
-export const LED = new Set(["Entropy", "Flow", "Harmongraph", "Constraints", "Kaleidoblot", "Fractals", "Systems"]), SHUFFLED = "shuffled";
+export const LED = new Set(["Entropy", "Flow", "Harmongraph", "Constraints", BLOT, "Fractals", "Systems"]), SHUFFLED = "shuffled";
 // Fractals has only three. So there they are not for chords but for what chords do in the key: at home (I, iii, vi and what stands for them in minor), on the way back to it
 // (V, vii° and the ♭II that can take the V's place), or away (the others)
 const DOES = [..."HBAHHAABAHAB"].map((x) => ({ H: "home", A: "away", B: "back" })[x]);  // by the root, from the home note
 const FEW = new Set(["Fractals"]);
-export const waysOf = (name) => (name === LEAVES ? [["", EVEN], [IN_TURN, "One after another"]] : LED.has(name) ? [["", byChord(name)], [SHUFFLED, "In random order"]] : [["", "One after another"]]);  // what can be chosen beside its patterns; the first if nothing is
+// The empty choice is the default. Kaleidoblot can still follow chords
+// when requested directly or by a link with a tonic pattern.
+export function waysOf(name) {
+  if (name === LEAVES) return [["", EVEN], [IN_TURN, "One after another"]];
+  if (!LED.has(name)) return [["", "One after another"]];
+  const ways = [[studyInfo(name).chordPattern ?? "", byChord(name)], [SHUFFLED, "In random order"]];
+  if (name === BLOT) ways.unshift(["", "Far afield"]);
+  return ways;
+}
 export const byChord = (name) => (FEW.has(name) ? "Home, away and back" : "One for each chord");
 
 // By chance, and so that every change that there can be, from each to each of the others, is seen once before any is seen again: a way through all of them
@@ -469,7 +483,11 @@ export class Art {
   #mount() {
     const name = this.study; this.#timed = null;
     const onError = () => { if (this.study !== name) return; if (name !== LEAVES || onPage) { this.#failed(name); return; } onPage = true; this.#mount(); };
-    try { this.#view = OWN.get(name)?.mount(this.#root, { onError, sound: this.#sound, still: this.#still.matches }) ?? mount(this.#root, name, { onError, quality: "playback", ...(BY_CARD.has(name) && inSoftware() ? { renderer: "canvas" } : {}), values: this.#named }); } catch (e) { queueMicrotask(onError); }
+    try {
+      if (name === BLOT) this.#view = afield.mount(this.#root, kept ?? FILE, this.#still.matches, onError, this.values);
+      else this.#view = OWN.get(name)?.mount(this.#root, { onError, sound: this.#sound, still: this.#still.matches }) ??
+        mount(this.#root, name, { onError, quality: "playback", ...(BY_CARD.has(name) && inSoftware() ? { renderer: "canvas" } : {}), values: this.#named });
+    } catch (e) { queueMicrotask(onError); }
     this.#bound = null;
     if (this.#view) this.#bind();
     this.#edge = null; if (this.beside && this.#byCard) this.#look();
@@ -553,7 +571,10 @@ export class Art {
     if (this.#backbeat) given = this.#backbeat.turn(events, given, this.#chord?.key);
     const way = this.values.pattern ?? "";
     if (way !== this.#way) { this.#changes = null; this.#way = way; }
-    if ((!way || way === SHUFFLED) && LED.has(this.study) && !this.#still.matches) this.#changes ??= new (way ? Changes : ByChord)(this.study, this.pattern);
+    if (LED.has(this.study) && !this.#still.matches && !this.#changes) {
+      if (way === SHUFFLED) this.#changes = new Changes(this.study, this.pattern);
+      else if (way === (this.study === BLOT ? afield.CHORDS : "")) this.#changes = new ByChord(this.study, this.pattern);
+    }
     let pattern = this.#changes?.between(now, this.muted.has("chord") ? events.filter((e) => e.kind !== "chord") : events, this.values.tonics);
     if (PULLED.has(this.study) && this.#changes?.live) {
       pattern = this.#changes.live(pattern); const { notes } = this.#changes;
