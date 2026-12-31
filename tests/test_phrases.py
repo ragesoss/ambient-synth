@@ -52,11 +52,15 @@ def test_one_after_another_they_are_what_the_synth_plays(name, recordings, monke
     with score.recorded(samples.SAMPLES if recordings else ()):
         sent = [(at - 0.1, int(abs(i)), p) for at, i, _, *p in play(s, starts[-1] + 1)[1] if i > 0]
         strung = samples.strung("melody", s["layers"]["melody"]["voice"])
+        guitar = samples.sampled("pad", s["layers"]["pad"]["voice"])
         number = {part: instr(part, s["layers"][part]["voice"]) for part in ("melody", "pad", "pulse")}
     level = {"melody": 0, "pad": None, "pulse": 1}  # two parts may play one instrument: they send it different values
     for part in number:
         if strung and part == "melody":  # by string: a slide or a hammer arrives when its glide ends
             theirs = [(at + (0 if p[3] else p[4]), *p[:2]) for at, i, p in sent if i == strung[0]]
+        elif part == "pad" and guitar and s["beat"]["chords"] == "Irish strum":
+            # The live strum gives each recorded string its own pan as well as a layer.
+            theirs = [(at, *p[:2]) for at, i, p in sent if i == samples.SAID + samples.INDEX[guitar] and int(p[2]) == 2]
         else:
             theirs = [(at, *p[:2]) for at, i, p in sent if i == number[part] and (len(p) == 4 if part == "pad" else len(p) == 3 and p[2] == level[part])]
         ours = [(e["start"], e["frequency"], e["gain"]) for e in of(events, part) if not (strung and e["why"].get("how") == "grace")]

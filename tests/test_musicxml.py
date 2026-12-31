@@ -233,6 +233,9 @@ def test_metres(time, tempo, bar, k, bpm, first):
             + (note("G4", 1) if quarters % 1 else "") for i in range(8)]
     t = musicxml.read(score(bars)).tune
     assert (t.metre, t.k, round(50 + 100 * t.tempo)) == (bar, k, bpm)
+    assert t.jig == (time == "6/8" and bar == 4)
+    if t.jig:
+        assert t.swing == 0  # three written eighths already fill the beat
     assert [round(n.t, 5) for n in t.melody.notes[:2]] == [round(x, 5) for x in first]
     assert sum(e["beats"] for e in t.loop) * t.k == pytest.approx(t.melody.beats)
 

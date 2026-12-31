@@ -6,14 +6,14 @@ have listened to the Hot Club of France. Every tune can be had in every genre: a
 whoever wants to make another genre: a person, or an agent that a person has asked to.
 
 The synth's patterns go over any chords, a bar at a time. A genre's band knows the tune: which time through it is, who has the lead, where a
-note is long enough for someone to answer it, and where everyone stops. What all such bands share is `ambient/genres.py`. There are nine:
+note is long enough for someone to answer it, and where everyone stops. What all such bands share is `ambient/genres.py`. There are ten:
 `ambient/gypsy.py`, which this page goes through, `ambient/tango.py`, which does some things [otherwise](#another-one-tango),
 `ambient/dub.py`, where someone plays [the mixing desk](#a-third-dub), `ambient/bossa.py`, which is mostly about
 [what to leave out](#a-fourth-bossa-nova), `ambient/acid.py`, which does [without the chords](#a-fifth-acid-techno),
 `ambient/technopunk.py`, which does [without their thirds](#a-sixth-techno-punk), `ambient/neworleans.py`, where
 [three horns play at once](#a-seventh-new-orleans-jazz), `ambient/mathrock.py`, which has every tune
-[in bars that it was never counted in](#an-eighth-math-rock), and `ambient/ambient.py`, where
-[nobody keeps time](#a-ninth-ambient).
+[in bars that it was never counted in](#an-eighth-math-rock), `ambient/ambient.py`, where
+[nobody keeps time](#a-ninth-ambient), and `ambient/irish.py`, where [one guitar backs a fiddle](#irish-traditional).
 
 ## What to decide
 
@@ -386,6 +386,14 @@ What it was read up in: Wikipedia on [Music for Airports](https://en.wikipedia.o
 [Janata and others](https://escholarship.org/uc/item/4bn224p3) on what keeps people listening to a loop, which is above all an instrument that comes in; Sound on Sound on
 [The Disintegration Loops](https://www.soundonsound.com/techniques/classic-tracks-william-basinski-disintegration-loops); and Bandcamp Daily on
 [ambient country](https://daily.bandcamp.com/lists/ambient-country-list). No phrase is from a recording.
+
+## Irish traditional
+
+Listen to [Em's Dash](https://modecollapse.ragesoss.com/em-s-dash/). The guitar starts each group of three on its lower strings, brushes up across the two highest strings, then comes down across three. The next stroke is down again. The first beat carries a little more weight than the second. This is the jig pattern described by Flynn Cohen in [Irish Backup Guitar](https://www.pegheadnation.com/string-school/courses/irish-backup-guitar).
+
+The 6/8 score goes through the same reader as an upload. Two bars make four dotted beats. The `jig` flag keeps those groups distinct from a reel's pairs. With Swing at zero the eighths are even. With the 5:3 marking in Em's Dash the second eighth comes a little later, and the last eighth and next beat stay in place. The guitar and fiddle use the same timing.
+
+Choosing Irish traditional on another tune keeps the written changes. In a reel the guitar alternates low strokes and chords, and in a waltz the low note has the first beat to itself. On later passes, the fiddle can separate repeated notes with a brief higher note. Raising the melody's fidelity reduces those cuts.
 
 ## Checking it without hearing it
 

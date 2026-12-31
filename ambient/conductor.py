@@ -15,7 +15,7 @@ import math
 import random
 from collections import Counter, deque
 
-from . import acid, ambient, bossa, breaks, dub, genres, gypsy, mathrock, music, neworleans, samples, tango, technopunk, tunes
+from . import acid, ambient, bossa, breaks, dub, genres, gypsy, irish, mathrock, music, neworleans, samples, tango, technopunk, tunes
 from .dice import Throw
 from .harmony import (Harmonist, at_step, bar_steps, chord_bars, chord_scale, item_slot, item_tones, loop_bass, loop_chord, numeral as
                       degree_numeral, played, restarts, timeline)
@@ -85,7 +85,7 @@ ATTACK = {"Supersaw": 0.15}  # how fast a pad voice swells, against the usual
 # The patterns of the genres' bands (ambient/genres.py): each plays a sixteenth, or plans the bass's bar
 BAND_CHORDS = {"La pompe": gypsy.pompe, "Marcato": tango.marcato, "Skank": dub.skank, "Bossa nova": bossa.batida,
                "Acid techno": acid.drone, "Techno punk": technopunk.downstrokes, "New Orleans": neworleans.four_to_the_bar,
-               "Math rock": mathrock.picking, "Ambient": ambient.bed}
+               "Math rock": mathrock.picking, "Ambient": ambient.bed, "Irish strum": irish.guitar}
 BAND_BASS = {"Swing two": gypsy.swing_bass, "Marcato": tango.marcato_bass, "Riddim": dub.riddim_bass, "Bossa nova": bossa.surdo,
              "Acid techno": acid.line, "Techno punk": technopunk.roots, "New Orleans": neworleans.tuba,
              "Math rock": mathrock.riff, "Ambient": ambient.drone}
@@ -303,6 +303,7 @@ class Conductor:
         changes."""
         s = self.state
         tune = tunes.playing(s)
+        self.jig = bool(tune and tune.jig and tune.genre in (None, irish.NAME))
         genre = genres.of(tune) if self.bands else None
         if genre is None:
             self.band, self.band_for = None, None
@@ -553,6 +554,15 @@ class Conductor:
     def swung(self, k: int) -> float:
         """How late the swing makes a sixteenth of the bar, s."""
         return SWUNG[self.metre()][k % 4] * swing_delay(self.state["shape"]["swing"], self.step_s())
+
+    def jig_timing(self, frac, length):
+        """The delay at both ends of a fiddle note, in steps. The guitar uses the same dotted beat."""
+        per = 4 // self.laid_in()
+        swing = self.state["shape"]["swing"]
+        here = (self.steps + frac) / per
+        start = irish.lilt(here, swing) * per
+        end = irish.lilt(here + length / per, swing) * per
+        return frac + start - self.swung(self.steps) / self.step_s(), length + end - start
 
     # Harmony
 
@@ -1116,6 +1126,8 @@ class Conductor:
             self.written, how = length, item[4] if len(item) > 4 else None
             if v == OFF:
                 continue
+            if self.jig and self.breaker is not None:
+                frac, length = self.jig_timing(frac, length)
             at = t + frac * self.step_s()  # a thirty-second falls between the sixteenths
             amp = 0.09 * trim("melody", v) * phrase_trim(v) * (0.55 + 0.45 * vel)
             if self.strung(v):

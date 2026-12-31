@@ -42,6 +42,7 @@ class Tune:
     genre: str | None = None  # the one that it was put in (ambient/genres.py); none: it is as it was written
     put: int | None = None  # the metre that it was put in (ambient/metres.py); none: its own
     lead: str | None = None  # a named lead instrument for the original setting, if the score specifies one
+    jig: bool = False  # two bars of 6/8 laid out as four dotted beats
 
     @property
     def of(self) -> str:
@@ -56,7 +57,7 @@ class Tune:
 
 
 def score(*, name: str, key: str, scale: str, metre: int, k: int, bpm: float, swing: float, parts, notes: list[breaks.Note],
-          chart: list[dict], credit: str, lead: str | None = None, terms=None, terms_url=None, source=None, permission=None) -> Tune:
+          chart: list[dict], credit: str, lead: str | None = None, terms=None, terms_url=None, source=None, permission=None, jig=False) -> Tune:
     """One written score from either reader. Times are written beats, negative for a pickup. BPM counts the synth's beats."""
     bars = sum(parts)
     end = bars * metre
@@ -71,7 +72,7 @@ def score(*, name: str, key: str, scale: str, metre: int, k: int, bpm: float, sw
     melody = breaks.Tune(music.KEYS.index(key), bars, metre, tuple(parts), notes)
     loop = fitted([{**e, "beats": e["beats"] / k} for e in chart])
     tempo = round(min(1.0, max(0.0, (bpm - 50) / 100)), 3)
-    return signed(Tune(name, key, scale, metre, k, tempo, swing, loop, melody, credit, terms, terms_url, source, permission, lead=lead))
+    return signed(Tune(name, key, scale, metre, k, tempo, swing, loop, melody, credit, terms, terms_url, source, permission, lead=lead, jig=jig))
 
 
 def _read(path: Path) -> Tune:
@@ -80,7 +81,7 @@ def _read(path: Path) -> Tune:
     return score(name=d["name"], key=d["key"], scale=d["scale"], metre=d["metre"], k=2 if d["in_two"] else 1,
                  bpm=d["bpm"], swing=d["swing"], parts=d["parts"], notes=[breaks.Note(*n) for n in d["pickup"] + d["melody"]],
                  chart=chart, credit=d["credit"], terms=d.get("terms"), terms_url=d.get("terms_url"),
-                 source=d.get("source"), permission=d.get("open"), lead=d.get("lead"))
+                 source=d.get("source"), permission=d.get("open"), lead=d.get("lead"), jig=d.get("jig", False))
 
 
 def signed(t: Tune) -> Tune:
@@ -139,7 +140,7 @@ def bring(t: Tune, says: dict) -> None:
     t = signed(t)
     TUNES[t.name] = t
     notes = [[n.t, n.dur, n.midi] + ([n.how, n.bend] if n.how != "pick" or n.bend else []) for n in t.melody.notes]
-    OWN[t.name] = {**{f: getattr(t, f) for f in KEPT}, "lead": t.lead, "parts": list(t.melody.parts), "notes": notes, "says": says}
+    OWN[t.name] = {**{f: getattr(t, f) for f in KEPT}, "lead": t.lead, "jig": t.jig, "parts": list(t.melody.parts), "notes": notes, "says": says}
 
 
 def forget(name: str) -> None:
@@ -160,7 +161,8 @@ KEPT = ("name", "key", "scale", "metre", "k", "tempo", "swing", "loop", "credit"
 def bring_back(kept: dict) -> None:
     """A tune as `bring` kept it. What is not one is an error, of whatever kind."""
     melody = breaks.Tune(music.KEYS.index(kept["key"]), sum(kept["parts"]), kept["metre"], tuple(kept["parts"]), [breaks.Note(*n) for n in kept["notes"]])
-    t = Tune(**{f: kept[f] for f in KEPT}, melody=melody, terms=None, terms_url=None, source=None, lead=kept.get("lead"))
+    t = Tune(**{f: kept[f] for f in KEPT}, melody=melody, terms=None, terms_url=None, source=None, lead=kept.get("lead"),
+             jig=kept.get("jig", kept["says"].get("metre") == "6/8" and kept["metre"] == 4))
     if abs(sum(e["beats"] for e in t.loop) * t.k - melody.beats) > breaks.EPS or not melody.notes or t.name in TUNES:
         raise ValueError(f"{t.name!r} cannot be brought back")
     bring(t, dict(kept["says"]))

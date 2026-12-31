@@ -130,7 +130,7 @@ PAD_ENERGY = {"Off": 0, "Air": 0.1, "Choir": 0.2, "Warm": 0.25, "Strings": 0.25,
               "Acoustic guitar": 0.4, "Nylon guitar": 0.3, "Mandolin": 0.5, "Banjo": 0.6, "Electric guitar": 0.5}
 CHORDS_ENERGY = {"Held": 0.1, "Comp": 0.6, "Offbeat": 0.7, "Strum": 0.7, "Stabs": 0.8, "Eighths": 0.8, "Chop": 0.6,
                  "Boom-chick": 0.55, "Travis": 0.45, "La pompe": 0.7, "Marcato": 0.65, "Skank": 0.65, "Bossa nova": 0.45,
-                 "Acid techno": 0.3, "Techno punk": 0.9, "New Orleans": 0.65, "Math rock": 0.7, "Ambient": 0.05}
+                 "Acid techno": 0.3, "Techno punk": 0.9, "New Orleans": 0.65, "Math rock": 0.7, "Ambient": 0.05, "Irish strum": 0.62}
 MELODY_ENERGY = {"Off": 0.1, "Flute": 0.2, "Felt": 0.2, "Bell": 0.3, "Kalimba": 0.4, "Pluck": 0.5,
                  "Synth pluck": 0.75, "Lead": 0.8, "E. piano": 0.35, "Vibes": 0.35, "Strings": 0.3, "Chip": 0.7,
                  "Brass": 0.65, "Sync lead": 0.9, "Saw stack": 0.85, "Acid": 0.9, "Marimba": 0.45, "Steel drum": 0.5, "Harp": 0.3,

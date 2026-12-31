@@ -187,5 +187,5 @@ def put(t: tunes.Tune, metre: int, cycle: tuple[float, ...] | None = None) -> tu
     its = [{**e, "beats": round((place(b) - place(a)) / k, 3)} for e, a, b in zip(tunes.unsigned(t.loop), at, at[1:])]
     loop = written_once([e for e in its if e["beats"] > EPS])
     loop = [x for e in loop for x in ([e] if e["beats"] <= LONGEST else math.ceil(e["beats"] / LONGEST) * [{**e, "beats": e["beats"] / math.ceil(e["beats"] / LONGEST)}])]
-    return tunes.signed(replace(t, name=f"{t.name} in {WORDS[metre]}", metre=metre, k=k, tempo=(bpm - 50) / 100, loop=loop, melody=m, put=metre,
+    return tunes.signed(replace(t, name=f"{t.name} in {WORDS[metre]}", metre=metre, k=k, tempo=(bpm - 50) / 100, loop=loop, melody=m, put=metre, jig=False,
                                 credit=f"{t.credit}; put in {WORDS[metre]} here"))

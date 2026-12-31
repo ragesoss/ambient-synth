@@ -97,7 +97,7 @@ def chart(t: Tune, beat: float) -> list[dict]:
                 out += [{**e, "beats": round(y - x, 3)} for x, y, e, _ in there]
             else:
                 out.append({**e, "beats": b - a})
-    return written_once(out)
+    return written_once(out, limit=32)  # a merged chord must still be reachable by Evolve
 
 
 def arrange(t: Tune) -> Tune:

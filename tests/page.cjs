@@ -2,7 +2,7 @@
 const fs = require("fs"), path = require("path");
 const { serve, site, browser, run, assert } = require("./site.cjs"), made = require("./made.cjs");
 const TUNES = { "Cedar Point Reel": "Marcel Ardans", "Chatbot Psychosis": "Sage Ross", "Cognitive Surrender": "Sage Ross", "Mode Collapse": "Sage Ross", "Perplexity Waltz": "Sage Ross", "Solventless Hop": "Sage Ross",
-  "Red Wing": "Kerry Mills", "Down Yonder": "L. Wolfe Gilbert", "Big Sciota": "West Virginia" };
+  "Em's Dash": "Sage Ross", "Red Wing": "Kerry Mills", "Down Yonder": "L. Wolfe Gilbert", "Big Sciota": "West Virginia" };
 
 // In every page, before its own scripts: what it connects to the speakers can be listened to
 const HOOK = () => {
@@ -386,9 +386,9 @@ const HOOK = () => {
       await tap("genres", "tango"); await at("#red-wing-tango"); assert.deepEqual(await lit(), ["Red Wing", "tango"]);
       await tap("tunes", "Down Yonder"); await at("#down-yonder-tango");  // the next tune stays in it
       await page.evaluate(() => { for (const [row, value] of [["tunes", "Big Sciota"], ["genres", "dub"]]) document.querySelector(`#${row} [data-value="${value}"]`).click(); });  // one straight after the other
-      await at("#big-sciota-dub"); assert.deepEqual([await lit(), await offered()], [["Big Sciota", "dub"], 10]);
+      await at("#big-sciota-dub"); assert.deepEqual([await lit(), await offered()], [["Big Sciota", "dub"], 11]);
       await tap("tunes", "Cedar Point Reel"); await at("#cedar-point-reel-dub");  // in every genre too, in the spirit of the folk process
-      assert.deepEqual([await lit(), await offered()], [["Cedar Point Reel", "dub"], 10]);
+      assert.deepEqual([await lit(), await offered()], [["Cedar Point Reel", "dub"], 11]);
       await tap("tunes", "Solventless Hop"); await at("#solventless-hop-dub");
       await tap("moods", "Dawn"); await at("#dawn"); assert.equal(await page.isVisible("#moodsPop"), false);
       await page.click("#moodsBtn"); assert.deepEqual(await lit(), ["", ""]);

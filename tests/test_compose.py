@@ -151,6 +151,7 @@ def test_it_heads_for_its_target():
 
 # as (part, bars, the earlier phrase it plays again): the parts' letters, the beats in a bar, beats a minute
 FORMS = {
+    "Em's Dash": ("AABB", 4, 133.4, [(0, 4, None), (1, 4, 0), (2, 4, None), (3, 4, 2)]),
     "Cedar Point Reel": ("AABB", 4, 180, [(0, 4, None), (0, 4, None), (1, 4, 0), (1, 4, 1), (2, 4, None), (2, 4, None), (3, 4, 4), (3, 4, 5)]),
     "Chatbot Psychosis": ("ABC", 4, 170, [(0, 4, None), (0, 4, 0), (1, 4, None), (1, 4, None), (2, 4, None), (2, 4, 3)]),
     "Cognitive Surrender": ("AB", 4, 180, [(0, 4, None), (0, 4, None), (0, 4, 0), (0, 4, None), (1, 4, None), (1, 4, None), (1, 4, None), (1, 4, 3)]),
@@ -163,7 +164,8 @@ FORMS = {
 
 @pytest.mark.parametrize("name", FORMS)
 def test_a_tune_is_told_as_it_is_written(name):
-    t, file = ask("tune", ask("preset", name)), json.loads((ROOT / "tunes" / f"{name.lower().replace(' ', '-')}.json").read_text())
+    filename = name.lower().replace(" ", "-").replace("'", "")
+    t, file = ask("tune", ask("preset", name)), json.loads((ROOT / "tunes" / f"{filename}.json").read_text())
     letters, metre, tempo, phrases = FORMS[name]
     assert ("".join(p["name"] for p in t["parts"]), t["metre"], t["tempo"]) == (letters, metre, tempo)
     assert [(p["part"], p["bars"], p["repeats"]) for p in t["phrases"]] == phrases

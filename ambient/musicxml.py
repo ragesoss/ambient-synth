@@ -424,6 +424,9 @@ def _metre(time: tuple[int, int], tempo: float | None) -> Metre:
         bpm = tempo / float(dotted) if tempo else 112 if beats < 12 else 70
         if bpm < 50:  # so slow that each of the three is a beat
             return Metre(said, quarter, 3, 3, 1, 3 * bpm)
+        if said == "6/8":
+            # The jig accompaniment already plays the three eighths. Swing here means a written lilt.
+            return Metre(said, dotted, size, 4, 2 if bpm >= 100 else 1, bpm)
         # what an accompaniment has between the beats comes as late as the last of the three
         return Metre(said, dotted, size, 3, 1, bpm, 1.0) if size == 3 else Metre(said, dotted, size, 4, 2 if bpm >= 100 else 1, bpm, 1.0 if bpm >= 100 else 0.0)
     if beats in (6, 9, 12) and kind < 8:  # two bars of three, or more
@@ -548,7 +551,7 @@ class _Tune:
             parts = (*parts[:-1], parts[-1] + 1)
         tune = tunes.score(name=name, key=key, scale=scale, metre=m.bar, k=m.k, bpm=m.bpm / m.k, swing=m.swing,
                            parts=parts, notes=[breaks.Note(round(t, 6), round(d, 6), midi) for t, d, midi in notes],
-                           chart=chords, credit=credit, lead=lead)
+                           chart=chords, credit=credit, lead=lead, jig=m.said == "6/8" and m.size == 2)
         return tune, {"bars": self.bars, "metre": m.said, "chords": "found" if found else "score"}
 
     def _key(self, notes: list[tuple]) -> tuple[str, str]:

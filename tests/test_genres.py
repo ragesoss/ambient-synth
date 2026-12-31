@@ -13,7 +13,7 @@ from ambient import acid, ambient, bossa, breaks, dub, evolve, genres, gypsy, ha
 from ambient.conductor import BAND_BASS, BAND_CHORDS, BAND_DRUMS, KITS, TRAPS, Conductor, bar_seconds
 from ambient.engine import ORC, Engine
 from ambient.genres import AMPED, EPS, JOINT, OWN, TOLD, Breath, Desk, Turn
-from ambient.sounds import OF_BANDS, PATTERNS, instr
+from ambient.sounds import OF_BANDS, OFF, PATTERNS, instr
 from ambient.state import MOODS, merge, whole
 
 from playing import Clock, play, run
@@ -154,7 +154,7 @@ def test_the_band_stops_where_it_says(name, monkeypatch):
     assert c.error is None, c.error
     first = min(n[0] for n in clock.notes)
     silent = [x / 2 for x in range(2 * t.melody.beats) if c.band.silent(0, x / 2)]
-    models = [instr(part, s["layers"][part]["voice"]) for part in ("bass", "pad")]  # of a voice that is not recorded
+    models = [instr(part, s["layers"][part]["voice"]) for part in ("bass", "pad") if s["layers"][part]["voice"] != OFF]
     rhythm = [n for n in clock.notes if n[1] in models or n[1] // 100 == samples.BASS // 100
               or n[1] // 100 in (samples.SAID // 100, samples.WIRED // 100) and int(n[4 + 1]) == 2
               or int(n[1]) in TOLD.values() and int(n[4 + 1]) == 3 or n[1] in AMPED.values() and int(n[4 + 1]) == 2]
@@ -173,7 +173,7 @@ def test_it_is_tuned_as_the_scale_is(name, family, monkeypatch):
     c, notes = play(merge(s, {"tones": music.default_tones(music.slots_of(s["tones"]), family)}), 60)
     said = {(e["slot"], e["pitch"]) for e in c.events if "pitch" in e}
     assert len(said) >= (5 if name in OTHERS else 7) and all((pitch == "ET") == (family == "equal") for slot, pitch in said if slot)
-    models = [instr(part, s["layers"][part]["voice"]) for part in ("melody", "pad", "bass")]
+    models = [instr(part, s["layers"][part]["voice"]) for part in ("melody", "pad", "bass") if s["layers"][part]["voice"] != OFF]
     pitched = [n for n in notes if n[1] // 100 in (samples.SAID // 100, samples.BASS // 100, samples.WIRED // 100) or int(n[1]) in (*TOLD.values(), *AMPED.values(), *models)]
     offered = {round(music.pitch_cents(slot, p), 1) for slot in range(12) for p in music.offered(slot) if (p == music.ET) == (family == "equal") or not slot}
     home = music.hz(music.KEYS.index(s["key"]))
@@ -262,7 +262,9 @@ def test_a_waltz_s_chords_come_on_a_beat_in_four():
 
 def test_only_a_genre_s_band_has_its_patterns():
     assert {p for part in ("drums", "chords", "bass", "pulse") for p in PATTERNS[part] if p in OF_BANDS} == set(OF_BANDS)
-    assert {n for n, s in MOODS.items() if set(s["beat"].values()) & set(OF_BANDS)} == set(tunes.ARRANGED)
+    jigs = {t.name for t in tunes.TUNES.values() if t.jig}
+    assert all(MOODS[n]["beat"]["chords"] == "Irish strum" for n in jigs)
+    assert {n for n, s in MOODS.items() if set(s["beat"].values()) & set(OF_BANDS)} == set(tunes.ARRANGED) | jigs
 
 
 def made_up(rng):
@@ -561,10 +563,10 @@ def test_the_introduction_has_the_chords_that_the_tune_ends_with():
 
 def test_evolve_leaves_a_band_its_own():
     """What one genre's band has is not for a preset that has no band, nor for another genre's."""
-    for name in ("Dawn", "Mode Collapse", "Mode Collapse, gypsy jazz", TANGO, DUB, BOSSA, ACID, TECHNO_PUNK, NEW_ORLEANS, MATH_ROCK):
+    for name in ("Dawn", "Mode Collapse", "Mode Collapse, gypsy jazz", TANGO, DUB, BOSSA, ACID, TECHNO_PUNK, NEW_ORLEANS, MATH_ROCK, "Mode Collapse, Irish traditional"):
         s, rng = MOODS[name], random.Random(3)
         own = genres.of(tunes.playing(s))
-        for part, theirs in (("chords", ("La pompe", "Marcato", "Skank", "Bossa nova", "Acid techno", "Techno punk", "New Orleans", "Math rock")),
+        for part, theirs in (("chords", ("La pompe", "Marcato", "Skank", "Bossa nova", "Acid techno", "Techno punk", "New Orleans", "Math rock", "Irish strum")),
                              ("bass", ("Swing two", "Marcato", "Riddim", "Bossa nova", "Acid techno", "Techno punk", "New Orleans", "Math rock")),
                              ("drums", ("Riddim", "Bossa nova", "Acid techno", "Techno punk", "New Orleans", "Math rock"))):
             met = {evolve._move(f"beat.{part}", s, rng, 0.5)[0]["beat"][part] for _ in range(300)} | {s["beat"][part]}
@@ -1874,7 +1876,7 @@ def test_a_tune_gets_bars_that_it_was_never_counted_in():
     a_waltz, a_reel, a_song = (5,), (3.5, 3.5), (4, 3)
     assert {name: mathrock.bars(t) for name, t in tunes.TUNES.items()} == {
         "Mode Collapse": a_waltz, "Perplexity Waltz": a_waltz, "Red Wing": a_song, "Down Yonder": a_song, "Big Sciota": a_reel, "Cedar Point Reel": a_reel,
-        "Chatbot Psychosis": a_reel, "Cognitive Surrender": a_reel, "Solventless Hop": a_reel}
+        "Chatbot Psychosis": a_reel, "Cognitive Surrender": a_reel, "Em's Dash": a_reel, "Solventless Hop": a_reel}
     for t in tunes.TUNES.values():
         assert [sum(mathrock.bars(t, metre)) for metre in (3, 4, 5, 7)] == [3, 4, 5, 7]
         assert mathrock.bars(genres.replace(t, tempo=0.2, k=1)) == ((7,) if t.metre == 4 else (5,))  # a slow one has time for all seven

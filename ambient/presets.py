@@ -16,11 +16,11 @@ A song is a harmony and a melody; a style is a beat and a sound; a mood is
 all four, in a key.
 """
 
-from . import acid, ambient, bossa, dub, genres, gypsy, mathrock, neworleans, tango, technopunk, tunes
+from . import acid, ambient, bossa, dub, genres, gypsy, irish, mathrock, neworleans, tango, technopunk, tunes
 from .sounds import OFF
 from .tunes import ARRANGED, TUNES
 
-BANDS = gypsy, tango, dub, bossa, acid, technopunk, neworleans, mathrock, ambient  # each has added its tunes. A new one comes last here: the presets before it keep their places
+BANDS = gypsy, tango, dub, bossa, acid, technopunk, neworleans, mathrock, ambient, irish  # each has added its tunes. A new one comes last here: the presets before it keep their places
 FIRST = "Mode Collapse"  # the tune that comes first on the page: every genre was made with it
 IN_GENRES = {t.name: t for band in BANDS for t in ARRANGED.values() if t.genre == band.NAME}
 
@@ -201,6 +201,8 @@ BEAT = {
                   _b(1.0, "Math rock", "Math rock", "Math rock", pulse="Second line", pump=0.0)),
     "Ambient": ("No beat: a held note and its fifth, soft voices over them that come one after another, and a second player who has the tune by turns",
                 _b(0.05, bass="Ambient", chords="Ambient", pulse="Second line", pump=0.0)),
+    "Irish traditional": ("The guitar marks the pulse on its low strings and brushes the high strings in between",
+                          _b(0.6, chords="Irish strum", pump=0.0)),
 }
 
 SOUND = {
@@ -295,6 +297,9 @@ SOUND = {
     "Trap": ("An 808, dark keys, a bell lead",
              _s(("Keys", 0.45), ("808", 0.7), ("Bell", 0.5), drums=("Electronic", 0.7),
                 space=0.4, echo=0.25, bright=0.4, drive=0.35)),
+    "Fiddle and guitar": ("A fiddle over a steel-string acoustic guitar in a small room",
+                          _s(("Acoustic guitar", 0.23), (OFF, 0.4), ("Fiddle", 1.0),
+                             space=0.25, echo=0.0, bright=0.56, motion=0.1, drive=0.0)),
 }
 
 
@@ -359,6 +364,7 @@ ABOUT = {
     "Red Wing": "A song of 1907 on a dobro, with a string band",
     "Down Yonder": "A song of 1921 on a dobro, quick, with a string band",
     "Big Sciota": "An old-time reel on a dobro, with a string band",
+    "Em's Dash": "A jig in E minor for fiddle and guitar",
 }
 
 # Who made what a preset plays, for the page: words, and the terms it is under (with a link) or where it was published
@@ -377,6 +383,8 @@ def tune_parts(t) -> tuple:
         melody = "The tune in three" if waltz else "The tune in two"
         beat = ("Waltz" if t.tempo >= 0.6 else "Slow waltz") if t.metre == 3 else "Bluegrass in two" if t.k == 2 else "Bluegrass"
         sound, apart = "Folk" if waltz and source.tempo < 0.6 else "String band", {}
+        if t.jig:
+            beat, sound = "Irish traditional", "Fiddle and guitar"
         if source.lead == "Dobro":
             sound = "Country band"
         elif source.lead == "Banjo":

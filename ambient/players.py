@@ -217,7 +217,7 @@ class Players(Conductor):
 
     def chords(self, t, k, new_chord):
         if not self.waits():
-            self.turn_of("pad", self.swung(k))
+            self.turn_of("pad", 0 if self.pattern("chords") == "Irish strum" else self.swung(k))
             super().chords(t, k, new_chord)
 
     def pulse(self, t, tp, k):
@@ -314,6 +314,8 @@ class Players(Conductor):
                 sounds = {"share": 0.9, "least": 0.1 if shape else 0.25}
             if pattern in ("Comp", "Stabs"):
                 self.now_made[pattern.lower()].notes.append(name)
+            if pattern == "Irish strum":
+                sounds["straight"] = True  # the brush already includes the right hand's lilt
             more = {"timing": {"strum": late}} if late > TICK else {}
         else:
             sounds = {"Heartbeat": {"least": 0.5, "straight": True}, "Glints": {"least": 0.4}}.get(pattern) or (
@@ -341,6 +343,8 @@ class Players(Conductor):
         how = (item[4] if item and len(item) > 4 else None) or how or (self.habit(name, beat, length_s) if "ring" in sounds else "pick")
         how, _, bend = how.partition(":")
         more = {"by": own.by if own else "free"}
+        if self.jig and self.breaker is not None:
+            sounds["jig"] = True
         if more["by"] == "free":
             line = self.melodist.phrase
             if line and item and 0 <= self.bar - line["start"] < len(line["form"]):

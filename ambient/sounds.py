@@ -197,6 +197,7 @@ PATTERNS: dict[str, dict[str, tuple[float, str]]] = {
         "New Orleans": (0.0, "A banjo's: one stroke down on every beat, each let go before the next; with a band, stopped for the breaks."),
         "Math rock": (0.0, "Figures picked out of a held chord, one string at a time; with a band, in the gaps of the tune, in threes across the bars, or struck with it."),
         "Ambient": (0.0, "Held, and never all at once: its voices come in one after another; with a band, without what would rub against the tune."),
+        "Irish strum": (0.0, "A low stroke and two lighter brushes on each dotted beat of a jig. In reels and waltzes the hand alternates down and up."),
     },
     "pulse": {
         "Arp": (0.0, "An arpeggio: the chord's notes an octave up, one per eighth note, up then down."),
@@ -231,7 +232,7 @@ PATTERN_OFF = {"drums", "pulse"}
 # (ambient/genres.py)
 OF_BANDS = {"La pompe": "gypsy jazz", "Swing two": "gypsy jazz", "Marcato": "tango", "Riddim": "dub", "Skank": "dub", "Bossa nova": "bossa nova",
             "Acid techno": "acid techno", "Techno punk": "techno punk", "New Orleans": "New Orleans jazz", "Math rock": "math rock", "Ambient": "ambient",
-            "Second line": ""}
+            "Irish strum": "Irish traditional", "Second line": ""}
 FOR_BANDS = {("pulse", "Harmonica"): ("tango",), ("pulse", "Dobro"): ("ambient",), ("melody", "Acid"): ("acid techno",), ("pulse", "Guitar"): ("techno punk",),
              **dict.fromkeys([("melody", "Trumpet"), ("melody", "Clarinet"), ("melody", "Trombone"), ("pulse", "Clarinet"), ("pulse", "Trombone"),
                               ("bass", "Tuba")], ("New Orleans jazz",)),

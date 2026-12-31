@@ -75,7 +75,7 @@ imported scores stay in the browser.
 [Musicianship of Theseus](research/melody-walks.md) has the experiments, the local listening comparison and the
 [forty musical choices](research/melody-evolution.md#musical-vocabulary).
 
-- **[Chatbot Psychosis](https://modecollapse.ragesoss.com/chatbot-psychosis/)**, **Cognitive Surrender**, **Mode Collapse**, **Perplexity Waltz** and **Solventless Hop**: composed by Sage Ross,
+- **[Chatbot Psychosis](https://modecollapse.ragesoss.com/chatbot-psychosis/)**, **Cognitive Surrender**, **[Em's Dash](https://modecollapse.ragesoss.com/em-s-dash/)**, **Mode Collapse**, **Perplexity Waltz** and **Solventless Hop**: composed by Sage Ross,
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - **Red Wing**: composed by Kerry Mills, 1907; transcribed from Sage Ross's dobro playing. The tune is in the public domain.
 - **Down Yonder**: composed by L. Wolfe Gilbert, 1921; transcribed from Sage Ross's dobro playing. The tune is in the public
@@ -91,7 +91,7 @@ copyright, that does not change it.
 
 Each is one file in `tunes/`. Without it, and its preset in `ambient/presets.py`, the tune is gone.
 
-Each can be played in another genre: choose a tune and a genre under "Tune & genre". There are nine, each with a band
+Each can be played in another genre: choose a tune and a genre under "Tune & genre". There are ten, each with a band
 that knows the tune: who has the lead, when to answer, when to stop. Here is Mode Collapse as
 [gypsy jazz](https://modecollapse.ragesoss.com/#mode-collapse-gypsy-jazz), as a
 [tango](https://modecollapse.ragesoss.com/#mode-collapse-tango), as [dub](https://modecollapse.ragesoss.com/#mode-collapse-dub),
@@ -99,15 +99,16 @@ as [bossa nova](https://modecollapse.ragesoss.com/#mode-collapse-bossa-nova), as
 [acid techno](https://modecollapse.ragesoss.com/#mode-collapse-acid-techno), as
 [techno punk](https://modecollapse.ragesoss.com/#mode-collapse-techno-punk), as
 [New Orleans jazz](https://modecollapse.ragesoss.com/#mode-collapse-new-orleans-jazz), as
-[math rock](https://modecollapse.ragesoss.com/#mode-collapse-math-rock) and as
-[ambient](https://modecollapse.ragesoss.com/#mode-collapse-ambient).
+[math rock](https://modecollapse.ragesoss.com/#mode-collapse-math-rock), as
+[ambient](https://modecollapse.ragesoss.com/#mode-collapse-ambient) and as
+[Irish traditional](https://modecollapse.ragesoss.com/mode-collapse-irish-traditional/).
 Cedar Point Reel is in all of them in the spirit of the folk process, and keeps its credit. [How a genre is made, and how to make another](genres.md).
 
 Each can be in another time signature too: in 3/4, 4/4, 5/4 or 7/4, under "Tune & genre". So Red Wing is
 [a waltz](https://modecollapse.ragesoss.com/#red-wing-in-three), and Mode Collapse, which is one, can be
 [in four](https://modecollapse.ragesoss.com/#mode-collapse-in-four) or [in seven](https://modecollapse.ragesoss.com/#mode-collapse-in-seven).
 `ambient/metres.py` makes each bar longer or shorter by the beats that the tune can best spare or bear. Of the genres' bands math rock has all four, and takes an odd
-one if you choose none; ambient has all four, and leaves a tune in its own; techno punk has 3/4 and 4/4 so far, and the others play everything in 4/4. With no tune chosen, the synth makes up its own music in any of the four.
+one if you choose none. Ambient has all four and leaves a tune in its own. Techno punk and Irish traditional offer 3/4 and 4/4. Irish traditional also keeps a jig's 6/8 pulse, with two bars counted as four dotted beats. The others play everything in 4/4. With no tune chosen, the synth makes up its own music in any of the four.
 
 ## A score of your own
 
@@ -244,7 +245,7 @@ step.changes;   // [{ path: "shape.notes", from: 0.83, to: 0.9, text: "Notes 0.8
 
 | `compose.` | is |
 | --- | --- |
-| `presets` | the 121 presets: `{ name, about, energy, brightness, tune, genre, credit }` each. `tune`: it plays one of the tunes above; `genre`: in this genre, or `null` if as it was written |
+| `presets` | the 141 presets: `{ name, about, energy, brightness, tune, genre, credit }` each. `tune`: it plays one of the tunes above; `genre`: in this genre, or `null` if as it was written |
 | `settings` | the 43 settings of a state that can be locked: `{ path, name, evolves }` each. `evolves`: Evolve can change it |
 | `version` | the version of the composer that answers |
 | `preset(name)` | a preset's state |

@@ -74,6 +74,12 @@ def chart(t: Tune, m: breaks.Tune) -> list[dict]:
 
 def arrange(t: Tune) -> Tune:
     m = into_four(t.melody)
+    # The bass machine can only attack on sixteenths. For a jig in plain
+    # eighths give both machines the same three slots per beat (0, 1, 3).
+    # Leave a finer subdivision alone so two attacks never become one.
+    if t.jig and all(abs(x * 3 - round(x * 3)) < 4 * EPS for n in m.notes for x in (n.t, n.end)):
+        slot = lambda x: round(4 * x) / 4
+        m = replace(m, notes=[replace(n, t=slot(n.t), dur=slot(n.end) - slot(n.t)) for n in m.notes])
     lo, hi = m.range()
     m = replace(m, notes=[replace(n, midi=n.midi + 12 * round((66.5 - (lo + hi) / 2) / 12)) for n in m.notes])  # an octave and more over the bass
     return replace(t, name=f"{t.name}, {NAME}", metre=4, k=1, tempo=(BPM - 50) / 100, swing=0.0, melody=m, loop=chart(t, m),

@@ -1,6 +1,10 @@
 // One placard for a composition, shared by its arrangements. Credits and terms
 // come from the tune catalogue. The artwork names refer to web/placards.js.
 export const notes = {
+  "Em's Dash": {
+    short: "A jig in E minor",
+    story: "The fiddle plays two eight-bar strains twice each. Listen for the guitar’s low strokes on one and four in 6/8. Near the end, the F sharp major chord from the first strain gives way to F major, just before the turn home.",
+  },
   "Mode Collapse": {
     short: "A quick fiddle waltz",
     story: "A low note and two strums mark out each bar of this quick waltz. The fiddle starts in A minor and sometimes raises the seventh on the way home.",

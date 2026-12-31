@@ -153,7 +153,7 @@ const made = require("./made.cjs");
         await q.waitForSelector('#silence[aria-label="Stop"]');
         await click("#dock [data-action=music]");
         await click('[data-tune="Red Wing"]');
-        assert.equal(await shell.locator("#styles button").count(), 10);
+        assert.equal(await shell.locator("#styles button").count(), 11);
         await click('[data-genre="dub"]');
         assert.equal(await shell.locator("#apply").textContent(), "Switch");
         await click("#apply");
@@ -177,6 +177,11 @@ const made = require("./made.cjs");
         assert.deepEqual(await q.evaluate(() => transport), ["/api/play"]);
         await q.evaluate(() => document.getElementById("undo").click());
         await selected("Red Wing, tango");
+        await click("#liveGenre");
+        await click('#genres [aria-label="Irish traditional"]');
+        await selected("Red Wing, Irish traditional");
+        assert.equal(await q.evaluate(() => JSON.parse(localStorage.getItem("ambient.seen")).status.state.beat.chords), "Irish strum");
+        assert.deepEqual(await q.evaluate(() => transport), ["/api/play"]);
         assert.equal(await q.textContent("#status"), "playing");
       } finally { await q.close(); }
     },
@@ -535,7 +540,12 @@ const made = require("./made.cjs");
     "a draft can be discarded, and the sleeve and credits stay with the composition": async () => {
       await click("#choices [data-action=music]");
       await wait("#pick[open]");
-      assert.equal(await root.locator(".cover").count(), 9);
+      assert.equal(await root.locator(".cover").count(), 10);
+      await click('[data-tune="Em\'s Dash"]');
+      await click("#readTune");
+      assert.match(await text("#liner"), /6\/8/);
+      assert.match(await text("#liner"), /Sage Ross.*CC BY 4\.0/s);
+      await p.keyboard.press("Escape");
       await click('[data-tune="Chatbot Psychosis"]');
       await click("#readTune");
       assert.match(await text("#liner"), /Sage Ross.*CC BY 4\.0/s);

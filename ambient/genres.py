@@ -314,6 +314,8 @@ def play_line(c, layer: str, items: list[tuple], t: float, level: float, place: 
     for item in items:
         midi, length, vel, frac, _, n = item
         c.written = length
+        if c.jig and layer == "melody":
+            frac, length = c.jig_timing(frac, length)
         at = t + frac * c.step_s() + n.late + (-swung if n.straight else 0.0)
         seconds = max(0.05, length * c.step_s() + (in_swing(c, n) if n.breath and not n.straight else 0.0))
         play(c, layer, at, seconds, midi, level * trim(layer, voice) * struck(vel), n, place, voice)
@@ -442,11 +444,11 @@ def within_reach(tune: breaks.Tune, idiom: breaks.Idiom) -> breaks.Tune:
 LONGEST = 64  # beats: no entry of a chart is longer (ambient/state.py)
 
 
-def written_once(loop: list[dict]) -> list[dict]:
+def written_once(loop: list[dict], limit: int = LONGEST) -> list[dict]:
     """A chart in which a chord that follows itself is one entry, as long as both."""
     out: list[dict] = []
     for e in loop:
-        if out and {**out[-1], "beats": 0} == {**e, "beats": 0} and out[-1]["beats"] + e["beats"] <= LONGEST:
+        if out and {**out[-1], "beats": 0} == {**e, "beats": 0} and out[-1]["beats"] + e["beats"] <= limit:
             out[-1] = {**e, "beats": out[-1]["beats"] + e["beats"]}
         else:
             out.append(e)

@@ -19,7 +19,7 @@ A note says how its written length becomes a time (`sounds`): `share` of it, at 
 import math
 import zlib
 
-from . import curves, samples
+from . import curves, irish, samples
 from .articulation import DAMP_S, Player, known
 from .conductor import GRACE_S, SWUNG, clamp
 from .state import Invalid
@@ -49,7 +49,11 @@ def sound(c: dict, shape: dict, seed: str, notes: list[dict], strings: tuple[int
     for n in notes:
         part, beat = n["part"], n["beat"]
         timing, dynamics = ({k: x for k, x in n.get(which, {}).items() if k not in PLACED[which]} for which in PLACED)
-        late = 0 if "swell" in n["sounds"] or "straight" in n["sounds"] else time.lasts(beat, swung(c, places.swings.get(part, 0), beat))
+        swing = places.swings.get(part, 0)
+        if "jig" in n["sounds"]:
+            late = time.lasts(beat, irish.lilt(beat, swing))
+        else:
+            late = 0 if "swell" in n["sounds"] or "straight" in n["sounds"] else time.lasts(beat, swung(c, swing, beat))
         if late > EPS:
             timing = {"swing": round(late, 6), **timing}
         timing |= places.late(n) | time.has(part, LATE, beat)
