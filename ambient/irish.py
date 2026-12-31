@@ -1,8 +1,8 @@
 """Irish traditional backing. The fiddle carries the air, the guitar the pulse.
 
-For the right hand in 6/8 see Flynn Cohen's jig lesson, linked in genres.md.
-The first brush takes the bass strings. The hand comes back up across the
-treble, then down again, lifting clear for the next strong downstroke.
+For the right hand in 6/8 see the lessons in genres.md. A broad sweep from
+the elbow sets the pulse. The wrist can play a much quicker treble on the
+top strings to lead into an accent.
 """
 
 from dataclasses import replace
@@ -47,6 +47,35 @@ def lilt(t, swing):
     return swing * max(0, 1 - abs(3 * (t % 1) - 1)) / 9
 
 
+# Two dotted beats per bar. In the second bar lean on four, in the third
+# bring the accent forward to three. The last treble leads back to one.
+JIG = (("plain", 1.0), ("open", 0.75),
+       ("treble", 0.74), ("plain", 1.04),
+       ("push", 0.74), ("open", 0.65),
+       ("plain", 0.94), ("treble", 0.70))
+
+
+def jig_strokes(shape, pulse, swing):
+    """Offset, strings, upstroke, weight and length, in dotted beats."""
+    hand, weight = JIG[pulse % len(JIG)]
+    low = shape[:-2] or shape[:1]
+    middle = 1 / 3 + lilt(1 / 3, swing)
+    if hand == "treble":
+        # The light return comes up across the top strings. Fit up-down-up
+        # into the remaining time, landing on the *next* downstroke exactly.
+        gap = (1 - middle) / 3
+        return [(0, low, False, weight, 0.91),
+                (middle, shape[-2:], True, 0.40, gap * 0.88),
+                (middle + gap, shape[-2:], False, 0.56, gap * 0.88),
+                (middle + 2 * gap, shape[-2:], True, 0.43, gap * 0.82)]
+    if hand == "open":
+        return [(0, shape, False, weight, 0.64), (2 / 3, shape[-3:], False, 0.46, 0.26)]
+    push = hand == "push"
+    return [(0, low, False, weight, 0.64),
+            (middle, shape[-2:], True, 0.37, (2 / 3 - middle) * 0.9),
+            (2 / 3, shape[-4:] if push else shape[-3:], False, 0.95 if push else 0.52, 0.27)]
+
+
 def guitar(c, t, k):
     """The pattern also works on its own, under a different tune or another band."""
     per = 4 // c.laid_in()
@@ -58,12 +87,7 @@ def guitar(c, t, k):
     strong = beat == 0 or c.metre() != 3 and beat % 2 == 0
     swing = c.state["shape"]["swing"]
     if c.jig:
-        # 1 2 3, 4 5 6. Give the two low strokes different weights. The
-        # treble strokes are short enough for the hand to clear the strings.
-        middle = 1 / 3 + lilt(1 / 3, swing)
-        strokes = [(0, shape[:4], False, 1.0 if strong else 0.87, 0.58),
-                   (middle, shape[-2:], True, 0.36, 0.16),
-                   (2 / 3, shape[-3:], False, 0.57, 0.21)]
+        strokes = jig_strokes(shape, int(c.place_in_tune(k)[1]), swing)
     else:
         # A reel alternates a bass-led stroke with a shorter chord. In
         # three, leave space after the low note and brush beats two and three.
@@ -78,8 +102,10 @@ def guitar(c, t, k):
         at = t + (offset * per - step) * c.step_s()
         level = 0.11 * c.trim_of("pad") * c.pattern_gain("chords")
         c.written = length * per
-        strum(c, at, notes, [1 - 0.09 * i for i in range(len(notes))], 0.004 if up else 0.006,
-              length * seconds, level * weight, up=up)
+        gap = 0.004 if up else 0.006
+        if c.jig:
+            gap = 0.008 if len(notes) > 2 else 0.004
+        strum(c, at, notes, [1 - 0.09 * i for i in range(len(notes))], gap, length * seconds, level * weight, up=up)
         c.emit(at, "stab", v=weight)
 
 

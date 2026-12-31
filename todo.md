@@ -4,7 +4,7 @@ What is open, as of 2026-12-31. How to work here is in [CLAUDE.md](CLAUDE.md).
 
 ## For review
 
-- [Em's Dash](https://modecollapse.ragesoss.com/em-s-dash/) opens with a fiddle and Irish guitar. Try its two strains, then switch to Irish traditional and listen through a return. Check the balance, the 6/8 lilt and the quick change from F to B7. Try the same genre on a reel and a waltz.
+- [Em's Dash](https://modecollapse.ragesoss.com/em-s-dash/) opens with a fiddle and Irish guitar. Check how the new triplets lead into four and back to one, the accent on three and the quick change from F to B7. Try Irish traditional on a reel and a waltz too.
 
 - [TV app](tv/README.md). The first trial ran smoothly for 17 minutes on Still image. Moving pictures heated the unit too much. Keep to Still image and Sound only there. Check with ROOM that Play after a complete Stop starts promptly on the actual speakers with the new audio context, even after a long tune. Verify timing, speaker release, an idle update and rollback on the unit.
 - Chatbot Psychosis is ready to hear in the player. Check the fiddle over the two B/G changes at the ends of the second and third parts, and the chromatic run in the third part. The MusicXML export and catalog entry now play through the same arrangement code. Try switching both to bossa nova and dub.
@@ -55,4 +55,4 @@ The last two have chords and no melody, so what the lead plays has to be decided
 ## Decided
 
 - **Math rock and techno punk stay as they are** for now.
-- **More genres** (old-time, Irish traditional, other kinds of techno, punk rock proper) wait until the owner brings them up.
+- **More genres** (old-time, other kinds of techno, punk rock proper) wait until the owner brings them up.

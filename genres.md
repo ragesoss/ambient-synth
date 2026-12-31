@@ -389,7 +389,9 @@ What it was read up in: Wikipedia on [Music for Airports](https://en.wikipedia.o
 
 ## Irish traditional
 
-Listen to [Em's Dash](https://modecollapse.ragesoss.com/em-s-dash/). The guitar starts each group of three on its lower strings, brushes up across the two highest strings, then comes down across three. The next stroke is down again. The first beat carries a little more weight than the second. This is the jig pattern described by Flynn Cohen in [Irish Backup Guitar](https://www.pegheadnation.com/string-school/courses/irish-backup-guitar).
+Listen to [Em's Dash](https://modecollapse.ragesoss.com/em-s-dash/). The right hand starts from the down–up–down pattern in [Flynn Cohen's jig lesson](https://www.pegheadnation.com/string-school/courses/irish-backup-guitar/jig-rhythm-part-1/). [Aodán Coyne](https://aodancoyne.com/how-to-accompany-irish-music-traditional-jig-strumming/) shows how the emphasis can shift from one to four. For the quick turn of the wrist across the highest strings, see [Irish Chords on strumming triplets](https://irishchords.com/applied-notes/).
+
+Here the guitar plays a four-bar pattern. In the first bar it lets the second chord ring. In the second it plays a treble, three quick strokes up–down–up on the high strings leading into four while the bass strings keep ringing. In the third bar the accent comes early, on three. The last bar ends with a treble leading back to one.
 
 The 6/8 score goes through the same reader as an upload. Two bars make four dotted beats. The `jig` flag keeps those groups distinct from a reel's pairs. With Swing at zero the eighths are even. With the 5:3 marking in Em's Dash the second eighth comes a little later, and the last eighth and next beat stay in place. The guitar and fiddle use the same timing.
 

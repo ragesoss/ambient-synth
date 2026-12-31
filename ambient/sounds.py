@@ -197,7 +197,7 @@ PATTERNS: dict[str, dict[str, tuple[float, str]]] = {
         "New Orleans": (0.0, "A banjo's: one stroke down on every beat, each let go before the next; with a band, stopped for the breaks."),
         "Math rock": (0.0, "Figures picked out of a held chord, one string at a time; with a band, in the gaps of the tune, in threes across the bars, or struck with it."),
         "Ambient": (0.0, "Held, and never all at once: its voices come in one after another; with a band, without what would rub against the tune."),
-        "Irish strum": (0.0, "A low stroke and two lighter brushes on each dotted beat of a jig. In reels and waltzes the hand alternates down and up."),
+        "Irish strum": (0.0, "In jigs the guitar shifts the accent and leads into it with three quick brushes on the high strings. In reels and waltzes it alternates low strokes and chords."),
     },
     "pulse": {
         "Arp": (0.0, "An arpeggio: the chord's notes an octave up, one per eighth note, up then down."),
