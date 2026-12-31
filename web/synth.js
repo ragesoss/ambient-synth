@@ -9,19 +9,24 @@ const TRIES = 4;  // to fetch a recording
 
 export class Synth {
   // paths: csound (the library), pyodide and recordings (their folders), from the page
-  constructor(paths, onFault, initial) {
+  constructor(paths, onFault, initial, { tv = false, onAudio } = {}) {
     const url = (path) => new URL(path, document.baseURI).href;
     this.onFault = onFault;
     this.calls = new Map();
     this.fresh = kept() === undefined;  // nothing was played in this browser before
     this.last = 0;
-    this.engine = new Engine({ csound: url(paths.csound), guard: here("guard.js"), orchestra: here("synth.orc"),
-                               recordings: url(paths.recordings) }, { onTime: () => this.tick(), onFault });
+    const urls = { csound: url(paths.csound), guard: here("guard.js"), orchestra: here("synth.orc"),
+                   recordings: url(paths.recordings) };
+    this.onAudio = onAudio;
+    this.pastDropouts = null;
+    this.create = () => new Engine(urls, { onTime: () => this.tick(), onFault,
+      onIdle: tv ? engine => this.retire(engine) : null });
+    this.engine = tv ? null : this.create();
     this.worker = new Worker(here("worker.js"), { type: "module" });
     this.worker.onmessage = ({ data }) => this.answered(data);
     this.worker.onerror = (e) => onFault(`the conductor: ${e.message || "it did not start"}`);
     const begun = this.post("begin", { pyodide: url(paths.pyodide), code: here("ambient.zip"), kept: kept() ?? (initial && JSON.stringify({ state: initial, tuning: null })) });
-    this.loaded = Promise.all([this.engine.load(), begun]);
+    this.loaded = Promise.all([this.engine?.load(), begun]);
     begun.then(() => { this.begun = true; }, () => {});
   }
 
@@ -29,7 +34,22 @@ export class Synth {
   async request(method, path, body) {
     // Resume in the tap, but timestamp Play only once the conductor is
     // ready too. Otherwise its next tick can skip the time spent loading.
-    if (path === "/api/play") await Promise.all([this.engine.resume(), this.loaded]);
+    if (path === "/api/play") {
+      if (!this.engine) {
+        // The TV's WebKit can report "running" with a stopped clock after a
+        // suspend. Open fresh audio in the gesture, keeping the worker (and
+        // therefore the performance settings, the edited line and Undo).
+        const engine = this.engine = this.create();
+        try {
+          engine.load();
+          await Promise.all([engine.resume(), this.loaded, this.call("fresh_audio")]);
+          this.onAudio?.(engine);
+        } catch (error) {
+          this.retire(engine);
+          throw error;
+        }
+      } else await Promise.all([this.engine.resume(), this.loaded]);
+    }
     const { status, data } = await this.call("request", method, path, body && JSON.stringify(body));
     if (status >= 400) throw new Error(data.detail);
     return data;
@@ -37,10 +57,23 @@ export class Synth {
 
   // The page is looked at again: a phone may have stopped the sound meanwhile
   wake() {
-    if (this.playing) this.engine.resume().catch(() => {});
+    if (this.playing) this.engine?.resume().catch(() => {});
+  }
+
+  get dropouts() {
+    const count = this.engine?.context?.playbackStats?.underrunEvents;
+    return count == null ? this.pastDropouts : (this.pastDropouts ?? 0) + count;
   }
 
   // Inside
+
+  retire(engine) {
+    if (engine !== this.engine || this.playing) return;
+    this.pastDropouts = this.dropouts;
+    this.engine = null;
+    if (engine.context) engine.close().catch(e => this.onFault(e.message));
+    this.onAudio?.(null);
+  }
 
   // While the sound runs, five times a second (guard.js); one at a time
   async tick() {
@@ -50,7 +83,7 @@ export class Synth {
     this.ticking = false;
   }
 
-  call(name, ...args) { return this.post(name, this.engine.time(), this.engine.latency(), ...args); }
+  call(name, ...args) { return this.post(name, this.engine?.time() ?? 0, this.engine?.latency() ?? 0, ...args); }
 
   post(name, ...args) {
     const id = ++this.last;
@@ -66,22 +99,25 @@ export class Synth {
     if (error) { reject(new Error(error)); return; }
     const a = JSON.parse(answer);
     if (a.data && "playing" in a.data) this.playing = a.data.playing;
-    if (a.batch) this.engine.send(a.batch);
+    if (a.batch) this.engine?.send(a.batch);
     if (a.keep) keep(JSON.stringify(a.keep));
-    for (const [name, parts] of Object.entries(a.wanted || {})) this.fetch(name, parts);
+    if (this.engine) for (const [name, parts] of Object.entries(a.wanted || {})) this.fetch(name, parts);
     resolve(a);
   }
 
   // A recorded instrument. Its voices play their synthesized models until it is in.
   async fetch(name, parts) {
+    const engine = this.engine;
     for (let i = 1; ; i++) {
-      try { await this.engine.recording(name, parts); break; }
+      if (engine !== this.engine) return;
+      try { await engine.recording(name, parts); break; }
       catch (e) {
+        if (engine !== this.engine) return;
         if (i === TRIES) { console.warn(`the recording ${name} did not load`, e); return; }
         await new Promise((r) => setTimeout(r, 5000 * i));
       }
     }
-    await this.call("arrived", name);
+    if (engine === this.engine) await this.call("arrived", name);
   }
 }
 

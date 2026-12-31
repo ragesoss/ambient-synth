@@ -86,6 +86,15 @@ class App:
         self.room.conductor.apply(self.room.state)
         return self._reply({})
 
+    def fresh_audio(self, now: float, latency: float) -> str:
+        """Same room, new Csound instance. Its recording tables are empty."""
+        if self.engine.running:
+            raise RuntimeError("cannot replace the sound during a performance")
+        self.engine.clock(now, latency)
+        samples.LOADED.clear()
+        self.asked.clear()
+        return self._reply({})
+
     # Inside
 
     def _reply(self, out: dict) -> str:

@@ -13,10 +13,11 @@ const READY_S = 0.06;  // how long before it sounds a first note is sent
 
 export class Engine {
   // urls: csound (the library), guard, orchestra, recordings (their folder)
-  constructor(urls, { onTime = () => {}, onFault = () => {} } = {}) {
+  constructor(urls, { onTime = () => {}, onFault = () => {}, onIdle } = {}) {
     this.urls = urls;
     this.onTime = onTime;
     this.onFault = onFault;
+    this.onIdle = onIdle;
     this.offset = null;  // from this time to the context's
     this.context = null;
   }
@@ -98,7 +99,19 @@ export class Engine {
         return ["i", RELAY, 0, 0.01, instrument, (at + this.offset - this.behind).toFixed(5), length, ...values].join(" ");
       }).join("\n"));
     }
-    if (stop) this.suspending = setTimeout(() => this.context.suspend(), TAIL_MS);
+    if (stop) this.suspending = setTimeout(() => {
+      if (this.onIdle) this.onIdle(this);
+      else this.context.suspend();
+    }, TAIL_MS);
+  }
+
+  close() {
+    clearTimeout(this.suspending);
+    if (this.guard) {
+      this.guard.port.onmessage = null;
+      this.guard.disconnect();
+    }
+    return this.context.close();
   }
 
   // A fresh start: every note off, the reverb's and the echo's tails gone. The output's fade begins at nothing.
@@ -113,6 +126,7 @@ export class Engine {
   async recording(name, parts) {
     const sound = await decode(`${this.urls.recordings}${name}.flac`);
     await this.loaded;
+    if (this.context.state === "closed") return;
     await fill(this.cs, parts.map(([table, from, length]) => [table, sound.slice(from, from + length)]), () => turn(this.context, this.cs));
   }
 }

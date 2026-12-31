@@ -35,7 +35,10 @@ function render(s) {
   $("transport").setAttribute("aria-label", s.playing ? "Stop" : "Play");
   $("evolve").setAttribute("aria-checked", s.speed > 0);
   $("undo").disabled = !s.undo;
-  for (const id of s.menu.displays) $(id).setAttribute("aria-pressed", id === s.display);
+  for (const button of $("views").children) {
+    button.hidden = !s.menu.displays.includes(button.id);
+    button.setAttribute("aria-pressed", button.id === s.display);
+  }
   for (const id of ranges) {
     if (dragging === id) continue;
     $(id).value = id === "tempo" ? s[id] : Math.round(s[id] * 100);

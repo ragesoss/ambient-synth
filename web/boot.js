@@ -37,8 +37,11 @@ export async function start(cs) {
 // Settles when Csound has computed something. A browser does not let an AudioContext run before a tap: until it first
 // has, Csound is asked for a block here, which nobody hears.
 export async function turn(context, cs) {
-  if (context.state !== "running" && context.currentTime === 0) { await cs.performKsmps(); return; }
-  while (context.state !== "running") await new Promise((r) => context.addEventListener("statechange", r, { once: true }));
+  while (context.state !== "running") {
+    if (context.state === "closed") throw new Error("audio closed while loading a recording");
+    if (context.currentTime === 0) { await cs.performKsmps(); return; }
+    await new Promise((r) => context.addEventListener("statechange", r, { once: true }));
+  }
   await new Promise((r) => setTimeout(r, 5));
 }
 

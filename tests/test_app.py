@@ -117,6 +117,28 @@ def test_a_recording_is_asked_for_once_and_then_played(page):
     assert all(len(p) == 3 for parts in asked.values() for p in parts)
 
 
+def test_fresh_audio_reloads_recordings_and_starts_at_the_new_clock(page, monkeypatch):
+    monkeypatch.setattr("ambient.room.time.monotonic", lambda: page.now)
+    page.ok("POST", "/api/preset/Cognitive Surrender")
+    page.ok("PATCH", "/api/state", key="Bb", evolve={"rate": 0})
+    page.app.arrived(page.now, 0.05, "dobro")
+    page.ok("POST", "/api/play")
+    page.listen(12)
+    page.ok("POST", "/api/stop")
+    with pytest.raises(RuntimeError):
+        page.app.fresh_audio(0, 0)
+    page.listen(5)
+    assert samples.LOADED == {"dobro"}
+    page.now = 0
+    result = json.loads(page.app.fresh_audio(page.now, 0))
+    assert not samples.LOADED
+    assert set(result["wanted"]) >= {"dobro", "upright"}
+    page.batches.clear()
+    assert page.ok("POST", "/api/play")["state"]["key"] == "Bb"
+    assert page.batches[0]["start"] and min(n[0] for n in page.notes()) < 1
+    assert not any(n[1] >= 200 for n in page.notes())
+
+
 def test_settings_are_kept_for_the_next_visit(page):
     page.ok("PATCH", "/api/state", key="Bb")
     page.ok("POST", "/api/saved", name="Mine")

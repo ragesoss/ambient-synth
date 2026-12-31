@@ -16,8 +16,8 @@ panels, including **Playback** for volume, sleep, presets and **Share**. Sharing
 All of this runs in your browser.
 
 For a computer connected to a television, the [TV app](tv/README.md) runs the same player on the big screen.
-A separate phone page controls the music and switches between the art alone, the placards and the Wheel.
-The music keeps playing when the phone sleeps.
+It opens on a still picture and waits for Play on the phone remote. The music keeps playing when the phone sleeps.
+The remote can also blank the screen or, on displays that support animation, show live art, placards or the Wheel.
 
 On the Wheel, tap a chord in the loop to select that occurrence in the editor. Tap the scale name to change
 mode, the tuning to change temperament, an instrument to pick its voice, or the tempo to adjust the speed.

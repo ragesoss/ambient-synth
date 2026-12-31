@@ -17,6 +17,13 @@ export async function connect(player) {
   const cover = document.createElement("div");
   cover.id = "tv-rest";
   cover.style.cssText = "position:fixed;inset:0;z-index:10000;background:black center/contain no-repeat;cursor:none";
+  const unlock = document.createElement("button");
+  unlock.textContent = "Play";
+  unlock.style.cssText = "position:absolute;inset:0;margin:auto;width:5em;height:2em;border:0;border-radius:2em;background:#ffc263;color:#101619;font-size:5vh";
+  unlock.onclick = async () => {
+    if (!current().playing && !player.busy()) await player.playOrStop();
+    if (current().playing) unlock.remove();
+  };
   let resting = "", selected = null;
   const picture = () => selected || player.picture();
   function still() {
@@ -42,10 +49,11 @@ export async function connect(player) {
   function snapshot() {
     const s = current(), { key, shape, evolve, volume } = s.state;
     const [tune, genre] = picked();
+    if (s.playing) unlock.remove();
     return {
-      playing: s.playing, fading: s.fading, audio: player.context.state, busy: player.busy(),
+      playing: s.playing, fading: s.fading, audio: player.context?.state ?? "closed", busy: player.busy(),
       tune, genre, picture: picture(), display: resting || listener.display,
-      dropouts: player.context.playbackStats?.underrunEvents ?? null,
+      dropouts: player.dropouts,
       key, tempo: Math.round(50 + 100 * shape.tempo), volume, amount: evolve.size,
       speed: evolve.rate, undo: !!s.evolving.history.length
     };
@@ -59,6 +67,7 @@ export async function connect(player) {
       case "stop":
         if ((action === "play") !== current().playing) await player.playOrStop();
         if (current().playing !== (action === "play")) {
+          if (action === "play" && resting) cover.append(unlock);
           throw Error(action === "play" ? "The TV browser couldn't start audio. Press Play on the TV." : "Couldn't stop the player.");
         }
         return;
@@ -88,12 +97,11 @@ export async function connect(player) {
 
   // The server hands out a command once and waits for the next report before
   // answering the remote. A lost connection must never replay a Play or Undo.
+  display("still");
   let done = null, fault = null;
   try {
     await player.loaded;
-    // Kiosks may permit audio from the beginning. Release it until Play.
-    if (player.context.state === "running" && !current().playing && !player.busy()) await player.context.suspend();
-  } catch { fault = "The TV couldn't load the sound engine."; }
+  } catch { fault = "The TV couldn't load the player."; }
   let contact = performance.now();
   while (true) {
     const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 4000);

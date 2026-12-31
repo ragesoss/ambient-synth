@@ -171,7 +171,11 @@ let loading = true, starting = false;
 // Seed the worker and the first paint from the very same state. A saved session
 // wins, and an explicit music link still starts from its own musical defaults.
 const initial = listening && !Object.keys(openedWith).length && (!location.hash || Object.hasOwn(panels, firstTab)) ? baked.first : baked.status;
-const synth = new Synth(baked.paths, (problem) => toast(problem), initial === baked.first ? initial.state : undefined);
+const synth = new Synth(baked.paths, (problem) => toast(problem), initial === baked.first ? initial.state : undefined, {
+  tv, onAudio(engine) {
+    if (art && !record) { art.sound = engine; memo.score = null; renderScore(status); }
+  }
+});
 const api = (method, path, body) => { if (method === "POST" && /^\/api\/(preset|tunes|link|surprise|saved\/)/.test(path)) leaveRecord(); return synth.request(method, path, body); };  // (our own music again)
 async function send(method, path, body) {
   const before = toasts;  // what is said while this is waited for is about something else, and stays to be read
@@ -1943,7 +1947,9 @@ async function buildArt() {
   if (its) { setAsOpened(art, info, gallery.waysOf(its).map(([way]) => way)); followed.then(() => { setTonic(art, info, KEY_PC[status.state.key]); sayTonic(); }); }
   const random = () => gallery.studies[Math.floor(Math.random() * gallery.studies.length)];
   looked = true;
-  see(its ?? (listening ? random() : onPhone() && !linked ? last : null));
+  const choice = its ?? (listening ? random() : onPhone() && !linked ? last : null);
+  if (tvRest) picture = choice;  // the TV starts with a still, without mounting an animation
+  else see(choice);
   $("app").classList.remove("waiting");
 }
 const press = (b, on) => { b.classList.toggle("sel", on); b.setAttribute("aria-pressed", on); };
@@ -2006,6 +2012,7 @@ document.addEventListener("fullscreenchange", () => {
   if (document.fullscreenElement) barless = filled; else if (barless) fill(false);  // the phone's own way back; ours is told of late, when the picture may be there again
 });
 document.addEventListener("keydown", (e) => {
+  if (tv && e.key === "Shift") return;
   if ($("aboutBox").open || e.defaultPrevented) return;  // (what is under it stays as it is)
   if (sheet && e.key === "Escape") { const b = $(`${sheet}Btn`); openSheet(null); b.focus({ preventScroll: true }); return; }
   if (!whole()) return;
@@ -2112,7 +2119,7 @@ function lightMix(given) {  // a part's chip lights when it moves the picture
 }
 
 /* ---------- each frame ---------- */
-let lastFrame = performance.now(), tvRest = false;
+let lastFrame = performance.now(), tvRest = tv;
 function frame() {
   if (tvRest) {
     // No animation or Wheel painting. Keep the point in the score for when
@@ -2756,7 +2763,8 @@ buildArt().then(() => {
   if (tv) import(new URL("screen.js", document.baseURI)).then(({ connect }) => connect({
     options, listener, gallery, pick, see, patch, playOrStop, lastRate, setEvolveRate,
     loaded: synth.loaded, current: () => status, picked: pickedNow, picture: () => picture,
-    busy: () => starting || !!record, context: synth.engine.context,
+    busy: () => starting || !!record, get context() { return synth.engine?.context; },
+    get dropouts() { return synth.dropouts; },
     rest(on, selected) {
       tvRest = on;
       if (on) art?.show(null);

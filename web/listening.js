@@ -354,6 +354,7 @@ export function startListening(player) {
     wake();
   });
   document.addEventListener("keydown", e => {
+    if (player.tv && e.key === "Shift") return;
     wake();
     if (ui.querySelector("dialog[open]") || document.querySelector("dialog[open]")) return;
     if (control("moodsPop").classList.contains("show")) {
