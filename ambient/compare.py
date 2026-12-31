@@ -175,11 +175,31 @@ class Causes:
     def same_pitch(self, i: str) -> bool:
         return len({p.notes[i].get("midi") for p in self.both if i in p.notes}) == 1
 
+    def copied(self, i: str) -> list[str]:
+        """A copy inherits the notes. Only when replayed does it get decisions of its own.
+        Declining a move can then erase its mark without naming any notes in the new decision."""
+        copy = i.split(":")[1].partition("@")[2]
+        if not copy.isdigit():
+            return []
+        a, b = self.both
+        for original, replay in ((a, b), (b, a)):
+            n = original.notes[i]
+            if "repeats" not in n:
+                continue
+            for d in original.decisions.values():
+                if d["what"] == n.get("by") and n["repeats"] in d["notes"]:
+                    name = form.renamed(d["id"], int(copy))
+                    if name not in original.decisions and name in replay.decisions:
+                        return [name]
+        return []
+
     def near(self, i: str) -> list[str]:
         found = [(p, p.notes[i]) for p in self.both if i in p.notes]
         n = found[0][1]
         out = ["asked"] if i in self.asked or n["part"] in self.asked or "swell" in n["sounds"] and "pad" in self.asked else []
         out += self.deciding.get(i, [])
+        if not out and len(found) == 2 and found[0][1].get("by") != found[1][1].get("by"):
+            out += self.copied(i)
         if self.retimed and len(found) == 2 and any(not alike(found[0][1].get(k), found[1][1].get(k)) for k in ("timing", "dynamics", "missed")):
             out.append("timing")
         if self.rehanded and len(found) == 2 and any(not alike(found[0][1].get(k), found[1][1].get(k)) for k in ("articulation", "string", "fret")):

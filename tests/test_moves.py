@@ -154,6 +154,14 @@ def test_whatever_is_done_after_it(which):
     assert done > 12
 
 
+def test_a_copied_walk_up_declined_on_replay():
+    p = perform(BAND, tune=CROOKED, seed=22, phrases=3, fidelity=1)
+    copy = vary(p, interventions={"repeat": "phrase:0", "times": 2}, propagate=False)
+    replay = vary(copy, interventions={"moves": {"walk-up": 0.5}}, propagate=False)
+    for a, b in ((copy, replay), (replay, copy)):
+        assert compare(a, b)["notes"]["because"]["bass:4@5"] == ["bass:0@5:walk-up"]
+
+
 def test_a_note_early_in_a_bar_that_leaves_the_tune():
     """It would not be played there: so it is not early."""
     tune = {"key": "G", "tempo": 120, "chords": "G | C | D | G", "notes": [[b, 1, 67 + b % 5] for b in range(16)]}
