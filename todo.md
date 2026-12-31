@@ -4,6 +4,7 @@ What is open, as of 2026-12-30. How to work here is in [CLAUDE.md](CLAUDE.md).
 
 ## For review
 
+- Try the full sidebar in the Wheel preview. Click a repeated chord to edit that occurrence, a voice to find its instrument, or Variation to adjust how closely the lead follows the score. On a phone the same shortcuts open a sheet.
 - In the preview, try a genre directly below the tunes in Music, then use Genre during playback to change bands. Check the transition between arrangements in different metres.
 - Recent Evolve steps now appear in the Music placard in the preview. Tap a step for its control on the Wheel. Full screen opens with the placards tucked away.
 - Check the framed prints in the preview. Licium Waves should show all 56 threads, Pale Circles all twelve columns, and Orb2 the entire disc. Look at Aestus Lagoon for a picture that still fills the screen.

@@ -175,9 +175,9 @@ export function startListening(player) {
     }
   }
   function view(on) {
-    desk.panel();
     wheel = on;
     document.documentElement.classList.toggle("wheel-open", on);
+    desk.panel();
     control("app").inert = !on;
     if (on) { desk.update(player.current()); player.reshaped(); }
     screen(); wake(); player.address();
@@ -487,7 +487,7 @@ export function startListening(player) {
   refresh();
   return {
     update, panel:desk.panel,
-    get panelName() { return desk.active; },
+    get panelName() { return desk.selected; },
     get wheel() { return wheel; },
     picture(name) {
       picture = name;

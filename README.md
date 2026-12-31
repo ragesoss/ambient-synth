@@ -10,9 +10,16 @@ setting on the Wheel. Switching Evolve off holds that version and the players st
 
 **Music** lets you choose a tune, then a genre. While a tune is playing, tap **Genre** to change the band.
 The cover of each tune is [drawn from its written melody](design/listening/README.md#one-sleeve-per-melody).
-**Gallery** lets you choose the picture. **Wheel** shows what the musicians are doing and opens the controls for
-changing it. On a phone, **More** opens the rest of the controls. **Playback** includes volume, sleep, presets
-and **Share**, which copies [what is set and seen](#links). All of this runs in your browser.
+**Gallery** lets you choose the picture. **Wheel** shows the music alongside the controls. On a wide screen
+the tabs stay open beside it, with playback controls across the top. On a phone, **More** opens the other
+panels, including **Playback** for volume, sleep, presets and **Share**. Sharing copies [what is set and seen](#links).
+All of this runs in your browser.
+
+On the Wheel, tap a chord in the loop to select that occurrence in the editor. Tap the scale name to change
+mode, the tuning to change temperament, an instrument to pick its voice, or the tempo to adjust the speed.
+The centre leads to the key, the drum ring to the drum pattern and **the bar** to the metre. The pitch beads
+and tone names still change the scale directly. Keyboard users can reach the shortcuts with Tab and activate
+them with Enter or Space.
 
 It is named after one of its [tunes](#the-tunes). Until 2026-12-28 it was called ambient-synth and was at
 ragesoss.github.io/ambient-synth/: links to it there, and modules imported from there, are forwarded.
@@ -34,6 +41,8 @@ as written. The band around it is the synth's own.
 passes, mint fills show what the lead took as written. Amber notes with a pointed end show variations, including
 fills and free playing. An empty outline behind the line shows what the lead left out or replaced. Tap a note for
 its pitch and timing. Use the arrows to look back, even after Stop, and **Follow** to return to the player.
+Tap the phrase number to open that phrase in Melody, or **As written** or **Variation** to adjust how closely
+the player follows the written line.
 
 The comparison uses pitch, starting beat and length in the current score. Swing and the time a string rings
 do not count as changes. When the player identifies an improvised note, it stays amber even if it happens to
@@ -498,8 +507,8 @@ controls, gives it the scale and the beat, and has the credit under each picture
 as the controls and placards appear and disappear. The prints in `FRAMES` keep their proportions and fit beside the placards or above the controls. Licium Waves keeps all 56 threads in view and Pale Circles has all twelve pitch columns even on a phone. Fields such as Aestus Lagoon and Kaleidoblot fill the screen.
 The music and artwork share the player's clock. A swipe or the
 arrow keys move through the pictures in Gallery order. Tap the picture to show or hide the controls. The artwork placard
-links to the longer account of how it works and to the controls for what moves it. The Wheel overview (`web/wheel.js`)
-opens the existing panels in a column or a sheet. `?classic=1` keeps the previous layout in this browser tab.
+links to the longer account of how it works and to the controls for what moves it. The Wheel (`web/wheel.js`)
+keeps the existing panels visible in a sidebar or opens them in a sheet on smaller screens. `?classic=1` keeps the previous layout in this browser tab.
 Use `?classic=0` to return to the listening view.
 
 Kaleidoblot opens on the [Far afield](https://github.com/ragesoss/stray-signals/tree/be0c828586213a5109e932d1f61e40d84dec6af1/walk) variation of p3. The drawing follows groups of attacks, including those detected in recordings. It uses the extended performance's Long phrases and a drift of 0.36 at the default setting. `web/far-afield.js` adapts `walk/listen.js` and the mirror rules from `walk/drawings.js` for continuous play, keeping only the latest transition. The kit's worker accepts the mirrors directly. The build extracts the canvas host and fallback renderer from the same source archive. The six fixed patterns, random order and chord changes remain in Art controls.

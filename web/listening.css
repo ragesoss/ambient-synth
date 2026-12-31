@@ -95,7 +95,7 @@ h1 { font:italic 400 clamp(110px,min(12vw,19vh),220px)/1.05 var(--serif) }
 
 #pocket { display:none }
 @media(min-width:1000px) and (min-height:620px) {
-  :is(.playing:not(.immersive),.wheel,.art-tools) #live { width:calc(100% - var(--rail)) }
+  :is(.playing:not(.immersive,.wheel),.art-tools) #live { width:calc(100% - var(--rail)) }
 }
 @media(max-width:999px),(max-height:619px) {
   #notes { display:none }
@@ -347,6 +347,16 @@ h2 { font:400 clamp(32px,3vw,50px)/1 var(--serif); letter-spacing:-.05em }
 #viewSwitch button[aria-pressed=true] { background:#f7f4ec; color:#13191b }
 #viewSwitch svg { width:18px }
 #mast { top:29px }
+/* The full Wheel has its own transport. Keep the three choosers beside
+   the view switch, leaving the entire lower edge for the score. */
+@media(min-width:1000px) and (min-height:620px) {
+  .wheel #mast,.wheel #dock :is(#silence,.transport) { display:none }
+  .wheel #views { top:8px; right:12px }
+  .wheel #viewSwitch button { padding:0 13px }
+  .wheel #live { inset:0 196px auto auto; width:calc(var(--rail) - 196px); height:64px; transition:none }
+  .wheel #dock { position:static; transform:none; height:100%; justify-content:space-evenly; gap:4px;
+    border:0; padding:0; background:none; box-shadow:none; backdrop-filter:none }
+}
 #notesToggle { padding:0 }
 #notes .placard>button+button,#pair .placard>button+button { margin-left:18px }
 .choice strong { max-width:min(42vw,100%); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }

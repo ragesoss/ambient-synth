@@ -323,6 +323,81 @@ const made = require("./made.cjs");
         assert.equal(at.noScore, null);
       } finally { await q.close(); }
     },
+    "the Wheel leads to the exact chord, voice, key, beat and melody controls without changing the performance": async () => {
+      const q = await b.newPage({ viewport:{width:1440,height:900} });
+      q.on("pageerror", e => errors.push(e.message));
+      try {
+        await q.goto(ours.url + "?study=Licium&wheel=1");
+        await q.waitForSelector("#wheelDesk .tabhead [data-tab=tune].sel");
+        await q.waitForFunction(() => document.getElementById("status").textContent === "stopped");
+        for (const sel of ["#playBtn","#volume","#keys","#sleep","#shareBtn","#evolveBtn","#stepOnce","#stepBack"]) {
+          assert(await q.isVisible(sel),sel);
+        }
+        assert(await q.isHidden("#parts"));
+        assert(await q.isHidden("#silence"));
+        await q.click("#playBtn");
+        await q.waitForSelector("#cornerProg .c");
+        const music = () => q.evaluate(() => JSON.parse(localStorage.getItem("ambient.seen")).status.state);
+        const before = await music();
+        const go = async (link,control) => {
+          await q.click(link);
+          await q.waitForSelector(control + ":focus");
+          assert(await q.locator(control + ":focus").evaluate(el => {
+            const box = el.getBoundingClientRect(), panel = el.closest(".panel").getBoundingClientRect();
+            return box.bottom <= panel.bottom + 1 && box.top >= panel.top - 1;
+          }),control);
+        };
+        await go('#cornerProg [data-chord="3"]','#loopEdit [data-i="3"].sel');
+        await go("#rhythmNow","#degPick .duration.sel");
+        await go('#legendSide [data-layer=bass]','#layer-bass button.sel');
+        await go('#legendSide [data-layer=drums]','#pat-drums button.sel');
+        await go("#scaleName","#presets .sel");
+        await go("#tuningName","#families .sel");
+        await go("#wheel .tonic","#keys .sel");
+        await go("#wheel .bandlab","#metre .sel");
+        await q.press("#tempoNow","Enter");
+        assert(await q.isVisible("#shape-tempo:focus"));
+        await go(".takeKey .varied","#mel-pull");
+        await go(".takeKey .score","#scoreForm");
+        await go("#evoRing","#ev-rate");
+        assert.deepEqual(await music(),before);
+        assert.equal(await q.textContent("#status"),"playing");
+        await q.click("#playBtn");
+      } finally { await q.close(); }
+    },
+    "the side by side controls fit a small laptop and shortcuts open drawers on a phone": async () => {
+      const q = await b.newPage({viewport:{width:1000,height:620}});
+      q.on("pageerror", e => errors.push(e.message));
+      try {
+        await q.goto(ours.url + "?study=Licium&wheel=1");
+        await q.waitForSelector("#wheelMelody");
+        await q.waitForSelector("#wheelDesk .tabhead .sel");
+        await q.waitForFunction(() => {
+          const rect = sel => document.querySelector(sel).getBoundingClientRect();
+          const dock = document.getElementById("listening").shadowRoot.querySelector("#dock").getBoundingClientRect();
+          return rect("#bar a").right < dock.left && rect("#takeRoll").bottom <= innerHeight &&
+            rect(".tabhead").top >= dock.bottom && rect("#wheel").right < rect("#wheelDesk").left;
+        });
+        await q.click("#takeNext");
+        await q.click("#takePlace");
+        assert.match(await q.textContent("#phraseName"),/Phrase 2 /);
+        assert(await q.isVisible("#scoreForm:focus"));
+        await q.setViewportSize({width:390,height:844});
+        await q.waitForSelector("#partBar");
+        await q.click("#tempoNow");
+        await q.waitForSelector("#wheelDesk #shape-tempo:focus");
+        await q.keyboard.press("Escape");
+        await q.waitForSelector("#partBar");
+        await q.click("#wheel .tonic");
+        await q.waitForSelector("#wheelDesk #keys .sel:focus");
+        await q.click("#collapsePanel");
+        await q.waitForSelector("#partBar");
+        await q.click("#cornerTonesLock .lock");
+        assert(await q.isHidden("#presets"));
+        await q.press("#scaleName","Space");
+        await q.waitForSelector("#wheelDesk #presets .sel:focus");
+      } finally { await q.close(); }
+    },
     "a first visit is quiet, with Mode Collapse, Evolve and a supported artwork": async () => {
       await p.goto(ours.url);
       await ready();
@@ -432,7 +507,8 @@ const made = require("./made.cjs");
       assert(await root.locator("#about").isHidden());
       await p.waitForSelector("html.wheel-open.show-detail");
       await at(1280,800);
-      await p.click("#collapsePanel");
+      await p.waitForSelector("#wheelDesk .tabhead .sel");
+      assert(await p.isHidden("#collapsePanel"));
       await click("#artView");
       await click("#silence");
       await ready();
@@ -450,15 +526,13 @@ const made = require("./made.cjs");
       assert.equal(s.evolve.rate,0);
       assert(await p.evaluate(() => original === document.querySelector("#art canvas")));
       await click("#wheelView");
-      for (const id of ["harmony","beat","sound","tune","options","flow"]) {
-        await p.click('#parts [data-part="'+id+'"]');
-        assert(await p.isVisible(id === "options" ? "#volume" : '[data-id="'+id+'"]'));
-        await p.click("#collapsePanel");
+      for (const id of ["harmony","beat","sound","tune","flow","melody"]) {
+        await p.click('#wheelDesk [data-tab="'+id+'"]');
+        assert(await p.isVisible('[data-id="'+id+'"]'));
+        assert(await p.isVisible("#bar #volume"));
       }
-      await p.click("#parts [data-part=melody]");
       await p.click("#scoreEdit");
       await p.waitForFunction(() => document.getElementById("scoreVersion").textContent.includes("1 edit"));
-      await p.click("#collapsePanel");
       await p.click("#stepBack");
       await p.waitForFunction(() => !JSON.parse(localStorage.getItem("ambient.seen")).status.state.melody.line.generation);
     },
@@ -556,9 +630,10 @@ const made = require("./made.cjs");
       await p.goto(ours.url + "?study=Tidal");
       await ready();
       await p.waitForSelector("#wheel");
-      await click("#silence");
-      await wait('#silence[aria-label="Stop"]');
-      await click("#silence");
+      const play = await p.isVisible("#playBtn") ? "#playBtn" : "#silence";
+      await p.click(play);
+      await p.waitForFunction(() => document.getElementById("status").textContent === "playing");
+      await p.click(play);
       await ready();
     },
     "no page errors, missing assets or outside requests": async () => {

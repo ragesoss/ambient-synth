@@ -316,7 +316,8 @@ function buildMelodyShape() {
     const h = sl.querySelector("h3"), row = el("div", "hrow");
     h.replaceWith(row); row.append(h, lockBtn(`melody.${q.id}`));
     sl.style.marginTop = "8px";
-    (["phrase", "variation", "syncopation", "pickups"].includes(q.id) ? params : $("slot-melody-more")).append(sl);
+    if (listening && (q.id === "pull" || q.id === "density")) box.append(sl);
+    else (["phrase", "variation", "syncopation", "pickups"].includes(q.id) ? params : $("slot-melody-more")).append(sl);
   }
   box.append(params);
   $("slot-line").append(box);
@@ -805,6 +806,7 @@ function drawLoopEdit(s) {
     const b = chip(String(beats), label, "", () => {
       const loop = [...h.loop], c = chordAt(loopSel);
       loop[loopSel] = beats == null ? c : { chord: c, beats }; patch({ harmony: { loop } }); });
+    b.classList.add("duration");
     b.classList.toggle("sel", (curBeats ?? null) === beats);
     pick.append(b);
   }
@@ -825,7 +827,7 @@ function renderProgStrips() {
   const label = !ok ? "" : hc.style === "Loop" ? "Loop" : hc.style === "Functional" ? "Cycle" : "So far";
   const html = !ok ? "" : `<span class="lbl">${label}</span>` + hc.degs.map((d, i) => {
     const col = slotColor(s, (hc.roots || [])[i] ?? 0), now = i === hc.pos;
-    return `<span class="c${now ? " now" : ""}" style="${now ? `background:${col}` : `color:${col}`}">${esc(hc.prog[i])}</span>`;
+    return `<span data-chord="${i}" class="c${now ? " now" : ""}" style="${now ? `background:${col}` : `color:${col}`}">${esc(hc.prog[i])}</span>`;
   }).join("");
   $("progPanelStrip").innerHTML = ok && hc.style === "Loop" ? "" : html;
   if ($("cornerProg")) {
@@ -858,6 +860,7 @@ function renderCredit(s) {
   if (!changed("credit", [tune?.name || chords?.id || null, credit])) return;
   $("credit").hidden = !credit;
   if (credit) $("credit").innerHTML = (tune ? `<b>${esc(tune.name)}</b> ` : "") + creditHtml(credit) + (noLicence ? " No licence was given." : "");
+  if (tune) wheelLink($("credit").querySelector("b"), "pickTune", "Choose a tune");
 }
 
 function build() {
@@ -896,6 +899,8 @@ function build() {
   $("keys").append(lockBtn("key"));
   $("volumeLock").append(lockBtn("volume"));
   $("tonesLock").append(lockBtn("tones"));
+  $("cornerTonesLock").append(lockBtn("tones"));
+  if (listening) linkWheel();
   $("adaptiveLock").append(lockBtn("adaptive"));
   for (const s of options.scales) {
     const b = chip(s.id, s.name, "", () => patch({ scale: s.id }), "sq");
@@ -1029,6 +1034,83 @@ const simple = (h) => 1 - Math.min(1, Math.max(0, (h - H_MIN) / (H_MAX - H_MIN))
 let wheelGeo = null;
 const barSteps = () => 4 * status.state.harmony.metre;  // the sixteenths in a bar
 
+// A shortcut navigates without changing the music. The same controls
+// can live in a tab, a drawer or (for keys) above the Wheel.
+function wheelLink(source, destination, label) {
+  if (!listening || !source) return;
+  source.classList.add("wheel-link");
+  source.setAttribute("role", "button");
+  source.setAttribute("tabindex", "0");
+  if (source instanceof SVGElement) {
+    source.setAttribute("aria-label", label);
+    sv("title", {}, source).textContent = label;
+  } else {
+    source.title = (source.title ? source.title + " " : "") + label;
+  }
+  const activate = (event) => {
+    if (!listener?.wheel) return;
+    if (source.closest("#legend")) $("legendBtn").click();
+    const target = typeof destination === "function" ? destination(event) : $(destination);
+    const tab = target.closest(".panel").dataset.id;
+    if (tab !== "stage" && tab !== listener.panelName) listener.panel(tab);
+    const region = target.closest(".slider") || target;
+    if (source === $("takePlace")) written.browse(take.index);
+    const focus = target.matches("input,button") ? target :
+      target.querySelector("button.sel,[role=slider]") || target.querySelector("button.chip,input,button");
+    if (!focus) target.tabIndex = -1;
+    (focus || target).focus({ preventScroll:true });
+    region.scrollIntoView({ block:"center", behavior:"instant" });
+    flash(region);
+  };
+  source.addEventListener("click", activate);
+  source.addEventListener("keydown", e => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    if (!e.repeat) activate(e);
+  });
+}
+
+function progressionControl(event) {
+  if (status.state.harmony.style !== "Loop") return $("progStyles");
+  // Select the matching place in the loop editor, even for repeated chords.
+  const index = event.target.closest("[data-chord]")?.dataset.chord ?? heardChord?.pos;
+  if (index == null || status.state.harmony.loop[index] == null) return $("loopEdit");
+  loopSel = Number(index);
+  renderProgression(status);
+  return $("loopEdit").querySelector(".sel");
+}
+
+function rhythmControl(event) {
+  const h = status.state.harmony;
+  if (h.style !== "Loop" || !h.loop.every(c => c.beats)) return $("harm-rhythm");
+  const chord = progressionControl(event);
+  return $("degPick").querySelector(".duration.sel") || $("degPick").querySelector(".duration") || chord;
+}
+
+function linkWheel() {
+  wheelLink($("cTL"), progressionControl, "Edit the progression");
+  wheelLink($("scaleName"), "presets", "Choose a scale");
+  wheelLink($("tuningName"), "families", "Change tuning");
+  wheelLink($("scaleNotes"), "presets", "Choose a scale");
+  wheelLink($("scaleFormula"), "pitchList", "Inspect pitches and ratios");
+  wheelLink($("chordNotes"), "families", "Change tuning");
+  wheelLink($("sMel"), "layer-melody", "Choose the melody voice");
+  wheelLink($("sBass"), "layer-bass", "Choose the bass voice");
+  wheelLink($("sArp"), "layer-pulse", "Choose the rhythm voice");
+  wheelLink($("tempoNow"), "shape-tempo", "Change tempo");
+  wheelLink($("rhythmNow"), rhythmControl, "Change chord length");
+  wheelLink($("timeLabel"), "metre", "Choose beats per bar");
+  wheelLink($("recent"), "history", "Review changes");
+  wheelLink($("evoRing"), "evolveSliders", "Adjust evolution");
+  wheelLink($("melodyVoiceNote"), "layer-melody", "Choose the melody voice");
+  for (const el of document.querySelectorAll(".takeHead strong, .takeKey .score, #takePlace, #takeDetail")) {
+    wheelLink(el, "writtenMelody", "Open the written melody");
+  }
+  for (const el of document.querySelectorAll(".takeKey .kept, .takeKey .varied")) {
+    wheelLink(el, "mel-pull", "Adjust how closely the player follows the score");
+  }
+}
+
 function renderWheel(s, size) {
   const box = $("wheel");
   const st = s.state, sc = s.explain.scale, keyPc = KEY_PC[st.key];
@@ -1090,13 +1172,15 @@ function renderWheel(s, size) {
   }
   // the drum band: the bar, its sixteenths clockwise from the top, a lane per drum
   wheelGeo.lanes = LANES.map(([part, r0, r1, col]) => ({ part, r0: R + r0 * u, r1: R + r1 * u, col }));
-  for (const l of wheelGeo.lanes) sv("circle", { cx: c, cy: c, r: (l.r0 + l.r1) / 2, class: "band", "stroke-width": l.r1 - l.r0 }, svg);
+  const band = sv("g", {}, svg);
+  wheelLink(band, "pat-drums", "Choose a drum pattern");
+  for (const l of wheelGeo.lanes) sv("circle", { cx: c, cy: c, r: (l.r0 + l.r1) / 2, class: "band", "stroke-width": l.r1 - l.r0 }, band);
   for (let k = 0, n = barSteps(); k < n; k++) {
     const a = k / n * 2 * Math.PI, [x0, y0] = at(a, R + 42 * u), [x1, y1] = at(a, R + 78 * u);
-    sv("line", { x1: x0, y1: y0, x2: x1, y2: y1, class: "tick" + (k % 4 === 0 ? " beat" : "") }, svg);
+    sv("line", { x1: x0, y1: y0, x2: x1, y2: y1, class: "tick" + (k % 4 === 0 ? " beat" : "") }, band);
   }
   const [bx, by] = at(0.3, R + 82 * u);
-  svText(svg, bx, by, "the bar ↻", "bandlab");
+  wheelLink(svText(svg, bx, by, "the bar ↻", "bandlab"), "metre", "Choose beats per bar");
   // two drawing layers over the wheel: steady (the band, the chord; redrawn
   // each frame) and trail (notes and sparks; fading at the pace Space sets)
   const dpr = window.devicePixelRatio || 1;
@@ -1111,11 +1195,13 @@ function renderWheel(s, size) {
   wheelGeo.steady = layer();
   wheelGeo.trail = layer();
   wheelGeo.size = size;
-  sv("circle", { cx: c, cy: c, r: 26 * u, class: "tonic" }, svg);
-  svText(svg, c, c - 5, sc.names[keyPc], "tname");
-  svText(svg, c, c + 11, "1", "tdeg");
+  const home = sv("g", {}, svg);
+  wheelLink(home, "keys", "Change key");
+  sv("circle", { cx: c, cy: c, r: 26 * u, class: "tonic" }, home);
+  svText(home, c, c - 5, sc.names[keyPc], "tname");
+  svText(home, c, c + 11, "1", "tdeg");
   const [tx, ty] = at(0, R + 24 * u);
-  svText(svg, tx, ty, "1 · home", "lab", pcol(0, 70));
+  wheelLink(svText(svg, tx, ty, "1 · home", "lab", pcol(0, 70)), "keys", "Change key");
 }
 
 // The chord that is sounding is drawn on the steady layer, as it is heard (drawChord); the
@@ -2127,9 +2213,14 @@ function renderLegendSide(s) {
     const on = v !== "Off" && pat !== "Off";
     const label = layer === "drums" ? `${pat} · ${v}` : layer === "pulse" ? `${pat} · ${v}` :
       pat && pat !== "Held" ? `${v} · ${pat}` : v;
-    return `<div class="row${on ? "" : " off"}">${legendGlyph(k)}<div><b>${esc(text)}</b> ${esc(on ? label : "off")}` +
+    return `<div data-layer="${layer}" class="row${on ? "" : " off"}">${legendGlyph(k)}<div><b>${esc(text)}</b> ${esc(on ? label : "off")}` +
       (on ? `<br><small style="color:var(--muted)">${esc(LOOKS[L[layer]] || "")}</small>` : "") + `</div></div>`;
   }).join("");
+  for (const row of $("legendSide").querySelectorAll("[data-layer]")) {
+    const layer = row.dataset.layer, part = PAT[layer];
+    if (lay[layer].voice !== "Off" && B[part] === "Off") wheelLink(row, "pat-" + part, "Choose a pattern");
+    else wheelLink(row, "layer-" + layer, "Choose the instrument and level");
+  }
 }
 legendGlyph.n = 0;
 function buildLegend() {
@@ -2149,6 +2240,10 @@ function buildLegend() {
   ];
   $("legend").innerHTML = rows.map(([k, text]) => text == null ? `<h3>${esc(k)}</h3>`
     : `<div class="row">${legendGlyph(k)}<div>${esc(text)}</div></div>`).join("");
+  const controls = { colour:"keys", bead:"presets", chord:progressionControl, melody:"layer-melody",
+    trail:"shape-space", bass:"layer-bass", arp:"layer-pulse", glint:"layer-texture", band:"pat-drums" };
+  const items = rows.filter(([, text]) => text);
+  $("legend").querySelectorAll(".row").forEach((row, i) => wheelLink(row, controls[items[i][0]], "Open controls"));
   let open = false;
   try { open = localStorage.getItem(LEGEND_KEY) === "open"; } catch (e) {}
   const show = (on) => {
@@ -2182,7 +2277,7 @@ function heardNowChord(s) {
 }
 function renderCorners(s) {
   const st = s.state, ex = s.explain, sc = ex.scale, n = heardNowChord(s);
-  if (!changed("corners", [n, sc, st.tones, st.adaptive, ex.shape.tempo, ex.harmony.rhythm, s.playing, s.fading])) return;
+  if (!changed("corners", [n, sc, st.tones, st.adaptive, st.harmony.metre, ex.shape.tempo, ex.harmony.rhythm, s.playing, s.fading])) return;
   // top left: the chord
   if (n) {
     const rootNote = n.notes.find((x) => x.slot === n.root) || n.notes[0];
@@ -2196,27 +2291,24 @@ function renderCorners(s) {
       `<div class="what" style="margin:0">${s.fading ? "" : "Press Play; the music fades in."}</div>`;
   }
   progSig = null; renderProgStrips();
-  // top right: the scale
-  $("cTR").innerHTML = `<div class="cap"><span id="cornerTonesLock"></span> Scale</div><div class="scalename">${esc(sc.notes.split(" ")[0])} ${esc(sc.name)}</div>` +
-    `<div class="what" style="margin:0 0 3px">${esc(sc.tuning)}</div>` +
-    `<div style="font-size:15px; letter-spacing:.04em">${colouredNotes(st, sc)}</div>` +
-    `<div class="what mono" style="margin:2px 0 0">${esc(sc.formula)}</div>`;
-  $("cornerTonesLock").append(lockBtn("tones"));
-  renderLocks(s);
+  // Keep these controls in place while the chord changes under the pointer.
+  write($("scaleName"), sc.notes.split(" ")[0] + " " + sc.name);
+  write($("tuningName"), sc.tuning);
+  $("scaleNotes").innerHTML = colouredNotes(st, sc);
+  write($("scaleFormula"), sc.formula);
   // bottom left: the chord's notes; the melody and bass lines below are filled as they play
+  $("cBL").hidden = !n;
   if (n) {
-    $("cBL").innerHTML = `<div class="cap">Sounding · chord</div><div class="notes">` + n.notes.map((x) => {
+    $("chordNotes").innerHTML = n.notes.map((x) => {
       const col = pcol(x.at, 70, 90);
       const cents = x.cents === 0 ? "0 ¢" : `${x.cents > 0 ? "+" : "−"}${Math.abs(x.cents).toFixed(1)} ¢`;
       return `<div class="note" style="border-color:#ffffffaa"><b style="color:${col}">${esc(x.name)}</b>${esc(x.pitch)}<br>${cents}</div>`;
-    }).join("") + `</div><div class="sline" id="sMel"></div><div class="sline" id="sBass"></div><div class="sline" id="sArp"></div>`;
+    }).join("");
     renderLines();
-  } else {
-    $("cBL").innerHTML = "";
   }
-  // bottom right: time (the step ring above it is drawn by the animation loop)
-  $("timeText").innerHTML = `<div class="big">${esc(ex.shape.tempo.split(":")[0])}</div>` +
-    `<div class="what" style="margin:0">${esc(ex.harmony.rhythm)}</div>`;
+  if (listening) write($("timeLabel"), "Time · " + st.harmony.metre + "/4");
+  write($("tempoNow"), ex.shape.tempo.split(":")[0]);
+  write($("rhythmNow"), ex.harmony.rhythm);
 }
 
 function renderStage(s) {
@@ -2266,6 +2358,7 @@ function renderStage(s) {
   const gutter = side ? (W - size) / 2 : 0;
   const roomy = gutter >= 140 && H >= 400;
   $("legendSide").classList.toggle("show", roomy);
+  $("legendSide").classList.toggle("brief", listening && H < 565);
   $("legendSide").style.maxWidth = `${gutter - 8}px`;
   $("legendBtn").style.display = roomy ? "none" : "";
   if (roomy) $("legend").classList.remove("show");
@@ -2540,7 +2633,12 @@ function openChange(path) {
   if (tab === "top") { flash($("volume").closest(".vol")); return; }
   if (!listener) for (const b of document.querySelectorAll(`[data-tab="${tab}"]`)) b.click();
   const el = elementsFor(path).find((e) => e.closest(".panel") && !e.closest(".panel").hidden);
-  if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); flash(el); }
+  if (el) {
+    const more = el.closest("details");
+    if (more) more.open = true;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    flash(el);
+  }
 }
 let seenHistory = null;
 const ago = (n) => n < 60 ? `${n} s ago` : `${Math.round(n / 60)} min ago`;

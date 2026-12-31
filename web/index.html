@@ -541,7 +541,7 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
   <header id="bar">
     <span class="title">Mode Collapse</span>
     <button id="playBtn">Play</button>
-    <div class="vol"><span class="v label">Volume</span><input type="range" id="volume" min="0" max="1" step="0.01"><span class="v" id="volume-value"></span><span id="volumeLock"></span></div>
+    <div class="vol"><span class="v label">Volume</span><input type="range" id="volume" aria-label="Volume" min="0" max="1" step="0.01"><span class="v" id="volume-value"></span><span id="volumeLock"></span></div>
     <div class="vol" id="whereBox" hidden><input type="range" id="where" min="0" max="0" step="0.1" value="0" aria-label="Where in your recording"><span class="v" id="whereTime"></span></div>
     <div class="vol" id="levelBox" hidden><span class="v label">Level</span><span id="level" title="How loud it is at the microphone"></span></div>
     <button id="moodsBtn" title="Moods, songs and styles, your own presets, and a part of any of them">Presets</button>
@@ -587,9 +587,21 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
         <p class="credit" id="artCredit"></p>
       </div>
       <div class="corner tl" id="cTL"></div>
-      <div class="corner tr" id="cTR"></div>
-      <div class="corner bl" id="cBL"></div>
-      <div class="corner br" id="cBR"><div class="cap">Time</div><div id="timeText"></div></div>
+      <div class="corner tr" id="cTR">
+        <div class="cap"><span id="cornerTonesLock"></span> Scale</div>
+        <div class="scalename" id="scaleName"></div>
+        <div class="what" id="tuningName" style="margin:0 0 3px"></div>
+        <div id="scaleNotes" style="font-size:15px; letter-spacing:.04em"></div>
+        <div class="what mono" id="scaleFormula" style="margin:2px 0 0"></div>
+      </div>
+      <div class="corner bl" id="cBL" hidden>
+        <div class="cap">Sounding · chord</div>
+        <div class="notes" id="chordNotes"></div>
+        <div class="sline" id="sMel"></div><div class="sline" id="sBass"></div><div class="sline" id="sArp"></div>
+      </div>
+      <div class="corner br" id="cBR"><div class="cap" id="timeLabel">Time</div><div id="timeText">
+        <div class="big" id="tempoNow"></div><div class="what" id="rhythmNow" style="margin:0"></div>
+      </div></div>
       <div class="legendside" id="legendSide"></div>
       <div class="onwheel" id="onWheel"><button class="chip" id="legendBtn">Legend</button></div>
       <div id="legend"></div>

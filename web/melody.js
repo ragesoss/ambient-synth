@@ -164,7 +164,11 @@ export function melodyView($, sv) {
   }
   function browse(i) {
     if (!follow.hidden) setFollow(false);
-    phrase((i + score.phrases.length) % score.phrases.length);
+    // A Wheel shortcut can open a phrase before the newly visible panel
+    // gets its first ResizeObserver callback. Draw the map and its cursor too.
+    index = (i + score.phrases.length) % score.phrases.length;
+    if (!width || roll.clientWidth !== width) overview();
+    else phrase(index);
   }
   follow.onclick = () => setFollow(!following);
   $("prevPhrase").onclick = () => browse(index - 1);
@@ -235,7 +239,7 @@ export function melodyView($, sv) {
     head.setAttribute("visibility", inside(score.phrases[index], beat) ? "visible" : "hidden");
     head.setAttribute("x", x(beat));
   }
-  return { show, playing, move };
+  return { show, playing, move, browse };
 }
 
 // Keep only this pass of the lead, including a band's own line. The wheel
@@ -379,5 +383,5 @@ export function performanceView($, sv) {
   new ResizeObserver(() => {
     if (roll.clientWidth && (width !== roll.clientWidth || height !== roll.clientHeight || dirty)) draw();
   }).observe(roll);
-  return { show, clear, playing, move };
+  return { show, clear, playing, move, get index() { return index; } };
 }

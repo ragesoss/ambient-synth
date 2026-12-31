@@ -8,21 +8,36 @@ export function wheelDesk(player, shell, music) {
   const fields = [...$("parts").children];
   const names = new Map(fields.map(b => [b.dataset.part,b.firstChild.textContent]));
   const layer = document.querySelector(".tabcol");
-  desk.append(layer, $("bar"), $("mix"), $("placard"));
-  panels.harmony.querySelector(".parthead").after($("keys"));
-  $("pickTuneAbout").before($("credit"));
-  let active = "";
+  desk.append(layer, $("mix"), $("placard"));
+  layer.querySelector("[data-tab=flow] span").textContent = names.get("flow");
+  // Only a compact Wheel or the art view needs a drawer. Reuse the actual
+  // controls so their locks, values, handlers and the active tab travel too.
+  let active = "", wide;
   function panel(id = "") {
+    const full = root.classList.contains("wheel-open") && !compact.matches;
+    if (wide !== full) {
+      wide = full;
+      if (wide) {
+        $("app").prepend($("bar"));
+        panels.stage.prepend($("keys"), $("credit"));
+      } else {
+        desk.append($("bar"));
+        panels.harmony.querySelector(".parthead").after($("keys"));
+        $("pickTuneAbout").before($("credit"));
+      }
+    }
+    const tab = panels[id] && layer.querySelector('[data-tab="' + id + '"]');
+    if (wide) id = "";
     active = id;
     const detail = !!id && id !== "overview";
     root.dataset.panel = id;
     root.classList.toggle("show-detail", detail);
-    root.classList.toggle("show-tabs", !!panels[id]);
+    root.classList.toggle("show-tabs", wide || !!tab);
     $("mix").hidden = id !== "voices";
     $("placard").hidden = id !== "story";
     if (id && !detail) $("overview").scrollTop = 0;
     $("drawerTitle").querySelector("span").textContent = names.get(id) || ({ voices:"Artwork controls", story:"About the art" })[id] || "Music";
-    if (panels[id]) layer.querySelector('[data-tab="' + id + '"]').click();
+    if (tab) tab.click();
     shell.classList.toggle("art-tools", !root.classList.contains("wheel-open") && !!id);
     shell.classList.toggle("inspecting", !!id);
     if (id) $("collapsePanel").focus({preventScroll:true});
@@ -60,7 +75,14 @@ export function wheelDesk(player, shell, music) {
     text($("recent"), s.evolving.history[0]?.what || "No changes yet.");
     $("stepBack").disabled = $("undo").disabled;
   }
-  compact.addEventListener("change", () => { if (active === "overview") panel(); });
+  compact.addEventListener("change", () => {
+    panel(active === "overview" ? "" : active);
+    player.reshaped();
+  });
   panel();
-  return { update, panel, closePanel, get active() { return active; } };
+  return {
+    update, panel, closePanel,
+    get active() { return active; },
+    get selected() { return wide ? layer.querySelector("[data-tab].sel")?.dataset.tab : active; }
+  };
 }
