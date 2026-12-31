@@ -169,8 +169,10 @@ def register(s):
         style = s
 
     preset = ("The tune in two", s.pattern, s.pattern, {})
+    # Trap leaves the 808 ringing under just two chord attacks per bar.
     add(Genre(s.NAME, s.about, partial(arrange, style=s), Players, preset,
-              tempo=(s.bpm - 8, min(150, s.bpm + 8))))
+              tempo=(s.bpm - 8, min(150, s.bpm + 8)), chart_speed=s.chart_speed,
+              sparse=0.9 if s is dance.TRAP else 1.0))
 
 
 for style in dance.STYLES:

@@ -147,6 +147,7 @@ class Conductor:
         self.engine = engine
         self.rng = rng or random.Random()
         self.state: dict | None = None
+        self.after_bar: dict | None = None  # chart speed changes with the next bar's melody
         self.melodist = Melodist(melody_rng or self.rng)
         self.harmonist = Harmonist(self.rng)
         # the Tune line (ambient/breaks.py): its break, the seed of the break's own dice (None: the system's), and
@@ -187,6 +188,10 @@ class Conductor:
             self.breaker.first_pass = 0
 
     def reset(self) -> None:
+        if self.after_bar is not None:
+            self.state, self.after_bar = self.after_bar, None
+            self.sync_band()
+            self.sync_break()
         self.events.clear()  # a fresh clock must not replay the previous take's last notes
         self.next_step = self.engine.time() + 0.1
         self.from_the_top()
@@ -229,15 +234,18 @@ class Conductor:
     # Settings
 
     def apply(self, state: dict) -> None:
-        old, self.state = self.state, state
+        sounding = self.state
+        old, self.state, self.after_bar = self.after_bar or sounding, state, None
         e, sh, L, B = self.engine, state["shape"], state["layers"], state["beat"]
         top = old is not None and restarts(old["harmony"], state["harmony"])
         # The lead and the genre players have already planned this bar.
         # Keep those plans until the next downbeat, including on Undo.
-        pending = False
-        if old and (old["melody"].get("line") or state["melody"].get("line")):
+        pending = speed = False
+        revised = old and (self.next_bar or old["melody"].get("line") or state["melody"].get("line"))
+        if old and (top or revised):
             here, there = tunes.playing(old), tunes.playing(state)
-            if here and there and here.name == there.name:
+            if here and there and here.name == there.name and (revised or here.k != there.k):
+                speed = self.band is not None and self.band.k != there.k
                 top = False
                 pending = (self.next_bar or old["melody"]["line"] != state["melody"]["line"]
                            or here.loop != there.loop)
@@ -247,6 +255,11 @@ class Conductor:
                 or any(old["melody"].get(k) != state["melody"].get(k) for k in ("style", "line"))
                 or old["harmony"]["loop"] != state["harmony"]["loop"]):
             self.edition += 1
+        if speed and self.next_bar:
+            # Hold back only the chart. Keep the kit's step and bar count and
+            # let other controls, including tempo and volume, work immediately.
+            self.after_bar = state
+            self.state = state = {**state, "harmony": sounding["harmony"]}
         if not self.next_bar:
             self.on_stage = self.edition
         e.set("volume", state["volume"])
@@ -277,11 +290,11 @@ class Conductor:
         retune = old["adaptive"] != state["adaptive"] or old["tones"] != state["tones"]
         # a new loop, or a chord in it changed, is heard at once, unless the
         # chord sounding is already the loop's (as when the chords heard are kept)
-        h0, h1 = old["harmony"], state["harmony"]
-        new_form = False
+        h0, h1 = sounding["harmony"], state["harmony"]
+        new_form = speed and not self.next_bar
         if h1["style"] == "Loop" and (h0["style"] != "Loop" or h0["loop"] != h1["loop"]) and self.pcs:
             want = self.harmonist.peek(state, self.slot, self.root)
-            new_form = want != self.root
+            new_form = new_form or want != self.root
         new_form = new_form or h0["plain"] != h1["plain"] or abs(h0["size"] - h1["size"]) > 0.15
         changed = (top or new_notes or retune or new_form
                    or any(old["layers"][x]["voice"] != L[x]["voice"] for x in ("pad", "bass"))
@@ -311,7 +324,7 @@ class Conductor:
         if genre is None:
             self.band, self.band_for = None, None
             return
-        made_for = (tune.name, self._written_for(), s["key"], tuple(music.slots_of(s["tones"])), s["layers"]["melody"]["voice"])
+        made_for = (tune.name, tune.k, self._written_for(), s["key"], tuple(music.slots_of(s["tones"])), s["layers"]["melody"]["voice"])
         if made_for != self.band_for:
             if self.band is None:
                 self.bass_seed = self.rng.getrandbits(32)
@@ -509,15 +522,18 @@ class Conductor:
 
     def do_step(self, t: float, k: int) -> None:
         step = self.step_s()
-        s = self.state
-        shaped = s["melody"]["style"] != "Scattered"
-        ms = self.melody_state()
         top = self.begins(k)
         if top and self.next_bar:
             self.next_bar = False
+            if self.after_bar is not None:
+                self.state, self.after_bar = self.after_bar, None
+                self.change_now = True
             self.on_stage = self.edition
             self.sync_band()
             self.sync_break()
+        s = self.state
+        shaped = s["melody"]["style"] != "Scattered"
+        ms = self.melody_state()
         leads = self.band is not None and self.breaker is self.band
         if top:
             self.bar += 1

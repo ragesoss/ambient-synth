@@ -414,6 +414,10 @@ Try switching between these on a tune you know. The opening pass keeps the melod
 
 Each row in `ambient/dance.py` gives a band two bars each of kit, chords and bass. The last beat of every eighth bar leaves room for a fill or an echo. The bass takes its notes from the chord actually sounding, even when the chord changes mid-bar. The three patterns can be chosen separately in Wheel. The trap band's patterns are called **Trap rolls** so that the older **Trap** beat, sound and preset keep their meaning.
 
+**Chart speed** is in Genre during playback and in Tune & genre on the Wheel. Dubstep and future bass start at 1×. The other five start at 2×. At 2× the band fits two written bars into one backing bar. The melody and harmony move together. The drum pattern, bass rhythm and chord accents keep their place, with any explicit slash bass following its chord. Switch during play and the new speed takes effect on the next downbeat.
+
+`Genre.chart_speed` gives a band this choice and sets its default. The player stores chord lengths in backing beats and marks the first chord of a double-speed reading with `double`. The melody editor always works in written beats, so the same edits survive both readings. A chart can only double if it still fits the sixteenth-note grid.
+
 The two new bass voices are in `ambient/orc/ambient.orc`. Wobble runs saw waves through a moving filter over a steady sine. Growl uses frequency modulation with two moving resonances. Each counts its sweeps within the length of a note, so changing the tempo changes the articulation too.
 
 ## Checking it without hearing it

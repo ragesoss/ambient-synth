@@ -8,7 +8,7 @@ document.head.prepend(Object.assign(document.createElement("base"), { href: HOME
 
 export const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 export const opened = new URLSearchParams(location.search);  // as it was opened
-const SETTINGS = ["metre", "tuning", "key", "tempo", "evolve", "set"];
+const SETTINGS = ["metre", "chart", "tuning", "key", "tempo", "evolve", "set"];
 export const settings = Object.fromEntries(SETTINGS.filter((k) => opened.has(k)).map((k) => [k, opened.get(k)]));
 
 // The address of a preset, or null, with what is different from it, and of a picture, or null for the wheel

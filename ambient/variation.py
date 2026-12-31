@@ -25,7 +25,13 @@ def _source(name):
     t = tunes.named(name)
     if t is None:
         raise Invalid("The source of this melody is missing.")
-    return _edition(t, whole(name))
+    # The editor keeps one identity for both speeds, in the original
+    # arrangement's written beats, even when the band starts in double time.
+    state = whole(name)
+    if tunes.chart_speed(t) == 2:
+        t = tunes.at_speed(t, 1)
+        state = {**state, "harmony": {**state["harmony"], "loop": t.loop}}
+    return _edition(t, state)
 
 
 def _edition(t, state):
@@ -54,6 +60,7 @@ def start(state):
 def fits(h, t):
     """An explicit chart on the written half-beat grid, still the length of the tune."""
     loop = h["loop"]
+    t = tunes.reading(t, loop)
     return (h["style"] == "Loop" and t.metre == h["metre"]
             and all(isinstance(e, dict) and e.get("tune", t.name) == t.name
                     and e.get("beats") and (e["beats"] * 2 * t.k) % 1 == 0 for e in loop)
@@ -149,6 +156,7 @@ def playing(line, loop):
     t = tunes.named(line["source"])
     if not t or _source(t.name)[1] != line["version"]:
         return None
+    t = tunes.reading(t, loop)
     melody = _read(t.name, line["patch"])[1] if line["patch"] else t.melody
     credit = t.credit
     if line["generation"]:
@@ -164,6 +172,7 @@ def scores(state, line):
     name, patch = line["source"], line["patch"]
     t, original = tunes.named(name), _source(name)[0]
     slots, h = music.slots_of(state["tones"]), state["harmony"]
+    t = tunes.reading(t, h["loop"])
     at, chords = 0, []
     for i, e in enumerate(h["loop"]):
         pcs = harmony.loop_chord(t.key, slots, h, i)[0]

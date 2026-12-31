@@ -9,6 +9,8 @@ the sound a little at a time. The two most recent changes appear in the Music pl
 setting on the Wheel. Switching Evolve off holds that version and the players still improvise.
 
 **Music** lets you choose a tune, then a genre. While a tune is playing, tap **Genre** to change the band.
+In the seven electronic arrangements, **Chart speed** sets how many bars of the tune fit over one bar of the beat.
+Dubstep and future bass start at 1×. Brostep, electro house, trap, UK garage and bass house start at 2×.
 The cover of each tune is [drawn from its written melody](design/listening/README.md#one-sleeve-per-melody).
 **Gallery** lets you choose the picture. **Wheel** shows the music alongside the controls. On a wide screen
 the tabs stay open beside it, with playback controls across the top. On a phone, **More** opens the other
@@ -557,6 +559,7 @@ The listening view keeps the picture in the address even when viewing the Wheel.
 | In the address | |
 |---|---|
 | `key=Gb`, `metre=3`, `tempo=96` | the key, the beats to the bar, the beats in a minute |
+| `chart=1` or `chart=2` | one or two bars of the melody and chord progression per backing bar, where the genre offers this choice |
 | `tuning=just` or `equal` | how the scale is tuned |
 | `wheel=1` | open with the Wheel over the chosen picture |
 | `evolve=0` | keep this version of the music |

@@ -159,6 +159,7 @@ def _tuning(state: dict) -> dict:
 
 def _harmony(state: dict) -> dict:
     h, key = state["harmony"], state["key"]
+    tune = tunes.playing(state)
     slots = music.slots_of(state["tones"])
     names = music.spell(key, slots)
     have = harmony._numbers(slots)
@@ -195,7 +196,8 @@ def _harmony(state: dict) -> dict:
                   "slot": harmony.item_slot(slots, e), "chord": music.chord_symbol(harmony.loop_chord(key, slots, h, i)[0], names, harmony.loop_bass(key, e))}
                  for i, e in enumerate(h["loop"])],
         "loop_bars": round(harmony.timeline(h)[1] / harmony.bar_steps(h), 2),
-        "tune": getattr(tunes.playing(state), "name", None),  # the tune whose chart this is
+        "tune": getattr(tune, "name", None),  # the tune whose chart this is
+        "chart_speed": tunes.chart_speed(tune),
         "loop_preset": preset,
         "presets": {k: nums(d) for k, (d, _) in harmony.PRESETS.items()},
     }

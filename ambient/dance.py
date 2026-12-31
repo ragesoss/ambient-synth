@@ -33,6 +33,7 @@ class Style:
     open_hats: tuple
     line: tuple
     chords: tuple
+    chart_speed: int = 2  # written bars per backing bar
 
     @property
     def pattern(self):
@@ -46,7 +47,7 @@ DUBSTEP = Style(
     space=0.42, echo=0.39, bright=0.34, motion=0.52, drive=0.19, gate=0.66,
     kicks=((0, 6), (0, 11)), snares=(8,), hats=(2, 5, 7, 10, 13, 15), open_hats=(14,),
     line=(((0, 7, "root"), (10, 5, "root")), ((0, 4, "root"), (6, 4, "fifth"), (12, 3, "root"))),
-    chords=(((2, 1), (11, 1)), ((6, 1), (14, 1))))
+    chords=(((2, 1), (11, 1)), ((6, 1), (14, 1))), chart_speed=1)
 
 BROSTEP = Style(
     "brostep", "a growling bass trading short bursts with a sync lead",
@@ -82,7 +83,7 @@ FUTURE = Style(
     kicks=((0, 7, 10), (0, 5, 11)), snares=(8,), hats=(2, 4, 6, 7, 10, 14, 15), open_hats=(12,),
     line=(((0, 6, "root"), (7, 2, "fifth"), (10, 6, "root")),
           ((0, 5, "root"), (5, 3, "high"), (11, 5, "root"))),
-    chords=(((0, 5), (6, 2), (10, 3), (14, 2)), ((0, 3), (4, 2), (7, 4), (12, 4))))
+    chords=(((0, 5), (6, 2), (10, 3), (14, 2)), ((0, 3), (4, 2), (7, 4), (12, 4))), chart_speed=1)
 
 GARAGE = Style(
     "UK garage", "a swung two-step kick, organ stabs and a round sub",

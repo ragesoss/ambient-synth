@@ -167,6 +167,12 @@ def merge(state: dict, change: dict) -> dict:
                 raise Invalid(str(e))
         elif k == "harmony":
             v = dict(_dict(v, k))
+            if "chart_speed" in v:
+                speed = v.pop("chart_speed")
+                tune = tunes.playing(s)
+                if v or type(speed) is not int or speed not in (1, 2) or not tunes.chart_speed(tune):
+                    raise Invalid("Choose 1× or 2× on an electronic arrangement.")
+                v["loop"] = tunes.at_speed(tune, speed).loop
             metre = v.pop("metre", s["harmony"]["metre"])
             if isinstance(metre, bool) or metre not in METRES:
                 raise Invalid(f"the metre is {harmony.SAID} beats to the bar")
@@ -337,7 +343,8 @@ def _in_metre(e, by: float):
 def _entry_ok(e) -> bool:
     if isinstance(e, dict):
         b = e.get("beats")
-        return (set(e) <= {"chord", "beats", "tune", "bass"}
+        return (set(e) <= {"chord", "beats", "tune", "bass", "double"}
+                and ("double" not in e or (e["double"] is True and "tune" in e))
                 and ("bass" not in e or type(e["bass"]) is int and 0 <= e["bass"] < 12)
                 and valid_chord(e.get("chord")) and isinstance(e.get("tune", ""), str)
                 and (b is None or (isinstance(b, (int, float)) and not isinstance(b, bool) and 0.25 <= b <= 64)))

@@ -374,6 +374,7 @@ class Genre:
     bars: object = None  # (Tune, the metre that somebody chose or None) -> how long each of its bars is to be, over and over, as `metres.CYCLES` has them; none: as those are, and in the tune's own metre if nobody chose
     tempo: tuple = ()  # from how many beats a minute to how many it is still this music: Evolve keeps to that. None: as far as Evolve goes with any
     sparse: float = 1.0  # how many notes it has beside the other genres: what the tests ask of a band goes by that
+    chart_speed: int | None = None  # default written bars to a backing bar if the listener can choose
 
 
 GENRES: dict[str, Genre] = {}
@@ -409,7 +410,10 @@ def arranged(genre: Genre, tune: tunes.Tune) -> tunes.Tune:
     # Keep explicit reattacks. On a crowded chart, join repeated chords before dropping any changes.
     loop = written_once(t.loop) if len(t.loop) > harmony.MAX_LOOP else t.loop
     # Leave the band's phrasing intact. A held note can ring into the next attack.
-    return tunes.signed(replace(t, loop=harmony.fitted(loop)))
+    t = tunes.signed(replace(t, loop=harmony.fitted(loop)))
+    if genre.chart_speed and tunes.chart_speed(t):
+        return tunes.at_speed(t, genre.chart_speed)
+    return t
 
 
 def some(beats: float, there: float) -> float:

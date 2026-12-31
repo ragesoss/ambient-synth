@@ -301,6 +301,7 @@ export function startListening(player) {
     body.classList.toggle("playing", on);
     if (refreshNeeded) { refresh(); wake(); }
     if (quick.open) renderQuick(s);
+    if ($("genrePanel").open && !$("chartSpeed").hidden) showSpeed(s);
     if (wheel) desk.update(s);
     showScale();
   }
@@ -441,10 +442,21 @@ export function startListening(player) {
     $("styles").append(b);
   }
   // The music chooser edits a draft. The transport changes the band immediately.
+  function showSpeed(s) {
+    const speed = s.explain.harmony.chart_speed;
+    $("chartSpeed").hidden = !speed;
+    $("chartTempo").textContent = "Beat " + Math.round(50 + s.state.shape.tempo * 100) + " BPM";
+    for (const b of $("chartSpeed").querySelectorAll("button")) {
+      b.setAttribute("aria-pressed", +b.dataset.speed === speed);
+      b.onclick = () => player.chartSpeed(+b.dataset.speed);
+    }
+  }
   function showGenres(live) {
     const [title, style] = live ? player.picked() : [draft, genre];
     if (!title) return;
     $("genreTitle").textContent = title;
+    if (live) showSpeed(player.current());
+    else $("chartSpeed").hidden = true;
     $("genres").replaceChildren(...genres.map(g => {
       const b = document.createElement("button");
       const band = g.about || data.songs[title]?.about || "The score as written";

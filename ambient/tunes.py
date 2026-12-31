@@ -95,7 +95,7 @@ def signed(t: Tune) -> Tune:
 
 def unsigned(loop: list[dict]) -> list[dict]:
     """Only the music, without the identity used for lookup in a state."""
-    return [{k: v for k, v in e.items() if k != "tune"} for e in loop]
+    return [{k: v for k, v in e.items() if k not in ("tune", "double")} for e in loop]
 
 
 TUNES = {t.name: t for t in map(_read, sorted(FOLDER.glob("*.json")))}
@@ -183,6 +183,38 @@ def playing(state: dict) -> Tune | None:
     return on_chart(h)
 
 
+def chart_speed(t: Tune | None) -> int | None:
+    """Written bars per backing bar, where both readings fit on the grid."""
+    from .genres import of
+    if (t and (genre := of(t)) and genre.chart_speed and t.melody.bars % 2 == 0
+            and all(e["beats"] * t.k <= 64 and (e["beats"] * t.k * 2) % 1 == 0 for e in t.loop)):
+        return t.k
+    return None
+
+
+def at_speed(t: Tune, speed: int) -> Tune:
+    """Keep the written notes, including edits, in their own beats. Only the
+    chord lengths are stored in backing beats. Tag the reading so that cutting
+    a chart in half by hand cannot silently double the melody."""
+    if speed == t.k:
+        return t
+    loop = [{**e, "beats": e["beats"] * t.k / speed} for e in t.loop]
+    if speed == 2:
+        loop[0]["tune"] = t.name
+        loop[0]["double"] = True
+    else:
+        loop[0].pop("double", None)
+    return replace(t, k=speed, loop=loop)
+
+
+def reading(t: Tune, loop: list) -> Tune:
+    """Apply a saved chart's timing to the source arrangement."""
+    speed = 2 if isinstance(loop[0], dict) and loop[0].get("double") else 1
+    if speed != t.k and chart_speed(t):
+        return at_speed(t, speed)
+    return t
+
+
 def earlier_charts(t: Tune):
     """Recognise saved states and melody revisions from before all charts carried a name.
     Two older encodings changed only the division of identical chords, never the melody."""
@@ -207,6 +239,8 @@ def on_chart(h: dict) -> Tune | None:
     whose = loop[0].get("tune") if isinstance(loop[0], dict) else None
     if whose is not None:
         t = named(whose)
+        if t:
+            t = reading(t, loop)
         return t if t and t.metre == h["metre"] and (t.loop == loop or loop in earlier_charts(t)) else None
     # Only public tunes ever had unsigned charts. Try an exact match before a former spelling.
     if not isinstance(loop[0], dict):

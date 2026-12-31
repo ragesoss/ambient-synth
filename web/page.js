@@ -418,9 +418,11 @@ async function pick(tune, genre, metre = 0) {
 }
 // in the genre that is chosen, and in the metre if that is not the last tune's own; the one that is lit begins again as it was
 const tuneChip = (t, cls) => chip(t.id, t.id, "", () => pick(t.id, pickedNow()[1] || "", pickedNow()[2]), cls);
+const chartSpeed = speed => patch({ harmony: { chart_speed: speed } });
 // who plays: a genre's band; as it was written, whoever each tune has
 const whoPlays = (tune, g) => { const a = (!g.id && options.presets.find((p) => p.id === tune)?.about) || g.about; return `${a[0].toUpperCase()}${a.slice(1)}.`; };
 function buildPick() {
+  for (const speed of [1, 2]) $("pickSpeed").append(chip(String(speed), speed + "×", "", () => chartSpeed(speed)));
   for (const t of options.tunes) $("pickTune").append(tuneChip(t));
   for (const g of GENRES) {  // with no tune chosen, the first
     const b = chip(g.id, g.name, "", () => pick(pickedNow()[0] || options.tunes[0].id, g.id, pickedNow()[2]));
@@ -550,6 +552,9 @@ function renderPick(s) {
   const now = options.metres.find((m) => m.id === s.state.harmony.metre), named = (id) => options.metres.find((m) => m.id === id).name;
   for (const e of document.querySelectorAll(".picknow")) write(e, record ? record.name : tune ? [tune, put && now.name, (genre || !put) && its.name].filter(Boolean).join(" · ") : "");
   sayNow(s, now);
+  const speed = s.explain.harmony.chart_speed;
+  $("chartSpeedBox").hidden = !tune || !speed;
+  if (speed) select($("pickSpeed"), String(speed));
   if (!changed("pick", [tune, genre, now.id])) return;
   select($("pickMetre"), String(now.id));
   for (const b of $("pickMetre").children) b.disabled = !!tune && !its.metres.includes(+b.dataset.value) && +b.dataset.value !== now.id;
@@ -2755,7 +2760,7 @@ buildArt().then(() => {
     openChange, changeColor: path => CAT[homeOf(path)],
     current: () => status, picked: () => PICKED[status.explain.harmony.tune] || [],
     address: () => renderAddress(status), playOrStop, bringMicrophone, leaveRecord,
-    choose: (tune, genre) => pick(tune, genre, pickedNow()[2]),
+    choose: (tune, genre) => pick(tune, genre, pickedNow()[2]), chartSpeed,
     toast
   });
   listener.update(status, record, starting);

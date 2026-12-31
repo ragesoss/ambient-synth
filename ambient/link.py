@@ -32,6 +32,8 @@ def of(state: dict) -> dict | None:
         name = f"{tune.of}, {tune.genre}" if tune.genre else tune.of
         if name != tune.name:
             settings["metre"] = str(tune.metre)
+        if (speed := tunes.chart_speed(tune)) and speed != tunes.named(tune.name).k:
+            settings["chart"] = str(speed)
     else:
         name = _nearest(state)
     now, _ = read(name, settings)
@@ -73,6 +75,8 @@ def read(name: str | None, settings: dict, state: dict = DEFAULT) -> tuple[dict,
         put(lambda: {"harmony": {"metre": int(settings["metre"])}})
         if tune := tunes.playing(s):  # its players strike as that metre has it
             s = {**copy.deepcopy(whole(tune.name)), **{k: s[k] for k in ("volume", "locks", "evolve", "adaptive")}}
+    if "chart" in settings:
+        put(lambda: {"harmony": {"chart_speed": {"1": 1, "2": 2}[settings["chart"]]}})
     if "tuning" in settings:
         put(lambda: {"family": settings["tuning"]})
     if "key" in settings:
@@ -128,7 +132,7 @@ def _shared(state: dict) -> dict:
         # A changed chart can outlive the import, including its arrangements.
         t = tunes.named(chart[0]["tune"])
         if not t or t.of in tunes.OWN:
-            out["harmony"]["loop"] = [{k: v for k, v in chart[0].items() if k != "tune"}, *chart[1:]]
+            out["harmony"]["loop"] = [{k: v for k, v in chart[0].items() if k not in ("tune", "double")}, *chart[1:]]
     return out
 
 

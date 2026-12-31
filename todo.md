@@ -4,7 +4,7 @@ What is open, as of 2026-12-31. How to work here is in [CLAUDE.md](CLAUDE.md).
 
 ## For review
 
-- [Seven electronic arrangements](genres.md#electronic-arrangements). Compare dubstep with brostep and electro house with bass house on Mode Collapse and Chatbot Psychosis. Check the hat rolls in trap, the chord swells in future bass and the swing of UK garage. Decide by ear which grooves to develop further.
+- [Seven electronic arrangements](genres.md#electronic-arrangements). Check the hat rolls in trap, the chord swells in future bass and the swing of UK garage. Chart speed starts at 1× in dubstep and future bass and 2× in the other five.
 
 - [Em's Dash](https://modecollapse.ragesoss.com/em-s-dash/) opens with a fiddle and Irish guitar. Check how the new triplets lead into four and back to one, the accent on three and the quick change from F to B7. Try Irish traditional on a reel and a waltz too.
 
@@ -15,6 +15,8 @@ What is open, as of 2026-12-31. How to work here is in [CLAUDE.md](CLAUDE.md).
 - Check the [full-screen rendering changes](design/listening/stray-signals.md) in Stray Signals 0.14.0 on a physical high-resolution display, especially at a change of chord in Kaleidoblot.
 
 ## Next
+
+- Try half-time and double-time feel in bluegrass and jazz. Keep the melody, harmony and tempo steady while the rhythm section changes how it marks the pulse. Explore how the band moves into the new feel and back within a song, and how Evolve could make that choice. Chart speed remains independent.
 
 - **[AI transparency](https://github.com/ragesoss/mode-collapse/issues/1):** a typography that tells a person's words from a robot's, a real introduction to About and a real preamble to the README. Later, quotes of the artists, and of the owner about each work. The introduction, the preamble and the owner's quotes are the owner's to write: ask for them, and do not make them up.
 

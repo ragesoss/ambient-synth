@@ -80,6 +80,9 @@ def describe(path: str, a, b, state: dict) -> str:
         return "Scale: " + ("; ".join(parts) if not preset or not (added or gone) else f"now {music.SCALES[preset][0]}")
     if path == "harmony.loop":
         from . import harmony
+        if (isinstance(a[0], dict) and isinstance(b[0], dict)
+                and a[0].get("tune") == b[0].get("tune") and a[0].get("double") != b[0].get("double")):
+            return "Chart speed 2×" if b[0].get("double") else "Chart speed 1×"
         slots = music.slots_of(state["tones"])
         nums = lambda loop: "–".join(harmony.numeral(state["key"], slots, d) for d in loop)
         return f"Loop: {nums(a)} → {nums(b)}"
@@ -434,6 +437,8 @@ def _loop(h: dict, slots, rng: random.Random, size: float, nums, tune=None):
         what = " (half as long)"
     if tune and "tune" in loop[0]:
         new[0] = {**new[0], "tune": tune.name}
+        if loop[0].get("double"):
+            new[0]["double"] = True
     if new == loop:
         return None, None
     return {"harmony": {"loop": new}}, f"Loop: {nums(loop)} → {nums(new)}{what}"

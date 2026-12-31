@@ -193,6 +193,38 @@ const made = require("./made.cjs");
         assert.equal(await q.textContent("#status"), "playing");
       } finally { await q.close(); }
     },
+    "Two written bars per beat pattern, from a link and in the live genre panel": async () => {
+      const q = await b.newPage({viewport:{width:390,height:844},reducedMotion:"reduce"});
+      q.on("pageerror", e => errors.push(e.message));
+      const ui = q.locator("#listening"), click = sel => ui.locator(sel).click();
+      const seen = () => q.evaluate(() => JSON.parse(localStorage.getItem("ambient.seen")).status);
+      try {
+        await q.goto(ours.url + "mode-collapse-dubstep/?chart=2");
+        await q.waitForFunction(() => document.getElementById("status")?.textContent === "stopped");
+        await click("#play");
+        await q.waitForSelector('#silence[aria-label="Stop"]');
+        await click("#liveGenre");
+        const before = await seen();
+        assert.equal(before.explain.harmony.chart_speed, 2);
+        for (const speed of [1, 2]) {
+          const sel = '#chartSpeed button[data-speed="' + speed + '"]';
+          await click(sel);
+          await ui.locator(sel + '[aria-pressed=true]').waitFor();
+          const now = await seen();
+          assert.equal(now.explain.harmony.loop_bars, 32 / speed);
+          assert.equal(now.state.shape.tempo, before.state.shape.tempo);
+          assert.deepEqual(now.state.beat, before.state.beat);
+          assert.equal(await q.textContent("#status"), "playing");
+        }
+        await click('#genres [aria-label="Trap"]');
+        await q.waitForFunction(() => JSON.parse(localStorage.getItem("ambient.seen")).status.state.beat.drums === "Trap rolls");
+        assert.equal((await seen()).explain.harmony.chart_speed, 2);
+        await click("#liveGenre");
+        await click('#genres [aria-label="Future bass"]');
+        await q.waitForFunction(() => JSON.parse(localStorage.getItem("ambient.seen")).status.state.beat.drums === "Future bass");
+        assert.equal((await seen()).explain.harmony.chart_speed, 1);
+      } finally { await q.close(); }
+    },
     "Amount and Speed change the individual controls, keep the line and work during play": async () => {
       const q = await b.newPage({viewport:{width:390,height:844},reducedMotion:"reduce"});
       q.on("pageerror", e => errors.push(e.message));

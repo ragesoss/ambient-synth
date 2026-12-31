@@ -127,7 +127,7 @@ class App:
                 generation = m["line"]["generation"] if m["line"] else 0
                 original = None
                 if generation:
-                    source = tunes.named(m["line"]["source"])
+                    source = tunes.reading(tunes.named(m["line"]["source"]), room.state["harmony"]["loop"])
                     original = compose._written(room.state, source, source.melody)
                     # Fit both lines by the same amount. A single new low note
                     # can move the whole performance up an octave.
