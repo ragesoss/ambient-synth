@@ -2073,7 +2073,7 @@ function sayPattern() {
 }
 // Which parts of the music move it, and its own settings. The sound stays as it is
 function buildMix(name) {
-  const { inputs, controls, patterns, choices = [], chordPattern = "" } = gallery.studyInfo(name), voices = el("div", "chips"), heard = !inputs.length;  // heard: it is drawn from the sound, all of it, and no part can be kept from it
+  const { inputs, controls, patterns, choices = [] } = gallery.studyInfo(name), voices = el("div", "chips"), heard = !inputs.length;  // heard: it is drawn from the sound, all of it, and no part can be kept from it
   $("artTabs").lastElementChild.textContent = heard ? "View" : "Voices"; Object.assign($("mixBtn"), { textContent: heard ? "View" : "Voices", title: `${heard ? "How the sound is drawn" : "Which parts of the music move the picture"}; the sound stays as it is` });
   $("mix").setAttribute("aria-label", heard ? "How the sound is drawn" : "What moves the picture"); $("mix").dataset.says = heard ? "How it is drawn" : "Voices: what moves it";
   for (const v of Object.keys(gallery.VOICES).filter((v) => inputs.includes(v) && (gallery.LEADS[name] ?? [v]).includes(v))) {
@@ -2087,7 +2087,7 @@ function buildMix(name) {
     const home = el("label", "", "<span></span> <select></select>"), its = home.lastChild; home.id = "tonicMix"; its.append(new Option("Random each time", ""), ...patterns.map((p) => new Option(p, p)));  // with a pattern for each chord, that of the tonic can be chosen
     its.onchange = () => { (art.values.tonics ??= {})[KEY_PC[status.state.key]] = its.value || undefined; };
     all.value = art.values.pattern ?? ""; if (all.selectedIndex < 0) { delete art.values.pattern; all.value = ""; }  // (a link may name the one that is there by itself)
-    all.onchange = () => { if (all.value) art.values.pattern = all.value; else delete art.values.pattern; home.hidden = !!record || !gallery.LED.has(name) || all.value !== chordPattern; };
+    all.onchange = () => { if (all.value) art.values.pattern = all.value; else delete art.values.pattern; home.hidden = !!record || !gallery.LED.has(name) || !!all.value; };
     all.onchange(); $("mix").append(row, home); sayTonic();
   }
   for (const { key, label, options, legend, colors } of record ? [] : choices) {  // (in a recording it is not known who plays what)

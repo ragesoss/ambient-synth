@@ -159,12 +159,6 @@ def main() -> None:
 
     web = ROOT / "web"
     app = {p.name: p.read_bytes() for p in web.glob("*.js")}
-    # Far afield uses the kit's canvas host and its main-thread fallback.
-    # Keep the source modules unchanged, including their relative imports.
-    with zipfile.ZipFile(ROOT / "licences" / "stray-signals-source.zip") as kit:
-        for name in ("canvas.js", "ink.js", "timing.js", "patterns.js",
-                     "studies/kaleidoblot/index.js", "studies/kaleidoblot/motifs.js"):
-            app[f"signals/{name}"] = kit.read(name)
     # One cover per written tune, including the pickup. Only Music needs these.
     prints = {}
     for path in sorted((ROOT / "tunes").glob("*.json")):

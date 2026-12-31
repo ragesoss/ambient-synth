@@ -710,7 +710,7 @@ const HOOK = () => {
       });
       assert.deepEqual(wrong, []);
     },
-    "Glider goes with the beat, and Entropy with the chords": async () => {
+    "Glider goes with the beat, and Entropy and Kaleidoblot with the chords": async () => {
       await page.goto("about:blank"); await page.goto(ours.url + "#disco"); await ready(); await lab();
       const wrong = await page.evaluate(async () => {
         const { box, failed, wrong, art, small, look, until, EVENTS, names } = lab();
@@ -759,11 +759,17 @@ const HOOK = () => {
         Math.random = random;
         delete art.values.pattern; art.values.tonics = { 0: "Halo" }; art.show("Entropy"); art.frame(0, [{ ...chord(0, "I", 4), key: 0 }]); art.frame(2, []); await until("the tonic has not the pattern that is chosen for it", () => box.querySelector("canvas").dataset.pattern === "Halo");
         // A note that is not in the chord brings in the pattern of the chord that it makes with the others; not if the melody does not move the picture
-        const halves = async (says, share) => {
-          art.show("SF12"); art.show("Entropy"); art.frame(0, [sung(0, "I")]); art.frame(4, [sung(4, "vi")]); const given = art.frame(8, [sung(8, "I", 9)]).map((x) => `${x.name} ${x.pitch}`).join(); if (given !== "chord 700,chord 400,chord 0") wrong.push(`Entropy is given ${given}`);
-          art.frame(9, [{ kind: "melody", t: 9, at: 884, dur: 5 }]); art.frame(11, []); await until(says, () => art.blend.length === share.length && art.blend.every(({ weight }, i) => Math.abs(weight - share[i]) < 0.01));
+        const halves = async (study, share) => {
+          art.show("SF12"); art.show(study); art.frame(0, [sung(0, "I")]); art.frame(4, [sung(4, "vi")]); const given = art.frame(8, [sung(8, "I", 9)]).map((x) => `${x.name} ${x.pitch}`).join(); if (given !== "chord 700,chord 400,chord 0") wrong.push(`${study} is given ${given}`);
+          art.frame(9, [{ kind: "melody", t: 9, at: 884, dur: 5 }]); art.frame(11, []); await until(`${study} did not blend the prints in shares ${share}`, () => art.blend.length === share.length && art.blend.every(({ weight }, i) => Math.abs(weight - share[i]) < 0.01));
         };
-        art.values.tonics = {}; await halves("an A over C major does not bring in the A minor", [0.5, 0.5]); art.muted.add("melody"); await halves("a melody that does not move the picture does", [1]); art.muted.delete("melody");
+        art.values.tonics = {};
+        for (const name of ["Entropy", "Kaleidoblot"]) {
+          await halves(name, [0.5, 0.5]);
+          art.muted.add("melody");
+          await halves(name, [1]);
+          art.muted.delete("melody");
+        }
         box.remove(); return [...wrong, ...failed];
       });
       assert.deepEqual(wrong, []);

@@ -1,4 +1,4 @@
-Stray Signals 0.14.0-melody.1
+Stray Signals 0.14.0
 Original project code · BSD-2-Clause
 
 SF12 · Igor Spasić · Gȧrt
@@ -58,7 +58,7 @@ Stray Signals code · BSD-2-Clause
 Upstream · MIT
 https://git.ediblemonad.dev/art-playground-love/tree/art/flow?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f
 Adaptation · Stray Signals
-Eight Fennel particle studies adapted to Canvas and WebGL 2 with interpolated fields, sampled trails, a moving current, pitch responses and transitions between any two patterns.
+Eight Fennel particle studies adapted to Canvas and WebGL 2 with interpolated fields, sampled trails, a moving current, pitch responses and transitions between any two patterns. A remembered melody can rewrite the currents, launch sites and pigments of each print.
 
 Reflections · Akshay Nair · Circles
 Stray Signals code · BSD-2-Clause
@@ -100,14 +100,14 @@ Stray Signals code · BSD-2-Clause
 Upstream · MIT
 https://git.ediblemonad.dev/art-playground-love/tree/art/kaleidoscope?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f
 Adaptation · Stray Signals
-Fold six animated patterns into mirrored wedges. Both inks follow one moving set of mirrors through a transition.
+Canvas and WebGL 2 fold six animated patterns through one moving set of mirrors. Chord tones can blend several inks. Melody memory changes each motif, palette and fold.
 
 Fractals · Akshay Nair
 Stray Signals code · BSD-2-Clause
 Upstream · MIT
 https://git.ediblemonad.dev/art-playground-love/tree/art/fractal?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f
 Adaptation · Stray Signals
-Three quadratic fractals share an orbit. Musical changes in projection and magnification carry a single bud between views.
+Three quadratic fractals share an orbit. Musical changes in projection and magnification carry a single bud between views. WebGL 2 samples the orbits directly at display resolution.
 
 Systems · Akshay Nair
 Stray Signals code · BSD-2-Clause
@@ -121,7 +121,7 @@ Stray Signals code · BSD-2-Clause
 Upstream · BSD-2-Clause
 https://github.com/igr/gart/blob/5ce5e32c4b71554bc7caf7dec7965dd1b4e0d7b5/arts/palecircles/src/palecircles/PaleCircles.kt
 Adaptation · Stray Signals
-A seeded 12 by 12 drawing assigns a semitone to each stack. Attacks travel through the rings in five distinct inks. Each neighbour receives a small delayed impulse.
+A seeded 12 by 12 drawing assigns a semitone to each stack. Attacks travel through the rings in five distinct inks. Each neighbour receives a small delayed impulse. A WebGL 2 brush draws the same rings at display resolution.
 
 Rugae · Igor Spasić · Gȧrt
 Stray Signals code · BSD-2-Clause
@@ -142,7 +142,7 @@ Stray Signals code · BSD-2-Clause
 Upstream · BSD-2-Clause
 https://github.com/igr/gart/blob/5ce5e32c4b71554bc7caf7dec7965dd1b4e0d7b5/arts/flowforce/src/flowforce/Orb2.kt
 Adaptation · Stray Signals
-The browser follows 18,700 seeded trajectories through the five-term field. Pitched gestures bend the currents and carry the grains forward or back. Occluded grains are skipped.
+The browser follows 18,700 seeded trajectories through the five-term field. Pitched gestures bend the currents and carry the grains forward or back. Occluded grains are skipped. WebGL 2 keeps the paths on the GPU and samples the same musical waves.
 
 Rects Over · Igor Spasić · Gȧrt
 Stray Signals code · BSD-2-Clause

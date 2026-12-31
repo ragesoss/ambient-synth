@@ -3,26 +3,25 @@
 // The notes are the conductor's events (ambient/conductor.py), and the time is that of what is heard, in seconds, from its beginning.
 import { mountStudy, studies as theirs, studyInfo as theirInfo, placardFor as theirPlacard, collectionInfo } from "./stray-signals.js";
 import { position, noteLength } from "./melody.js";
-import * as afield from "./far-afield.js";
 import * as spectrogram from "./spectrogram.js";
 export { collectionInfo };
 // Pictures of our own, that are not in the collection. Each has its INFO, as studyInfo() of the collection says it, and a mount(). They are given the sound, and what the notes are in
 const OWN = new Map([spectrogram].map((its) => [its.INFO.name, its])), all = [...theirs, ...OWN.keys()];
-const BLOT = "Kaleidoblot";
+const BLOT = "Kaleidoblot", AFIELD_DRIFT = 0.36;
 // Autumn leaves composite has one additional control for its photographs.
 const LEAVES = "Autumn leaves composite", PHOTOS = { key: "photos", label: "Photographs", min: 0, max: 1, initial: 0.5 };
 export const studyInfo = (name) => {
   const its = OWN.get(name)?.INFO ?? theirInfo(name);
-  if (name === BLOT) return { ...its, chordPattern: afield.CHORDS };
+  if (name === BLOT) return { ...its, controls: its.controls.map(c => c.key === "drift" ? { ...c, initial: AFIELD_DRIFT } : c) };
   return name === LEAVES ? { ...its, controls: [PHOTOS, ...its.controls] } : its;
 };
 export const placardFor = (name, pattern) => OWN.get(name)?.INFO.placard ?? theirPlacard(name, pattern);
 // Those of the collection that are not shown here, and the one that a link to such a one opens now (web/share/views.json, `was`, has its page do so too)
 export const INSTEAD = { Licium: "Licium Waves" };
-// Entropy and Flow are drawn by the graphics card, if there is one. Where there is none a browser may do its work in software, and not say that it is slow: then the page
+// These prints are drawn by the graphics card, if there is one. Where there is none a browser may do its work in software, and not say that it is slow: then the page
 // comes to a crawl, with seven pictures a second, and without WebGL there are forty (see mountStudy, `renderer`). So it is asked for its name. But Safari's is always the
 // same, and a card may be slow too: so it is also seen how many pictures a second there are (`#keepUp`)
-const BY_CARD = new Set(["Entropy", "Flow"]);
+const BY_CARD = new Set(["Entropy", "Flow", BLOT, "Fractals", "Pale Circles", "Orb2"]);
 let software = null, webgl = false;
 function inSoftware() {
   if (software == null) {
@@ -279,14 +278,10 @@ export const LED = new Set(["Entropy", "Flow", "Harmongraph", "Constraints", BLO
 // (V, vii° and the ♭II that can take the V's place), or away (the others)
 const DOES = [..."HBAHHAABAHAB"].map((x) => ({ H: "home", A: "away", B: "back" })[x]);  // by the root, from the home note
 const FEW = new Set(["Fractals"]);
-// The empty choice is the default. Kaleidoblot can still follow chords
-// when requested directly or by a link with a tonic pattern.
 export function waysOf(name) {
   if (name === LEAVES) return [["", EVEN], [IN_TURN, "One after another"]];
   if (!LED.has(name)) return [["", "One after another"]];
-  const ways = [[studyInfo(name).chordPattern ?? "", byChord(name)], [SHUFFLED, "In random order"]];
-  if (name === BLOT) ways.unshift(["", "Far afield"]);
-  return ways;
+  return [["", byChord(name)], [SHUFFLED, "In random order"]];
 }
 export const byChord = (name) => (FEW.has(name) ? "Home, away and back" : "One for each chord");
 
@@ -308,9 +303,9 @@ function following(e, before) {
   if (!e.prog || (e.pos + 1 === e.prog.length && before !== e.prog.join())) return null;
   const i = (e.pos + 1) % e.prog.length; return { chord: named(e.prog[i], e.roots?.[i], e.key), root: e.roots?.[i] };
 }
-// Entropy can go further: it is told which chord each pattern is for, by its notes, and then every note that sounds pulls it towards the patterns of the chords that it would
-// make with the others. So while a chord sounds its pattern is there, and a note that is not in it brings in some of another's
-const PULLED = new Set(["Entropy"]);
+// Entropy and Kaleidoblot can blend several prints at once. A note outside
+// the chord pulls in some ink from the other chords that contain it.
+const PULLED = new Set(["Entropy", BLOT]);
 // The notes of the chord `e`, in semitones above the home note: those that are heard, and those that its numeral says
 const notesOf = (e) => [...new Set([...(e.notes ?? []).map((n) => ((Math.round(n.at / 100) % 12) + 12) % 12), ...(e.tones?.[e.pos] ?? [])])];
 const eased = (now, at, long) => { const x = long ? Math.min(1, Math.max(0, (now - at) / long)) : 1; return x * x * (3 - 2 * x); };
@@ -479,14 +474,14 @@ export class Art {
     this.#catchUp = false;
     this.#remembers = name && studyInfo(name)?.supportsMelody;
     if (!name) return;
+    if (name === BLOT) this.values.drift ??= AFIELD_DRIFT;
     this.#mount();
   }
   #mount() {
     const name = this.study; this.#timed = null;
     const onError = () => { if (this.study !== name) return; if (name !== LEAVES || onPage) { this.#failed(name); return; } onPage = true; this.#mount(); };
     try {
-      if (name === BLOT) this.#view = afield.mount(this.#root, kept ?? FILE, this.#still.matches, onError, this.values);
-      else this.#view = OWN.get(name)?.mount(this.#root, { onError, sound: this.#sound, still: this.#still.matches }) ??
+      this.#view = OWN.get(name)?.mount(this.#root, { onError, sound: this.#sound, still: this.#still.matches }) ??
         mount(this.#root, name, { onError, quality: "playback", ...(BY_CARD.has(name) && inSoftware() ? { renderer: "canvas" } : {}), values: this.#named });
     } catch (e) { queueMicrotask(onError); }
     this.#bound = null;
@@ -574,7 +569,7 @@ export class Art {
     if (way !== this.#way) { this.#changes = null; this.#way = way; }
     if (LED.has(this.study) && !this.#still.matches && !this.#changes) {
       if (way === SHUFFLED) this.#changes = new Changes(this.study, this.pattern);
-      else if (way === (this.study === BLOT ? afield.CHORDS : "")) this.#changes = new ByChord(this.study, this.pattern);
+      else if (!way) this.#changes = new ByChord(this.study, this.pattern);
     }
     let pattern = this.#changes?.between(now, this.muted.has("chord") ? events.filter((e) => e.kind !== "chord") : events, this.values.tonics);
     if (PULLED.has(this.study) && this.#changes?.live) {

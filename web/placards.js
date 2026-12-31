@@ -66,6 +66,7 @@ export const OURS = {
     "<b>Rings and fans:</b> a stroke goes along the curves, but a note on the backbeat crosses them at a right angle, so the strokes stand out like spokes. The backbeat is a strong snare, clap or rim shot, and where there is no drummer, the chord that the band strikes between the bass notes, as in " + link("red-wing", "Red Wing") + ". The other drums do nothing here, and nor does the arpeggio, which would fill the sheet within seconds.",
     "As the sheet fills, the oldest strokes make room for new ones. When the music stops the drawing stays, to be looked at."],
   "Flow": [
+    "The tune sets the currents, the colours and where the particles begin. Improvise a turn and the strands follow a different course until the player comes round to that passage again.",
     "The bass lets new particles go, and the melody turns the strands near them. The chord bends the broad currents, by where its root lies above the home note. A note of the arpeggio sweeps across, and a drum splits some of the trails.",
     "Every chord has one of the eight patterns for its own, that is there whenever the chord is. The currents of the two mix under the particles, so the strands bend over from one to the next, and the new pattern has fully arrived just as the chord changes. So from one chord to another it is always the same change, as in " + link("red-wing", "Red Wing") + ".", WAYS],
   "Reflections": [
@@ -83,9 +84,9 @@ export const OURS = {
     "Every chord has one of the eight rules for its own, and with it its colours. The pens take up the new rule as the chord changes. What was drawn before fades slowly underneath. It shows best where chords last, as in " + link("mode-collapse", "Mode Collapse") + ".", WAYS,
     "The bass sends a row of shoots in from one of the walls. A melody note gives a growing branch another heading, that depends on the note, and a note of the arpeggio opens one into a small fan. The chord tilts the mirror that the next forks are made with, and a drum has some of the pens turn at right angles."],
   "Kaleidoblot": [
-    "Sixteen spokes carry two nets of light. As the music plays, the mirrors slowly open, slip off centre and twist the amber loops through the paler ones.",
-    "In <a href=\"https://ragesoss.github.io/stray-signals/walk/?study=Kaleidoblot\" target=\"_blank\" rel=\"noopener\">Far afield</a>, each phrase changes one part of the drawing. A leap in the melody stretches the pattern. The bass helps place its centre, and the drums and plucked strings turn the mirrors. Each change takes twelve seconds.",
-    "Under Art controls you can also choose one of the six fixed patterns or let each chord bring back its own pattern. The two inks share a moving set of mirrors as the chords change.", WAYS,
+    "Each chord brings back its own print. The mirrors remember the melody, so the same chord can look different on the next pass.",
+    "The six prints share a set of moving mirrors. A note outside the chord can draw in ink from another print. As the player departs from the written tune, the mirrors open or slip off centre and the ink twists inside them.",
+    "To watch the mirrors change over a single print, choose p3 under Voices. It’s the print from <a href=\"https://ragesoss.github.io/stray-signals/walk/?study=Kaleidoblot\" target=\"_blank\" rel=\"noopener\">Far afield</a>.", WAYS,
     "The bass sends a crease out through the mirrors, the melody curls the ink, and a drum ruffles its edges. A chord tilts the ink and leaves it so, by where its root lies above the home note. A note of the arpeggio shakes a narrow band, and which one depends on the note."],
   "Fractals": [
     "There are three prints, so here they are not for chords but for what the chords do in the key. One is home: the I, the iii and the vi, and the ♭III. One is the way back to it: the V, the vii° and the ♭II. And one is for the others, away from home, such as the IV and the ii. So you can see a tune go out and come home again, as in " + link("red-wing", "Red Wing") + ".",

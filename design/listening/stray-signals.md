@@ -1,5 +1,7 @@
 # Stray Signals brief · Smooth edges on a full screen
 
+[Stray Signals 0.14.0](https://github.com/ragesoss/stray-signals/releases/tag/v0.14.0) now scales six WebGL 2 studies and several Canvas drawings to the display in playback mode. Mode Collapse uses that setting and switches to Canvas on slow graphics hardware. The measurements below describe the earlier version.
+
 In Mode Collapse the picture fills the window from before Play through playback. Some curves and diagonals look like stair steps at desktop size. Aim for a smooth edge in a still and a stable edge as it moves. Preserve the grain, dots, line weights and density that belong to each work.
 
 ## Reproduce

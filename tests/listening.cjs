@@ -180,7 +180,47 @@ const made = require("./made.cjs");
         assert.equal(await q.textContent("#status"), "playing");
       } finally { await q.close(); }
     },
-    "Kaleidoblot opens on Far afield and still understands fixed patterns and tonic links": async () => {
+    "Kaleidoblot follows chords and a changed note leaves a mark until Stop": async () => {
+      const q = await b.newPage();
+      q.on("pageerror", e => errors.push(e.message));
+      try {
+        await q.goto(ours.url + "mode-collapse/kaleidoblot/");
+        await q.waitForSelector("#art canvas[data-ready]");
+        await q.waitForFunction(() => document.getElementById("status")?.textContent === "stopped");
+        assert.equal(await q.textContent("#mix select option:checked"), "One for each chord");
+        assert.equal(await q.inputValue("#mix input[type=range]"), "36");
+        assert.equal(await q.getAttribute("#art canvas", "data-pattern"), "p3");
+        // Hold p3 still and let each immediate gesture fade. Only the
+        // remembered variation can change the print between comparisons.
+        const result = await q.evaluate(async () => {
+          const app = JSON.parse(document.getElementById("baked").textContent).paths.app;
+          const {mountStudy} = await import(new URL(app + "/stray-signals.js", document.baseURI));
+          const worker = window.Worker, root = document.createElement("div");
+          const written = {beats:4, notes:[[0,1,0],[1,1,100],[2,1,200],[3,1,300]]};
+          const play = reducedMotion => {
+            const v = mountStudy(root, "Kaleidoblot", {quality:"playback", renderer:"canvas",
+              reducedMotion, values:{pattern:"p3", drift:0}, melody:{written}});
+            const image = () => v.canvas.toDataURL(), before = image();
+            v.frame(0,[{name:"melody",position:0,length:1,pitch:0,duration:.1}]);
+            v.frame(16);
+            const exact = image() === before;
+            v.frame(17,[{name:"melody",position:1,length:1,pitch:700,duration:.1}]);
+            v.frame(33);
+            const changed = image() !== before;
+            v.frame(null);
+            const restored = image() === before;
+            v.dispose();
+            return [exact,changed,restored];
+          };
+          try {
+            window.Worker = undefined;  // synchronous Canvas rendering
+            return [play(false),play(true)];
+          } finally { window.Worker = worker; }
+        });
+        assert.deepEqual(result, [[true,true,true],[true,false,true]]);
+      } finally { await q.close(); }
+    },
+    "Kaleidoblot still understands fixed patterns and tonic links": async () => {
       const q = await b.newPage();
       q.on("pageerror", e => errors.push(e.message));
       try {
@@ -194,44 +234,16 @@ const made = require("./made.cjs");
               home.hidden ? null : home.querySelector("select").value];
           });
         };
-        assert.deepEqual(await open(), ["Far afield", "p3", null]);
-        // Use the on-page painter for synchronous comparisons. With drift
-        // off, wait out the brief gestures before checking the mirrors.
-        const result = await q.evaluate(async () => {
-          const app = JSON.parse(document.getElementById("baked").textContent).paths.app;
-          const {mount} = await import(new URL(app + "/far-afield.js", document.baseURI));
-          const root = document.createElement("div"), worker = window.Worker;
-          const create = reduced => mount(root, null, reduced, error => { throw error; }, {drift:0});
-          const play = (reduced, pattern) => {
-            const v = create(reduced), pulses = Array.from({length:75}, (_,i) =>
-              ({name:"melody",t:i/4,pitch:100*(i%7),amount:1}));
-            const image = () => root.firstChild.toDataURL();
-            const before = image(), settings = {drift:0, pattern};
-            v.frame(0,[],settings);
-            v.frame(18.25,pulses.slice(0,-1),settings);
-            v.frame(18.5,[pulses.at(-1)],settings);
-            v.frame(32,[],settings);
-            const changed = before !== image();
-            v.frame(null);
-            const restored = before === image();
-            v.dispose();
-            return [changed, restored];
-          };
-          try {
-            window.Worker = undefined;
-            return [play(false), play(true), play(false,"p3")];
-          } finally { window.Worker = worker; }
-        });
-        assert.deepEqual(result, [[true,true],[false,true],[false,true]]);
-        assert.deepEqual(await open("?pattern=p2"), ["p2","p2",null]);
-        assert.deepEqual(await open("?tonic=p5"), ["One for each chord","p3","p5"]);
+        assert.deepEqual(await open("?pattern=p2&drift=72"), ["p2","p2",null]);
+        assert.equal(await q.inputValue("#mix input[type=range]"), "72");
+        assert.deepEqual(await open("?pattern=chords&tonic=p5"), ["One for each chord","p3","p5"]);
         await q.waitForFunction(() => new URLSearchParams(location.search).get("tonic") === "p5");
         await q.click("#play");
         await q.waitForSelector('#art canvas[data-pattern="p5"]');
         await q.click("#silence");
       } finally { await q.close(); }
     },
-    "Entropy remembers the lead across changes, rests, repeats and picture switches": async () => {
+    "Entropy, Flow and Kaleidoblot remember the lead across changes, rests, repeats and picture switches": async () => {
       const q = await b.newPage();
       q.on("pageerror", e => errors.push(e.message));
       try {
@@ -293,7 +305,10 @@ const made = require("./made.cjs");
           save("rest");
           art.show("Flow");
           hear(.4,step(0,4),hit(0,4,64));
-          save("other");
+          save("flow");
+          art.show("Kaleidoblot");
+          hear(.5);
+          save("mirrors");
           art.show("Entropy");
           hear(.6,step(0,6),hit(0,6,68));
           save("back");
@@ -322,7 +337,8 @@ const made = require("./made.cjs");
         assert.deepEqual(at.exact, original);
         assert.deepEqual(at.fill, [original[0],fill,...original.slice(1)]);
         assert.deepEqual(at.rest, [original[0],fill,...original.slice(2)]);
-        assert.equal(at.other, null);
+        assert.deepEqual(at.flow, [original[0],fill,changed,original[3]]);
+        assert.deepEqual(at.mirrors, at.flow);
         assert.deepEqual(at.back, [original[0],fill,changed,edit]);
         assert.deepEqual(at.next, at.back);
         assert.deepEqual(at.repair, [...original.slice(0,2),changed,edit]);
