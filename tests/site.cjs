@@ -43,9 +43,10 @@ const SILENT = () => {
   };
 };
 
-async function browser(which) {
-  if (which === "chromium") return playwright.chromium.launch({ args: ["--mute-audio", "--autoplay-policy=document-user-activation-required"],
-    channel: process.env.CHROME_CHANNEL || undefined, ignoreDefaultArgs: ["--autoplay-policy=no-user-gesture-required"] });
+async function browser(which, { kiosk = false } = {}) {
+  if (which === "chromium") return playwright.chromium.launch({ args: ["--mute-audio",
+    kiosk ? "--autoplay-policy=no-user-gesture-required" : "--autoplay-policy=document-user-activation-required"],
+    channel: process.env.CHROME_CHANNEL || undefined, ignoreDefaultArgs: kiosk ? [] : ["--autoplay-policy=no-user-gesture-required"] });
   // Mesa's software driver, which WebKit draws with on a Linux computer, breaks down now and then as the pictures change, and takes the page with it. Without it WebKit draws by itself
   const b = await playwright[which].launch(which === "webkit" ? { env: { ...process.env, WEBKIT_SKIA_ENABLE_CPU_RENDERING: "1" } } : {}), open = b.newContext.bind(b);
   b.newContext = async (...a) => { const context = await open(...a); await context.addInitScript(SILENT); return context; };

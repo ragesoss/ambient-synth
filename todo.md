@@ -4,6 +4,7 @@ What is open, as of 2026-12-30. How to work here is in [CLAUDE.md](CLAUDE.md).
 
 ## For review
 
+- [TV app](tv/README.md). The local package includes the website and a phone remote. Check the actual kiosk's audio permission, room speaker routing and timing with ROOM. Verify that leaving TV mode releases the audio output, and try an idle update and rollback before using the update path for MC releases.
 - Chatbot Psychosis is ready to hear in the player. Check the fiddle over the two B/G changes at the ends of the second and third parts, and the chromatic run in the third part. The MusicXML export and catalog entry now play through the same arrangement code. Try switching both to bossa nova and dub.
 - [Listening first](design/listening/README.md) includes melody memory in Entropy, Flow and Kaleidoblot. The mirrors of Far afield now move across chord changes. The arrow beside Evolve opens Amount and Speed. Silent atmosphere stays off. Gradually retracing evolution and changing mode across the whole score remain proposals.
 - [Big Sciota](https://agpedia.org/big-sciota) has an Agpedia source in its placard. When Agpedia has articles for Red Wing and Down Yonder, add the links and use them to write the historical notes in [the placards](web/tune-notes.js).

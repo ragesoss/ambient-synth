@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mode Collapse · TV remote</title>
+<style>
+:root { color-scheme:dark; --ink:#f9f5ee; --muted:#b9c4c3; --sun:#ffc263; --line:#ffffff24; --night:#101619; font:16px/1.4 system-ui,sans-serif; background:var(--night); color:var(--ink) }
+* { box-sizing:border-box }
+body { margin:0 auto; max-width:620px; padding-bottom:max(22px,env(safe-area-inset-bottom)); --pad:clamp(16px,5vw,30px) }
+[hidden] { display:none !important }
+button,select,input { font:inherit; cursor:pointer; color:inherit; touch-action:manipulation }
+button,select { background:#ffffff10; border:1px solid var(--line); border-radius:14px; min-height:44px; padding:0 12px; font-weight:570 }
+button:disabled { opacity:.45 }
+button:active { transform:scale(.98) }
+:focus-visible { outline:3px solid white; outline-offset:2px }
+header,.row,.line { display:flex; align-items:center; justify-content:space-between; gap:12px }
+header { padding:max(18px,env(safe-area-inset-top)) var(--pad) 15px; position:relative; z-index:1; text-shadow:0 1px 5px #112 }
+h1 { display:flex; align-items:center; gap:8px; margin:0; font-size:18px; letter-spacing:-.035em }
+h1 svg { width:30px; color:var(--sun) }
+#connection { display:flex; align-items:center; gap:7px; font-size:14px }
+#connection::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--muted) }
+.online #connection::before { background:#86e3b5 }
+#notice { margin:0; padding:12px var(--pad); background:#392d23; color:#ffe6c2; position:sticky; top:0; z-index:4 }
+fieldset { padding:0; border:none; margin:0; min-width:0 }
+#hero { position:relative; isolation:isolate; padding:clamp(50px,13vh,132px) var(--pad) 12px }
+#hero::before,#hero::after { content:""; position:absolute; inset:-95px 0 0; z-index:-1 }
+#hero::before { background:var(--print) center / cover }
+#hero::after { background:linear-gradient(#070e15d9 5%,#070e1533 42%,#101619e0 86%,var(--night)) }
+#music { display:flex; align-items:center; justify-content:space-between; gap:14px }
+#music>div { min-width:0; flex:1 }
+.choice { display:flex; align-items:center; position:relative; min-height:44px; gap:12px }
+.choice::after { display:block; content:""; width:8px; height:8px; transform:rotate(45deg); border:solid currentColor; border-width:0 2px 2px 0; margin:0 4px 5px 0; flex:none }
+.choice:focus-within { outline:2px solid var(--sun); border-radius:4px }
+.choice select { position:absolute; inset:0; width:100%; opacity:0; height:100% }
+#tuneText { font:italic 400 clamp(31px,8.8vw,48px)/1.04 Georgia,serif; letter-spacing:-.045em; text-shadow:0 1px 20px #000 }
+#genreText { font-size:17px; font-weight:600; color:var(--sun) }
+#transport { display:grid; place-items:center; border-radius:50%; width:70px; height:70px; flex:none; color:var(--night); background:var(--sun); box-shadow:0 3px 22px #0003 }
+#transport::before { content:""; border:solid transparent; border-width:13px 0 13px 21px; border-left-color:currentColor; margin-left:5px }
+#transport.stop::before { border:none; width:21px; height:21px; background:currentColor; border-radius:4px; margin:0 }
+section { margin:0 var(--pad); padding:16px 0; border-top:1px solid var(--line) }
+.line { min-height:44px }
+.line + .line { margin-top:5px }
+.line > span { width:64px; font-weight:520 }
+input[type=range] { flex:1; min-width:0; height:36px; margin:0; accent-color:var(--sun) }
+output { font-variant-numeric:tabular-nums; text-align:right; min-width:54px; color:var(--muted); font-size:15px }
+#key { font-size:18px; padding:0 6px }
+#pictureBox { flex:1; min-width:0; justify-content:center; font-size:18px; font-weight:600; text-align:center }
+.arrow { border-radius:50%; width:44px; padding:0; font-size:24px; color:var(--muted) }
+#views { display:grid; grid-template-columns:repeat(6,1fr); gap:3px; margin-top:13px; padding:4px; border:1px solid var(--line); border-radius:16px }
+#views button { grid-column:span 2; padding:0 6px; background:none; border:none; font-size:15px }
+#views button:nth-child(n+4) { grid-column:span 3 }
+#views [aria-pressed=true] { background:var(--ink); color:var(--night); border-radius:12px }
+#evolve { display:flex; align-items:center; gap:9px; border:none; padding:0; background:none }
+#evolve span { background:#516064; border-radius:14px; padding:3px; width:40px }
+#evolve span::after { content:""; display:block; width:17px; height:17px; border-radius:50%; background:var(--night) }
+#evolve[aria-checked=true] span { background:var(--sun) }
+#evolve[aria-checked=true] span::after { margin-left:auto }
+#once { margin-left:auto }
+@media(max-width:370px) { .row,.line { gap:7px } button { padding:0 9px } #transport { width:59px; height:59px } }
+</style>
+</head>
+<body>
+<header>
+  <h1><svg viewBox="0 0 40 24" aria-hidden="true"><path d="M2 13C8 0 15 0 20 12S32 24 38 11" stroke="currentColor" stroke-width="3.4" fill="none" stroke-linecap="round"/></svg>Mode Collapse</h1>
+  <span id="connection" role="status">Connecting</span>
+</header>
+<p id="notice" role="alert" hidden></p>
+<fieldset id="controls" aria-label="TV remote" disabled hidden>
+<div id="hero">
+  <div id="music">
+    <div>
+      <label class="choice"><span id="tuneText"></span><select aria-label="Tune" id="tune"></select></label>
+      <label class="choice"><span id="genreText"></span><select aria-label="Genre" id="genre"></select></label>
+    </div>
+    <button id="transport" aria-label="Play"></button>
+  </div>
+</div>
+<section aria-label="Music">
+  <div class="line">
+    <select id="key" aria-label="Key"></select>
+    <input type="range" min="50" max="150" id="tempo" aria-label="Tempo"><output for="tempo"></output>
+  </div>
+  <label class="line"><span>Volume</span><input type="range" id="volume"><output for="volume"></output></label>
+</section>
+<section aria-label="TV display">
+  <div class="row">
+    <button class="arrow" id="back" aria-label="Previous artwork">‹</button>
+    <label id="pictureBox" class="choice"><span id="pictureText"></span><select aria-label="Artwork" id="picture"></select></label>
+    <button class="arrow" id="next" aria-label="Next artwork">›</button>
+  </div>
+  <div id="views">
+    <button id="art">Art only</button><button id="notes">Placards</button><button id="wheel">Wheel</button>
+    <button id="still">Still image</button><button id="sound">Sound only</button>
+  </div>
+</section>
+<section aria-label="Evolution">
+  <div class="row">
+    <button id="evolve" role="switch" aria-checked="false"><span></span>Evolve</button>
+    <button id="once">Evolve once</button><button id="undo">Undo</button>
+  </div>
+  <label class="line"><span>Amount</span><input type="range" id="amount"><output for="amount"></output></label>
+  <label class="line"><span>Speed</span><input type="range" id="speed"><output for="speed"></output></label>
+</section>
+</fieldset>
+<script type="module" src="remote.js"></script>
+</body>
+</html>

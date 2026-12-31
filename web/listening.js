@@ -169,6 +169,7 @@ export function startListening(player) {
   }
   function wake() {
     clearTimeout(timer);
+    if (player.tv && playing() && !wheel) { quiet(true); return; }
     quiet(false);
     if (playing() && !wheel && !recording?.live && !ui.querySelector("dialog[open]")) {
       timer = setTimeout(() => quiet(true), 5500);
@@ -239,9 +240,9 @@ export function startListening(player) {
   window.addEventListener("resize", placeQuick);
   // Up to the usual 30% step, move just one setting. Each additional
   // ten percentage points adds one more, up to the existing limit of eight.
-  function countAt(value) {
+  function countAt(value, from = atOpen) {
     const usual = size => Math.max(0, (size - .3) / .7);
-    const {size, count} = atOpen;
+    const {size, count} = from;
     if (Math.abs(usual(size) - count) < .005) return usual(value);
     // A custom step size and count can come from the full panel or a link.
     // Interpolate through that pair so moving right never reduces the count.
@@ -562,6 +563,12 @@ export function startListening(player) {
   refresh();
   return {
     update, panel:desk.panel,
+    setAmount: value => player.setEvolveAmount(value, countAt(value, player.current().state.evolve)),
+    get display() { return wheel ? "wheel" : body.classList.contains("immersive") ? "art" : "notes"; },
+    show(display) {
+      if (display !== "wheel") body.classList.toggle("immersive", display === "art");
+      view(display === "wheel");
+    },
     get panelName() { return desk.selected; },
     get wheel() { return wheel; },
     picture(name) {

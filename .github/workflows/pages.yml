@@ -37,6 +37,7 @@ jobs:
           node tests/ensemble.cjs
           node tests/notes.cjs
           node tests/listening.cjs
+          node tests/tv.cjs
           node tests/page.cjs
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

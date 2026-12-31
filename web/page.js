@@ -23,7 +23,10 @@ function useClassic() {
     return sessionStorage.getItem("ambient.classic") === "1";
   } catch { return choice === "1"; }
 }
-const listening = !useClassic();
+// Only the room's local server marks its dedicated screen. An ordinary music
+// link, including one with the same query string, never connects to a remote.
+const tv = !!document.querySelector('meta[name="mc-tv"]');
+const listening = tv || !useClassic();
 let listener;
 const options = baked.options;
 let status = null;
@@ -178,7 +181,7 @@ async function send(method, path, body) {
 const sounds = () => (record ? record.playing : !!status?.playing);
 async function playOrStop() {
   if (record) { if (record.playing) record.pause(); else record.play().catch((e) => { if (e.name !== "AbortError") toast(record?.live ? e.message : "This browser did not play that file."); }); return; }
-  if (status.playing) { send("POST", "/api/stop"); return; }
+  if (status.playing) return send("POST", "/api/stop");
   starting = true; render(status);
   await send("POST", "/api/play");
   starting = false; render(status);
@@ -219,7 +222,7 @@ function linkTo(s) {  // null: there is none to a score of your own, or to a rec
   return s.link && addressOf(s.link.preset, s.link.settings, picture, view);
 }
 function renderAddress(s) {
-  if (loading || following != null || !looked || location.hash !== address) return;
+  if (tv || loading || following != null || !looked || location.hash !== address) return;
   const to = linkTo(s) ?? addressOf(null, {}, picture), t = performance.now();
   while (wrote[0] < t - 30000) wrote.shift();
   const wait = wrote.length < 60 ? 0 : wrote.at(-1) + 1000 - t;  // at once, as the page may be opened again the next moment; but Safari refuses more than 100 in 30 s, and a slider has as many
@@ -981,11 +984,7 @@ function build() {
   $("undo").onclick = () => send("POST", "/api/evolve/undo");
   $("lockAll").onclick = () => patch({ locks: Object.fromEntries(Object.keys(options.lockable).map((k) => [k, true])) });
   $("unlockAll").onclick = () => patch({ locks: Object.fromEntries(Object.keys(options.lockable).map((k) => [k, k === "volume"])) });
-  $("evolveBtn").onclick = () => {
-    let rate = baked.first.state.evolve.rate;
-    try { rate = parseFloat(localStorage.getItem("ambient.rate")) || rate; } catch (e) {}
-    setEvolveRate(status.state.evolve.rate ? 0 : rate);
-  };
+  $("evolveBtn").onclick = () => setEvolveRate(status.state.evolve.rate ? 0 : lastRate());
   new ResizeObserver(() => { memo.wheel = memo.stage = null; if (status) renderStage(status); }).observe($("stagebody"));
 }
 
@@ -2113,8 +2112,21 @@ function lightMix(given) {  // a part's chip lights when it moves the picture
 }
 
 /* ---------- each frame ---------- */
-let lastFrame = performance.now();
+let lastFrame = performance.now(), tvRest = false;
 function frame() {
+  if (tvRest) {
+    // No animation or Wheel painting. Keep the point in the score for when
+    // the listener goes back to the live picture.
+    setTimeout(frame, 250);
+    const now = heardNow();
+    while (queue.length && queue[0].t <= now) {
+      const e = queue.shift();
+      if (e.kind === "step") lastStep = e;
+      if (e.kind === "chord") heardChord = e;
+      art?.skipped(e);
+    }
+    return;
+  }
   // Art and Wheel share this clock. A missed paint must not end the loop.
   requestAnimationFrame(frame);
   const tnow = performance.now(), dt = Math.min(0.1, (tnow - lastFrame) / 1000);
@@ -2498,6 +2510,10 @@ function bindCompass() {
   box.addEventListener("pointerup", () => { setTimeout(() => { compassDrag = null; }, 400); });
 }
 
+function lastRate() {
+  try { return parseFloat(localStorage.getItem("ambient.rate")) || baked.first.state.evolve.rate; }
+  catch { return baked.first.state.evolve.rate; }
+}
 function setEvolveRate(rate) {
   const { evolve, melody, locks } = status.state;
   if (!rate && evolve.rate) {
@@ -2727,7 +2743,7 @@ buildArt().then(() => {
   if (!listening) return;
   openSide("controls");
   listener = startListening({
-    options, gallery, views: baked.views, panels, picture: gallery ? picture : null, see, step, reshaped, opened, tab: firstTab,
+    tv, options, gallery, views: baked.views, panels, picture: gallery ? picture : null, see, step, reshaped, opened, tab: firstTab,
     setEvolveRate, setEvolveAmount: (size, count) => patch({ evolve:{size, count} }),
     openChange, changeColor: path => CAT[homeOf(path)],
     current: () => status, picked: () => PICKED[status.explain.harmony.tune] || [],
@@ -2737,6 +2753,17 @@ buildArt().then(() => {
   });
   listener.update(status, record, starting);
   renderAddress(status);
+  if (tv) import(new URL("screen.js", document.baseURI)).then(({ connect }) => connect({
+    options, listener, gallery, pick, see, patch, playOrStop, lastRate, setEvolveRate,
+    loaded: synth.loaded, current: () => status, picked: pickedNow, picture: () => picture,
+    busy: () => starting || !!record, context: synth.engine.context,
+    rest(on, selected) {
+      tvRest = on;
+      if (on) art?.show(null);
+      else if (selected || picture) { see(selected || picture); renderProgStrips(); }
+    },
+    once: () => send("POST", "/api/evolve/now"), undo: () => send("POST", "/api/evolve/undo")
+  })).catch(e => toast(e.message));
 });
 requestAnimationFrame(frame);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) synth.wake(); });
