@@ -1,0 +1,192 @@
+// Drive the public in-page API against the built site or an extracted release.
+const { site, browser, run, assert } = require("./site.cjs");
+
+(async () => {
+  const which = process.argv[2] || "chromium";
+  const host = await site(process.argv[3]);
+  const b = await browser(which, { kiosk: true });
+  try {
+    const context = await b.newContext({ viewport: { width:1280, height:800 } });
+    await context.addInitScript(() => {
+      window.clocks = [];
+      window.AudioContext = class extends AudioContext {
+        constructor(...args) { super(...args); clocks.push(this); }
+        resume() { return window.refuse ? Promise.reject(Error("Activation required")) : super.resume(); }
+      };
+      window.AudioWorkletNode = class extends AudioWorkletNode {
+        constructor(context, name, options) {
+          super(context, name, options);
+          if (name === "guard") this.connect(context.meter = context.createAnalyser());
+        }
+      };
+      window.drewArt = false;
+      new MutationObserver(() => {
+        if (document.querySelector("#art canvas")) window.drewArt = true;
+      }).observe(document, { childList:true, subtree:true });
+      document.addEventListener("DOMContentLoaded", () => { window.atLoad = window.modeCollapse?.api; });
+    });
+    const p = await context.newPage(), errors = [];
+    p.setDefaultTimeout(16000);
+    p.on("pageerror", e => errors.push(e.message));
+    p.on("request", r => { if (/^https?:/.test(r.url()) && !r.url().startsWith(host.url)) errors.push(r.url()); });
+    const open = async query => {
+      await p.goto(host.url + query);
+      assert.equal(await p.evaluate(() => atLoad), 1);
+      const s = await p.evaluate(() => modeCollapse.ready);
+      assert(s.ready && !s.busy && !s.fault && !s.playing && !s.fading, JSON.stringify(s));
+      return s;
+    };
+    const status = () => p.evaluate(() => modeCollapse.status());
+    const ask = (action, value) => p.evaluate(([a,v]) => modeCollapse.command(a, v), [action, value]);
+    const command = async (action, value) => {
+      const { ok, error, state } = await ask(action, value);
+      assert(ok && error === null && !state.busy, JSON.stringify({action, value, error, state}));
+      return state;
+    };
+    const picture = () => p.locator(".resting").evaluate(el => getComputedStyle(el).backgroundImage);
+    const stopped = () => p.waitForFunction(() => {
+      const s = modeCollapse.status();
+      return !s.playing && !s.fading && s.audio === "closed" && clocks.every(c => c.state === "closed");
+    });
+    process.exitCode = await run({
+      "Silent still, menu and status are available without an audio or animation start": async () => {
+        const s = await open("?display=still");
+        assert.equal(s.display, "still");
+        assert.equal(s.tune, "Mode Collapse");
+        assert.equal(s.audio, "closed");
+        assert(s.dropouts === null || Number.isInteger(s.dropouts));
+        assert(s.speeds === null || s.speeds.every(([n,label]) => typeof n === "number" && typeof label === "string"));
+        const menu = await p.evaluate(() => modeCollapse.menu());
+        for (const id of ["tune","genre","key","picture","display"]) assert(menu[id + "s"].includes(s[id]), id);
+        await p.evaluate(() => { modeCollapse.menu().pictures.length = 0; });
+        assert.deepEqual(await p.evaluate(() => modeCollapse.menu()), menu);
+        assert.match(await picture(), /share\/.*\.jpg/);
+        await p.keyboard.press("Shift");
+        await p.keyboard.press("Escape");
+        assert(await p.isVisible(".resting"));
+        assert.deepEqual(await status(), s);
+        assert(await p.evaluate(() => !drewArt && !clocks.length));
+      },
+      "Requests answer once, reject bad values and exclude overlapping changes": async () => {
+        for (const [action,value] of [["tempo",49],["tempo",150.5],["volume",1.1],["key","bad"],["genre",null],
+          ["display","mystery"],["tune","missing"],["picture","missing"],["evolve",1],["microphone",true]]) {
+          const r = await ask(action,value);
+          assert(!r.ok && r.error && !r.state.playing && r.state.fault === null);
+        }
+        const [a,b] = await p.evaluate(() => Promise.all([modeCollapse.command("volume",.39),modeCollapse.command("play")]));
+        assert(a.ok && !b.ok && b.state.busy && /busy/.test(b.error));
+        assert.equal((await status()).volume,.39);
+        assert.equal((await command("tune","Chatbot Psychosis")).tune, "Chatbot Psychosis");
+        assert.equal((await command("genre","acid techno")).genre, "acid techno");
+        assert.equal((await command("picture","Kaleidoblot")).display,"still");
+        assert.match(await picture(), /kaleidoblot.jpg/);
+        assert.equal((await command("display","sound")).picture,"Kaleidoblot");
+        assert.equal(await picture(),"none");
+        assert.equal((await command("picture","Harmonium")).display, "sound");
+        assert.equal(await picture(),"none");
+        await command("display","still");
+        assert.match(await picture(), /harmonium.jpg/);
+        assert(await p.evaluate(() => !drewArt && !clocks.length));
+      },
+      "Play, live settings and Evolve drive the actual player": async () => {
+        await p.keyboard.press("Shift");
+        const s = await command("play");
+        assert(s.playing && s.audio === "running");
+        assert((await command("play")).playing);
+        assert.equal(await p.evaluate(() => clocks.length),1);
+        assert((await command("genre","dub")).playing);
+        for (const [key,v] of [["key","Bb"],["tempo",106],["volume",.34],["amount",.85],["speed",.94]]) {
+          assert.equal((await command(key,v))[key],v,key);
+        }
+        assert.equal((await command("evolve",false)).speed,0);
+        assert.equal((await command("evolve",true)).speed,.94);
+        assert((await command("once")).undo);
+        await command("undo");
+        assert.equal((await status()).fault,null);
+        assert(await p.evaluate(() => !drewArt));
+      },
+      "An immediate restart keeps the clock. A complete Stop and Play replace it and restore sound": async () => {
+        const fade = await command("stop");
+        assert(fade.fading && !fade.playing && fade.audio === "running");
+        await command("play");
+        assert.equal(await p.evaluate(() => clocks.length),1);
+        const was = await command("stop");
+        await command("stop");
+        await stopped();
+        await p.keyboard.press("Shift");
+        assert.equal((await status()).audio,"closed");
+        const next = await command("play");
+        assert.equal(await p.evaluate(() => clocks.length),2);
+        for (const k of ["display","picture","tune","genre","key","tempo","volume","speed","amount","undo"]) {
+          assert.equal(next[k],was[k],k);
+        }
+        await p.waitForFunction(() => {
+          const clock = clocks.at(-1), samples = new Float32Array(clock.meter.fftSize);
+          clock.meter.getFloatTimeDomainData(samples);
+          return clock.currentTime > .25 && samples.some(x => Math.abs(x) > .001);
+        });
+        assert(await p.evaluate(() => !drewArt));
+      },
+      "Live art, placards, Wheel, still and sound share playback and release the canvas": async () => {
+        assert.equal((await command("display","art")).display,"art");
+        await p.waitForSelector('#art[data-layout="playing"] canvas[data-ready]');
+        assert.equal((await command("display","notes")).display,"notes");
+        await p.waitForSelector('#art[data-layout="placards"]');
+        assert.equal((await command("display","wheel")).display,"wheel");
+        await p.waitForSelector("html.wheel-open");
+        assert.equal((await command("picture","Licium Waves")).display,"art");
+        await p.waitForSelector("#art.licium canvas[data-ready]");
+        assert((await command("display","still")).playing);
+        await p.waitForSelector("#art canvas",{state:"detached"});
+        assert.match(await picture(), /licium-waves.jpg/);
+        assert.equal((await command("display","sound")).audio,"running");
+        assert.equal(await picture(),"none");
+        await command("stop");
+        await stopped();
+        assert.deepEqual(errors,[]);
+        assert.deepEqual(host.missing,[]);
+      },
+      "Sound-only opening and denied activation leave no open audio context": async () => {
+        const s = await open("?display=sound");
+        assert(s.display === "sound" && s.audio === "closed");
+        assert.equal(await picture(),"none");
+        await p.evaluate(() => { window.refuse = true; });
+        const denied = await ask("play");
+        assert(!denied.ok && /Activation required/.test(denied.error) && !denied.state.playing);
+        assert.equal(denied.state.fault, denied.error);
+        await stopped();
+        assert.deepEqual(errors,[]);
+        assert(await p.evaluate(() => !drewArt));
+        await p.evaluate(() => { window.refuse = false; });
+        await p.keyboard.press("Shift");
+        const retry = await command("play");
+        assert(retry.playing && !retry.fault);
+        await command("stop");
+      },
+      "Ordinary page presents the same API, and a worker failure answers with a fault": async () => {
+        const s = await open("?study=Kaleidoblot");
+        assert.equal(s.picture,"Kaleidoblot");
+        await p.waitForSelector("#art canvas[data-ready]");
+        const initial = await p.locator("#art canvas").elementHandle();
+        await command("play");
+        await command("stop");
+        await stopped();
+        await command("play");
+        assert(await p.evaluate(() => clocks.length === 2 && clocks[0].state === "closed"));
+        assert(await initial.evaluate(c => c === document.querySelector("#art canvas")));
+        assert.equal((await command("display","still")).display,"still");
+        await p.waitForSelector("#art canvas",{state:"detached"});
+        await command("stop");
+        await stopped();
+        assert.deepEqual(errors,[]);
+        assert.deepEqual(host.missing,[]);
+        await p.route("**/worker.js", route => route.abort());
+        await p.goto(host.url + "?display=still");
+        const failed = await p.evaluate(() => modeCollapse.ready);
+        assert(!failed.ready && failed.fault);
+        const denied = await ask("play");
+        assert(!denied.ok && denied.error && !denied.state.playing && denied.state.fault);
+      }
+    },40);
+  } finally { await b.close(); host.close(); }
+})().catch(e => { console.error(e); process.exitCode = 1; });

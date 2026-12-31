@@ -21,9 +21,8 @@ the tabs stay open beside it, with playback controls across the top. On a phone,
 panels, including **Playback** for volume, sleep, presets and **Share**. Sharing copies [what is set and seen](#links).
 All of this runs in your browser.
 
-For a computer connected to a television, the [TV app](tv/README.md) runs the same player on the big screen.
-It opens on a still picture and waits for Play on the phone remote. The music keeps playing when the phone sleeps.
-The remote can also blank the screen or, on displays that support animation, show live art, placards or the Wheel.
+The [player API](player.md) lets a script select music, control playback and choose between animation,
+a still picture and a black screen. [Each release](player.md#release) includes a ZIP of the site for offline use.
 
 On the Wheel, tap a chord in the loop to select that occurrence in the editor. Tap the scale name to change
 mode, the tuning to change temperament, an instrument to pick its voice, or the tempo to adjust the speed.

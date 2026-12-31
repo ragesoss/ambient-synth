@@ -18,13 +18,13 @@ function serve(handler) {
 }
 
 // { origin, url, close, missing: what was asked for and is not there, cut: a pattern for what does not get through }
-async function site() {
+async function site(root = SITE) {
   const missing = [], ours = { missing, cut: null };
   const server = await serve((q, r) => {
     if (ours.cut?.test(q.url)) { q.destroy(); return; }
     let name = decodeURIComponent(q.url.split("?")[0]).replace(BASE, "/");
     if (name.endsWith("/")) name += "index.html";
-    fs.readFile(path.join(SITE, path.normalize(name)), (e, data) => {
+    fs.readFile(path.join(root, path.normalize(name)), (e, data) => {
       if (e) missing.push(q.url);
       r.writeHead(e ? 404 : 200, { "Content-Type": TYPES[path.extname(name)] || "text/plain", "Access-Control-Allow-Origin": "*" });
       r.end(e ? "" : data);

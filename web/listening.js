@@ -198,7 +198,7 @@ export function startListening(player) {
   }
   function wake() {
     clearTimeout(timer);
-    if (player.tv && playing() && !wheel) { quiet(true); return; }
+    if (player.presenting && playing() && !wheel) { quiet(true); return; }
     quiet(false);
     if (playing() && !wheel && !recording?.live && !ui.querySelector("dialog[open]")) {
       timer = setTimeout(() => quiet(true), 5500);
@@ -387,7 +387,7 @@ export function startListening(player) {
     wake();
   });
   document.addEventListener("keydown", e => {
-    if (player.tv && e.key === "Shift") return;
+    if (e.key === "Shift" || player.resting) return;
     wake();
     if (ui.querySelector("dialog[open]") || document.querySelector("dialog[open]")) return;
     if (control("moodsPop").classList.contains("show")) {

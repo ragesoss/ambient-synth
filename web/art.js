@@ -506,6 +506,13 @@ export class Art {
   // Where the sound comes from: the engine, or a recording (recording.js). What is seen begins again with it
   set sound(its) { if (its === this.#sound) return; this.#sound = its; this.setScore(null); this.show(this.study); }
 
+  // The same performance can acquire a new audio clock. Only the
+  // spectrogram taps its samples. Keep the other drawings on their canvas.
+  replaceEngine(engine) {
+    this.#sound = engine;
+    if (OWN.has(this.study)) this.show(this.study);
+  }
+
   // root: the element that it fills. failed(name): it could not be drawn. sound: the engine (engine.js), for those that are drawn from it
   constructor(root, failed, sound) {
     this.#root = root; this.#failed = failed; this.#sound = sound;

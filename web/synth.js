@@ -9,7 +9,7 @@ const TRIES = 4;  // to fetch a recording
 
 export class Synth {
   // paths: csound (the library), pyodide and recordings (their folders), from the page
-  constructor(paths, onFault, initial, { tv = false, onAudio } = {}) {
+  constructor(paths, onFault, initial, { deferAudio = false, onAudio } = {}) {
     const url = (path) => new URL(path, document.baseURI).href;
     this.onFault = onFault;
     this.calls = new Map();
@@ -20,11 +20,16 @@ export class Synth {
     this.onAudio = onAudio;
     this.pastDropouts = null;
     this.create = () => new Engine(urls, { onTime: () => this.tick(), onFault,
-      onIdle: tv ? engine => this.retire(engine) : null });
-    this.engine = tv ? null : this.create();
+      onIdle: engine => this.retire(engine) });
+    this.engine = deferAudio ? null : this.create();
     this.worker = new Worker(here("worker.js"), { type: "module" });
     this.worker.onmessage = ({ data }) => this.answered(data);
-    this.worker.onerror = (e) => onFault(`the conductor: ${e.message || "it did not start"}`);
+    this.worker.onerror = (e) => {
+      this.failure = Error(`the conductor: ${e.message || "it did not start"}`);
+      for (const { reject } of this.calls.values()) reject(this.failure);
+      this.calls.clear();
+      onFault(this.failure.message);
+    };
     const begun = this.post("begin", { pyodide: url(paths.pyodide), code: here("ambient.zip"), kept: kept() ?? (initial && JSON.stringify({ state: initial, tuning: null })) });
     this.loaded = Promise.all([this.engine?.load(), begun]);
     begun.then(() => { this.begun = true; }, () => {});
@@ -36,12 +41,11 @@ export class Synth {
     // ready too. Otherwise its next tick can skip the time spent loading.
     if (path === "/api/play") {
       if (!this.engine) {
-        // The TV's WebKit can report "running" with a stopped clock after a
+        // WebKit can report "running" with a stopped clock after a
         // suspend. Open fresh audio in the gesture, keeping the worker (and
         // therefore the performance settings, the edited line and Undo).
         const engine = this.engine = this.create();
         try {
-          engine.load();
           await Promise.all([engine.resume(), this.loaded, this.call("fresh_audio")]);
           this.onAudio?.(engine);
         } catch (error) {
@@ -86,6 +90,7 @@ export class Synth {
   call(name, ...args) { return this.post(name, this.engine?.time() ?? 0, this.engine?.latency() ?? 0, ...args); }
 
   post(name, ...args) {
+    if (this.failure) return Promise.reject(this.failure);
     const id = ++this.last;
     return new Promise((resolve, reject) => {
       this.calls.set(id, { resolve, reject });
@@ -94,6 +99,7 @@ export class Synth {
   }
 
   answered({ id, answer, error }) {
+    if (!this.calls.has(id)) return;
     const { resolve, reject } = this.calls.get(id);
     this.calls.delete(id);
     if (error) { reject(new Error(error)); return; }

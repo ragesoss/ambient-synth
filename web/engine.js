@@ -22,11 +22,13 @@ export class Engine {
     this.context = null;
   }
 
-  // Everything that needs no tap. A browser keeps the context silent and still until resume() is called in one.
-  load(context) {
+  // A page can preload in a suspended context, or open the device on Play.
+  load(context, activate = false) {
     this.context = context || new AudioContext({ latencyHint: "playback", sampleRate: RATE });
     if (navigator.audioSession) navigator.audioSession.type = "playback";  // a phone's: music, whatever its mute switch says
-    this.queue = this.loaded = this.prepare();
+    // Csound also calls resume on Safari. When opening on Play, get the
+    // browser's answer before starting Csound or attaching any worklets.
+    this.queue = this.loaded = activate ? this.activate().then(() => this.prepare()) : this.prepare();
     return this.loaded;
   }
 
@@ -45,12 +47,20 @@ export class Engine {
     await start(cs);
   }
 
+  async activate() {
+    let timer;
+    const limit = new Promise((_, no) => {
+      timer = setTimeout(no, 8000, new Error("the browser did not let the sound start: tap Play again"));
+    });
+    try { await Promise.race([this.context.resume(), limit]); }
+    finally { clearTimeout(timer); }
+  }
+
   // In a tap: let the sound run. Settles when it does.
   async resume() {
     clearTimeout(this.suspending);
-    const running = this.context.resume();
-    await this.loaded;
-    await Promise.race([running, new Promise((_, no) => setTimeout(no, 8000, new Error("the browser did not let the sound start: tap Play again")))]);
+    if (this.context) await Promise.all([this.activate(), this.loaded]);
+    else await this.load(null, true);
     if (this.offset == null) await this.measure();
   }
 

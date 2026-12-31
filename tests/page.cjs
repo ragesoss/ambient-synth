@@ -10,7 +10,7 @@ const HOOK = () => {
   AudioNode.prototype.connect = function (to, ...a) { if (to instanceof AudioDestinationNode) window.lastNode = this; return connect.call(this, to, ...a); };
   // { seconds, rms, peak, bad }: what reaches the speakers from now on
   window.listen = async (seconds) => {
-    if (!window.keep) {
+    if (window.keep?.context !== lastNode.context) {
       await lastNode.context.audioWorklet.addModule("data:text/javascript," + encodeURIComponent(`registerProcessor("keep", class extends AudioWorkletProcessor {
         constructor() { super(); this.port.onmessage = () => { this.port.postMessage([this.sum, this.top, this.n, this.bad]); this.clear(); }; this.clear(); }
         clear() { this.sum = this.top = this.n = this.bad = 0; }

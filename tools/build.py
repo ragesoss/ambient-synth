@@ -2,12 +2,14 @@
 """Build the page into _site/, as GitHub Pages serves it (.github/workflows/pages.yml).
 
     python3 tools/build.py
+    python3 tools/build.py --release COMMIT     also make the offline ZIP and version.json
     python3 -m http.server -d _site 8000     to try it, at http://localhost:8000
 
 Python 3.10 or later is all it needs. Csound and Python for the browser come from npm's registry, pinned by checksum
 (VENDOR), and are kept in .cache/ for the next time.
 """
 
+import argparse
 import base64
 import hashlib
 import html
@@ -36,6 +38,7 @@ VENDOR = {
                                         "pyodide-lock.json")}),
 }
 CSOUND, PYODIDE = VENDOR
+PLAYER_API = 1  # Increase only for incompatible changes to window.modeCollapse.
 
 
 def archive(name: str) -> bytes:
@@ -138,7 +141,27 @@ location.replace("{up}" + (`${{q}}` && `?${{q}}`) + (location.hash || "{'#' + sl
     return made
 
 
-def main() -> None:
+def release(site: Path, commit: str) -> None:
+    """Package the fresh build, with index.html at the root. Neither output belongs in the ZIP."""
+    if not re.fullmatch("[0-9a-f]{40}", commit):
+        raise ValueError("Expected the full Git commit ID")
+    archive = site / f"mode-collapse-{commit}.zip"
+    manifest = site / "version.json"
+    files = sorted(p for p in site.rglob("*") if p.is_file())
+    with zipfile.ZipFile(archive, "x") as z:
+        for path in files:
+            entry = zipfile.ZipInfo(path.relative_to(site).as_posix())
+            entry.external_attr = 0o100644 << 16
+            z.writestr(entry, path.read_bytes(), zipfile.ZIP_DEFLATED)
+    info = {"commit": commit, "api": PLAYER_API, "archive": {
+        "url": "/" + archive.name, "size": archive.stat().st_size,
+        "sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
+    }}
+    manifest.write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
+    print(manifest.read_text(encoding="utf-8"))
+
+
+def main(commit: str | None = None) -> None:
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(ROOT))
     sys.path.insert(0, str(ROOT / "tools"))
@@ -197,7 +220,7 @@ def main() -> None:
     (SITE / "tunes-1.js").write_text(f'export * from "./{folder}/tunes.js";\n')
     (SITE / "ensemble-1.js").write_text(f'export * from "./{folder}/ensemble.js";\n')
 
-    baked = {"paths": {"app": folder, "csound": f"vendor/{CSOUND}/csound.js", "pyodide": f"vendor/{PYODIDE}/",
+    baked = {"playerApi": PLAYER_API, "paths": {"app": folder, "csound": f"vendor/{CSOUND}/csound.js", "pyodide": f"vendor/{PYODIDE}/",
                        "recordings": "recordings/"},
              "options": options(), "status": App().room.status()}
     first = merge(whole("Mode Collapse"), {"melody": {"line": True}, "evolve": {"rate": .45, "melody": .35}})
@@ -219,7 +242,11 @@ def main() -> None:
     pages = shared(baked["options"]["presets"])
     size = sum(p.stat().st_size for p in SITE.rglob("*") if p.is_file())
     print(f"_site: {size / 1e6:.1f} MB, {pages} pages to share, {folder}")
+    if commit:
+        release(SITE, commit)
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--release", metavar="COMMIT", help="full Git commit ID for the offline release")
+    main(parser.parse_args().release)

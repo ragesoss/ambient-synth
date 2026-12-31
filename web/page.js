@@ -2,6 +2,7 @@
 
 import { address as addressOf, opened, seenAs, setAsOpened, setTonic, settings as openedWith, slug } from "./link.js";  // first: it keeps where the page was opened
 import { startListening } from "./listening.js";
+import { playerAPI } from "./player.js";
 import { Synth } from "./synth.js";
 import { melodyView, performanceView } from "./melody.js";
 
@@ -23,10 +24,24 @@ function useClassic() {
     return sessionStorage.getItem("ambient.classic") === "1";
   } catch { return choice === "1"; }
 }
-// Only the room's local server marks its dedicated screen. An ordinary music
-// link, including one with the same query string, never connects to a remote.
-const tv = !!document.querySelector('meta[name="mc-tv"]');
-const listening = tv || !useClassic();
+// A host can start on a static image or black, even on a browser that
+// previously chose the classic layout. Avoid mounting an animation at all.
+const staticMode = mode => mode === "still" || mode === "sound";
+const opening = opened.get("display");
+const presenting = staticMode(opening);
+const listening = presenting || !useClassic();
+let resting = presenting ? opening : null;
+// A modal keeps the controls underneath out of the tab order. It also
+// covers an open chooser if the host blanks the screen mid-selection.
+const cover = el("dialog", "resting");
+cover.addEventListener("cancel", event => event.preventDefault());
+function showCover() {
+  cover.setAttribute("aria-label", resting === "still" ? picture || "Wheel" : "Sound only");
+  cover.style.backgroundImage = resting === "still" ? "url(share/" + slug(picture || "Wheel") + ".jpg)" : "none";
+  if (!cover.open) cover.showModal();
+}
+document.body.append(cover);
+if (resting) cover.showModal();  // stay black until the gallery has resolved the requested picture
 let listener;
 const options = baked.options;
 let status = null;
@@ -167,28 +182,28 @@ $("aboutBox").onclose = () => { if ($("aboutBox").open) return; stir(); if (hist
 window.addEventListener("popstate", () => { if (goingBack) { goingBack = false; if ($("aboutBox").open) history.pushState({ about: true }, ""); } else if ($("aboutBox").open) $("aboutBox").close(); if (status) renderAddress(status); });  // (it may be another by now)
 
 /* ---------- the synth ---------- */
-let loading = true, starting = false;
+let loading = true, starting = false, audioFault = null, artFault = null;
 // Seed the worker and the first paint from the very same state. A saved session
 // wins, and an explicit music link still starts from its own musical defaults.
 const initial = listening && !Object.keys(openedWith).length && (!location.hash || Object.hasOwn(panels, firstTab)) ? baked.first : baked.status;
-const synth = new Synth(baked.paths, (problem) => toast(problem), initial === baked.first ? initial.state : undefined, {
-  tv, onAudio(engine) {
-    if (art && !record) { art.sound = engine; memo.score = null; renderScore(status); }
-  }
+const synth = new Synth(baked.paths, problem => toast(audioFault = problem), initial === baked.first ? initial.state : undefined, {
+  deferAudio: presenting, onAudio(engine) { if (!record) art?.replaceEngine(engine); }
 });
 const api = (method, path, body) => { if (method === "POST" && /^\/api\/(preset|tunes|link|surprise|saved\/)/.test(path)) leaveRecord(); return synth.request(method, path, body); };  // (our own music again)
 async function send(method, path, body) {
   const before = toasts;  // what is said while this is waited for is about something else, and stays to be read
   try { render(await api(method, path, body)); if (toasts === before) toast(null); }
-  catch (e) { toast(e.message); }
+  catch (e) { toast(e.message); return e; }
 }
 const sounds = () => (record ? record.playing : !!status?.playing);
 async function playOrStop() {
   if (record) { if (record.playing) record.pause(); else record.play().catch((e) => { if (e.name !== "AbortError") toast(record?.live ? e.message : "This browser did not play that file."); }); return; }
   if (status.playing) return send("POST", "/api/stop");
-  starting = true; render(status);
-  await send("POST", "/api/play");
+  starting = true; audioFault = null; render(status);
+  const error = await send("POST", "/api/play");
+  if (error) audioFault = error.message;
   starting = false; render(status);
+  return error;
 }
 const patch = (change) => send("PATCH", "/api/state", change);
 
@@ -226,7 +241,7 @@ function linkTo(s) {  // null: there is none to a score of your own, or to a rec
   return s.link && addressOf(s.link.preset, s.link.settings, picture, view);
 }
 function renderAddress(s) {
-  if (tv || loading || following != null || !looked || location.hash !== address) return;
+  if (presenting || resting || loading || following != null || !looked || location.hash !== address) return;
   const to = linkTo(s) ?? addressOf(null, {}, picture), t = performance.now();
   while (wrote[0] < t - 30000) wrote.shift();
   const wait = wrote.length < 60 ? 0 : wrote.at(-1) + 1000 - t;  // at once, as the page may be opened again the next moment; but Safari refuses more than 100 in 30 s, and a slider has as many
@@ -413,8 +428,9 @@ async function pick(tune, genre, metre = 0) {
   const only = tune === was && genre === had && PICKED[name][2] !== before;
   const aspects = options.aspects.map((a) => a.id).filter((a) => (only ? a === "harmony" || a === "beat" : !(stays && a === "key")));
   const its = picked = PICKED[name];
-  await send("POST", `/api/preset/${encodeURIComponent(name)}`, { aspects, keepLine: listening });
+  const error = await send("POST", `/api/preset/${encodeURIComponent(name)}`, { aspects, keepLine: listening });
   if (picked === its) picked = null;
+  return error;
 }
 // in the genre that is chosen, and in the metre if that is not the last tune's own; the one that is lit begins again as it was
 const tuneChip = (t, cls) => chip(t.id, t.id, "", () => pick(t.id, pickedNow()[1] || "", pickedNow()[2]), cls);
@@ -1926,12 +1942,13 @@ async function buildArt() {
   catch (e) {  // Leave a known picture in the address so a reload can try again.
     looked = true; picture = Object.hasOwn(baked.views, linked) ? linked : null;
     $("look").remove(); $("app").classList.remove("waiting");
-    if (linked || listening) toast("The art could not be loaded, so here is the wheel.");
+    if (linked || listening) toast(artFault = "The art could not be loaded, so here is the wheel.");
+    if (resting) showCover();
     return;
   }
   memo.score = null;  // the score may have arrived before the gallery
   last = onPhone() ? kept() ?? FIRST : gallery.studies[0];
-  art = new gallery.Art($("art"), (name) => { see(null); toast(`${name} could not be drawn here, so this is the wheel again.`); }, synth.engine);
+  art = new gallery.Art($("art"), (name) => { see(null); toast(artFault = `${name} could not be drawn here, so this is the wheel again.`); }, synth.engine);
   for (const [id, label, title] of [["", "Wheel", "The notes, by what they are to the home note"], ["art", "Art", "Pictures that the music draws"]]) {
     const b = chip(id, label, "", () => { if (!id !== !art.study) see(id ? last : null); });
     b.title = title; $("viewChips").append(b);
@@ -1954,12 +1971,13 @@ async function buildArt() {
   const random = () => gallery.studies[Math.floor(Math.random() * gallery.studies.length)];
   looked = true;
   const choice = its ?? (listening ? random() : onPhone() && !linked ? last : null);
-  if (tvRest) picture = choice;  // the TV starts with a still, without mounting an animation
-  else see(choice);
+  see(choice);
   $("app").classList.remove("waiting");
 }
 const press = (b, on) => { b.classList.toggle("sel", on); b.setAttribute("aria-pressed", on); };
 function see(name) {
+  if (name) artFault = null;
+  if (resting) { picture = name; showCover(); return; }
   // The wheel keeps its beat while hidden. Don't leave the old trail frozen on it.
   if (name && !art.study && wheelGeo?.trail) wheelGeo.trail.clearRect(0, 0, wheelGeo.size, wheelGeo.size);
   if (!name) { fill(false); stir(); }
@@ -2018,7 +2036,7 @@ document.addEventListener("fullscreenchange", () => {
   if (document.fullscreenElement) barless = filled; else if (barless) fill(false);  // the phone's own way back; ours is told of late, when the picture may be there again
 });
 document.addEventListener("keydown", (e) => {
-  if (tv && e.key === "Shift") return;
+  if (e.key === "Shift" || resting) return;
   if ($("aboutBox").open || e.defaultPrevented) return;  // (what is under it stays as it is)
   if (sheet && e.key === "Escape") { const b = $(`${sheet}Btn`); openSheet(null); b.focus({ preventScroll: true }); return; }
   if (!whole()) return;
@@ -2137,9 +2155,9 @@ function lightMix(given) {  // a part's chip lights when it moves the picture
 }
 
 /* ---------- each frame ---------- */
-let lastFrame = performance.now(), tvRest = tv;
+let lastFrame = performance.now();
 function frame() {
-  if (tvRest) {
+  if (resting) {
     // No animation or Wheel painting. Keep the point in the score for when
     // the listener goes back to the live picture.
     setTimeout(frame, 250);
@@ -2771,11 +2789,11 @@ status = (!synth.fresh && seen()) || initial;
 layout();
 render(status);
 const followed = follow(true);
-buildArt().then(() => {
+const uiLoaded = buildArt().then(() => {
   if (!listening) return;
   openSide("controls");
   listener = startListening({
-    tv, options, gallery, views: baked.views, panels, picture: gallery ? picture : null, see, step, reshaped, opened, tab: firstTab,
+    presenting, get resting() { return !!resting; }, options, gallery, views: baked.views, panels, picture: gallery ? picture : null, see, step, reshaped, opened, tab: firstTab,
     setEvolveRate, setEvolveAmount: (size, count) => patch({ evolve:{size, count} }),
     openChange, changeColor: path => CAT[homeOf(path)],
     current: () => status, picked: () => PICKED[status.explain.harmony.tune] || [],
@@ -2786,23 +2804,50 @@ buildArt().then(() => {
   });
   listener.update(status, record, starting);
   renderAddress(status);
-  if (tv) import(new URL("screen.js", document.baseURI)).then(({ connect }) => connect({
-    options, listener, gallery, pick, see, patch, playOrStop, lastRate, setEvolveRate,
-    loaded: synth.loaded, current: () => status, picked: pickedNow, picture: () => picture,
-    busy: () => starting || !!record, get context() { return synth.engine?.context; },
-    get dropouts() { return synth.dropouts; },
-    rest(on, selected) {
-      tvRest = on;
-      if (on) art?.show(null);
-      else if (selected || picture) { see(selected || picture); renderProgStrips(); }
-    },
-    once: () => send("POST", "/api/evolve/now"), undo: () => send("POST", "/api/evolve/undo")
-  })).catch(e => toast(e.message));
 });
+function showDisplay(mode) {
+  if (staticMode(mode)) {
+    if (!resting) art?.show(null);
+    resting = mode;
+    showCover();
+    return;
+  }
+  if (mode !== "wheel" && (!art || !picture)) throw Error("No artwork available.");
+  if (resting) {
+    resting = null;
+    cover.close();
+    if (art && picture) { see(picture); renderProgStrips(); }
+  }
+  listener.show(mode);
+}
 requestAnimationFrame(frame);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) synth.wake(); });
 $("shareBtn").onclick = share;
-synth.loaded.then(() => { loading = false; poll(); pollEvents(); }, (e) => {
+const loaded = synth.loaded.then(async () => {
+  loading = false;
+  pollEvents();
+  render(await api("GET", "/api/status"));
+  setTimeout(poll, 1000);
+});
+loaded.catch(e => {
   $("status").textContent = "not working";
   toast(`It did not load: ${e.message}`);
+});
+
+if (listening) window.modeCollapse = playerAPI({
+  api: baked.playerApi, options, synth, loaded: Promise.all([loaded, followed, uiLoaded]),
+  current: () => status, picked: () => PICKED[status.explain.harmony.tune] || [],
+  busy: () => starting || !!record || !!picked || following != null,
+  get fault() { return synth.failure?.message || audioFault || artFault; },
+  get gallery() { return gallery; },
+  get picture() { return picture; },
+  get display() { return resting || listener?.display || "notes"; },
+  show: showDisplay,
+  select(name) {
+    see(name);
+    if (!resting && listener.wheel) listener.show("art");
+  },
+  pick, patch, playOrStop, lastRate, setEvolveRate,
+  setAmount: value => listener.setAmount(value),
+  once: () => send("POST", "/api/evolve/now"), undo: () => send("POST", "/api/evolve/undo")
 });
