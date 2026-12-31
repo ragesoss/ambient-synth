@@ -7,7 +7,7 @@ What is open, as of 2026-12-30. How to work here is in [CLAUDE.md](CLAUDE.md).
 - Try the full sidebar in the Wheel preview. Click a repeated chord to edit that occurrence, a voice to find its instrument, or Variation to adjust how closely the lead follows the score. On a phone the same shortcuts open a sheet.
 - In the preview, try a genre directly below the tunes in Music, then use Genre during playback to change bands. Check the transition between arrangements in different metres.
 - Recent Evolve steps now appear in the Music placard in the preview. Tap a step for its control on the Wheel. Full screen opens with the placards tucked away.
-- Check the framed prints in the preview. Licium Waves should show all 56 threads, Pale Circles all twelve columns, and Orb2 the entire disc. Look at Aestus Lagoon for a picture that still fills the screen.
+- Licium Waves uses the full height in the preview. Its controls sit over the threads, and all 56 stay on screen when a phone turns.
 - Kaleidoblot opens on Far afield in the preview. When Stray Signals adds support, combine its drifting mirrors with a different print for each chord.
 - [Listening first](design/listening/README.md) and Entropy's melody memory are live. Gradually retracing evolution and changing mode across the whole score remain proposals.
 - [Big Sciota](https://agpedia.org/big-sciota) has an Agpedia source in its placard. When Agpedia has articles for Red Wing and Down Yonder, add the links and use them to write the historical notes in [the placards](web/tune-notes.js).

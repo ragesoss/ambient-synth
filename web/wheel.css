@@ -11,6 +11,12 @@
 /* Fit the whole print beside Play or the placards, clear of the controls.
    Only the padding moves. The renderer and the music keep their clocks. */
 #art.framed canvas { transition:padding .56s ease }
+/* Keep the dock over the threads. Only set space aside for the title or the rail. */
+#art.licium canvas { transition:inset .56s ease, max-width .56s ease }
+@media(min-width:1000px) and (min-height:620px) {
+  #art.licium[data-layout=opening] { --start:38vw }
+  #art.licium[data-layout=placards], .show-detail #art.licium { --end:var(--rail) }
+}
 #art.framed[data-layout=opening] canvas { padding:78px 0 max(100px,12vh) 38vw }
 #art.framed:not(.uncovered):is([data-layout=playing],[data-layout=placards]) canvas {
   padding-bottom:116px;

@@ -369,6 +369,15 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 .art { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; border-radius: 10px; background: radial-gradient(ellipse at center, #102024, #080d11 74%); }
 /* Preserve the native proportions of complete prints, including on a phone. */
 #art.framed canvas { object-fit: contain !important; background: var(--surround); }
+/* Licium Waves clips the threads to the middle 884 units of a 1024 square.
+   Remove only the blank border. Keep the full height and all 56 columns,
+   letting the threads grow longer if the available space is tall. */
+#art.licium { container-type: size; background: var(--surround); --start: 0px; --end: 0px; }
+#art.licium canvas {
+  inset: 0 var(--end) 0 var(--start) !important; margin: auto; padding: 0 !important;
+  width: 100% !important; max-width: min(100cqh, 100cqw - var(--start) - var(--end)); height: 100% !important;
+  object-fit: fill !important; transform: scale(calc(1024 / 884));
+}
 .art canvas { position: absolute; inset: 0; } .art canvas.turns { cursor: grab; touch-action: pan-y pinch-zoom; } :is(#art.filled, #app.phone .art) canvas.turns { touch-action: pinch-zoom; } .look .credit { margin: 0; }
 .artmix { position: absolute; inset: 6px; z-index: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; } .artmix > * { pointer-events: auto; }
 .artmix .chip { font-size: 13px; padding: 5px 10px; } #mix:not([hidden]) { display: flex; flex-direction: column; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px; }

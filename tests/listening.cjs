@@ -61,7 +61,7 @@ const made = require("./made.cjs");
         for (const [i,t] of times.entries()) assert(Math.abs(t - times[0] - i * .1) < .001, times.join(", "));
       } finally { release(); await fresh.close(); }
     },
-    "Orb2 keeps its rim clear of Play, controls and placards as the screen turns": async () => {
+    "Orb2 keeps its rim clear of controls and Licium fills the height as the screen turns": async () => {
       const q = await b.newPage({viewport:{width:390,height:844}, reducedMotion:"reduce"});
       q.on("pageerror", e => errors.push(e.message));
       try {
@@ -111,9 +111,19 @@ const made = require("./made.cjs");
           await q.waitForSelector("#art canvas[data-ready]");
           return art.evaluate(c => getComputedStyle(c).objectFit);
         };
-        assert.equal(await choose("Licium Waves"), "contain");
+        assert.equal(await choose("Licium Waves"), "fill");
+        const threads = () => art.evaluate(c => {
+          const s = getComputedStyle(c), rect = c.getBoundingClientRect();
+          // The artwork clips the threads 70 units in from each edge.
+          const x = rect.width * 70 / 1024, y = rect.height * 70 / 1024;
+          return [rect.left+x, rect.top+y, rect.right-x, rect.bottom-y, parseFloat(s.paddingBottom)].map(Math.round);
+        });
         await q.setViewportSize({width:390,height:844});
-        assert.deepEqual(await art.evaluate(c => [c.width === c.height, getComputedStyle(c).objectFit]), [true, "contain"]);
+        await q.waitForSelector("#pocket");
+        assert.deepEqual(await threads(), [0,0,390,844,0]);
+        await q.setViewportSize({width:844,height:390});
+        assert.deepEqual(await threads(), [227,0,617,390,0]);
+        await q.setViewportSize({width:390,height:844});
         assert.equal(await choose("Pale Circles"), "contain");
         assert.equal(await choose("Systems"), "contain");
         assert.equal(await choose("Aestus Lagoon"), "cover");

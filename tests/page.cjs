@@ -904,7 +904,8 @@ const HOOK = () => {
     },
     ...Object.fromEntries([["a phone opens on a picture that has the screen, and Play; then on the one that was seen last", async (phone, open, is, swipe) => {
       await open(); await is("Licium Waves", "", "Perplexity Waltz, As written · 3/4");
-      assert.equal(await phone.locator("#art canvas").evaluate(c => getComputedStyle(c).objectFit), "contain"); assert((await phone.innerText("#fillCredit")).includes("Igor"));  // whose it is; and with a tune, as nothing was played here yet
+      assert.equal(await phone.locator("#art canvas").evaluate(c => getComputedStyle(c).objectFit), "fill");
+      assert((await phone.innerText("#fillCredit")).includes("Igor"));  // whose it is; and with a tune, as nothing was played here yet
       assert.equal(await phone.evaluate(() => document.querySelectorAll("#musicSheet .evo-pending").length), 0);  // that is no news
       await swipe(300, 400, 100, 410); await is("Pale Circles", ""); await swipe(100, 400, 300, 410); await phone.tap('#fillRow [data-step="-1"]'); await is("Harmongraph", ""); await phone.tap('#fillRow [data-step="1"]'); await is("Licium Waves", "");
       await phone.tap("#artBtn"); await phone.tap("#artChips >> text=SF12"); await phone.tap("#musicBtn"); await phone.tap("#pickTune >> text=Red Wing"); await phone.tap("#pickGenre >> text=Dub");
@@ -968,7 +969,15 @@ const HOOK = () => {
       }]].map(([name, does]) => [name, async () => {
       const context = await classicContext({ viewport: { width: 390, height: 844 }, hasTouch: true, ...(which === "firefox" ? {} : { isMobile: true }) }), phone = watch(await context.newPage()); phone.setDefaultTimeout(9000);
       const open = async (link = "") => { await phone.goto("about:blank"); await phone.goto(ours.url + link); await phone.waitForSelector("#art canvas[data-ready]"); };
-      const now = () => phone.evaluate(() => { const r = document.querySelector("#art canvas").getBoundingClientRect(), { classList } = document.getElementById("art"); return { its: document.querySelector("#artChips .sel").dataset.value, fills: Math.round(r.x) === 0 && Math.round(r.y) === 0 && Math.round(r.width) === innerWidth && Math.round(r.height) === innerHeight, how: ["spread", "turned"].filter((x) => classList.contains(x)).join(" ") }; });
+      const now = () => phone.evaluate(() => {
+        const r = document.querySelector("#art canvas").getBoundingClientRect(), { classList } = document.getElementById("art");
+        const its = document.querySelector("#artChips .sel").dataset.value;
+        // For Licium the blank paper outside the threads extends beyond the phone.
+        const margin = its === "Licium Waves" ? 70 / 1024 : 0;
+        const fills = Math.round(r.left + r.width * margin) === 0 && Math.round(r.top + r.height * margin) === 0 &&
+          Math.round(r.right - r.width * margin) === innerWidth && Math.round(r.bottom - r.height * margin) === innerHeight;
+        return { its, fills, how: ["spread", "turned"].filter((x) => classList.contains(x)).join(" ") };
+      });
       const is = async (its, how, says) => { await phone.waitForFunction((how) => ["spread", "turned"].filter((x) => document.getElementById("art").classList.contains(x)).join(" ") === how && ["x", "y"].every((d) => Math.round(document.getElementById("art").getBoundingClientRect()[d]) === 0), how); assert.deepEqual(await now(), { its, fills: true, how }); if (says) await phone.waitForFunction((t) => document.getElementById("nowBtn").innerText.replace(/\s*\n\s*/g, ", ") === t, says); };
       const swipe = (x0, y0, x1, y1) => phone.evaluate(([x0, y0, x1, y1]) => { const at = (type, clientX, clientY) => document.querySelector("#art canvas").dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, clientX, clientY })); at("pointerdown", x0, y0); at("pointerup", x1, y1); }, [x0, y0, x1, y1]);
       await does(phone, open, is, swipe); await context.close();

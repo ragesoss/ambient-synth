@@ -1953,6 +1953,7 @@ function see(name) {
   if (!name) { fill(false); stir(); }
   const frame = gallery.FRAMES.get(name), box = $("art");
   box.classList.toggle("framed", !!frame);
+  box.classList.toggle("licium", name === "Licium Waves");
   box.style.setProperty("--surround", frame || "");
   if (frame) box.classList.remove("spread", "turned");
   art.tune = named; art.beside = onPhone() && !frame; art.show(name); last = name || last; groundAt = 0;
