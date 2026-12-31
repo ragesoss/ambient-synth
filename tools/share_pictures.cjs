@@ -20,7 +20,7 @@ const TAKES = {
   Soundings: ["red-wing", 20.3, FITS], "Autumn leaves composite": ["red-wing", 12],
   Constraints: ["mode-collapse", 14, , "pattern=p7"], Kaleidoblot: ["mode-collapse", 49],
   Fractals: ["red-wing", 9, "#00231f", "pattern=Candle+flame"], Systems: ["mode-collapse-dub", 9, , "pattern=Electronics"],
-  Spectrogram: ["red-wing", 10.5, FITS],
+  "Light & Ink": ["mode-collapse", 8.7, FITS], Spectrogram: ["red-wing", 10.5, FITS],
 };
 (async () => {
   const args = process.argv.slice(2), only = args.filter((x) => x !== "--small"), ours = await site(), b = await browser("chromium"), all = Object.entries(TAKES).filter(([name]) => !only.length || only.includes(name));
@@ -44,6 +44,20 @@ const TAKES = {
   if (!args.includes("--small")) for (let i = 0; i < all.length; i += 3) await Promise.all(all.slice(i, i + 3).map(take));  // three at a time
   const page = await b.newPage({ viewport: { width: 240, height: 210 } }); fs.mkdirSync(path.join(TO, "small"), { recursive: true });
   for (const [name] of all) {
+    if (name === "Light & Ink") {
+      // Refit the two letters to this frame so both outside tips survive.
+      await page.goto(ours.url + "?study=Light+%26+Ink");
+      await page.evaluate(async () => {
+        const app = JSON.parse(document.getElementById("baked").textContent).paths.app;
+        const { mountStudy } = await import(new URL(app + "/stray-signals.js", document.baseURI));
+        const box = document.createElement("div");
+        box.style.cssText = "position:fixed;inset:0;z-index:9999";
+        document.body.append(box);
+        mountStudy(box, "Light & Ink");
+      });
+      await page.screenshot({ path: path.join(TO, "small", "light-ink.jpg"), type: "jpeg", quality: 90 });
+      continue;
+    }
     const zoom = { Constraints: 1.14, Spectrogram: 1.4 }[name] ?? 1;  // (they have a dark edge)
     await page.setContent(`<style>body { margin: 0; } img { display: block; width: 240px; height: 210px; object-fit: cover; transform: scale(${zoom}); }</style><img src="data:image/jpeg;base64,${fs.readFileSync(path.join(TO, `${slug(name)}.jpg`)).toString("base64")}">`);
     await page.evaluate(() => document.querySelector("img").decode()); await page.screenshot({ path: path.join(TO, "small", `${slug(name)}.jpg`), type: "jpeg", quality: 72 });

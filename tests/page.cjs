@@ -439,7 +439,7 @@ const HOOK = () => {
       await page.goto("about:blank"); await page.goto(ours.url);
       const views = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "web", "share", "views.json"), "utf8")), { studies, credits } = await page.evaluate(async () => { const { studies: shown, NEEDS_CARD, studyInfo } = await import(new URL(`${JSON.parse(document.getElementById("baked").textContent).paths.app}/art.js`, document.baseURI)), studies = [...new Set([...shown, ...NEEDS_CARD])]; return { studies, credits: studies.map((n) => studyInfo(n).credit.artist) }; });
       assert.deepEqual(Object.keys(views).sort(), ["Wheel", ...studies].sort());  // (with those that are not shown without a graphics card)
-      studies.forEach((n, i) => assert(["after ", "with photographs by "].some((so) => (so + credits[i]).startsWith(views[n].by)), `${n} is ${credits[i]}'s`));
+      studies.forEach((n, i) => assert(["after ", "with photographs by ", "by "].some((so) => (so + credits[i]).startsWith(views[n].by)), `${n} is ${credits[i]}'s`));
       const of = async (to) => { const text = await (await fetch(ours.url + to)).text(); return (name) => text.match(new RegExp(`<meta (?:property|name)="${name}" content="([^"]*)">`))?.[1]; };
       const its = await of("perplexity-waltz-bossa-nova/in-passing/"); assert.equal(its("og:title"), "Perplexity Waltz, bossa nova · In Passing"); assert.match(its("og:description"), /^The notes draw In Passing, after Protonk\. Composed by Sage Ross/);
       assert.equal(its("og:url"), "https://modecollapse.ragesoss.com/perplexity-waltz-bossa-nova/in-passing/"); assert.equal((await of(""))("og:title"), "Mode Collapse"); assert.equal((await of("dawn/"))("og:image"), "https://modecollapse.ragesoss.com/share/wheel.jpg");
@@ -487,6 +487,11 @@ const HOOK = () => {
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#artChips button")].map((b) => b.dataset.value)), all);
       for (const name of all) {
         await pick(page, name); assert.deepEqual(await seen(page), ART(name));
+        if (name === "Light & Ink") {
+          assert.equal(await page.innerText("#artCredit"), "Light & Ink by Sage Ross · Stray Signals · BSD 2-Clause");
+          assert.match(await page.locator("#placard").textContent(), /Original work by Sage Ross/);
+          continue;
+        }
         assert.match(await page.innerText("#artCredit"), name === "Spectrogram" ? /^Spectrogram\s+After Chrome Music Lab’s Spectrogram, by Jeramy Morrill, Boris Smus and Use All Five; made anew here, and drawn from the sound itself\.$/ : new RegExp(`^${name}\\s+${name === "Autumn leaves composite" ? "Photographs by Sage Ross · CC BY-SA 2\\.0" : "After [^;]+"}; (made anew and )?set in motion by Stray Signals, BSD 2-Clause( and MIT)?\\.$`));
       }
       await pick(page, "Harmonium");
@@ -1008,8 +1013,14 @@ const HOOK = () => {
       const is = async (its, whole, turned = false) => { await tablet.waitForFunction(([w, t]) => { const { classList } = document.getElementById("art"); return classList.contains("filled") === w && classList.contains("turned") === t; }, [whole, turned]); assert.deepEqual(await now(), { its, whole, turned, rest: whole, quiet: false }); };
       const swipe = (x0, y0, x1, y1) => tablet.evaluate(([x0, y0, x1, y1]) => { const at = (type, clientX, clientY) => document.querySelector("#art canvas").dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, clientX, clientY })); at("pointerdown", x0, y0); at("pointerup", x1, y1); }, [x0, y0, x1, y1]);
       await is("SF12", false); await tablet.tap("#art canvas"); await is("SF12", true); assert((await tablet.innerText("#fillCredit")).includes("Igor")); assert.equal(await tablet.evaluate(() => [...document.querySelectorAll(".phoneonly")].some((e) => e.offsetParent)), false);
-      await swipe(100, 400, 300, 410); await is("Spectrogram", true); await swipe(100, 400, 300, 410); await is("Soundings", true); await swipe(100, 400, 300, 410); await is("Autumn leaves composite", true, true); await swipe(100, 400, 300, 410); await is("Harmonium", true); await swipe(100, 400, 300, 410); await is("Systems", true);  // Keep the horizon level in Systems. The leaf texture can turn.
-      await swipe(300, 400, 100, 410); await is("Harmonium", true); await swipe(300, 400, 100, 410); await is("Autumn leaves composite", true, true); await swipe(300, 400, 100, 410); await is("Soundings", true); await tablet.tap('#art [data-step="1"]'); await is("Spectrogram", true); await tablet.tap('#art [data-step="1"]'); await is("SF12", true); await swipe(200, 200, 205, 500); await is("SF12", false);  // down: back to the page
+      // Only the leaf texture turns. Keep the lettering and the horizon level.
+      for (const name of ["Spectrogram", "Light & Ink", "Soundings", "Autumn leaves composite", "Harmonium", "Systems"]) {
+        await swipe(100, 400, 300, 410); await is(name, true, name === "Autumn leaves composite");
+      }
+      for (const name of ["Harmonium", "Autumn leaves composite", "Soundings", "Light & Ink"]) {
+        await swipe(300, 400, 100, 410); await is(name, true, name === "Autumn leaves composite");
+      }
+      await tablet.tap('#art [data-step="1"]'); await is("Spectrogram", true); await tablet.tap('#art [data-step="1"]'); await is("SF12", true); await swipe(200, 200, 205, 500); await is("SF12", false);  // down: back to the page
       await tablet.tap("#fillBtn"); await is("SF12", true); await tablet.waitForTimeout(700); await tablet.keyboard.press("Escape"); await is("SF12", false);
       await tablet.tap("#fillBtn"); await tablet.waitForTimeout(700); await is("SF12", true); await tablet.tap("#fillOut"); await is("SF12", false);  // at once again: what the browser says of the first time does not close it
       await context.close();

@@ -8,6 +8,10 @@ const WAYS = "The tonic's is another each time the music begins, by chance, or t
 export const HEARD = (name, live = false) => (name === "Spectrogram" ? `<b>Now it is ${live ? "what your microphone hears" : "a recording of yours"}.</b> It is drawn from the sound, as ever. But nobody has told this page who plays what in it, and so it is coloured by how loud it is, and where the bars lie is a guess.`
   : `<b>Now ${live ? "what your microphone hears" : "a recording of yours"} draws it.</b> Nobody has told this page its notes. So they are guessed from the sound: where one begins in the bass, in the middle, or as a drum or a plucked string does, and how high it is; which chord there is, which key, and where the beat may be. It is not known where a bar or a phrase begins. What follows is how it goes with our own music, where all of that is known.`);
 export const OURS = {
+  "Light & Ink": [
+    "Three voices trace the opening chords of Mode Collapse and meet on a single A, the dot at the end of the M. Follow the same music backwards through the intervals between the voices and it draws the S of Stray Signals.",
+    "Bass notes travel along the low line. Melody and plucked notes take the high line. A chord can light all three at once. Colour crosses the dot and runs out along the S. When the key changes, the dot takes the new home note’s colour.",
+    "Choose either letter or the pair under Art controls. Turn off Hold voice colours to see the colours change hands as the chords move from A minor to E major and back."],
   "Pale Circles": [
     "Every pitch that you hear has a stack of its own, and turns it: each note of a chord too. The twelve columns are the twelve notes, with C in the sixth, and an octave higher is one row up. A note is five rows below the one a semitone under it, so a chord is a few violet stacks far apart that turn together, and a melody that goes by steps leaps about the sheet.",
     "The drums have stacks too, in amber, always the same: the kick has that of middle C, and the snare that of the F♯ above it.",

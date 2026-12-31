@@ -8,6 +8,12 @@ export { collectionInfo };
 // Pictures of our own, that are not in the collection. Each has its INFO, as studyInfo() of the collection says it, and a mount(). They are given the sound, and what the notes are in
 const OWN = new Map([spectrogram].map((its) => [its.INFO.name, its])), all = [...theirs, ...OWN.keys()];
 const BLOT = "Kaleidoblot", AFIELD_DRIFT = 0.36;
+export const INK = "Light & Ink";
+const INKS = [
+  { key: "mark", label: "Mark", options: { pair: "M and S", m: "Mode Collapse", s: "Stray Signals" } },
+  { key: "palette", label: "Palette", options: { triad: "Triad", complement: "Split complement", quarter: "Quarter turns",
+    split: "Split accents", fifths: "Analogous", tonal: "Tonal" } },
+];
 const FRAMING = [
   { key: "movingCenter", label: "Moving center", initial: false },
   { key: "zoom", label: "Zoom", initial: true },
@@ -16,6 +22,7 @@ const FRAMING = [
 const LEAVES = "Autumn leaves composite", PHOTOS = { key: "photos", label: "Photographs", min: 0, max: 1, initial: 0.5 };
 export const studyInfo = (name) => {
   const its = OWN.get(name)?.INFO ?? theirInfo(name);
+  if (name === INK) return { ...its, choices: INKS, switches: [{ key: "holdVoices", label: "Hold voice colours", initial: true }] };
   if (name === BLOT) return { ...its, switches: FRAMING, controls: its.controls.map(c => c.key === "drift" ? { ...c, initial: AFIELD_DRIFT } : c) };
   return name === LEAVES ? { ...its, controls: [PHOTOS, ...its.controls] } : its;
 };
@@ -516,7 +523,48 @@ export class Art {
   // root: the element that it fills. failed(name): it could not be drawn. sound: the engine (engine.js), for those that are drawn from it
   constructor(root, failed, sound) {
     this.#root = root; this.#failed = failed; this.#sound = sound;
-    this.#still.addEventListener("change", () => this.show(this.study));
+    this.#still.addEventListener("change", () => { this.show(this.study); this.badge(this.#badgeRoot); });
+  }
+  // The small M and the gallery print share the attacks as heard, before
+  // a picture chooses its own voices, changes pitches or stretches time.
+  #badgeRoot; #badge; #inkTime = null; #inkChord;
+  badge(root) {
+    this.#badge?.dispose();
+    this.#badge = null;
+    this.#badgeRoot = root;
+    if (!root) return;
+    try {
+      this.#badge = mountStudy(root, INK, {
+        values: { mark: "m", medium: "rgb", transparent: true, relativePitch: true },
+        onError: () => { this.#badge = null; },
+      });
+    } catch { /* The header falls back to its static icon. */ }
+  }
+  #ink(now, events, key, held, reset) {
+    const print = this.study === INK ? this.#view : null;
+    const badge = this.#badge?.canvas.width > 1 ? this.#badge : null;
+    if (reset || (now == null && this.#inkTime != null)) {
+      this.#badge?.frame(null);
+      print?.frame(null);
+      this.#inkTime = this.#inkChord = null;
+    }
+    // Keep the last instant of a paused recording on screen even if the
+    // listener changes palette or switches between letters.
+    if (held && now != null) { now = this.#inkTime ?? 0; events = []; }
+    // Small corrections to the audio clock must not restart a stroke.
+    if (now != null && this.#inkTime > now && this.#inkTime - now < 1) now = this.#inkTime;
+    this.#inkTime = now;
+    const previous = this.#inkChord;
+    if (now != null) this.#inkChord = events.findLast(e => e.kind === "chord") ?? previous;
+    if (!print && !badge) return [];
+    const pulses = now == null || !events.length ? [] : signals(events, previous, true);
+    const tonic = now == null ? key : this.#inkChord?.key ?? key;
+    // A zero-time frame lets changes of key or palette repaint a still.
+    badge?.frame(now ?? 0, pulses, { tonic });
+    if (!print) return [];
+    const given = pulses.filter(s => !this.muted.has(s.name) && s.name !== "clock" && s.name !== "drum");
+    print.frame(now ?? 0, given, { ...this.values, tonic, relativePitch: true });
+    return given;
   }
   show(name) {
     this.#view?.dispose();
@@ -533,6 +581,7 @@ export class Art {
     try {
       this.#view = OWN.get(name)?.mount(this.#root, { onError, sound: this.#sound, still: this.#still.matches }) ??
         mount(this.#root, name, { onError, quality: "playback", ...(BY_CARD.has(name) && inSoftware() ? { renderer: "canvas" } : {}), values: this.#named });
+      if (name === INK) this.#view.canvas.dataset.ready = "true";  // drawn synchronously
     } catch (e) { queueMicrotask(onError); }
     this.#bound = null;
     if (this.#view) this.#bind();
@@ -580,12 +629,15 @@ export class Art {
     return given;
   }
   #given(now, events, { scale = [], beat = 0.5, metre = 4, key = 0, root = 0, held = false, take } = {}) {
+    const reset = take !== this.#take;
+    if (reset) { this.#take = take; this.#last = this.#chord = null; }
+    if (this.study === INK) return this.#ink(now, events, key, held, reset);
+    if (this.#badge) this.#ink(now, events, key, held, reset);
     if (!this.#view) return [];
     if (now != null && !this.#root.clientWidth) {  // on a phone another tab may be in front
       if (this.#bound) this.#catchUp = true;
       return [];
     }
-    if (take !== this.#take) { this.#take = take; this.#last = this.#chord = null; }
     if (held && now != null) { now = OWN.has(this.study) ? null : this.#last; events = []; }
     if (OWN.has(this.study)) { this.#view.frame(now, events, { scale, beat, metre, key, root }, this.values); return []; }
     if (now == null) {

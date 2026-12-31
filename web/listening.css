@@ -23,10 +23,14 @@ h1,h2,h3,p { margin:0 }
 #surface { position:relative; isolation:isolate; height:100vh; height:100dvh; overflow:hidden; min-height:420px }
 #shade,#live,#tap { position:absolute; inset:0; width:100%; height:100%; border:0 }
 #shade { background:linear-gradient(90deg,rgba(6,12,16,.91),rgba(6,12,16,.75) 27%,rgba(6,12,16,.32) 57%,transparent 82%),linear-gradient(0deg,#080d10db,transparent 25%,transparent 78%,#080d1055) }
+.ink #shade { background:linear-gradient(0deg,#080d10fa,transparent 26%,transparent 82%,#080d1044) }
 #mast,.top,footer { display:flex; justify-content:space-between; align-items:center }
 #mast,#choices { position:absolute; left:var(--gutter); right:var(--gutter) }
 .brand { display:flex; align-items:center; gap:12px; letter-spacing:-.04em; font-size:21px; font-weight:650; text-decoration:none }
-.brand svg { width:34px; height:26px; color:var(--sun) }
+#mark { width:60px; height:40px; flex:none }
+#mark:empty { background:url("icon.svg") center / contain no-repeat }
+.playing:not(.wheel) .brand span + span { display:none }
+.playing:not(.wheel) .brand { justify-content:center; min-width:48px; min-height:44px }
 .glass,.close { background:#11171994; backdrop-filter:blur(18px); border:1px solid #ffffff42; border-radius:80px; min-height:45px; min-width:45px; padding:0 19px; font-size:14px }
 .glass svg { width:18px }
 #opening { position:absolute; top:49%; transform:translateY(-50%); left:var(--gutter); right:var(--gutter); width:max-content; max-width:calc(100% - 2 * var(--gutter)); text-shadow:0 2px 28px #0004 }
@@ -240,7 +244,7 @@ h2 { font:400 clamp(32px,3vw,50px)/1 var(--serif); letter-spacing:-.05em }
 @media(max-width:680px) {
   :host { --gutter:clamp(18px,6vw,34px) }
   .brand { font-size:17px; gap:8px }
-  .brand svg { width:26px }
+  #mark { width:45px; height:30px }
   .glass { padding:0 13px; min-height:42px; gap:7px; font-size:13px }
   #shade { background:linear-gradient(180deg,#051018ce,transparent 22%,#060e1488 36%,#091014e0 66%,#091014f5 100%) }
   #opening { top:56%; width:auto }
@@ -294,7 +298,6 @@ h2 { font:400 clamp(32px,3vw,50px)/1 var(--serif); letter-spacing:-.05em }
 }
 @media(max-width:359px) {
   .brand { font-size:15px; gap:6px }
-  .brand svg { width:22px }
   .glass { font-size:12px; padding:0 11px }
   .caption b { font-size:20px }
   #inputs button,#pick .text { font-size:12px; gap:4px }
@@ -339,6 +342,7 @@ h2 { font:400 clamp(32px,3vw,50px)/1 var(--serif); letter-spacing:-.05em }
 @media(max-width:680px) and (orientation:portrait) {
   .framed #opening { top:69%; width:max-content; left:50%; transform:translate(-50%,-50%) }
   .framed #shade { background:linear-gradient(#0710169c,transparent 24%,transparent 46%,#091014eb 83%) }
+  .ink.framed #shade { background:linear-gradient(#091014cb,transparent 18%,transparent 43%,#091014 60%) }
 }
 @media(max-height:530px) and (orientation:landscape) {
   .framed.playing:not(.wheel) #live { left:auto; width:min(60vw,var(--frame-dock)) }
@@ -356,8 +360,9 @@ h2 { font:400 clamp(32px,3vw,50px)/1 var(--serif); letter-spacing:-.05em }
 }
 #shell:not(.playing) #notes, :is(.wheel,.immersive,.art-tools) #notes { transform:translateX(100%); visibility:hidden }
 #live { transition:opacity .5s, visibility .5s, width .42s }
-#live[inert],#opening[inert],#choices[inert],.playing:not(.wheel) #mast,
+#live[inert],#opening[inert],#choices[inert],
 .quiet:not(:has(:focus-visible)) #views { opacity:0; visibility:hidden }
+.quiet.immersive:not(:has(:focus-visible)) #mast { display:none }
 :is(.playing,.wheel) #shade { opacity:0 }
 .wheel :is(#tap,#pocket) { display:none }
 #views { z-index:3; top:23px; right:max(24px,env(safe-area-inset-right)); gap:14px }
@@ -365,16 +370,25 @@ h2 { font:400 clamp(32px,3vw,50px)/1 var(--serif); letter-spacing:-.05em }
 #viewSwitch button { height:39px; font-size:14px; padding:0 17px; gap:7px; border-radius:44px }
 #viewSwitch button[aria-pressed=true] { background:#f7f4ec; color:#13191b }
 #viewSwitch svg { width:18px }
-#mast { top:29px }
+#mast { z-index:2; top:26px; right:auto }
+.playing:not(.wheel) #mast { top:25px; left:24px }
+.playing:not(.wheel) #mark { filter:drop-shadow(0 1px 3px #000b) }
 /* The full Wheel has its own transport. Keep the three choosers beside
    the view switch, leaving the entire lower edge for the score. */
 @media(min-width:1000px) and (min-height:620px) {
   .wheel #mast,.wheel #dock :is(#silence,.transport) { display:none }
+  .playing:not(.wheel,.immersive,.art-tools) #mast { left:calc(100% - var(--rail) + 18px) }
+  .playing:not(.wheel,.immersive,.art-tools) #mark { filter:none }
   .wheel #views { top:8px; right:12px }
   .wheel #viewSwitch button { padding:0 13px }
   .wheel #live { inset:0 196px auto auto; width:calc(var(--rail) - 196px); height:64px; transition:none }
   .wheel #dock { position:static; transform:none; height:100%; justify-content:space-evenly; gap:4px;
     border:0; padding:0; background:none; box-shadow:none; backdrop-filter:none }
+}
+@media(min-width:1460px) and (min-height:620px) {
+  .wheel #mast { display:flex; left:14px; top:10px }
+  .wheel .brand { height:44px }
+  .wheel .brand span + span { display:none }
 }
 #notesToggle { padding:0 }
 #notes .placard>button+button,#pair .placard>button+button { margin-left:18px }
@@ -386,6 +400,9 @@ h2 { font:400 clamp(32px,3vw,50px)/1 var(--serif); letter-spacing:-.05em }
 @media(max-width:999px),(max-height:619px) {
   #views { right:16px; top:calc(14px + env(safe-area-inset-top)); gap:9px }
   #mast { top:calc(22px + env(safe-area-inset-top)) }
+  .playing:not(.wheel) #mast { top:calc(15px + env(safe-area-inset-top)); left:max(14px,env(safe-area-inset-left)) }
+  .playing:not(.wheel) .brand { background:#101617b8; padding:0 10px; border-radius:28px }
+  .quiet:not(:has(:focus-visible)) #mast { display:none }
   #viewSwitch button { padding:0 11px; font-size:13px; height:36px; gap:5px }
   #viewSwitch svg { width:16px }
   .inspecting #live,.art-tools :is(#opening,#choices) { visibility:hidden; opacity:0 }
@@ -393,7 +410,7 @@ h2 { font:400 clamp(32px,3vw,50px)/1 var(--serif); letter-spacing:-.05em }
 @media(max-width:400px) {
   #viewSwitch button { padding:0 10px }
   .brand { font-size:16px; gap:7px }
-  .brand svg { width:22px }
+  #mark { width:36px; height:24px }
 }
 @media(max-width:359px) {
   #viewSwitch svg { display:none }
@@ -401,7 +418,7 @@ h2 { font:400 clamp(32px,3vw,50px)/1 var(--serif); letter-spacing:-.05em }
   #dock { gap:12px; padding:7px 12px }
 }
 @media(max-height:530px) and (orientation:landscape) {
-  #mast { top:10px }
+  #mast,.playing:not(.wheel) #mast { top:7px }
   #views { top:6px }
   .wheel #live { width:52% }
   .wheel #liveGenre { display:none }

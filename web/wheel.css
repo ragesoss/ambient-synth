@@ -8,6 +8,18 @@
 }
 #art { position:fixed; inset:0; border-radius:0; overflow:hidden; background:#091114 }
 #art canvas { inset:0 !important; width:100% !important; height:100% !important; object-fit:cover !important }
+/* The two letters share a dot. Let their renderer size both to the open space. */
+#art.ink { transition:inset .56s ease }
+#art.ink[data-layout=opening] { left:34vw }
+@media(min-width:1000px) and (min-height:620px) {
+  #art.ink[data-layout=placards], .show-detail #art.ink { right:var(--rail) }
+}
+@media(max-width:680px) and (orientation:portrait) {
+  #art.ink[data-layout=opening] { left:0; bottom:40dvh }
+}
+@media(prefers-reduced-motion:reduce) {
+  #art.ink { transition:none }
+}
 /* Fit the whole print beside Play or the placards, clear of the controls.
    Only the padding moves. The renderer and the music keep their clocks. */
 #art.framed canvas { transition:padding .56s ease }
@@ -125,6 +137,10 @@ html:not([data-panel=options]) #wheelDesk #bar,html:not([data-panel=voices]) #wh
 }
 @media(max-width:1459px) {
   #app > #bar :is(.title,#status) { display:none }
+}
+@media(min-width:1460px) and (min-height:620px) {
+  #app > #bar .title { display:none }
+  #app > #bar { padding-left:86px }
 }
 @media(max-width:1649px) {
   #app > #bar .vol .label { display:none }

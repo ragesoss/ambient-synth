@@ -19,6 +19,7 @@ import re
 import shutil
 import sys
 import tarfile
+import urllib.parse
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -113,7 +114,7 @@ def shared(presets: list[dict]) -> int:
             credit = f"{preset['credit']['text']}. " if preset and preset["credit"] else ""
             about = (f"{its.get('drawn', 'The notes draw')} {view}, {its['by']}. " if art else "") + credit + play  # whose they are first: the end is often cut off
             up, asks = "../" * path.count("/"), json.dumps(view if art else None)
-            to = f"{up}{'?study=' + view.replace(' ', '+') if art else ''}{'#' + slug(preset['id']) if preset else ''}"
+            to = f"{up}{'?study=' + urllib.parse.quote_plus(view) if art else ''}{'#' + slug(preset['id']) if preset else ''}"
             folder = SITE / path
             folder.mkdir(parents=True, exist_ok=True)
             (folder / "index.html").write_text(f"""<!doctype html>

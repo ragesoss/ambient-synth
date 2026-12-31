@@ -141,7 +141,8 @@ export function startListening(player) {
     $("opening").inert = $("choices").inert = on || wheel;
     $("live").inert = !on && !wheel;
     $("notes").inert = !on || wheel || small.matches || body.classList.contains("immersive");
-    body.classList.toggle("framed", canvas.matches(".framed:not(.licium)"));
+    body.classList.toggle("framed", canvas.matches(".framed:not(.licium),.ink"));
+    body.classList.toggle("ink", canvas.classList.contains("ink"));
     canvas.dataset.layout = !on ? "opening" : $("notes").inert ? "playing" : "placards";
     for (const el of ui.querySelectorAll(".transport")) el.hidden = !!recording;
     for (const el of ui.querySelectorAll(".evolve")) el.setAttribute("aria-checked", evolving);
@@ -620,7 +621,7 @@ export function startListening(player) {
   if (firstPanel) desk.panel(firstPanel);
   refresh();
   return {
-    update, panel:desk.panel,
+    update, panel:desk.panel, mark:$("mark"),
     setAmount: value => player.setEvolveAmount(value, countAt(value, player.current().state.evolve)),
     get display() { return wheel ? "wheel" : body.classList.contains("immersive") ? "art" : "notes"; },
     show(display) {

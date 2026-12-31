@@ -523,8 +523,8 @@ asks the same Python, by way of `ambient/compose.py`; for a phrase, the synth pl
 clock (`ambient/musician.py`), and work out what it is that they hear (`ambient/listening.py`), and which chord (`ambient/changes.py`).
 
 The art that can take the wheel's place is [Stray Signals](https://github.com/ragesoss/stray-signals)
-[0.16.1](licences/stray-signals-source.zip), from the [release kit](https://github.com/ragesoss/stray-signals/releases/tag/v0.16.1)
-(the kit ZIP's SHA-256 is `dacf3ea2a54cf7804b2689055531de30967744172b95f28fc7e759f46e705cd5`). The files are `web/stray-signals.js`, `web/stray-signals-worker.js`,
+[0.17.0](licences/stray-signals-source.zip), from the [release kit](https://github.com/ragesoss/stray-signals/releases/tag/v0.17.0)
+(the kit ZIP's SHA-256 is `12d2ca7d4aaf9d29995937fd47bcc9adbe77e2a3c0f97f15083dc1e16a60d28b`). The files are `web/stray-signals.js`, `web/stray-signals-worker.js`,
 `licences/stray-signals.txt` and `licences/stray-signals-source.zip`, and the photographs of Autumn leaves composite, `web/autumn-leaves/`, which are served from a place of their own, the same in every version (`mount` in `web/art.js`). For a newer version replace them together, take the audio adapter from the source archive as described below, and build. It is a collection of
 pictures that take signals, by name, and the time; it knows nothing of this music, makes no sound and asks for nothing from elsewhere. The rest is
 here: `web/art.js` says which of the conductor's notes is which signal (`KINDS`), which picture of the collection is not shown, and which a link to it opens (`INSTEAD`: the first Licium, for Licium Waves), which parts are given to a picture that does not have them all (`LEADS`: the melody alone draws Substrate, the bass and the melody Harmonium, and Licium Waves has each note that has a pitch, those of a chord too, on the pitch's own thread), which are given each note of a chord and not its root (`EACH_NOTE`), which have a place for a note as it sounds, and for each kind of drum (`AS_IT_SOUNDS`, `DRUM_AT`), what is given softly (`SOFT`: all but the melody in Awaking), what it does when the music stops, and how Glider and In Passing go with the beat (`MOVES`:
@@ -568,9 +568,13 @@ links to the longer account of how it works and to the controls for what moves i
 keeps the existing panels visible in a sidebar or opens them in a sheet on smaller screens. `?classic=1` keeps the previous layout in this browser tab.
 Use `?classic=0` to return to the listening view.
 
+**[Light & Ink](https://modecollapse.ragesoss.com/mode-collapse/light-ink/)** by Sage Ross draws both logos from the opening of Mode Collapse. Three voices converge on the tonic, drawing an M. Read the intervals between them in reverse to get the S of Stray Signals. The dot joins the marks. A bass note travels along the low line, a melody note or a pluck along the high one. The notes of a chord can light all three.
+
+The small M in the listening view follows the same clock and receives the complete voicing before the artwork filters its inputs. It also follows recordings through the existing audio adapter. Reduced motion keeps the marks still. The app icon and favicon use the small RGB M from the [vector kit](https://github.com/ragesoss/stray-signals/releases/download/v0.17.0/light-and-ink.zip), centred on a dark square in `web/icon.svg`.
+
 **Harmonium** remembers the shape of the opening melody and the rhythm of the accompaniment. Its first forty melody notes and sixty-four beats of backing influence how the curves and colours develop across many passes. The same drawing receives the bass notes with their durations, each chord attack, the melody, backbeats and quarter-beat ticks. Stop leaves the ink on the page until the next Play.
 
-**Kaleidoblot** opens on p3 from [Far afield](https://github.com/ragesoss/stray-signals/tree/v0.16.1/walk), at 36% drift. Each chord brings back its own print. The notes leaving and joining it steer the folds, so the return trip can look different. The spokes split and rejoin to keep the pattern repeating around the centre, even when a third chord interrupts the change. Spare prints share pitches outside the chart in groups of at least two. Choose p3 under Art controls to keep a single print as the melody changes it. The centre stays fixed and zoom follows the music by default. A link can turn on **Moving center** with `movingCenter=1` and hold the scale with `zoom=0`. Recordings and the microphone supply gestures and chord changes without a written reference.
+**Kaleidoblot** opens on p3 from [Far afield](https://github.com/ragesoss/stray-signals/tree/v0.17.0/walk), at 36% drift. Each chord brings back its own print. The notes leaving and joining it steer the folds, so the return trip can look different. The spokes split and rejoin to keep the pattern repeating around the centre, even when a third chord interrupts the change. Spare prints share pitches outside the chart in groups of at least two. Choose p3 under Art controls to keep a single print as the melody changes it. The centre stays fixed and zoom follows the music by default. A link can turn on **Moving center** with `movingCenter=1` and hold the scale with `zoom=0`. Recordings and the microphone supply gestures and chord changes without a written reference.
 
 Entropy, Flow and Kaleidoblot remember the tune. For a picture with `supportsMelody`, `Art.setScore` starts it with the same score the Wheel displays, using the original melody as the reference for an edited copy. During playback the conductor's lead attacks and clock ticks give Stray Signals positions in beats across repeats. They use the Wheel's measure of time (`web/melody.js`), so swing, tempo and instrument decay leave the remembered rhythm alone. Only the main note of a double stop replaces a note. A new edit reaches the drawing as it is played. Switching pictures keeps the last pass and the current one, and Stop restores the latest written score.
 
@@ -597,6 +601,9 @@ The listening view keeps the picture in the address even when viewing the Wheel.
 | `chart=1` or `chart=2` | one or two bars of the melody and chord progression per backing bar, where the genre offers this choice |
 | `tuning=just` or `equal` | how the scale is tuned |
 | `wheel=1` | open with the Wheel over the chosen picture |
+| `mark=m`, `s` or `pair` | Light & Ink with one letter or both |
+| `palette=triad`, `complement`, `quarter`, `split`, `fifths` or `tonal` | Light & Ink colours, rotated with the key |
+| `holdVoices=0` | let the lines change colours with the chords in the drawing |
 | `evolve=0` | keep this version of the music |
 | `evolve=60` | Evolve at each section. Other positive values select the nearest musical speed unless the shared settings use the timer |
 | `without=drum+pluck` | the parts that do not move the picture: `bass`, `chord`, `melody`, `pluck` (the arpeggio), `drum` |

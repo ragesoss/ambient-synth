@@ -3,7 +3,6 @@
     <feTurbulence type="fractalNoise" baseFrequency=".57" seed="0" numOctaves="3" stitchTiles="stitch"/>
     <feColorMatrix type="saturate" values="0"/>
   </filter>
-  <symbol id="wave" viewBox="0 0 40 24"><path d="M2 13C8 0 15 0 20 12S32 24 38 11" stroke-width="3.4"/></symbol>
   <symbol id="music" viewBox="0 0 24 24"><path d="M9 17V5l12-3v12M9 9l12-3"/><ellipse cx="5.8" cy="17.5" rx="3.2" ry="2.7"/><ellipse cx="17.8" cy="14.5" rx="3.2" ry="2.7"/></symbol>
   <symbol id="grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
   <symbol id="tune" viewBox="0 0 24 24"><path d="M3 6h3m4 0h11M3 12h11m4 0h3M3 18h5m4 0h9"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></symbol>
@@ -23,7 +22,7 @@
 <main id="surface">
   <div id="shade"></div>
   <header id="mast">
-    <a class="brand" href="about.html" target="_blank"><svg viewBox="0 0 40 24"><use href="#wave"/></svg>Mode Collapse</a>
+    <a class="brand" href="about.html" target="_blank" aria-label="Mode Collapse" title="About Mode Collapse"><span id="mark" aria-hidden="true"></span><span>Mode Collapse</span></a>
   </header>
   <nav id="views" aria-label="View">
     <button class="glass" id="notesToggle" aria-label="Hide placards"><i data-icon="expand"></i></button>

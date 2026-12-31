@@ -1,5 +1,5 @@
 /*!
-Stray Signals 0.16.1
+Stray Signals 0.17.0
 Original project code · BSD-2-Clause
 
 SF12 · Igor Spasić · Gȧrt
@@ -173,6 +173,9 @@ https://github.com/ragesoss/therubytrader/tree/2a4ea713b028cc258b68865d6c16561a7
 Adaptation · Stray Signals
 A reversible record of island generation, new topographic inks, a succession of named islands and signal-driven construction, tides, waterways and ridges.
 Dependencies · ISC AND Unlicense · upstream/ruby-trader/docs/js/vendor/LICENSES.txt
+
+Light & Ink · Sage Ross
+Stray Signals code · BSD-2-Clause
 
 LICENSE
 BSD 2-Clause License

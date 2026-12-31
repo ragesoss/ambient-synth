@@ -4,6 +4,8 @@ What is open, as of 2026-12-31. How to work here is in [CLAUDE.md](CLAUDE.md).
 
 ## For review
 
+- **[Light & Ink](https://modecollapse.ragesoss.com/mode-collapse/light-ink/)** from Stray Signals 0.17.0. Watch a note cross the dot from the M to the S. Try each letter alone and the six palettes under Art controls. Check the small live M alongside a different picture and the still icon on a phone.
+
 - [Techno](genres.md#variations-within-a-genre). Try Mode Collapse with Evolve off. Hold the blend just before the bass comes in, then cue another style. Check the change of chart speed when dubstep or future bass comes in at the top. Try the same approach to variations with Irish guitar once the strums are settled.
 
 - **Evolve on the musical form.** Compare Once per pass, Every section and Every phrase on Mode Collapse and on Down Yonder with its shorter middle part. Leave only tempo unlocked to hear the difference between a whole-pass transition and a short one. Try Every bar over Techno's changes of chart speed. Listen for mode changes at section starts and key changes at the top. The previous timer is available by turning off Follow musical form in the full Evolution controls.
@@ -19,8 +21,6 @@ What is open, as of 2026-12-31. How to work here is in [CLAUDE.md](CLAUDE.md).
 - **Stray Signals 0.16.1.** Compare Harmonium's opening with the same passage several passes later, then try the same tune with another band. Check [full-screen rendering](design/listening/stray-signals.md) on a physical high-resolution display, especially the symmetry of Kaleidoblot's folds when a third chord interrupts a change. Try Moving center and Zoom independently.
 
 ## Next
-
-- **Logo.** Stray Signals is making a pair of linked logos as a small visualization. When it ships, use its Mode Collapse mark in the player. The current wave in `web/listening.html` links to About. Check the mark at phone size and use a still frame for reduced motion, the favicon and the app icon in `web/manifest.webmanifest`.
 
 - Try half-time and double-time feel in bluegrass and jazz. Keep the melody, harmony and tempo steady while the rhythm section changes how it marks the pulse. Explore how the band moves into the new feel and back within a song, and how Evolve could make that choice. Chart speed remains independent.
 

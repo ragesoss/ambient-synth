@@ -51,6 +51,7 @@ const { site, browser, run, assert } = require("./site.cjs");
     process.exitCode = await run({
       "Silent still, menu and status are available without an audio or animation start": async () => {
         const s = await open("?display=still");
+        assert.equal(await p.locator("#mark canvas").count(), 0);
         assert.equal(s.display, "still");
         assert.equal(s.tune, "Mode Collapse");
         assert.equal(s.audio, "closed");
@@ -129,6 +130,7 @@ const { site, browser, run, assert } = require("./site.cjs");
       },
       "Live art, placards, Wheel, still and sound share playback and release the canvas": async () => {
         assert.equal((await command("display","art")).display,"art");
+        assert.equal(await p.locator("#mark canvas").count(), 1);
         await p.waitForSelector('#art[data-layout="playing"] canvas[data-ready]');
         assert.equal((await command("display","notes")).display,"notes");
         await p.waitForSelector('#art[data-layout="placards"]');
@@ -137,6 +139,7 @@ const { site, browser, run, assert } = require("./site.cjs");
         assert.equal((await command("picture","Licium Waves")).display,"art");
         await p.waitForSelector("#art.licium canvas[data-ready]");
         assert((await command("display","still")).playing);
+        assert.equal(await p.locator("#mark canvas").count(), 0);
         await p.waitForSelector("#art canvas",{state:"detached"});
         assert.match(await picture(), /licium-waves.jpg/);
         assert.equal((await command("display","sound")).audio,"running");
@@ -148,6 +151,7 @@ const { site, browser, run, assert } = require("./site.cjs");
       },
       "Sound-only opening and denied activation leave no open audio context": async () => {
         const s = await open("?display=sound");
+        assert.equal(await p.locator("#mark canvas").count(), 0);
         assert(s.display === "sound" && s.audio === "closed");
         assert.equal(await picture(),"none");
         // The browser's focus ring must not frame a black display.

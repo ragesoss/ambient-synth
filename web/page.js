@@ -1984,6 +1984,7 @@ function see(name) {
   const frame = gallery.FRAMES.get(name), box = $("art");
   box.classList.toggle("framed", !!frame);
   box.classList.toggle("licium", name === "Licium Waves");
+  box.classList.toggle("ink", name === gallery.INK);
   box.style.setProperty("--surround", frame || "");
   if (frame) box.classList.remove("spread", "turned");
   art.tune = named; art.beside = onPhone() && !frame; art.show(name); last = name || last; groundAt = 0;
@@ -2064,6 +2065,7 @@ function buildFill() {
 
 function artCredit(name) {
   const link = (to, text) => `<a href="${esc(to)}" target="_blank" rel="noopener">${esc(text)}</a>`, ours = link("https://github.com/ragesoss/stray-signals", "Stray Signals"), { credit } = gallery.studyInfo(name);
+  if (credit.relation === "original") return `<b>${link(credit.href, name)}</b> by ${esc(credit.artist)} · ${ours} · ${link("licences/stray-signals.txt", "BSD 2-Clause")}`;
   if (credit.implementation !== "Stray Signals") return `<b>${esc(name)}</b> ${link(credit.href, credit.text)}, by ${esc(credit.by)}; made anew here, and drawn from the sound itself.`;  // one of our own
   const theirs = credit.sourceLicense?.spdx, said = theirs && credit.text.includes(theirs.replace(/^CC-/, "CC ").replace(/-(?=\d)/, " ")), terms = ["BSD 2-Clause", ...(theirs && theirs !== "BSD-2-Clause" && !said ? [theirs] : [])];  // (that of the photographs is named with them)
   return `<b>${esc(name)}</b> ${link(credit.href, credit.text)}; ${credit.relation === "interpretation" ? "made anew and " : ""}set in motion by ${ours}, ${link("licences/stray-signals.txt", terms.join(" and "))}.`;
@@ -2085,12 +2087,15 @@ function buildPlacard(name) {
   const p = gallery.placardFor(name), { credit } = gallery.studyInfo(name), of = p.collection && gallery.collectionInfo(p.collection)?.placard, link = (to, text) => `<a href="${esc(to)}" target="_blank" rel="noopener">${esc(text)}</a>`;
   const size = ({ byLanguage }) => Object.entries(byLanguage).map(([language, lines], i) => `${lines} ${i ? "" : "lines "}of ${esc(language)}`).join(" and "), { original, adaptation, shared } = p.code;
   const made = adaptation ? `${credit.relation === "interpretation" ? "Made anew" : "Adapted"} by Stray Signals: ${size(adaptation)}${shared ? ", for this and others" : ""} (${link("licences/stray-signals-source.zip", "source")})` : `Made anew here, with none of that code (${link(credit.source, "source")})`;
+  const code = credit.relation === "original"
+    ? `Original work by ${link(p.href, p.artist)} for Stray Signals. ${size(adaptation)} (${link("licences/stray-signals-source.zip", "source")}).`
+    : `${esc(p.artist)}: ${original.files.length ? `${size(original)} (${original.files.map((f) => link(f.href, f.name)).join(", ")})` : `none published, but ${link(p.href, "how it is made")}`}. ${made}.`;
   $("placardBtn").textContent = `About ${p.title}`;
   $("placard").innerHTML = `<h3>${esc(p.title)}</h3><p class="small">${esc(credit.by ?? p.artist)}${p.date ? `, ${link(p.date.href, p.date.kind === "source" ? `revision of ${p.date.value}` : p.date.value)}` : ""}</p>
     <h4>How it is made</h4><p>${esc(p.description)}</p><p class="pattern" hidden></p><p>${esc(p.response)}</p>
     <h4>How the music draws it here</h4>${record ? `<p>${gallery.HEARD(name, record.live)}</p>` : ""}${gallery.OURS[name].map((x) => `<p>${x}</p>`).join("")}
     ${of ? `<h4>${esc(p.collection)}</h4><p>${esc(of.description)}</p>` : ""}
-    <h4>Code</h4><p class="small">${esc(p.artist)}: ${original.files.length ? `${size(original)} (${original.files.map((f) => link(f.href, f.name)).join(", ")})` : `none published, but ${link(p.href, "how it is made")}`}. ${made}.</p>`;
+    <h4>Code</h4><p class="small">${code}</p>`;
   $("placard").scrollTop = $("artPane").scrollTop = 0; patternSaid = null;
 }
 let patternSaid = null;  // the pattern that is seen, of a picture that has them: by its name, as they come and go; and all that there is to say of it, if it is chosen
@@ -2122,9 +2127,18 @@ function buildMix(name) {
     all.onchange = () => { if (all.value) art.values.pattern = all.value; else delete art.values.pattern; home.hidden = !!record || !gallery.LED.has(name) || !!all.value; };
     all.onchange(); $("mix").append(row, home); sayTonic();
   }
-  for (const { key, label, options, legend, colors } of record ? [] : choices) {  // (in a recording it is not known who plays what)
-    const row = el("label", "", `${esc(label)} <select></select>`), all = row.lastChild, names = Object.keys(options), whose = el("div", "whose", Object.entries(legend).map(([its, name]) => `<span style="color:rgb(${colors[its].map((x) => Math.round(255 * x))})">${esc(name)}</span>`).join(" "));
-    all.append(...names.map((x) => new Option(options[x], x))); all.value = art.values[key] ?? names[0]; all.onchange = () => { if (all.value === names[0]) delete art.values[key]; else art.values[key] = all.value; whose.hidden = all.value === names.at(-1); }; all.onchange(); $("mix").append(row, whose);
+  for (const { key, label, options, legend, colors } of choices) {
+    if (record && legend) continue;  // a recording cannot identify the individual players
+    const row = el("label", "", `${esc(label)} <select></select>`), all = row.lastChild, names = Object.keys(options);
+    const whose = legend && el("div", "whose", Object.entries(legend).map(([its, name]) => `<span style="color:rgb(${colors[its].map((x) => Math.round(255 * x))})">${esc(name)}</span>`).join(" "));
+    all.append(...names.map((x) => new Option(options[x], x)));
+    all.value = art.values[key] ?? names[0];
+    all.onchange = () => {
+      if (all.value === names[0]) delete art.values[key]; else art.values[key] = all.value;
+      if (whose) whose.hidden = all.value === names.at(-1);
+    };
+    all.onchange(); $("mix").append(row);
+    if (whose) $("mix").append(whose);
   }
   for (const { key, label, min, max, initial } of controls.filter((c) => c.label)) {  // (one without is set on the picture itself)
     const row = el("label", "", `${esc(label)} <input type="range" min="${100 * min}" max="${100 * max}"> <output></output>`), [range, says] = row.children;
@@ -2194,7 +2208,7 @@ function frame() {
     tendWhere(); const its = art?.study && record?.frame();
     if (art?.study && tonicKey !== status.state.key) sayTonic();
     if (art?.study) lightMix(its ? art.frame(its.now, its.events, its.how) : art.frame(status.playing && clockOffset != null ? now : null, heard, { scale: Object.entries(status.state.tones).map(([slot, its]) => centsOf(+slot, its[0])), beat: 60 / (50 + 100 * status.state.shape.tempo), metre: status.state.harmony.metre, key: KEY_PC[status.state.key], root: heardChord?.root }));
-    else if (art) art.frame(status.playing && clockOffset != null ? now : null, heard);
+    else if (art) art.frame(status.playing && clockOffset != null ? now : null, heard, { key: KEY_PC[status.state.key] });
     if (art) tendGround(tnow);
     if (art?.study && !listener?.wheel) {
       // Keep only live wheel effects, so a switch back can pick them up.
@@ -2802,12 +2816,13 @@ const uiLoaded = buildArt().then(() => {
     arrange: change => send("POST", "/api/arrangement", change),
     toast
   });
+  if (!presenting) art?.badge(listener.mark);
   listener.update(status, record, starting);
   renderAddress(status);
 });
 function showDisplay(mode) {
   if (staticMode(mode)) {
-    if (!resting) art?.show(null);
+    if (!resting) { art?.badge(null); art?.show(null); }
     resting = mode;
     showCover();
     return;
@@ -2816,6 +2831,7 @@ function showDisplay(mode) {
   if (resting) {
     resting = null;
     cover.close();
+    art?.badge(listener.mark);
     if (art && picture) { see(picture); renderProgStrips(); }
   }
   listener.show(mode);

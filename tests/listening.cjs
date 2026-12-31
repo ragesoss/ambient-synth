@@ -337,6 +337,63 @@ const made = require("./made.cjs");
         await q.click("#silence");
       } finally { await q.close(); }
     },
+    "Light & Ink shares the clock and key with the header M, which keeps its own voices": async () => {
+      const q = await b.newPage();
+      q.on("pageerror", e => errors.push(e.message));
+      try {
+        await q.goto(ours.url + "mode-collapse/light-ink/?mark=m&palette=quarter&holdVoices=0");
+        await q.waitForSelector("#mark canvas");
+        const s = await q.evaluate(() => modeCollapse.ready);
+        assert.equal(s.picture, "Light & Ink");
+        assert(!s.playing && !s.fault);
+        assert.deepEqual(await q.locator("#mix select").evaluateAll(all => all.map(x => x.value)), ["m", "quarter"]);
+        assert.equal(await q.getAttribute('#mix [data-value="holdVoices"]', "aria-pressed"), "false");
+        await q.click(".brand");
+        await q.waitForSelector("#aboutBox[open]");
+        await q.click("#aboutClose");
+        const result = await q.evaluate(async () => {
+          const app = JSON.parse(document.getElementById("baked").textContent).paths.app;
+          const { Art, INK } = await import(new URL(app + "/art.js", document.baseURI));
+          const [main, badge] = [240,60].map(width => {
+            const root = document.createElement("div");
+            root.style.cssText = `position:fixed;width:${width}px;height:${width / 1.5}px`;
+            document.body.append(root);
+            return root;
+          });
+          const art = new Art(main);
+          art.badge(badge); art.show(INK);
+          const image = root => root.querySelector("canvas").toDataURL();
+          const read = (t, events = [], key = 9) => {
+            const sent = art.frame(t, events, {key});
+            return { sent, mark:image(badge), pair:image(main) };
+          };
+          const start = read(null);
+          const hit = {kind:"chord", t:1, root:0, key:9, notes:[0,300,700].map(at => ({at}))};
+          const chord = read(1, [hit, {kind:"melody",t:1,at:1200,ghost:1}]);
+          const lit = read(1.4);
+          art.frame(0, [], {held:true, key:9});
+          const held = image(main) === lit.pair;
+          art.values.mark = "s";
+          art.frame(0, [], {held:true, key:9});
+          const changedMark = image(main) !== lit.pair;
+          delete art.values.mark;
+          const stopped = read(null);
+          art.muted.add("chord");
+          read(1, [hit]);
+          const muted = read(1.4);
+          read(null);
+          const moved = read(null, [], 2);
+          art.badge(null); art.show(null);
+          const disposed = !badge.childElementCount && !main.childElementCount;
+          main.remove(); badge.remove();
+          return { pitches:chord.sent.map(p => p.pitch), held, changedMark, lit:lit.pair !== start.pair && lit.mark !== start.mark,
+            cleared:stopped.pair === start.pair && stopped.mark === start.mark,
+            independent:muted.pair === start.pair && muted.mark === lit.mark,
+            changedKey:moved.mark !== start.mark && moved.pair !== start.pair, disposed };
+        });
+        assert.deepEqual(result, { pitches:[0,300,700], held:true, changedMark:true, lit:true, cleared:true, independent:true, changedKey:true, disposed:true });
+      } finally { await q.close(); }
+    },
     "Kaleidoblot follows chords and a changed note leaves a mark until Stop": async () => {
       const q = await b.newPage();
       q.on("pageerror", e => errors.push(e.message));
