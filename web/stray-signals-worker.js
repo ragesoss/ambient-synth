@@ -1,5 +1,5 @@
 /*!
-Stray Signals 0.16.0
+Stray Signals 0.16.1
 Original project code · BSD-2-Clause
 
 SF12 · Igor Spasić · Gȧrt
@@ -1391,16 +1391,40 @@ function chordCollection(patterns9, cycle6, reduced) {
 var { sin: sin3, cos: cos3, PI: PI2, sqrt: sqrt2, min: min2 } = Math;
 var orders = [null, [3, 3], [8, 3], [16, 3], [6, 4], [7, 3], [8, 3]];
 var lerp = (a, b, t) => a + (b - a) * t;
+var smooth = (x) => x * x * (3 - 2 * x);
 function spokes(inks9) {
-  if (inks9.length === 1) return;
-  const folds = [];
-  for (const { shape: shape2, weight } of inks9) {
-    const order2 = PI2 / shape2.angle;
-    const n2 = Math.floor(order2);
-    const fraction = order2 - n2;
-    folds.push(n2, (1 - fraction) * weight, fraction * weight);
+  const odd = inks9.find(({ id, weight }) => weight > 0.5 && orders[id][0] % 2);
+  const folds = /* @__PURE__ */ new Map();
+  function add(n2, weight) {
+    if (weight > 0) folds.set(n2, (folds.get(n2) ?? 0) + weight);
   }
-  return folds;
+  let share = 1;
+  if (odd) {
+    const n2 = orders[odd.id][0];
+    if (odd.weight >= 0.75) {
+      const split = min2(1, Math.abs(PI2 / odd.shape.angle - n2) / n2);
+      const native = (1 - split) * smooth(4 * odd.weight - 3);
+      add(n2, native);
+      add(2 * n2, 1 - native);
+      return Array.from(folds).flat();
+    }
+    share = smooth(3 - 4 * odd.weight);
+    add(2 * n2, 1 - share);
+  }
+  for (const { id, shape: shape2, weight } of inks9) {
+    const n2 = orders[id][0];
+    if (n2 % 2) {
+      add(2 * n2, share * weight);
+      continue;
+    }
+    const step6 = n2 % 4 === 0 ? 4 : 2;
+    const order2 = Math.max(step6, PI2 / shape2.angle);
+    const lower = step6 * Math.floor(order2 / step6);
+    const fraction = (order2 - lower) / step6;
+    add(lower, share * weight * (1 - fraction));
+    add(lower + step6, share * weight * fraction);
+  }
+  return Array.from(folds).flat();
 }
 function geometry(id, w, h2, zoom) {
   const [n2, m] = orders[id];
@@ -1475,14 +1499,6 @@ function sharedMirror(layers, { turn: turn4, force, phase }) {
     for (const key2 in shape2) shape2[key2] = lerp(shape2[key2], next[key2], weight / total);
   }
   shape2.offset += 0.24 * arc;
-  const solo = layers.find((l) => l.weight > 0.6);
-  if (solo) {
-    const t = (solo.weight - 0.6) / 0.4;
-    shape2.solo = t * t * (3 - 2 * t);
-    shape2.soloAngle = solo.shape.angle;
-    shape2.soloCentre = solo.shape.centre;
-    shape2.soloOffset = solo.shape.offset;
-  }
   if (turn4) {
     const a = 0.35 * Math.tanh(force[1] + 0.5 * phase[0]);
     const sweep = turn4.x * cos3(a) - turn4.y * sin3(a);
@@ -1555,7 +1571,7 @@ var { abs, floor: floor2, sin: sin4, cos: cos4, exp: exp2, min: min3, max: max2,
 var fract2 = (x) => x - floor2(x);
 var ease2 = (x) => x * x * (3 - 2 * x);
 var clamp2 = (x) => min3(1, max2(0, x));
-var smooth = (a, b, x) => ease2(clamp2((x - a) / (b - a)));
+var smooth2 = (a, b, x) => ease2(clamp2((x - a) / (b - a)));
 var dye = (a, b, value) => mix(a, b, Math.round(value * 256));
 var colors = (s) => s.split(" ").map((hex) => packed("#" + hex));
 function sample2(data, stride6, i, u2, v) {
@@ -1677,13 +1693,13 @@ function stains({ id, size: size7, stride: stride6, density: density2 }) {
       const cool = cloud(x * scale4 + PI3 + b[i], y * scale4 + PI3 + b[i], time / 2);
       const warm = cloud(x * 68 + a[i], y * 68 + a[i], time / 2);
       const ochres = dye(
-        dye(orange2, ochre, smooth(0.29, 0.35, warm)),
+        dye(orange2, ochre, smooth2(0.29, 0.35, warm)),
         sand2,
-        smooth(0.59, 0.65, warm)
+        smooth2(0.59, 0.65, warm)
       );
-      const blues = dye(green, blue, smooth(0.23, 0.27, cool));
+      const blues = dye(green, blue, smooth2(0.23, 0.27, cool));
       const band = rule ? 0.26 * rule.spread * sin4(38 * cool + rule.phase + 12 * (x * rule.curl + y * rule.weft)) : 0;
-      return dye(blues, ochres, smooth(0.38, 0.42, cool + band));
+      return dye(blues, ochres, smooth2(0.38, 0.42, cool + band));
     };
   };
 }
@@ -1705,16 +1721,16 @@ function tracery({ size: size7, stride: stride6, density: density2 }) {
         v += rule.weft * sin4(0.5 * u2 - t * 0.27);
       }
       const harmonic = rule?.harmonic ?? 3;
-      const r = 1 - smooth(0, 0.76, sqrt3(x * x + y * y));
+      const r = 1 - smooth2(0, 0.76, sqrt3(x * x + y * y));
       const lace = abs(sin4(u2 * u2) - sin4(v * v) - sin4(t - 10 + u2 * v * rough[i]));
       let rays3 = abs(
         sin4(u2 - 1.57) - cos4(v - t) - sin4(harmonic * (u2 - 1.57)) + cos4(harmonic * v * rough[i])
       );
-      rays3 += crossed * 1.6 * (1 - smooth(0, 0.46, lace));
-      let color3 = dye(ground3, mauve, r * (1 - smooth(-0.3, 1, lace)));
-      color3 = dye(color3, mint, r * (1 - smooth(-0.2, 0.4, lace)));
-      color3 = dye(color3, copper, 1 - smooth(-1.6, 2.4, rays3));
-      return dye(color3, gold, 1 - smooth(-0.2, 0.4, rays3));
+      rays3 += crossed * 1.6 * (1 - smooth2(0, 0.46, lace));
+      let color3 = dye(ground3, mauve, r * (1 - smooth2(-0.3, 1, lace)));
+      color3 = dye(color3, mint, r * (1 - smooth2(-0.2, 0.4, lace)));
+      color3 = dye(color3, copper, 1 - smooth2(-1.6, 2.4, rays3));
+      return dye(color3, gold, 1 - smooth2(-0.2, 0.4, rays3));
     };
   };
 }
@@ -1751,7 +1767,7 @@ function lanterns() {
     const [black2, violet, indigo2, blue, gold, orange2, red2] = inks9(rule);
     const edges = [gold, violet, orange2, indigo2], cores = [orange2, indigo2, red2, blue];
     const rims = cores.map(
-      (core, i) => Uint32Array.from({ length: 32 }, (_, j) => dye(core, edges[i], smooth(-6, 3, -j / 10)))
+      (core, i) => Uint32Array.from({ length: 32 }, (_, j) => dye(core, edges[i], smooth2(-6, 3, -j / 10)))
     );
     for (let pass = 0; pass < exposures; ++pass) {
       layer3.fill(black2);
@@ -1810,11 +1826,11 @@ function boxes() {
         const first = abs(line2 - bow - 2 * Math.round((line2 - bow) / 2));
         const second = abs(line2 + bow - 1 - 2 * Math.round((line2 + bow - 1) / 2));
         const edge = min3(first, second);
-        const amount = (1 - smooth(0.05, 0.15 + 0.16 * rule.spread, edge)) * (1 - smooth(9.2, 9.5, line2));
+        const amount = (1 - smooth2(0.05, 0.15 + 0.16 * rule.spread, edge)) * (1 - smooth2(9.2, 9.5, line2));
         return dye(paper10, first < second ? clay : grey, amount);
       }
       const line = (abs(y - 0.1) - offset) * 50, i = Math.round(line);
-      return i > 9 ? paper10 : dye(i % 2 ? grey : clay, paper10, smooth(0.05, 0.15, abs(line - i)));
+      return i > 9 ? paper10 : dye(i % 2 ? grey : clay, paper10, smooth2(0.05, 0.15, abs(line - i)));
     };
   };
 }
@@ -1874,83 +1890,41 @@ var height2 = 720;
 var patterns2 = ["p1", "p2", "p3", "p4", "p5", "p6"];
 var cycle = [3, 2, 6, 1, 4, 5];
 var densities = [0, 410, 820, 820, 510, 960, 670];
-function fold(xy, w, h2, across, {
-  angle,
-  centre,
-  tilt,
-  scale: scale4,
-  offset,
-  dx: dx2,
-  dy,
-  twist,
-  solo = 0,
-  soloAngle = 0,
-  soloCentre,
-  soloOffset
-}, folds) {
+function fold(xy, w, h2, across, { angle, centre: c, tilt, scale: scale4, offset, dx: dx2, dy, twist }, folds) {
   const nx = -sin5(angle), ny = cos5(angle);
-  const ca = cos5(tilt), sa = sin5(tilt);
-  const soloX = -sin5(soloAngle), soloY = cos5(soloAngle);
+  const radius22 = c * c - 1;
   const down = tilt || dy || twist ? h2 : Math.ceil(h2 / 2);
   for (let j = 0, k = 0; j < down; ++j) {
     const v = (j + 0.5 - h2 / 2) * scale4 - dy;
     for (let i = 0; i < across; i++) {
       const u2 = (i + 0.5 - w / 2) * scale4 - dx2;
-      let x = u2 * ca - v * sa, y = v * ca + u2 * sa;
-      const incidentX = x, incidentY = y;
-      if (folds) {
-        const r2 = x * x + y * y;
-        const theta = (Math.atan2(y, x) + twist * r2) / (2 * PI4);
-        let mean = 0, square = 0;
-        for (let i2 = 0; i2 < folds.length; i2 += 3) {
-          const sector = theta * folds[i2];
-          const distance3 = 2 * abs2(sector - Math.round(sector));
-          mean += distance3 * folds[i2 + 1];
-          square += distance3 * distance3 * folds[i2 + 1];
-          if (folds[i2 + 2]) {
-            const next = sector + theta;
-            const d = 2 * abs2(next - Math.round(next));
-            mean += d * folds[i2 + 2];
-            square += d * d * folds[i2 + 2];
-          }
-        }
-        const phi = angle * (mean + 0.85 * (square - mean * mean));
-        const radius4 = sqrt4(r2);
-        x = radius4 * cos5(phi);
-        y = radius4 * sin5(phi);
+      const r2 = u2 * u2 + v * v;
+      const theta = (Math.atan2(v, u2) + tilt + twist * r2) / (2 * PI4);
+      let mean = 0, square = 0;
+      for (let f2 = 0; f2 < folds.length; f2 += 2) {
+        const sector = theta * folds[f2];
+        const distance3 = 2 * abs2(sector - Math.round(sector));
+        mean += distance3 * folds[f2 + 1];
+        square += distance3 * distance3 * folds[f2 + 1];
       }
-      const fx = x, fy = y;
-      let sx = 0, sy = 0;
-      for (let path2 = solo ? 1 : 0; path2 >= 0; path2--) {
-        x = path2 ? incidentX : fx;
-        y = path2 ? incidentY : fy;
-        const normalX = path2 ? soloX : nx, normalY = path2 ? soloY : ny, c = path2 ? soloCentre : centre, cy2 = path2 ? soloOffset : offset, radius22 = c * c - 1;
-        if ((!folds || path2) && twist) {
-          const a = twist * (x * x + y * y);
-          const X = x * cos5(a) - y * sin5(a);
-          y = x * sin5(a) + y * cos5(a);
-          x = X;
+      const phi = angle * (mean + 0.85 * (square - mean * mean));
+      const radius4 = sqrt4(r2);
+      let x = radius4 * cos5(phi), y = radius4 * sin5(phi);
+      for (let pass = 0; pass < 16; ++pass) {
+        y = abs2(y);
+        const d = x * nx + y * ny;
+        if (d > 0) {
+          x -= 2 * d * nx;
+          y -= 2 * d * ny;
         }
-        for (let pass = 0; pass < 16; ++pass) {
-          y = abs2(y);
-          const d = x * normalX + y * normalY;
-          if (d > 0) {
-            x -= 2 * d * normalX;
-            y -= 2 * d * normalY;
-          }
-          const r2 = (x - c) * (x - c) + (y - cy2) * (y - cy2);
-          if (r2 < radius22 && r2 > 1e-12) {
-            x = c + (x - c) * radius22 / r2;
-            y = cy2 + (y - cy2) * radius22 / r2;
-          } else if (d <= 0) break;
-        }
-        if (path2) {
-          sx = min4(1, abs2(x));
-          sy = min4(1, abs2(y));
-        }
+        const r22 = (x - c) * (x - c) + (y - offset) * (y - offset);
+        if (r22 < radius22 && r22 > 1e-12) {
+          x = c + (x - c) * radius22 / r22;
+          y = offset + (y - offset) * radius22 / r22;
+        } else if (d <= 0) break;
       }
-      xy[k++] = (1 - solo) * min4(1, abs2(x)) + solo * sx;
-      xy[k++] = (1 - solo) * min4(1, abs2(y)) + solo * sy;
+      xy[k++] = min4(1, abs2(x));
+      xy[k++] = min4(1, abs2(y));
     }
   }
   return down;
@@ -2066,7 +2040,7 @@ function renderKaleidoblot(w = width2, h2 = height2) {
       ink4.colour = draw3(state, reduced, ink4.ink);
     }
     const columns2 = !state.variation && inks9.length === 1 && inks9[0].id !== 5 ? Math.ceil(w / 2) : w;
-    if (across !== columns2 || previous.solo !== shape2.solo || Object.keys(shape2).some((key2) => shape2[key2] !== previous[key2]) || folds?.length !== lastFolds?.length || folds?.some((f2, i) => f2 !== lastFolds[i])) {
+    if (across !== columns2 || Object.keys(shape2).some((key2) => shape2[key2] !== previous[key2]) || folds.length !== lastFolds.length || folds.some((f2, i) => f2 !== lastFolds[i])) {
       across = columns2;
       down = fold(xy, w, h2, across, shape2, folds);
       previous = shape2;
@@ -2288,50 +2262,36 @@ void main() {
 }`;
 var reflect = header + `
 uniform highp sampler2DArray cells;
-uniform vec2 size, shift, centre, normal, rotation;
-uniform float scale, twist, angle;
-uniform vec3 solo;
-uniform vec2 soloCentre;
-uniform int count;
+uniform vec2 size, shift, centre, normal;
+uniform float scale, twist, tilt, angle;
+uniform int count, foldCount;
 uniform vec2 layers[6];
-uniform vec3 spokes[6];
-vec2 trace(vec2 p, vec2 line, vec2 circle){
-  float radius2=circle.x*circle.x-1.;
-  for(int i=0;i<16;i++){
-    p.y=abs(p.y);
-    float d=dot(p,line);
-    if(d>0.) p-=2.*d*line;
-    vec2 v=p-circle;
-    float r2=dot(v,v);
-    if(r2<radius2 && r2>1.e-12) p=circle+v*(radius2/r2);
-    else if(d<=0.) break;
-  }
-  return min(vec2(1.),abs(p));
-}
+uniform vec2 spokes[12];
 void main(){
   vec2 p=(vec2(gl_FragCoord.x,size.y-gl_FragCoord.y)-size*.5)*scale-shift;
-  p=mat2(rotation,vec2(-rotation.y,rotation.x))*p;
-  float a=twist*dot(p,p);
-  vec2 incoming=p;
-  if(angle>0.) {
-    float radius=length(p);
-    float theta=radius==0. ? 0. : (atan(p.y,p.x)+a)/6.28318530718;
-    float mean=0., square=0.;
-    for(int i=0;i<6;i++){
-      if(i>=count) break;
-      vec2 sector=theta*(spokes[i].x+vec2(0.,1.));
-      vec2 d=2.*abs(sector-round(sector));
-      mean+=dot(d,spokes[i].yz);
-      square+=dot(d*d,spokes[i].yz);
-    }
-    float phi=angle*(mean+.85*(square-mean*mean));
-    p=radius*vec2(cos(phi),sin(phi));
-  } else p=mat2(cos(a),sin(a),-sin(a),cos(a))*p;
-  p=trace(p, normal, centre);
-  if(solo.z>0.){
-    vec2 q=mat2(cos(a),sin(a),-sin(a),cos(a))*incoming;
-    p=mix(p,trace(q,solo.xy,soloCentre),solo.z);
+  float radius=length(p);
+  float theta=radius==0. ? 0. : (atan(p.y,p.x)+tilt+twist*dot(p,p))/6.28318530718;
+  float mean=0., square=0.;
+  for(int i=0;i<12;i++){
+    if(i>=foldCount) break;
+    float sector=theta*spokes[i].x;
+    float d=2.*abs(sector-round(sector));
+    mean+=d*spokes[i].y;
+    square+=d*d*spokes[i].y;
   }
+  float phi=angle*(mean+.85*(square-mean*mean));
+  p=radius*vec2(cos(phi),sin(phi));
+  float radius2=centre.x*centre.x-1.;
+  for(int i=0;i<16;i++){
+    p.y=abs(p.y);
+    float d=dot(p,normal);
+    if(d>0.) p-=2.*d*normal;
+    vec2 v=p-centre;
+    float r2=dot(v,v);
+    if(r2<radius2 && r2>1.e-12) p=centre+v*(radius2/r2);
+    else if(d<=0.) break;
+  }
+  p=min(vec2(1.),abs(p));
   vec3 c=vec3(0.);
   for(int k=0;k<6;k++){
     if(k>=count) break;
@@ -3274,7 +3234,7 @@ var { floor: floor6, ceil, min: min8, max: max7, sin: sin9, cos: cos9, abs: abs4
 var tau4 = 2 * PI7;
 var clamp3 = (x) => max7(0, min8(1, x));
 var lerp3 = (a, b, f2) => a + f2 * (b - a);
-var smooth2 = (x) => {
+var smooth3 = (x) => {
   x = clamp3(x);
   return x * x * (3 - 2 * x);
 };
@@ -3572,7 +3532,7 @@ function direction2(id, x, y) {
       const a = atan22(86.4 - y, 38.4 - x) + PI7 / 2, b = atan22(21.6 - y, 153.6 - x) + PI7 / 2;
       const d = hypot(38.4 - x, 86.4 - y) - hypot(153.6 - x, 21.6 - y);
       const h2 = hypot(dx2, dy) - hypot(134.4 - x, 86.4 - y);
-      return lerp3(lerp3(a, b, smooth2((d + 70) / 70)), b, smooth2((h2 + 30) / 40));
+      return lerp3(lerp3(a, b, smooth3((d + 70) / 70)), b, smooth3((h2 + 30) / 40));
     }
     case 2:
       return tau4 * simplex(0.5 * u2, 0.5 * v);
@@ -6183,7 +6143,7 @@ var tau7 = 2 * PI11;
 var lerp6 = (a, b, t) => a + (b - a) * t;
 var clamp6 = (x) => min13(1, max12(0, x));
 var fract6 = (x) => x - floor10(x);
-var smooth3 = (x) => clamp6(x) ** 2 * (3 - 2 * clamp6(x));
+var smooth4 = (x) => clamp6(x) ** 2 * (3 - 2 * clamp6(x));
 var patterns6 = ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8"];
 var descriptions2 = [
   "White threads fade to charcoal at both ends. Each step samples simplex noise at fifty times the position, so close neighbours often kink the same way.",
@@ -6736,7 +6696,7 @@ function draw(ctx, pixels, branches, from, to, mix5, fraction, tint2) {
     const { path: path2, n: n2, weight, id } = b;
     const age = b.age - 1 + fraction;
     const end = min13(age * b.speed, n2);
-    const visibility = smooth3((end - (weight ? 0 : 6)) / (weight ? 2 : 8)) * (1 - smooth3((age - b.steps / b.speed) / period));
+    const visibility = smooth4((end - (weight ? 0 : 6)) / (weight ? 2 : 8)) * (1 - smooth4((age - b.steps / b.speed) / period));
     if (visibility <= 0) continue;
     const thick = lerp6(+heavy(from, id), +heavy(to, id), mix5);
     ctx.lineWidth = width10 * (1 + thick * 2) + weight * 3.1;
@@ -6778,11 +6738,11 @@ function paint5(ctx, reduced = false) {
       const steps3 = speed * (dt * 9 + tempo * beatTime * 3) + energy * 8 * (1 - decay);
       const next = position + min13(steps3, 360);
       for (let n2 = floor10(position) + 1; n2 <= next; n2++) {
-        if (!manual) mix5 = smooth3((n2 - transitionAt) / 84);
+        if (!manual) mix5 = smooth4((n2 - transitionAt) / 84);
         bed2.tick(from, to, mix5);
       }
       position = next;
-      if (!manual) mix5 = smooth3((position - transitionAt) / 84);
+      if (!manual) mix5 = smooth4((position - transitionAt) / 84);
     }
     energy *= decay;
     last = until;
@@ -7539,7 +7499,7 @@ var width4 = 1200;
 var height3 = 900;
 var { min: min15, max: max15, round: round6, abs: abs10, sin: sin16, sqrt: sqrt13, floor: floor14 } = Math;
 var clamp7 = (x) => min15(1, max15(0, x));
-var smooth4 = (x) => x * x * (3 - 2 * x);
+var smooth5 = (x) => x * x * (3 - 2 * x);
 var fract7 = (x) => x - floor14(x);
 function front(x, y) {
   return 0.22 + 0.36 * x + 0.2 * y + 0.087 * sin16(10 * y + 4 * x) + 0.057 * sin16(19 * x - 12 * y);
@@ -7564,7 +7524,7 @@ function prepare(index2, w, h2) {
 function sound(p2, state) {
   const { x, y, step: step6, start, phase, pressure: pressure3, bend: bend2, turn: turn4, count: count5 } = p2;
   const { currents: currents2, flow: flow2, harmony } = state;
-  const reach = flow2 * 0.67, wet = smooth4(clamp7(abs10(flow2) * 4));
+  const reach = flow2 * 0.67, wet = smooth5(clamp7(abs10(flow2) * 4));
   for (let i = 0; i < count5; i++) {
     const distance3 = fract7(phase[i] - reach);
     const head = max15(0, 1 - abs10(distance3 - 0.17) / 0.13);
@@ -7620,7 +7580,7 @@ function render(p2, pixels, state, progress2, incoming, reduced) {
     const tint2 = v < 0 ? bg : accent;
     ink4[i] = mix(line[i], tint2, round6(256 * clamp7(abs10(v))));
     if (state.from) {
-      const shown = smooth4(clamp7(0.5 + (progress2 - recipe[i]) * 10));
+      const shown = smooth5(clamp7(0.5 + (progress2 - recipe[i]) * 10));
       const amount = incoming ? shown : 1 - shown;
       if (!amount) ink4[i] = bg;
       else if (amount < 1) ink4[i] = mix(bg, ink4[i], round6(256 * amount));
@@ -7629,7 +7589,7 @@ function render(p2, pixels, state, progress2, incoming, reduced) {
   let a = point[count5];
   for (let j = 0; j < switches.length; j += 4) {
     const i = switches[j], k = switches[j + 1], b = switches[j + 2], c = switches[j + 3];
-    const change = smooth4(clamp7((max15(turn4[i], turn4[k]) - 0.33) * 2));
+    const change = smooth5(clamp7((max15(turn4[i], turn4[k]) - 0.33) * 2));
     if (change && (ink4[i] !== bg || ink4[k] !== bg)) {
       const weight = round6(change * 256);
       if (p2.id === 8) {
@@ -13375,7 +13335,7 @@ var tall = 1.105;
 var cx = side4 / 2 - 17 / unit - 0.5;
 var cy = side4 / 2 - 12 * tall / unit - 0.5;
 var sat = (x) => min20(1, max21(0, x));
-function smooth5(a, b, x) {
+function smooth6(a, b, x) {
   const t = sat((x - a) / (b - a));
   return t * t * (3 - 2 * t);
 }
@@ -13388,7 +13348,7 @@ function turb(x, y, s) {
   return 0.62 * noise3(x, y) + 0.372 * noise3(x *= 2.06, y *= 2.06) + 0.2232 * noise3(x *= 2.06, y *= 2.06) + 0.13392 * noise3(x * 2.06, y * 2.06);
 }
 function stripe(p2, w, f2) {
-  return smooth5(w + f2, w - f2, abs12(p2 - floor21(p2 + 0.5)));
+  return smooth6(w + f2, w - f2, abs12(p2 - floor21(p2 + 0.5)));
 }
 function mix3(a, b, u2) {
   return a + u2 * (b - a);
@@ -13419,7 +13379,7 @@ function shade2(out, offset, years, near, x, y, rnd) {
     const dx2 = x - m.x, dy = y - m.y;
     const d2 = (dx2 * dx2 + dy * dy) / (m.range * m.range);
     if (d2 < 15) {
-      const pull = 0.79 * smooth5(3.8, 0.65, sqrt19(d2)) / (1 + 0.213 * d2);
+      const pull = 0.79 * smooth6(3.8, 0.65, sqrt19(d2)) / (1 + 0.213 * d2);
       x -= dx2 * pull;
       y -= dy * pull;
     }
@@ -13430,7 +13390,7 @@ function shade2(out, offset, years, near, x, y, rnd) {
   let rough = 0.31, lo = mix3(years[0].edge[i], years[0].edge[j], f2);
   for (let n2 = 1; n2 <= 5; n2++) {
     const year2 = years[n2], hi = mix3(year2.edge[i], year2.edge[j], f2);
-    const weight = smooth5(lo - 42, lo + 26, r) * smooth5(hi + 26, hi - 42, r);
+    const weight = smooth6(lo - 42, lo + 26, r) * smooth6(hi + 26, hi - 42, r);
     if (weight) rough += 1.04 * (1 - exp8(-0.844 * year2.mid[i])) * weight;
     lo = hi;
   }
@@ -13453,21 +13413,21 @@ function shade2(out, offset, years, near, x, y, rnd) {
   const v = u2 + inner * wave, l = k + v;
   const big = grain2(x + 21, y - 5, 227), medium = grain2(x + 122, y, 74);
   const w = 0.16 * bleed + 0.12 * field7 + 0.15 * big + 0.081 * medium + 0.025 * rnd + 0.09 * fine;
-  const deep = smooth5(0.21, 0.96, v + 0.24 * big + 0.075 * field7);
+  const deep = smooth6(0.21, 0.96, v + 0.24 * big + 0.075 * field7);
   const vol = 0.5 + 0.5 * noise3(l * 4.16 + 3.5, field7 * 0.185 + 1.9);
   const ph = v * year.lines + inner * (0.52 * noise3(l * 2.85, x / 372 + y / 486) + 0.36 * medium + 0.14 * bleed);
   const micro = noise3(ph * 0.54, field7 * 0.26 + 1);
   let wash2 = base[k] + depth[k] * deep + density[k] * act;
   wash2 += k ? w + 0.21 * (act - 0.6) + 0.09 * (fire2 - 0.5) - 0.105 : w * 0.4;
-  wash2 += 0.18 * (vol - 0.5) + 0.073 * micro - 0.42 * smooth5(0.1, -0.01, v + bleed * 0.036) + 0.3 * smooth5(0.87, 1, v + bleed * 0.025);
-  const wet = smooth5(0.22, 0.88, wide2 + 0.38 * big + 0.19 * medium);
-  const band = smooth5(0.29, 0.01, abs12(v - 0.28 + 0.09 * big + 0.02 * bleed));
+  wash2 += 0.18 * (vol - 0.5) + 0.073 * micro - 0.42 * smooth6(0.1, -0.01, v + bleed * 0.036) + 0.3 * smooth6(0.87, 1, v + bleed * 0.025);
+  const wet = smooth6(0.22, 0.88, wide2 + 0.38 * big + 0.19 * medium);
+  const band = smooth6(0.29, 0.01, abs12(v - 0.28 + 0.09 * big + 0.02 * bleed));
   let tint2 = 0;
-  if (k === 2) tint2 = 0.5 * smooth5(0.07, 0.32, 0.48 * band - 0.15 + 0.13 * big);
-  if (k === 3) tint2 = wet * smooth5(0.11, 0.52, 0.62 * band + 0.27 * big + 0.21 * medium);
-  if (k === 4) tint2 = 0.72 * wet * smooth5(0.3, 0.7, 0.27 * band - 0.34 * big + 0.23 * medium);
+  if (k === 2) tint2 = 0.5 * smooth6(0.07, 0.32, 0.48 * band - 0.15 + 0.13 * big);
+  if (k === 3) tint2 = wet * smooth6(0.11, 0.52, 0.62 * band + 0.27 * big + 0.21 * medium);
+  if (k === 4) tint2 = 0.72 * wet * smooth6(0.3, 0.7, 0.27 * band - 0.34 * big + 0.23 * medium);
   if (k === 5)
-    tint2 = 0.97 * smooth5(0.35, 0.96, wet) * smooth5(0.23, 0.61, 0.56 * band + 0.29 * big + 0.11 * medium);
+    tint2 = 0.97 * smooth6(0.35, 0.96, wet) * smooth6(0.23, 0.61, 0.56 * band + 0.29 * big + 0.11 * medium);
   const flow2 = grain2(x, y, 8.1) + 0.27 * rnd + 0.37 * fine;
   const feather = min20(0.32, unit * year.lines / (right - left) * 0.55);
   const main = stripe(ph, 0.052 + 0.055 * micro + 0.08 * vol, 0.044 + feather);
@@ -13476,11 +13436,11 @@ function shade2(out, offset, years, near, x, y, rnd) {
   const strength = sat(0.69 - 0.21 * flow2 + 0.32 * micro);
   const dark3 = sat(0.18 * stripe(ph, 0.21, 0.16) + 0.14 * second + strength * main);
   const light2 = sat(thin * (0.58 + 0.49 * flow2) + 0.1 * second) * (0.1 / (0.1 + feather));
-  const outer = 0.84 * smooth5(5.7, 0, right - rr + 1.5 * fine + 0.35 * rnd);
-  const cut = 0.96 * smooth5(5.8, 1.6, rr - left + 0.65 * fine + 0.38 * rnd);
+  const outer = 0.84 * smooth6(5.7, 0, right - rr + 1.5 * fine + 0.35 * rnd);
+  const cut = 0.96 * smooth6(5.8, 1.6, rr - left + 0.65 * fine + 0.38 * rnd);
   const tooth = 4 * rnd + 2.5 * fine + 1.6 * bleed + 1.8 * field7 + 2 * dust;
   const patina = 6 * rnd + 8 * fine + 5 * bleed + 5 * dust;
-  const salt = 0.6 * smooth5(0.81, 1.47, 0.52 * rnd + 0.89 * fine + 0.35 * dust + 0.4 * bleed);
+  const salt = 0.6 * smooth6(0.81, 1.47, 0.52 * rnd + 0.89 * fine + 0.35 * dust + 0.4 * bleed);
   for (let c = 0; c < 3; c++) {
     const page = paper6[c] + tooth;
     const cold = k % 2 ? mix3(indigo[c], ink2[c], deep) : mix3(teal[c], indigo[c], deep);
@@ -13492,7 +13452,7 @@ function shade2(out, offset, years, near, x, y, rnd) {
     shade3 = mix3(mix3(shade3, line, outer), page, cut);
     if (!k) shade3 = mix3(shade3, mix3(red[c], orange[c], sat(0.3 + w + 0.37 * bleed)), 0.77);
     shade3 = mix3(shade3 + patina, page, salt);
-    out[offset + c] = mix3(shade3, out[offset + c], smooth5(-0.9, 0.9, edge));
+    out[offset + c] = mix3(shade3, out[offset + c], smooth6(-0.9, 0.9, edge));
   }
 }
 function* mineral(c, { years, marks }) {
@@ -13585,13 +13545,13 @@ function movement({ years, marks }, reduced = false) {
     for (const row of light2) row.fill(0);
     for (const { v, start, turn: turn4, pace, gain: gain2, hold } of notes) {
       const age = now - start;
-      const height8 = gain2 * smooth5(0, reduced ? 0.2 : v.rise, age) * smooth5(v.decay, 0, age - hold);
+      const height8 = gain2 * smooth6(0, reduced ? 0.2 : v.rise, age) * smooth6(v.decay, 0, age - hold);
       if (!height8) continue;
       const centre = bins * (turn4 + (reduced ? 0 : age * pace));
       const span2 = bins * v.span;
       const band = light2[v.k];
       for (let j = floor22(centre - span2); j <= centre + span2; j++) {
-        const window = smooth5(span2, 0, Math.abs(j - centre));
+        const window = smooth6(span2, 0, Math.abs(j - centre));
         band[j & bins - 1] += height8 * window * window;
       }
     }
@@ -13657,7 +13617,7 @@ function printer({ radius: radius4, ray, years }) {
         let pixel = shift < -2e-5 ? sample6(src, i + shift * (i - cx), j + shift * y) : src[n2];
         const glow2 = rays3[a + 21];
         if (glow2 && u2 < 1) {
-          const strength = glow2 * smooth5(0, 0.12, u2) * smooth5(1, 0.79, u2);
+          const strength = glow2 * smooth6(0, 0.12, u2) * smooth6(1, 0.79, u2);
           const v = pixel >> 8 & 255;
           pixel = blend5(pixel, fire[k][v], strength * 216 + 0.5 | 0);
         }
@@ -13697,19 +13657,19 @@ function stamp2(out, m, field7, reduced) {
       const n2 = j * side4 + i;
       let p2 = out[n2];
       if (gold) {
-        p2 = blend5(p2, 11590895, round10(171 * smooth5(1.63, 1.43, d)));
-        p2 = blend5(p2, 2561798, round10(215 * smooth5(1.5 + blur2, 1.07 - blur2, d)));
+        p2 = blend5(p2, 11590895, round10(171 * smooth6(1.63, 1.43, d)));
+        p2 = blend5(p2, 2561798, round10(215 * smooth6(1.5 + blur2, 1.07 - blur2, d)));
         const f2 = min22(1, max23(0, 0.53 + 0.37 * rnd + 0.16 * u2 - 0.22 * v + 0.48 * power));
         const ink4 = f2 < 0.5 ? blend5(739990, 3318503, round10(512 * f2)) : blend5(3318503, 11399679, round10(512 * (f2 - 0.5)));
-        p2 = blend5(p2, ink4, round10(256 * smooth5(1 + blur2, 1 - blur2, d)));
+        p2 = blend5(p2, ink4, round10(256 * smooth6(1 + blur2, 1 - blur2, d)));
       } else {
         p2 = blend5(
           p2,
           deleted ? 1388701 : 2561798,
-          round10(225 * smooth5(1.14 + blur2, 0.75 - blur2, d))
+          round10(225 * smooth6(1.14 + blur2, 0.75 - blur2, d))
         );
         const ink4 = blend5(deleted ? 4819190 : 13431294, 7663359, round10(256 * power));
-        p2 = blend5(p2, ink4, round10(215 * smooth5(0.62 + blur2, 0.43 - blur2, d + 0.16 * u2)));
+        p2 = blend5(p2, ink4, round10(215 * smooth6(0.62 + blur2, 0.43 - blur2, d + 0.16 * u2)));
       }
       out[n2] = field7 ? blend5(out[n2], p2, round10(power * 256)) : p2;
     }
@@ -18427,7 +18387,7 @@ function contours3(field7, P, level) {
 var N = GRID;
 var width8 = N * 3;
 var side6 = N * 2;
-function smooth6(source2, radius4, step6) {
+function smooth7(source2, radius4, step6) {
   const out = new Float32Array(source2.length);
   const n2 = step6 === 1 ? width8 : N;
   for (let start = 0; start < source2.length; start += step6 === 1 ? width8 : 1) {
@@ -18454,8 +18414,8 @@ function relief2(seed2) {
     edge[i] = ocean ? -shore[i] : shore[i];
   }
   spread3(sea2, width8, N);
-  const soft = smooth6(smooth6(sea2, 5, 1), 5, width8);
-  const deep = smooth6(smooth6(soft, 15, 1), 15, width8);
+  const soft = smooth7(smooth7(sea2, 5, 1), 5, width8);
+  const deep = smooth7(smooth7(soft, 15, 1), 15, width8);
   const z = Float32Array.from(sea2, (d, i) => {
     if (d < 6) return -d;
     const q = Math.min(1, (d - 6) / 28);
