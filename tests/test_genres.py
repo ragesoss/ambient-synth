@@ -1415,7 +1415,13 @@ def test_techno_punk_is_fast_and_straight_and_has_no_sevenths(name):
     slots, was, now = music.preset_slots(t.scale), tunes.by_beat(preset(own, TECHNO_PUNK), own)[0], tunes.by_beat(MOODS[name], t)[0]
     assert {len(harmony.build("C", slots, harmony.chord_of(e), 3, True, random.Random(0))) for e in t.loop} == {3} and min(e["beats"] for e in t.loop) >= 1
     others = {i // t.metre + 1 for i, (a, b) in enumerate(zip(was, now)) if not {*b} <= {*a}}
-    assert len(was) == len(now) and others == ({24, 48} if t.of == "Perplexity Waltz" else set())  # which has two chords there: no time for them
+    # Two changes inside one stroke of the harmony. Keep one of the chords
+    # that was there, including the one-beat changes at the ends of the jig's strains.
+    crowded = {"Perplexity Waltz": {24, 48}, "Em's Dash": {4, 8, 12, 16}}
+    assert len(was) == len(now) and others == crowded.get(t.of, set())
+    span = 3 if own.metre == 3 else 2
+    for i in range(0, len(was), span):
+        assert all(any(set(chord) <= set(source) for source in was[i:i + span]) for chord in now[i:i + span])
 
 
 def test_a_diminished_chord_has_no_fifth_to_strike():
@@ -1920,7 +1926,18 @@ def test_a_tapped_tune_stands_out_from_what_is_hammered_under_it(name):
         for q in [q for q in range(4) if mathrock.MIXES[band.who(pass_i)]["tune"][q] == "t"]:
             a, b = band.quarters[q], band.quarters[q + 1]
             own, its = {(n.t, n.midi) for n in band.tune.between(a, b)}, [n for n in band.lines(pass_i)[0] if a - EPS < n.t < b - EPS]
-            assert own <= {(n.t, n.midi) for n in its} and len(its) > 1.8 * len(own)  # (what runs in eighths has room for one under each)
+            assert own <= {(n.t, n.midi) for n in its}
+            if tunes.TUNES[tunes.ARRANGED[name].of].jig:
+                # Three notes per beat leave no room for a sixteenth
+                # under each. Check every slot between aligned taps.
+                times = sorted(t for t, _ in own)
+                stop = band.measures[-1][0] if band.last(pass_i, len(band.measures) - 1) else b
+                slots = {k / 4 for x, y in zip(times, times[1:] + [b])
+                         if x < stop - EPS and (4 * x) % 1 == (4 * y) % 1 == 0
+                         for k in range(int(4 * x) + 1, int(4 * y))}
+                assert slots and {n.t for n in its} - set(times) == slots
+            else:
+                assert len(its) > 1.8 * len(own)  # eighths have room for one under each
             for n in its:
                 tune = n if (n.t, n.midi) in own else tune
                 assert n is tune or n.vel < 0.5 * tune.vel, (pass_i, n)

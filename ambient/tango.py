@@ -271,6 +271,9 @@ class Quartet(Band):
         """The bandoneon has the tune, in octaves, and the fiddle a line of its own above it. In the last part the fiddle takes it, an
         octave down, and does not break off its runs; the others are quiet at first."""
         turn = 4 * self.parts[-1][0]
+        # Leave the fiddle the first half of a short final strain. On a
+        # four-bar strain, waiting four bars would miss the whole return.
+        join = min(4, self.tune.parts[-1] // 2)
         lead, second = self.above(0, turn, rng), []
         for s, runs in self.pieces:
             if s[0].t < turn - EPS:
@@ -286,10 +289,10 @@ class Quartet(Band):
                 if self.waits and n.t > self.end() - EPS:
                     lead[-1] = replace(lead[-1], dur=6.0)
                     second += self.held(n.t, n.t + 4, rng, 12) + self.said(INTO["everyone"], self.end() + 4, rng, 1.0, (0, 12))
-                elif n.dur >= 5 and self.where(n.t)[1] >= 4:
+                elif n.dur >= 5 and self.where(n.t)[1] >= join:
                     second += self.held(n.t, n.end, rng, 12)
         for t, p, at in self.restless:
-            if p == len(self.parts) - 1 and at >= 4:
+            if p == len(self.parts) - 1 and at >= join:
                 second += self.held(t, t + 8, rng, 12)
         return lead, second
 
