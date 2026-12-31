@@ -188,7 +188,7 @@ def test_a_tune_is_told_as_it_is_written(name):
 def test_chatbot_psychosis_keeps_the_anticipations_and_both_bass_walks():
     s = ask("preset", "Chatbot Psychosis")
     t = ask("tune", s)
-    assert t["in_two"] and t["swing"] == 0.6 and t["key"] == "E" and t["scale"] == "minor"
+    assert t["in_two"] and t["swing"] == 0.75 and t["key"] == "E" and t["scale"] == "minor"
     assert len(t["notes"]) == 128 and len(t["chords"]) == 34
     assert [(n["beat"], n["beats"]) for n in t["notes"][6:8]] == [(3.5, 1), (4.5, 0.5)]
     assert [(c["beat"], c["beats"], c["name"], c["bass"]) for c in t["chords"] if "bass" in c] == [

@@ -110,10 +110,16 @@ one if you choose none; ambient has all four, and leaves a tune in its own; tech
 `ambient/musicxml.py` reads `.musicxml`, `.xml` and `.mxl`, in the browser: the file is not sent anywhere, and what is made of it is
 kept with your settings. There is no link to such a tune, for it is only on your computer.
 
-- The melody is one part's: the likeliest, or the one you choose. Of a piano it is the upper staff's first voice.
-- The chords are the score's symbols. If it has none, they are found from what all its parts play.
-- Repeats, first and second endings, da capo and dal segno are played as written. If a tune is longer than 128 bars with them it is
-  played without, and then up to bar 128.
+An upload and a built-in tune go through the same player. Given the same score, genre, settings and random choices,
+the band plays the same notes. A score can specify its original lead instrument. Choosing a genre gives the tune to that genre's band.
+
+- Choose the part with the melody, or let the player pick one. For piano it takes the first voice of the upper staff.
+  The part names Fiddle, Acoustic guitar, Banjo, Dobro, Harmonica and Mandolin select those instruments in the original arrangement.
+- Chord symbols keep their bass notes, including a change like B to B/G. A repeated symbol marks a fresh attack.
+  Without symbols the player finds chords from what all the parts play.
+- The first written swing ratio sets the feel, from straight to triplets. Each genre sets its own swing.
+- The player loops the whole score, so a simple repeat of the entire piece counts as one pass.
+  It plays internal repeats, endings, da capo and dal segno. For scores over 128 bars it first omits repeats, then keeps up to 128 bars.
 - It can be in 2, 3 or 4, in 5/4 or 7/4, or in 6/8, 9/8 or 12/8, whose beats are in three. A tune in 5/8 or 7/8 is refused. So is a score with no notes.
 - A bar that is shorter than the others is filled up with silence. A change of key changes the notes, not the key that the page shows.
 

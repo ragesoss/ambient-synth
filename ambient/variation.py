@@ -25,7 +25,11 @@ def _source(name):
     t = tunes.named(name)
     if t is None:
         raise Invalid("The source of this melody is missing.")
-    data = compose._written(whole(name), t, t.melody)
+    return _edition(t, whole(name))
+
+
+def _edition(t, state):
+    data = compose._written(state, t, t.melody)
     # The editor counts written beats. A few bands double a waltz too,
     # outside the supplied-score reader's 'in_two' convention.
     if t.metre != 4:
@@ -69,6 +73,14 @@ def checked(state, explicit):
             and 0 <= line["generation"] < 2**53 and (line["generation"] or not line["patch"])):
         raise Invalid("Invalid or oversized melody.")
     t = tunes.named(line["source"])
+    if t and line["version"] != _source(t.name)[1]:
+        # Only migrate a verified earlier chart division. The score, including every melody note, must still match.
+        base = whole(t.name)
+        for loop in tunes.earlier_charts(t):
+            earlier = {**base, "harmony": {**base["harmony"], "loop": loop}}
+            if line["version"] == _edition(t, earlier)[1]:
+                line = {**line, "version": _source(t.name)[1]}
+                break
     if not t or line["version"] != _source(t.name)[1]:
         raise Invalid("This melody was made from a different version of the tune.")
     chosen = tunes.on_chart(state["harmony"])

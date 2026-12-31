@@ -199,7 +199,7 @@ def test_its_band_plays_with_the_others_patterns_too(name):
 
 
 def test_a_genre_can_leave_the_chart_as_it_is(monkeypatch):
-    """A tune is known by its chart, so one that is the same is written in another way, with a chord as two halves: the same chords for as long."""
+    """Identical charts keep the same attacks. Only the name on the first chord tells them apart."""
     monkeypatch.setattr(genres, "GENRES", dict(genres.GENRES))
     monkeypatch.setattr(tunes, "ARRANGED", dict(tunes.ARRANGED))
     was, charts = tunes.TUNES["Mode Collapse"], []
@@ -209,19 +209,23 @@ def test_a_genre_can_leave_the_chart_as_it_is(monkeypatch):
         charts.append(t.loop)
         assert tunes.playing({"harmony": {"style": "Loop", "metre": t.metre, "loop": t.loop}}) is t
         assert tunes.by_beat(preset(t, "Mode Collapse"), t) == tunes.by_beat(MOODS["Mode Collapse"], was)
-    assert tunes.playing(MOODS["Mode Collapse"]) is was and charts[0] != charts[1] and [len(c) for c in charts] == 2 * [len(was.loop) + 1]
+    assert tunes.playing(MOODS["Mode Collapse"]) is was and charts[0] != charts[1]
+    assert all(tunes.unsigned(c) == tunes.unsigned(was.loop) for c in charts)
 
 
 def test_a_chart_has_room_for_so_many_chords():
-    """64, each of 64 beats at most. If there would be more, one that goes on is written once, and one that lasts longer is written as two."""
+    """Above 64 entries, repeated chords are joined. The full written chart can hold 256, each of 64 beats at most."""
     def written(*chords):
         so = genres.Genre("so", "", lambda t: genres.replace(t, name="So", loop=[{"chord": c, "beats": n} for c, n in chords]), genres.Band, ())
         return [(e["chord"], e["beats"]) for e in genres.arranged(so, tunes.TUNES["Cedar Point Reel"]).loop]
     assert written(*20 * [(1, 4), (1, 2), (5, 2)]) == 20 * [(1, 4), (1, 2), (5, 2)]
     assert written(*30 * [(1, 4), (1, 2), (5, 2)]) == 30 * [(1, 6), (5, 2)]
-    assert written((1, 100), (4, 4)) == [(1, 50), (1, 50), (4, 4)] and written(*70 * [(1, 4)]) == 4 * [(1, 64)] + [(1, 24)]
-    with pytest.raises(ValueError, match="So has 80 chords, and a chart has room for 64"):
-        written(*40 * [(1, 4), (1, 2), (5, 2)])
+    assert written((1, 100), (4, 4)) == [(1, 64), (1, 36), (4, 4)] and written(*70 * [(1, 4)]) == 4 * [(1, 64)] + [(1, 24)]
+    assert written(*40 * [(1, 4), (1, 2), (5, 2)]) == 40 * [(1, 6), (5, 2)]
+    crowded = written(*140 * [(1, 2), (5, 2)])
+    assert len(crowded) <= harmony.LONGEST and sum(n for _, n in crowded) == 560
+    long_first = written((1, 96), *127 * [(4, 1), (5, 1)], (1, 1))
+    assert len(long_first) == 256 and max(n for _, n in long_first) == 64 and sum(n for _, n in long_first) == 351
 
 
 @pytest.mark.parametrize("genre", genres.GENRES)

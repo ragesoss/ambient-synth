@@ -125,7 +125,13 @@ def apply_values(state: dict, values: dict) -> dict:
 def _compose(key, harmony, melody, beat, sound, extra) -> dict:
     s = copy.deepcopy(DEFAULT)
     s["key"] = key
-    for part, name in (("harmony", harmony), ("melody", melody), ("beat", beat), ("sound", sound)):
+    # Tunes supply their actual score. Other presets choose a named progression.
+    parts = [("melody", melody), ("beat", beat), ("sound", sound)]
+    if isinstance(harmony, dict):
+        s = merge(s, {"family": "just", **harmony})
+    else:
+        parts.insert(0, ("harmony", harmony))
+    for part, name in parts:
         for path, v in preset_values(part, name).items():
             set_path(s, path, v)
     return merge(s, extra)
@@ -364,18 +370,8 @@ def whole(name: str) -> dict | None:
     if t is None:
         return None
     if name not in _COMPOSED or _COMPOSED[name][0] is not t:
-        _COMPOSED[name] = t, _compose_tune(t)
+        _COMPOSED[name] = t, _compose(t.key, *tune_parts(t))
     return _COMPOSED[name][1]
 
 
 _COMPOSED: dict[str, tuple] = {}  # a tune's name -> the tune, its whole state
-
-
-def _compose_tune(t) -> dict:
-    harmony, *parts = tune_parts(t)
-    s = copy.deepcopy(DEFAULT)
-    s["key"] = t.key
-    for part, preset in zip(("melody", "beat", "sound"), parts):
-        for path, v in preset_values(part, preset).items():
-            set_path(s, path, v)
-    return merge(merge(s, {"family": "just", **harmony}), parts[-1])

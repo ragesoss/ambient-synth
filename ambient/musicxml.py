@@ -59,9 +59,10 @@ class Bar:
     long: Fraction = Fraction(0)  # quarters, as it is filled
     time: tuple[int, int] = (4, 4)
     notes: dict[int, list[Sound]] = field(default_factory=dict)  # by part
-    chords: dict[int, list[tuple]] = field(default_factory=dict)  # by part: (when, root, kind), or None for no chord
+    chords: dict[int, list[tuple]] = field(default_factory=dict)  # by part: (when, root, kind, bass)
     keys: dict[int, tuple[int, str | None]] = field(default_factory=dict)  # by part: sharps and mode, as it sounds
     tempo: float | None = None  # quarters a minute
+    swing: float | None = None  # straight to triplets
     forward: bool = False
     backward: int = 0  # how often it is played
     ending: frozenset = frozenset()
@@ -98,7 +99,10 @@ def read(data: bytes, file: str = "", part: int | None = None) -> Brought:
     left_out = []
     order = _order(bars)
     tune = _Tune(bars, order, whose)
-    if tune.bars > MOST_BARS:
+    # The player already repeats the entire score. Keep internal repeats, alternate endings and written-out returns.
+    if tune.bars <= MOST_BARS and bars[-1].backward and order == list(range(len(bars))) * 2:
+        tune = _Tune(bars, order[:len(bars)], whose)
+    elif tune.bars > MOST_BARS:
         once = _Tune(bars, _once(bars), whose)
         if once.bars < tune.bars:
             tune = once
@@ -106,7 +110,9 @@ def read(data: bytes, file: str = "", part: int | None = None) -> Brought:
     if tune.bars > MOST_BARS:
         left_out.append(f"what comes after bar {tune.cut(MOST_BARS)}")
     name, credit = _named(root, file)
-    out, says = tune.made(name, credit)
+    # A named part can ask for the same lead as a catalog score. A generic staff name leaves the choice to the band.
+    lead = next((v for v in tunes.LEADS if v.casefold() == names[whose].casefold()), None)
+    out, says = tune.made(name, credit, lead)
     return Brought(out, _told_apart([names[i] for i in pitched]), pitched.index(whose), {**says, "left_out": left_out})
 
 
@@ -246,17 +252,22 @@ def _part(i: int, part, bars: list[Bar]) -> None:
 
 
 def _harmony(e, t: Fraction, up: int, into: list) -> None:
-    root, kind = e.find("root"), (e.findtext("kind") or "major").strip()
+    def pitch(which):
+        step = e.findtext(f"{which}/{which}-step", "").strip()
+        if step in STEPS:
+            return (STEPS[step] + round(_number(e.findtext(f"{which}/{which}-alter"), 0)) + up) % 12
+        return None
+
+    pc, kind = pitch("root"), (e.findtext("kind") or "major").strip()
     if kind == "none":
         return  # no chord: the one before goes on
-    if root is None or root.findtext("root-step", "").strip() not in STEPS:
+    if pc is None:
         return
-    pc = (STEPS[root.findtext("root-step").strip()] + round(float(_number(root.findtext("root-alter"), 0))) + up) % 12
     its = KINDS.get(kind, "maj")
     if kind in ("power", "pedal", "other"):
         its = None
     flat_nine = any(d.findtext("degree-value", "").strip() == "9" and _number(d.findtext("degree-alter"), 0) == -1 for d in e.findall("degree"))
-    into.append((max(Fraction(0), t), pc, "7♭9" if its in ("7", "9") and flat_nine else its))
+    into.append((max(Fraction(0), t), pc, "7♭9" if its in ("7", "9") and flat_nine else its, pitch("bass")))
 
 
 def _direction(e, bar: Bar) -> None:
@@ -287,6 +298,13 @@ def _direction(e, bar: Bar) -> None:
 
 
 def _sound(e, bar: Bar) -> None:
+    if (swing := e.find("swing")) is not None:
+        first, second = (_number(swing.findtext(x), 0) for x in ("first", "second"))
+        if swing.find("straight") is not None:
+            bar.swing = 0.0
+        elif first > 0 and second > 0:
+            # First:second ranges from 1:1 to 2:1. The player delays the offbeat by up to a third of a step.
+            bar.swing = float(max(0, min(1, 3 * (first - second) / (first + second))))
     tempo = _number(e.get("tempo"))
     if tempo and tempo > 0:
         bar.tempo = float(tempo)
@@ -431,6 +449,9 @@ class _Tune:
             times[bars[i].time] += long(i)
         time = times.most_common(1)[0][0]
         self.metre = m = _metre(time, next((bars[i].tempo for i in order if bars[i].tempo), None))
+        swing = next((bars[i].swing for i in order if bars[i].swing is not None), None)
+        if swing is not None:
+            m.swing = swing
         self.keys = Counter()
         self.lead, self.at, starts = Fraction(0), [], []  # how long the pickup is; on which beat each bar begins; and each section
         total, filled = Fraction(0), Fraction(m.size)
@@ -485,8 +506,8 @@ class _Tune:
         whose = max(has, key=lambda p: (has[p], -p))
         out = {}
         for at, i in zip(self.at, order):
-            for t, root, kind in sorted(bars[i].chords.get(whose, []), key=lambda c: c[0]):
-                out[Fraction(round(2 * (at + t / self.metre.unit)), 2)] = (root, kind)
+            for t, root, kind, bass in sorted(bars[i].chords.get(whose, []), key=lambda c: c[0]):
+                out[Fraction(round(2 * (at + t / self.metre.unit)), 2)] = (root, kind, bass)
         return sorted(out.items())
 
     def _trim(self) -> None:
@@ -512,32 +533,22 @@ class _Tune:
         self.starts = [s for s in self.starts if s < self.bars]
         return self.bars
 
-    def made(self, name: str, credit: str) -> tuple[tunes.Tune, dict]:
+    def made(self, name: str, credit: str, lead: str | None) -> tuple[tunes.Tune, dict]:
         m = self.metre
-        notes = [n for n in self.melody if -EPS < n[0] < self.beats]
-        pickup = [n for n in self.melody if n[0] < 0]
-        if pickup:  # played at the end of each time through, into the next: what is there gives way to it
-            start = self.beats + pickup[0][0]
-            notes = [n for n in notes if n[0] < start] + [[t + self.beats, d, midi] for t, d, midi in pickup]
+        notes = [n for n in self.melody if n[0] < self.beats]
         ends = [*(n[0] for n in notes[1:]), Fraction(self.beats)]
         notes = [(float(t), float(min(d, then - t)), midi) for (t, d, midi), then in zip(notes, ends) if min(d, then - t) >= Fraction(1, 32)]
-        if len(notes) < 2:
+        if len(notes) < 2 or notes[-1][0] < 0:
             raise Invalid("this part has no melody: there is only one note")
-        bars, parts = self.bars, _sections(self.starts, self.bars)
-        key, scale = self._key(notes)
+        parts = _sections(self.starts, self.bars)
+        key, scale = self._key([n for n in notes if n[0] >= 0])
         chords, found = self._chart(key, scale, notes), not self.chords
-        if m.k == 2 and bars % 2:  # two of its bars are one here
-            if bars < MOST_BARS // 2:
-                notes += [(t + self.beats, d, midi) for t, d, midi in notes]
-                chords += [{**c} for c in chords]
-                bars, parts = 2 * bars, parts * 2
-            else:
-                chords[-1]["beats"] += m.bar
-                bars, parts = bars + 1, (*parts[:-1], parts[-1] + 1)
-        tempo = round(min(1.0, max(0.0, (m.bpm / m.k - 50) / 100)), 3)
-        loop = harmony.fitted([{**c, "beats": c["beats"] / m.k} for c in chords])
-        melody = breaks.Tune(music.KEYS.index(key), bars, m.bar, parts, [breaks.Note(round(t, 6), round(d, 6), midi) for t, d, midi in notes])
-        tune = tunes.signed(tunes.Tune(name, key, scale, m.bar, m.k, tempo, m.swing, loop, melody, credit, None, None, None))
+        if m.k == 2 and self.bars % 2 and self.bars * 2 > MOST_BARS:  # no room for two whole passes
+            chords[-1]["beats"] += m.bar
+            parts = (*parts[:-1], parts[-1] + 1)
+        tune = tunes.score(name=name, key=key, scale=scale, metre=m.bar, k=m.k, bpm=m.bpm / m.k, swing=m.swing,
+                           parts=parts, notes=[breaks.Note(round(t, 6), round(d, 6), midi) for t, d, midi in notes],
+                           chart=chords, credit=credit, lead=lead)
         return tune, {"bars": self.bars, "metre": m.said, "chords": "found" if found else "score"}
 
     def _key(self, notes: list[tuple]) -> tuple[str, str]:
@@ -546,7 +557,7 @@ class _Tune:
         major = 7 * fifths % 12
         if mode in MODES and mode not in ("major", "ionian"):
             return music.KEYS[(major + MODES[mode]) % 12], {"aeolian": "minor"}.get(mode, mode)
-        roots = [root for _, (root, _) in self.chords]
+        roots = [root for _, (root, _, _) in self.chords]
         long = Counter()
         for _, d, midi in notes:
             long[midi % 12] += d
@@ -554,7 +565,7 @@ class _Tune:
         others = [n for line in self.lines.values() for n in line if 0 <= n[0] < self.beats]
         under = lambda at: min((n[2] for n in others if n[0] <= at < n[0] + n[1]), default=None)  # the lowest note there
         down, floor = under(max((n[0] for n in others), default=0)), under(min((n[0] for n in others), default=0))
-        end = notes[-1][2] if not (self.lead and len(notes) > 2) else max((n for n in notes if n[0] < self.beats - float(self.lead) - EPS), default=notes[-1])[2]
+        end = notes[-1][2]
 
         def fits(scale: str) -> float:
             home = (major + MODES[scale]) % 12
@@ -575,18 +586,21 @@ class _Tune:
         its = [(max(t, Fraction(0)), c) for t, c in self.chords if t < self.beats]
         if its:
             its = [(Fraction(0), max((x for x in its if x[0] <= 0), key=lambda x: x[0], default=its[0])[1]), *(x for x in its if x[0] > 0)]
-            its = [(t, _item(root, kind, home, key, slots)) for t, (root, kind) in its]
+            its = [(t, _item(root, kind, home, key, slots), bass) for t, (root, kind, bass) in its]
         else:
             all_ = [breaks.Note(float(t), float(d), midi) for line in self.lines.values() for t, d, midi in line if 0 <= t < self.beats and d > 0]
             whole = breaks.Tune(home, self.bars, self.metre.bar, (self.bars,), all_ or [breaks.Note(*n) for n in notes])
-            its = [(Fraction(t), _item(pcs[0], "min" if (pcs[1] - pcs[0]) % 12 == 3 else "maj", home, key, slots))
+            its = [(Fraction(t), _item(pcs[0], "min" if (pcs[1] - pcs[0]) % 12 == 3 else "maj", home, key, slots), None)
                    for t, _, pcs in harmonise.chords(whole, slots, [self.metre.bar * b for b in range(self.bars + 1)])]
         out = []
-        for (t, item), then in zip(its, [*(t for t, _ in its[1:]), Fraction(self.beats)]):
-            if out and out[-1]["chord"] == item:
+        for (t, item, bass), then in zip(its, [*(x[0] for x in its[1:]), Fraction(self.beats)]):
+            if not self.chords and out and out[-1]["chord"] == item:
                 out[-1]["beats"] += float(then - t)
             elif then > t:
-                out.append({"chord": item, "beats": float(then - t)})
+                entry = {"chord": item, "beats": float(then - t)}
+                if bass is not None:
+                    entry["bass"] = (bass - home) % 12
+                out.append(entry)
         return out
 
 

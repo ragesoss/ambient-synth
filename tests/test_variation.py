@@ -318,3 +318,20 @@ def test_choosing_a_tune_keeps_the_line_and_undo_restores_the_previous_edition()
     assert room.state["evolve"] == before["evolve"]
     room.undo()
     assert room.state == before
+
+
+def test_an_old_link_with_a_split_chord_keeps_its_edited_melody():
+    name = "Mode Collapse, ambient"
+    state = first_note(attached(name))
+    # Previous releases distinguished an arrangement from its source by repeating its first chord.
+    loop = tunes.unsigned(state["harmony"]["loop"])
+    half = {**loop[0], "beats": loop[0]["beats"] / 2}
+    old = [half, half, *loop[1:]]
+    base = whole(name)
+    earlier = {**base, "harmony": {**base["harmony"], "loop": old}}
+    t = tunes.named(name)
+    assert tunes.playing(earlier) is t
+    line = {**state["melody"]["line"], "version": variation._edition(t, earlier)[1]}
+    restored, lost = link.read(name, {"set": link._packed({"melody": {"line": line}})})
+    assert not lost and restored["melody"]["line"] == state["melody"]["line"]
+    assert tunes.playing(restored).melody == tunes.playing(state).melody

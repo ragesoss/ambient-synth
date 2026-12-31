@@ -8,7 +8,8 @@ fiddle tune felt in two (`in_two`) is laid two of its bars to a bar here, at hal
 sixteenths. It has who made it (`credit`), and under what terms it is, if whoever made it has said (`terms`): a tune
 with none is played as it was written, and not put in other genres, unless its file says why it can be (`open`).
 
-A tune that somebody has brought (ambient/musicxml.py) is one more, for as long as they keep it (`bring`).
+Both readers use `score`. The optional `lead` names an instrument for the original setting. A score that somebody
+brings (ambient/musicxml.py) is one more tune for as long as they keep it (`bring`).
 """
 
 import json
@@ -16,9 +17,10 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from . import breaks, music
-from .harmony import at_step, chord_scale, loop_chord, parse_chart
+from .harmony import at_step, chord_scale, fitted, loop_chord, parse_chart
 
 FOLDER = Path(__file__).parent.parent / "tunes"
+LEADS = ("Fiddle", "Acoustic guitar", "Dobro", "Banjo", "Harmonica", "Mandolin")
 
 
 @dataclass(frozen=True)
@@ -39,6 +41,7 @@ class Tune:
     open: str | None = None  # why it can be put in other genres, if that is not in its terms
     genre: str | None = None  # the one that it was put in (ambient/genres.py); none: it is as it was written
     put: int | None = None  # the metre that it was put in (ambient/metres.py); none: its own
+    lead: str | None = None  # a named lead instrument for the original setting, if the score specifies one
 
     @property
     def of(self) -> str:
@@ -52,20 +55,42 @@ class Tune:
         return self.melody.moved(up - 12 if up > 6 else up, idiom)
 
 
+def score(*, name: str, key: str, scale: str, metre: int, k: int, bpm: float, swing: float, parts, notes: list[breaks.Note],
+          chart: list[dict], credit: str, lead: str | None = None, terms=None, terms_url=None, source=None, permission=None) -> Tune:
+    """One written score from either reader. Times are written beats, negative for a pickup. BPM counts the synth's beats."""
+    bars = sum(parts)
+    end = bars * metre
+    if notes and notes[0].t < 0:
+        pickup = [n for n in notes if n.t < 0]
+        start = end + pickup[0].t
+        notes = [replace(n, dur=min(n.dur, start - n.t)) for n in notes if 0 <= n.t < start - breaks.EPS]
+        notes += [replace(n, t=end + n.t) for n in pickup]
+    if k == 2 and bars % 2:  # Complete the last two-bar pair before a band gets the tune.
+        notes = notes + [replace(n, t=end + n.t) for n in notes]
+        chart, parts, bars = chart * 2, parts * 2, bars * 2
+    melody = breaks.Tune(music.KEYS.index(key), bars, metre, tuple(parts), notes)
+    loop = fitted([{**e, "beats": e["beats"] / k} for e in chart])
+    tempo = round(min(1.0, max(0.0, (bpm - 50) / 100)), 3)
+    return signed(Tune(name, key, scale, metre, k, tempo, swing, loop, melody, credit, terms, terms_url, source, permission, lead=lead))
+
+
 def _read(path: Path) -> Tune:
     d = json.loads(path.read_text(encoding="utf-8"))
-    k, bar, bars = 2 if d["in_two"] else 1, d["metre"], sum(d["parts"])
-    loop = parse_chart("\n".join(d["chart"]), d["key"], music.preset_slots(d["scale"]), bar)
-    notes = [breaks.Note(*n) for n in d["melody"]]
-    if d["pickup"]:  # played at the end of each time through, into the next: what is there gives way to it
-        end = bars * bar
-        start = end + d["pickup"][0][0]
-        notes = [replace(n, dur=min(n.dur, start - n.t)) for n in notes if n.t < start - breaks.EPS]
-        notes += [breaks.Note(end + t, *n) for t, *n in d["pickup"]]
-    return Tune(d["name"], d["key"], d["scale"], bar, k, (d["bpm"] - 50) / 100, d["swing"],
-                [{**e, "beats": e["beats"] / k} for e in loop],
-                breaks.Tune(music.KEYS.index(d["key"]), bars, bar, tuple(d["parts"]), notes),
-                d["credit"], d.get("terms"), d.get("terms_url"), d.get("source"), d.get("open"))
+    chart = parse_chart("\n".join(d["chart"]), d["key"], music.preset_slots(d["scale"]), d["metre"])
+    return score(name=d["name"], key=d["key"], scale=d["scale"], metre=d["metre"], k=2 if d["in_two"] else 1,
+                 bpm=d["bpm"], swing=d["swing"], parts=d["parts"], notes=[breaks.Note(*n) for n in d["pickup"] + d["melody"]],
+                 chart=chart, credit=d["credit"], terms=d.get("terms"), terms_url=d.get("terms_url"),
+                 source=d.get("source"), permission=d.get("open"), lead=d.get("lead"))
+
+
+def signed(t: Tune) -> Tune:
+    """The tune, with its name on the first chord of its chart: no other tune has that chart then."""
+    return replace(t, loop=[{**t.loop[0], "tune": t.name}, *t.loop[1:]])
+
+
+def unsigned(loop: list[dict]) -> list[dict]:
+    """Only the music, without the identity used for lookup in a state."""
+    return [{k: v for k, v in e.items() if k != "tune"} for e in loop]
 
 
 TUNES = {t.name: t for t in map(_read, sorted(FOLDER.glob("*.json")))}
@@ -81,12 +106,12 @@ def named(name) -> Tune | None:
     if name not in TUNES and name not in ARRANGED and name not in PUT and isinstance(name, str):
         from . import genres, metres
         its, _, genre = name.rpartition(", ")
-        if name in OWN or genre not in genres.GENRES:
+        if genre not in genres.GENRES:
             its, genre = name, None
         own, _, word = its.rpartition(" in ")
         metre = next((m for m, w in metres.WORDS.items() if w == word), None)
         if its in TUNES:
-            if its in OWN and genre:
+            if genre and (its in OWN or TUNES[its].terms or TUNES[its].open):
                 genres.put(genres.GENRES[genre], TUNES[its])
         elif own in TUNES and metres.can(TUNES[own], metre, genre):
             if genre:
@@ -111,8 +136,10 @@ def in_metre(t: Tune | None, metre: int) -> Tune | None:
 def bring(t: Tune, says: dict) -> None:
     """A tune of somebody's own, among the others."""
     forget(t.name)
-    TUNES[t.name] = signed(t)
-    OWN[t.name] = {**{f: getattr(t, f) for f in KEPT}, "parts": list(t.melody.parts), "notes": [[n.t, n.dur, n.midi] for n in t.melody.notes], "says": says}
+    t = signed(t)
+    TUNES[t.name] = t
+    notes = [[n.t, n.dur, n.midi] + ([n.how, n.bend] if n.how != "pick" or n.bend else []) for n in t.melody.notes]
+    OWN[t.name] = {**{f: getattr(t, f) for f in KEPT}, "lead": t.lead, "parts": list(t.melody.parts), "notes": notes, "says": says}
 
 
 def forget(name: str) -> None:
@@ -133,12 +160,10 @@ KEPT = ("name", "key", "scale", "metre", "k", "tempo", "swing", "loop", "credit"
 def bring_back(kept: dict) -> None:
     """A tune as `bring` kept it. What is not one is an error, of whatever kind."""
     melody = breaks.Tune(music.KEYS.index(kept["key"]), sum(kept["parts"]), kept["metre"], tuple(kept["parts"]), [breaks.Note(*n) for n in kept["notes"]])
-    t = Tune(**{f: kept[f] for f in KEPT}, melody=melody, terms=None, terms_url=None, source=None)
+    t = Tune(**{f: kept[f] for f in KEPT}, melody=melody, terms=None, terms_url=None, source=None, lead=kept.get("lead"))
     if abs(sum(e["beats"] for e in t.loop) * t.k - melody.beats) > breaks.EPS or not melody.notes or t.name in TUNES:
         raise ValueError(f"{t.name!r} cannot be brought back")
     bring(t, dict(kept["says"]))
-
-
 
 
 def playing(state: dict) -> Tune | None:
@@ -152,17 +177,39 @@ def playing(state: dict) -> Tune | None:
     return on_chart(h)
 
 
+def earlier_charts(t: Tune):
+    """Recognise saved states and melody revisions from before all charts carried a name.
+    Two older encodings changed only the division of identical chords, never the melody."""
+    if not t.genre:
+        return
+    from .genres import written_once
+    chart = unsigned(t.loop)
+    original = TUNES.get(t.of)
+    if original and original.metre == t.metre and unsigned(original.loop) == chart:
+        # Previously the first chord was split to distinguish this arrangement from the original.
+        half = {**chart[0], "beats": chart[0]["beats"] / 2}
+        yield [half, half, *chart[1:]]
+    merged = written_once(chart)
+    if len(merged) < len(chart):
+        yield [{**merged[0], "tune": t.name}, *merged[1:]]
+
+
 def on_chart(h: dict) -> Tune | None:
     if h["style"] != "Loop":
         return None
-    whose = h["loop"][0].get("tune") if isinstance(h["loop"][0], dict) else None
-    those = (*TUNES.values(), *ARRANGED.values()) if whose is None else (named(whose),)
-    return next((t for t in those if t and t.metre == h["metre"] and t.loop == h["loop"]), None)
-
-
-def signed(t: Tune) -> Tune:
-    """The tune, with its name on the first chord of its chart: no other tune has that chart then."""
-    return replace(t, loop=[{**t.loop[0], "tune": t.name}, *t.loop[1:]])
+    loop = h["loop"]
+    whose = loop[0].get("tune") if isinstance(loop[0], dict) else None
+    if whose is not None:
+        t = named(whose)
+        return t if t and t.metre == h["metre"] and (t.loop == loop or loop in earlier_charts(t)) else None
+    # Only public tunes ever had unsigned charts. Try an exact match before a former spelling.
+    if not isinstance(loop[0], dict):
+        return None
+    public = [t for t in (*TUNES.values(), *ARRANGED.values()) if t.of not in OWN and t.metre == h["metre"]]
+    for t in public:
+        if len(t.loop) == len(loop) and unsigned(t.loop) == loop:
+            return t
+    return next((t for t in public if len(t.loop) + 1 == len(loop) and loop in earlier_charts(t)), None)
 
 
 def by_beat(state: dict, tune: Tune, grain: int = 1) -> tuple[list[tuple[int, ...]], list[frozenset]]:

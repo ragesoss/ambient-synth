@@ -16,7 +16,7 @@ A song is a harmony and a melody; a style is a beat and a sound; a mood is
 all four, in a key.
 """
 
-from . import acid, ambient, bossa, dub, genres, gypsy, mathrock, neworleans, tango, technopunk
+from . import acid, ambient, bossa, dub, genres, gypsy, mathrock, neworleans, tango, technopunk, tunes
 from .sounds import OFF
 from .tunes import ARRANGED, TUNES
 
@@ -80,7 +80,7 @@ def _s(pad, bass, melody, texture=(OFF, 0.3), pulse=("Pluck", 0.4), drums=("Elec
 
 # Solventless Hop's own chart a bar to a bar, at the pace of a slow reel: the tune itself is laid in two
 HOP = TUNES["Solventless Hop"]
-HOP_IN_FOUR = [{**e, "beats": HOP.k * e["beats"]} for e in HOP.loop]
+HOP_IN_FOUR = [{**e, "beats": HOP.k * e["beats"]} for e in tunes.unsigned(HOP.loop)]
 
 # Harmonic rhythm: 0 16 bars a chord, 0.25 8, 0.5 4, 0.75 2, 1 one bar.
 HARMONY = {
@@ -298,10 +298,6 @@ SOUND = {
 }
 
 
-def _tune(name):
-    return TUNES[name].key, name
-
-
 def credit(t) -> dict:
     """Who made a tune, as CREDITS has it."""
     return {"text": t.credit, "terms": t.terms, "url": t.terms_url or t.source}
@@ -350,35 +346,20 @@ WHOLE = {
                   "Solventless Hop in four", "Bluegrass break", "Bluegrass", "String band", {}),
     "Folk song": ("Fingerpicked guitar, a harmonica line", "D", "Ballad", "Song", "Folk", "Folk", {}),
     "Country": ("A train beat on brushes, boom-chick guitar, a dobro", "G", "Bluegrass", "Song", "Country", "Country band", {}),
-    # The tunes, at their own tempos
-    "Cedar Point Reel": ("A reel on a flatpicked guitar, over a mandolin's chop, a bass and a quiet banjo", *_tune("Cedar Point Reel"),
-                         "The tune in two", "Bluegrass in two", "String band",
-                         {"layers": {"melody": {"voice": "Acoustic guitar"}, "pad": {"voice": "Mandolin", "level": 0.3},
-                                     "pulse": {"level": 0.35}}}),
-    "Chatbot Psychosis": ("A swung fiddle tune in E minor, in three eight-bar parts", *_tune("Chatbot Psychosis"),
-                          "The tune in two", "Bluegrass in two", "String band", {}),
-    "Cognitive Surrender": ("A minor fiddle tune, swung, on a dobro, with a string band", *_tune("Cognitive Surrender"),
-                            "The tune in two", "Bluegrass in two", "Country band", {}),
-    "Solventless Hop": ("A swung hop on a banjo, over guitar and bass", *_tune("Solventless Hop"),
-                        "The tune in two", "Bluegrass in two", "String band",
-                        {"layers": {"melody": {"voice": "Banjo"}}, "beat": {"pulse": OFF}}),
-    "Mode Collapse": ("A quick minor waltz on a fiddle, a low note and two strums under it", *_tune("Mode Collapse"),
-                      "The tune in three", "Waltz", "String band", {}),
-    "Perplexity Waltz": ("A slow waltz on a harmonica, over a fingerpicked guitar", *_tune("Perplexity Waltz"),
-                         "The tune in three", "Slow waltz", "Folk", {}),
-    "Red Wing": ("A song of 1907 on a dobro, with a string band", *_tune("Red Wing"),
-                 "The tune in two", "Bluegrass in two", "Country band", {}),
-    "Down Yonder": ("A song of 1921 on a dobro, quick, with a string band", *_tune("Down Yonder"),
-                    "The tune in two", "Bluegrass in two", "Country band", {}),
-    "Big Sciota": ("An old-time reel on a dobro, with a string band", *_tune("Big Sciota"),
-                   "The tune in two", "Bluegrass in two", "Country band", {}),
 }
-for _name, _t in IN_GENRES.items():
-    _genre = genres.GENRES[_t.genre]
-    WHOLE[_name] = (f"{_t.of} by {_genre.about}", _t.key, _name, *_genre.preset[:-1], dict(_genre.preset[-1]))
-# ... and a tune's at its own tempo and swing
-for _name, _t in (TUNES | IN_GENRES).items():
-    WHOLE[_name][-1]["shape"] = {**WHOLE[_name][-1].get("shape", {}), "tempo": _t.tempo, "swing": _t.swing}
+
+# Catalog copy only. Instruments, charts and settings come from the score and the same player as any import.
+ABOUT = {
+    "Cedar Point Reel": "A reel on a flatpicked guitar, over a mandolin's chop, a bass and a quiet banjo",
+    "Chatbot Psychosis": "A swung fiddle tune in E minor, in three eight-bar parts",
+    "Cognitive Surrender": "A minor fiddle tune, swung, on a dobro, with a string band",
+    "Solventless Hop": "A swung hop on a banjo, over guitar and bass",
+    "Mode Collapse": "A quick minor waltz on a fiddle, a low note and two strums under it",
+    "Perplexity Waltz": "A slow waltz on a harmonica, over a fingerpicked guitar",
+    "Red Wing": "A song of 1907 on a dobro, with a string band",
+    "Down Yonder": "A song of 1921 on a dobro, quick, with a string band",
+    "Big Sciota": "An old-time reel on a dobro, with a string band",
+}
 
 # Who made what a preset plays, for the page: words, and the terms it is under (with a link) or where it was published
 CREDITS = {
@@ -387,18 +368,32 @@ CREDITS = {
 }
 
 def tune_parts(t) -> tuple:
-    """What a tune has that is no preset: its harmony, a preset each for the melody, the beat and the sound, and what is set apart."""
-    genre = genres.of(t)
-    if genre:
+    """A score and an optional genre determine the whole band's settings."""
+    if genre := genres.of(t):
         melody, beat, sound, apart = genre.preset
-    elif t.put and t.of in WHOLE:  # its own players go with it into another metre, and strike as that has it
-        melody, _, sound, apart = WHOLE[t.of][3:]
-        beat = ("Waltz" if t.tempo >= 0.6 else "Slow waltz") if t.metre == 3 else "Bluegrass in two" if t.k == 2 else "Bluegrass"
-    elif t.metre == 3:
-        melody, beat, sound, apart = "The tune in three", *(("Waltz", "String band") if t.tempo >= 0.6 else ("Slow waltz", "Folk")), {}
     else:
-        melody, beat, sound, apart = "The tune in two", "Bluegrass in two" if t.k == 2 else "Bluegrass", "String band", {}
+        source = TUNES[t.of] if t.put else t
+        waltz = source.metre == 3
+        melody = "The tune in three" if waltz else "The tune in two"
+        beat = ("Waltz" if t.tempo >= 0.6 else "Slow waltz") if t.metre == 3 else "Bluegrass in two" if t.k == 2 else "Bluegrass"
+        sound, apart = "Folk" if waltz and source.tempo < 0.6 else "String band", {}
+        if source.lead == "Dobro":
+            sound = "Country band"
+        elif source.lead == "Banjo":
+            apart = {"layers": {"melody": {"voice": "Banjo"}}, "beat": {"pulse": OFF}}
+        elif source.lead == "Acoustic guitar":
+            apart = {"layers": {"melody": {"voice": "Acoustic guitar"}, "pad": {"voice": "Mandolin", "level": 0.3},
+                                "pulse": {"level": 0.35}}}
+        elif source.lead in ("Fiddle", "Harmonica", "Mandolin"):
+            apart = {"layers": {"melody": {"voice": source.lead}}}
     return _tune_h(t), melody, beat, sound, {**apart, "shape": {**apart.get("shape", {}), "tempo": t.tempo, "swing": t.swing}}
+
+
+# Keep the preset order stable for seeded choices. New scores work before they have a description.
+_catalogue = {n: TUNES[n] for n in ABOUT if n in TUNES}
+for _name, _t in (_catalogue | TUNES | IN_GENRES).items():
+    _about = f"{_t.of} by {genres.of(_t).about}" if _t.genre else ABOUT.get(_name, _name)
+    WHOLE[_name] = (_about, _t.key, *tune_parts(_t))
 
 
 # What a preset can bring, toggle by toggle: the key, and each part's settings

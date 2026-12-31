@@ -301,11 +301,20 @@ def loop_bass(key: str, entry) -> int | None:
 
 def fitted(loop: list[dict]) -> list[dict]:
     """A chart with no more chords than there can be, and none too long: the shortest goes, and the one before it goes on; a long one is said again."""
-    out = [dict(e) for e in loop]
+    out = []
+    for e in loop:
+        full, rest = divmod(e["beats"], MOST_BEATS)
+        out.extend({**e, "beats": MOST_BEATS} for _ in range(int(full)))
+        if rest:
+            out.append({**e, "beats": rest})
+    # A long chord may itself have taken us past the limit. Keep both limits when joining neighbours.
     while len(out) > LONGEST:
-        i = min(range(1, len(out)), key=lambda i: out[i]["beats"])
+        fitting = (i for i in range(1, len(out)) if out[i - 1]["beats"] + out[i]["beats"] <= MOST_BEATS)
+        i = min(fitting, key=lambda i: out[i]["beats"], default=None)
+        if i is None:
+            raise ValueError("this chart is too long to play")
         out[i - 1]["beats"] += out.pop(i)["beats"]
-    return [{**e, "beats": n} for e in out for n in (*[MOST_BEATS] * int(e["beats"] // MOST_BEATS), *([e["beats"] % MOST_BEATS] if e["beats"] % MOST_BEATS else []))]
+    return out
 
 
 def cycle_length(length: float) -> int:

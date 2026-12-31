@@ -87,6 +87,29 @@ def test_a_melody_with_its_chords():
     assert b.says == {"bars": 4, "metre": "4/4", "chords": "score", "left_out": []}
 
 
+def test_both_readers_give_the_same_score_including_swing_restrikes_and_a_written_bass(tmp_path):
+    swing = '<direction><sound tempo="170"><swing><first>5</first><second>3</second><swing-type>eighth</swing-type></swing></sound></direction>'
+    bass = '<bass><bass-step>C</bass-step></bass>'
+    bars = [head() + swing + chord("C") + line(FOUR[0], 2), chord("C") + line(FOUR[1], 2),
+            chord("G") + note("G4", 2) + chord("G", more=bass) + line("B4 D5 B4", 2),
+            chord("C") + line(FOUR[3], 2) + AGAIN]
+    xml = musicxml.read(score(bars, names=("Banjo",))).tune
+    path = tmp_path / "tune.json"
+    path.write_text(json.dumps({
+        "name": "A Test", "key": "C", "scale": "major", "metre": 4, "in_two": True, "bpm": 85, "swing": 0.75,
+        "lead": "Banjo", "parts": [4], "chart": ["| C | C | G G/C / / | C |"], "credit": xml.credit, "pickup": [],
+        "melody": [[i, 1, p] for i, p in enumerate([60, 64, 67, 64, 65, 69, 72, 69, 67, 71, 74, 71, 72, 67, 64, 60])]}))
+    assert xml == tunes._read(path)
+    assert xml.loop[3]["bass"] == 0 and xml.melody.bars == 4
+
+
+def test_slash_bass_transposes_with_its_part():
+    bass = '<bass><bass-step>B</bass-step><bass-alter>-1</bass-alter></bass>'
+    trans = '<transpose><chromatic>-2</chromatic></transpose>'
+    b = musicxml.read(score([head(fifths=2, more=trans) + chord("D", more=bass) + line("D4 F#4 A4 D4", 2)]))
+    assert b.tune.key == "C" and b.tune.loop[0]["chord"] == 1 and b.tune.loop[0]["bass"] == 8
+
+
 def test_a_melody_without_chords_is_given_some():
     b = musicxml.read(score(simple()))
     assert b.says["chords"] == "found" and chart(b)[0][0] == 1 and sum(n for _, n in chart(b)) == 16

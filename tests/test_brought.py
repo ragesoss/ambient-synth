@@ -1,17 +1,19 @@
-"""Somebody's own tunes in the genres (ambient/genres.py `brought`): six that nobody would play (shapes.py), for a score can be anything."""
+"""Somebody's own tunes in the genres (ambient/genres.py `arranged`): six that nobody would play (shapes.py), for a score can be anything."""
 
 import copy
+import json
 import random
 from dataclasses import replace
 
 import pytest
 
 import shapes
-from ambient import breaks, evolve, genres, harmony, tunes
+from ambient import breaks, evolve, genres, harmony, link, tunes
+from ambient.conductor import Conductor
 from ambient.genres import EPS
 from ambient.state import MOODS, whole
 
-from playing import play
+from playing import Clock, play, run
 from turns import a_few
 
 REACH = {"Fiddle": (55, 93), "Acoustic guitar": (40, 85), "Vibes": (53, 89), "Harmonica": (52, 88), "Guitar": (40, 88), "Electric guitar": (40, 88)}  # (the others: breaks.IDIOMS, or ANY)
@@ -87,3 +89,39 @@ def test_when_it_is_taken_away_nothing_is_left_of_it():
 
 def test_a_note_is_not_shortened_to_nothing():
     assert genres.some(0.5, 1.0) == 0.5 and genres.some(-0.1, 0.4) == 0.2 and genres.some(0.0, 0.1) == 0.05
+
+
+@pytest.mark.parametrize("name", list(tunes.TUNES))
+def test_a_score_plays_the_same_from_the_catalogue_and_after_import_and_reload(name):
+    def played(state):
+        clock = Clock()
+        c = Conductor(clock, random.Random(732))
+        c.break_seed = 732
+        c.apply(state)
+        t = tunes.playing(state)
+        intro = c.band.intro * c.metre() if c.band else 0
+        run(c, clock, (intro + t.melody.beats / t.k) * c.beat())
+        assert c.error is None
+        return clock.notes
+
+    source = tunes.TUNES[name]
+    other = "A different title"
+    copy_of = replace(source, name=other, credit="My copy", terms=None, terms_url=None, open=None, source=None)
+    try:
+        tunes.bring(copy_of, {})
+        kept = json.loads(json.dumps(tunes.OWN[other]))
+        tunes.forget(other)
+        tunes.bring_back(kept)
+        for genre in ("", *genres.GENRES):
+            suffix = f", {genre}" if genre else ""
+            original, imported = (whole(n + suffix) for n in (name, other))
+            a, b = tunes.playing(original), tunes.playing(imported)
+            assert a.of == name and b.of == other and b.credit.startswith("My copy")
+            assert link.of(imported) is None
+            assert a.melody == b.melody
+            assert tunes.unsigned(a.loop) == tunes.unsigned(b.loop)
+            assert original == {**imported, "harmony": {**imported["harmony"], "loop": a.loop}}
+            # Compare the actual instruments, pitches, timing, gestures and levels, including the accompaniment.
+            assert played(original) == played(imported), (name, genre)
+    finally:
+        tunes.forget(other)

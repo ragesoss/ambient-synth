@@ -89,8 +89,8 @@ Put it after the others in `BANDS`, in `ambient/presets.py`, and there is a pres
 `#mode-collapse-ballad`. On the page it is one more button under "Tune & genre".
 
 - `arrange` gives a `Tune` (`ambient/tunes.py`). `tempo` is the page's control, 0 to 1 for 50 to 150 beats a minute. A tune that is faster is
-  laid in two, `k=2`: two of its bars are one of the synth's. The page knows a tune by its metre and its chart. If a genre leaves both as they
-  are, `arranged` (`ambient/genres.py`) writes one of the chords as two halves, which sounds the same and can be told apart.
+  laid in two, with `k=2` and two bars in one of the synth's. The first chord carries the tune's name for lookup. Two arrangements
+  can share a chart without adding an extra attack. The band receives the chart with the name stripped off.
 - `loop` is the chart: `{"chord", "beats"}` each, in the synth's beats. A chord is a step of the scale, 1 to 7, or a numeral: `V7`, `i6`, `♭VI7`,
   `iiø`, `V7♭9`.
 - `write` gives the melody part's line and the rhythm part's (its pattern is "Second line"). `self.chord_at(t)` is the chord there,
@@ -134,18 +134,20 @@ play every other in `tunes/` too, by the same rules. What a band must not take f
   and there lets go of it for the tango's last two strokes.
 - **Chords of whole bars.** They change on any beat, and in a waltz put into four on one that has to be found (`bars_of`). Dub's bass goes with them.
   Where a beat goes by too quickly for a chord of its own, `halves=True` puts it on the half bar. Techno punk has one chord to half a bar in four and to a bar
-  in three, the one that has more of the tune's notes. A chart that comes with the page has no chord shorter than a beat of the synth's: a test asks for that.
-- **An even number of bars.** The bands go by two bars, and laid in two, nine of them are four and a half of the synth's. `arranged` takes such a tune
-  twice through as once.
-- **Few chords.** A chart has 64 at most. If a genre makes more of them, `arranged` writes a chord that goes on only once.
+  in three, the one that has more of the tune's notes.
 
-### A score that somebody brings
+### How every score reaches a band
 
-It can be anything, and it has to play. `brought` (`ambient/genres.py`) gets it ready, and what it cannot get ready the band has to take:
+The catalog reader and the MusicXML reader both call `tunes.score`. The pickup leads into the next pass.
+An optional `lead` names an instrument in the original setting. A genre supplies its own players.
 
-- **It is short, or has an odd number of bars.** It goes round until it has 16 at least, and an even number.
-- **It has more chords than a chart has room for.** `harmony.fitted` leaves out the shortest.
-- **Its chart is another tune's.** The first chord says whose it is (`tunes.signed`).
+For every score, `genres.arranged` prepares the line, calls the band's `arrange` once, and fits the resulting chart.
+The tests in `tests/test_brought.py` compare the notes sent to the synth after a score is imported under a different name and reloaded.
+
+- **A short or odd number of bars.** The score goes round until the band has an even number of bars and at least 16.
+- **Repeated chords.** Each written symbol begins an attack. Above 64 entries the chart joins consecutive identical chords.
+  A chart fits up to 256 entries of up to 64 beats each. When it runs out of space, `harmony.fitted` leaves out the shortest changes.
+- **Identical charts.** After arrangement, `tunes.signed` puts the arrangement's name on its first chord.
 - **It has rests, even for four bars.** `min()` of no notes is an error.
 - **Its notes are shorter than what a band takes off them** for a breath or a cut. `some` leaves half.
 - **It is too low or too high.** `within_reach` brings a note that the instrument does not have an octave nearer. A band's own grace notes under it are for the band to keep there.

@@ -8,7 +8,7 @@
  "metre": 4,
  "in_two": true,
  "bpm": 85,
- "swing": 0.6,
+ "swing": 0.75,
  "parts": [8, 8, 8],
  "chart": [
   "| Em | Em | Em | C B7 | Em | Em | Em | C B7 |",

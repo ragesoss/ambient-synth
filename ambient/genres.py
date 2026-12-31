@@ -391,20 +391,23 @@ def put(genre: Genre, tune: tunes.Tune, metre: int | None = None) -> None:
     if metre or genre.bars:
         from . import metres
         its = metres.for_band(tune, genre, metre)
-    t = arranged(genre, its) if its is tune and tune.name not in tunes.OWN else brought(genre, its)
+    t = arranged(genre, its)
     (tunes.PUT if metre else tunes.ARRANGED)[t.name] = t
 
 
-LEAST = 16  # bars: a tune of somebody's own that is shorter goes round until it has as many, for a band to have something to do with it
+LEAST = 16  # bars for the band to work with
 
 
-def brought(genre: Genre, tune: tunes.Tune) -> tunes.Tune:
-    """A tune of somebody's own in a genre: whatever it is like, there is a chart for it, and the chart says whose it is."""
-    tune = replace(tune, loop=[{k: v for k, v in e.items() if k != "tune"} for e in tune.loop], melody=one_at_a_time(tune.melody))
+def arranged(genre: Genre, tune: tunes.Tune) -> tunes.Tune:
+    """The same score goes to the same band however it came in. A name never adds a chord attack."""
+    tune = replace(tune, loop=tunes.unsigned(tune.loop), melody=one_at_a_time(tune.melody))
     while tune.melody.bars < LEAST or tune.melody.bars % 2:
         tune = twice(tune)
     t = genre.arrange(tune)
-    return tunes.signed(replace(t, loop=harmony.fitted(written_once(t.loop)), melody=one_at_a_time(t.melody)))
+    # Keep explicit reattacks. On a crowded chart, join repeated chords before dropping any changes.
+    loop = written_once(t.loop) if len(t.loop) > harmony.MAX_LOOP else t.loop
+    # Leave the band's phrasing intact. A held note can ring into the next attack.
+    return tunes.signed(replace(t, loop=harmony.fitted(loop)))
 
 
 def some(beats: float, there: float) -> float:
@@ -414,8 +417,13 @@ def some(beats: float, there: float) -> float:
 
 def one_at_a_time(tune: breaks.Tune) -> breaks.Tune:
     """A melody in which each note ends where the next one begins, or before."""
-    then = lambda n: next((m.t for m in tune.melody if m.t > n.t + EPS), math.inf)
-    return replace(tune, notes=[replace(n, dur=min(n.dur, then(n) - n.t)) for n in tune.notes])
+    # A double stop shares the next attack with its lead note. Find it for a whole score in one pass.
+    end, at, notes = math.inf, math.inf, []
+    for n in reversed(tune.notes):
+        if n.t < at - EPS:
+            end, at = at, n.t
+        notes.append(replace(n, dur=end - n.t) if n.end > end else n)
+    return replace(tune, notes=notes[::-1])
 
 
 def within_reach(tune: breaks.Tune, idiom: breaks.Idiom) -> breaks.Tune:
@@ -449,26 +457,6 @@ def twice(t: tunes.Tune) -> tunes.Tune:
     """Two times through a tune as one."""
     m = t.melody
     return replace(t, loop=2 * t.loop, melody=replace(m, bars=2 * m.bars, parts=2 * m.parts, notes=[*m.notes, *(replace(n, t=n.t + m.beats) for n in m.notes)]))
-
-
-def arranged(genre: Genre, tune: tunes.Tune) -> tunes.Tune:
-    """A tune in a genre, with a chart of its own. A tune is known by its metre and its chart (tunes.playing). If the genre leaves both as they were, or makes
-    the same of two tunes, one of its chords is written as two halves: that is another chart, and sounds as it did. So is a chord that lasts longer than an entry
-    can. If a chart would have too many, a chord that goes on is written once. The bands go by two bars, so one time through a tune with an odd number of them
-    is two."""
-    t, most = genre.arrange(twice(tune) if tune.melody.bars % 2 else tune), harmony.MAX_LOOP
-    if len(t.loop) > most:
-        t = replace(t, loop=written_once(t.loop))
-    while any(e["beats"] > LONGEST for e in t.loop):
-        t = replace(t, loop=[x for e in t.loop for x in ([e] if e["beats"] <= LONGEST else 2 * [{**e, "beats": e["beats"] / 2}])])
-    if len(t.loop) > most:
-        raise ValueError(f"{t.name} has {len(t.loop)} chords, and a chart has room for {most}")
-    taken = [x.loop for x in (*tunes.TUNES.values(), *tunes.ARRANGED.values()) if x.metre == t.metre and x.name != t.name]
-    halves = ([*t.loop[:i], *2 * [{**e, "beats": e["beats"] / 2}], *t.loop[i + 1:]] for i, e in enumerate(t.loop) if e["beats"] % 0.5 == 0 and len(t.loop) < most)
-    loop = next((way for way in itertools.chain([t.loop], halves) if way not in taken), None)
-    if loop is None:
-        raise ValueError(f"{t.name} has the metre and the chart of another tune, and would be taken for it")
-    return replace(t, loop=loop)
 
 
 def of(tune) -> Genre | None:
