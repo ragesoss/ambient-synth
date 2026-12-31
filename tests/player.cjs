@@ -150,6 +150,19 @@ const { site, browser, run, assert } = require("./site.cjs");
         const s = await open("?display=sound");
         assert(s.display === "sound" && s.audio === "closed");
         assert.equal(await picture(),"none");
+        // The browser's focus ring must not frame a black display.
+        await p.keyboard.press("Shift");
+        const frame = await p.screenshot();
+        assert(await p.evaluate(async png => {
+          const img = new Image();
+          img.src = "data:image/png;base64," + png;
+          await img.decode();
+          const canvas = document.createElement("canvas");
+          canvas.width = img.width; canvas.height = img.height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img,0,0);
+          return ctx.getImageData(0,0,img.width,img.height).data.every((value,i) => value === (i % 4 === 3 ? 255 : 0));
+        }, frame.toString("base64")));
         await p.evaluate(() => { window.refuse = true; });
         const denied = await ask("play");
         assert(!denied.ok && /Activation required/.test(denied.error) && !denied.state.playing);
