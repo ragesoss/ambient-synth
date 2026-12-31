@@ -421,13 +421,15 @@ main:has(+ #quickEvolve[open]) #pocket { visibility:hidden }
 #quickEvolve footer svg { width:14px }
 @media(max-width:680px) {
   .adjust { width:34px; margin-right:-8px }
-  #dock { gap:14px; padding-inline:15px }
+  #dock { max-width:calc(100vw - 12px); gap:clamp(6px,4vw - 2px,14px); padding-inline:13px }
   #dock .transport { padding-left:13px }
   #quickEvolve { padding-inline:17px }
 }
 @media(max-width:365px) {
-  #dock { gap:10px; padding-inline:12px }
-  #dock .transport { padding-left:9px }
+  #dock { gap:7px; padding-inline:10px }
+  #dock button:not(.evolve,#silence) { font-size:11px }
+  #dock .transport { padding-left:7px }
+  #silence { width:46px; height:46px; min-width:46px }
   #quickEvolve footer { gap:12px }
   #quickEvolve footer button { font-size:13px }
 }

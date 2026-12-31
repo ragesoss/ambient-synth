@@ -105,7 +105,9 @@ html:not([data-panel=options]) #wheelDesk #bar,html:not([data-panel=voices]) #wh
   #app > :is(#field,#bar) { width:calc(100% - var(--rail)) }
   #app > #bar { height:64px; gap:9px; padding:8px 14px }
   #app > #bar .vol { flex:1 1 150px; min-width:160px; max-width:260px; gap:5px }
-  #bar #evoStrip { flex:2 1 200px }
+  /* Keep the switch, arrow and countdown together. Only the log may shrink. */
+  #bar #evoStrip { flex:2 1 200px; min-width:min-content }
+  #bar #evoLog { width:0 }
   #bar #status { flex:none; max-width:100px }
   .stage #credit { margin:5px 0 }
   .wheel-open #wheelDesk { padding-top:64px }
@@ -134,9 +136,11 @@ html:not([data-panel=options]) #wheelDesk #bar,html:not([data-panel=voices]) #wh
   #bar :is(#playBtn,#moodsBtn,#evolveBtn,#shareBtn) { padding:0 10px; font-size:14px }
   #bar #sleep { padding:6px 3px; font-size:13px }
 }
-@media(max-width:1039px) {
+@media(max-width:1099px) {
   #bar #evoStrip { gap:2px }
-  #app > #bar { gap:4px }
+  #app > #bar { gap:4px; padding-inline:7px }
+  #bar :is(#playBtn,#moodsBtn,#evolveBtn,#shareBtn) { padding-inline:7px; font-size:13px }
+  #bar #sleep { max-width:100px }
 }
 @media(min-width:1000px) and (max-width:1149px) and (min-height:620px) {
   #stagebody:not(.stacked) .corner { max-width:30%; font-size:12px }
