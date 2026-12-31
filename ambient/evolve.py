@@ -431,7 +431,12 @@ def _loop(h: dict, slots, rng: random.Random, size: float, nums, tune=None):
 
 
 def _layer(layer: str, s: dict, rng: random.Random, size: float):
-    lc, name, genre = s["layers"][layer], VOICE_NAMES[layer], genres.of(tunes.playing(s))
+    lc = s["layers"][layer]
+    # A preset or a listener can bring in atmosphere. Evolve can vary an
+    # audible part, but must never introduce it or undo a manual mute.
+    if layer == "texture" and (lc["voice"] == OFF or lc["level"] == 0):
+        return None, None
+    name, genre = VOICE_NAMES[layer], genres.of(tunes.playing(s))
     voices = [v for v in LAYERS[layer] if (layer, v) not in FOR_BANDS or genre and genre.name in FOR_BANDS[layer, v]]
     if lc["voice"] == OFF or rng.random() < 0.35 + 0.3 * size:
         # a new voice; the chords never go silent, the melody, bass and atmosphere sometimes do

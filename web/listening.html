@@ -38,7 +38,10 @@
   </section>
   <nav id="choices" aria-label="Starting choices">
     <button class="choice" data-action="music"><i data-icon="music"></i><span><small>Music</small><strong id="song"></strong></span><i data-icon="more"></i></button>
-    <div class="transport"><button class="evolve" data-action="evolve" role="switch" aria-checked="true"><span></span>Evolve</button></div>
+    <div class="transport">
+      <button class="evolve" data-action="evolve" role="switch" aria-checked="true"><span></span>Evolve</button>
+      <button class="adjust" data-action="adjust" aria-label="Adjust evolution" aria-haspopup="dialog" aria-controls="quickEvolve"><i data-icon="more"></i></button>
+    </div>
     <button class="choice" data-action="gallery"><i data-icon="grid"></i><span><small>Gallery</small><strong id="art"></strong></span><i data-icon="more"></i></button>
   </nav>
   <section id="live">
@@ -49,11 +52,30 @@
       <button id="liveGenre" data-action="genre" aria-haspopup="dialog" aria-controls="genrePanel"><i data-icon="tune"></i>Genre</button>
       <button id="silence" aria-label="Stop"><i data-icon="stop"></i></button>
       <button data-action="gallery"><i data-icon="grid"></i>Gallery</button>
-      <div class="transport"><button class="evolve" data-action="evolve" role="switch" aria-checked="true"><span></span>Evolve</button></div>
+      <div class="transport">
+        <button class="evolve" data-action="evolve" role="switch" aria-checked="true"><span></span>Evolve</button>
+        <button class="adjust" data-action="adjust" aria-label="Adjust evolution" aria-haspopup="dialog" aria-controls="quickEvolve"><i data-icon="more"></i></button>
+      </div>
     </nav>
   </section>
   <aside id="notes"><div id="changes" role="log" aria-label="Recent evolutions"></div></aside>
 </main>
+<dialog id="quickEvolve" aria-labelledby="evolveTitle">
+  <header class="top">
+    <h2 id="evolveTitle">Evolve</h2>
+    <button class="evolve" data-action="evolve" role="switch" aria-label="Evolve" aria-checked="true"><span></span></button>
+    <button class="close" aria-label="Close evolution controls"><i data-icon="cross"></i></button>
+  </header>
+  <label for="evAmount">Amount <output for="evAmount" id="amountText"></output></label>
+  <input type="range" min="0" max="100" id="evAmount" aria-label="Amount">
+  <label for="evSpeed">Speed <output for="evSpeed" id="speedText"></output></label>
+  <input type="range" min="0" max="100" id="evSpeed" aria-label="Speed">
+  <footer>
+    <button id="quickStep">Evolve once</button>
+    <button id="quickUndo">Undo</button>
+    <button data-action="evolution">All settings<i data-icon="more"></i></button>
+  </footer>
+</dialog>
 <dialog id="gallery" aria-labelledby="galleryTitle">
   <header class="top"><h2 id="galleryTitle">Gallery</h2>
     <button id="fullScreen" data-action="fullscreen" hidden></button>

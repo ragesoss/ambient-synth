@@ -121,18 +121,22 @@ html:not([data-panel=options]) #wheelDesk #bar,html:not([data-panel=voices]) #wh
     display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
   .wheel-open #lastEdit button { margin:0 0 0 5px; padding:8px 12px }
 }
-@media(max-width:1399px) {
+@media(max-width:1459px) {
   #app > #bar :is(.title,#status) { display:none }
 }
 @media(max-width:1649px) {
   #app > #bar .vol .label { display:none }
 }
-@media(max-width:1149px) {
+@media(max-width:1219px) {
   #app > #bar #volume-value { display:none }
   #app > #bar .vol { min-width:100px }
   #app > #bar { gap:6px; padding:8px 10px }
   #bar :is(#playBtn,#moodsBtn,#evolveBtn,#shareBtn) { padding:0 10px; font-size:14px }
   #bar #sleep { padding:6px 3px; font-size:13px }
+}
+@media(max-width:1039px) {
+  #bar #evoStrip { gap:2px }
+  #app > #bar { gap:4px }
 }
 @media(min-width:1000px) and (max-width:1149px) and (min-height:620px) {
   #stagebody:not(.stacked) .corner { max-width:30%; font-size:12px }
@@ -203,3 +207,7 @@ html:not([data-panel=options]) #wheelDesk #bar,html:not([data-panel=voices]) #wh
 #legendSide.brief .row > div { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 #takeDetail.wheel-link { pointer-events:auto }
 #recent { overflow-wrap:anywhere }
+
+#wheelAdjust { flex:none; width:32px; height:34px; border:0; background:transparent; color:var(--text);
+  cursor:pointer; padding:0 0 8px; font-size:22px; line-height:1 }
+#wheelAdjust:hover { color:var(--home) }

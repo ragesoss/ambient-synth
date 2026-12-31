@@ -271,6 +271,8 @@ From every preset to five targets, with `pull: 1`, half of the walks were within
 and how many notes it has (`melody.density`: 0 a quarter of the tune's, 0.5 as many, 1 up to twice as many) have no place on
 it, and Evolve never changes them. States that differ in nothing else take the same path from the same seeds.
 
+Evolve can change the atmosphere when its voice is on and its level is above zero. A silent atmosphere stays silent until you or a preset bring it in.
+
 **To evolve the written line**, set `state.melody.line = true` on a tune to attach it. Set
 `state.evolve.melody` to the probability of an edit per step, for example 0.35, or 1 for melody alone. Keep the
 returned state for the next step. Its `melody.line` holds the current version. Setting the probability to 0
@@ -298,7 +300,7 @@ for (const [i, target] of [...way, ...way.slice().reverse()].entries()) {
   const step = await compose.evolve(states.at(-1), { seed: `there and back ${i}`, target, pull: 1, locks });
   states.push(step.state);
 }
-// states[50] is 0.04 from the start on the map, and 19 of its settings are not what they were.
+// states[50] is 0.03 from the start on the map, and 20 of its settings have changed.
 // To undo the way out instead is to go back through its states: states[24], states[23] ... states[0].
 ```
 
@@ -505,6 +507,8 @@ each move arrives on one, and only a melody note on a beat and outside the scale
 controls, gives it the scale and the beat, and has the credit under each picture, which it makes from what the collection says of it; a new picture needs a line in `web/about.html` and one in
 `licences/index.html`, a preview ([Links](#links)) with a small one for the gallery, and a text in `web/placards.js`. The listening view (`web/listening.js`) opens with a random supported picture. The canvas stays at full size
 as the controls and placards appear and disappear. Most prints in `FRAMES` keep their proportions and fit beside the placards or above the controls. Licium Waves uses the full height behind the controls. Its 56 threads stay square as a group on wide screens and stretch vertically on tall ones. Pale Circles has all twelve pitch columns even on a phone. Fields such as Aestus Lagoon and Kaleidoblot fill the screen.
+The arrow beside Evolve opens Amount and Speed before or during playback. Amount sets the step size and the number of settings changed together, up to eight. For a custom combination the slider starts at that pair and moves both towards their limits. Speed sets the rate, keeping the fraction of the current interval already heard. New listeners start with one small change about every 38 seconds. The fastest setting averages five seconds between changes, with each change arriving on a downbeat. The melody probabilities, locks and target stay under the detailed controls.
+
 The music and artwork share the player's clock. A swipe or the
 arrow keys move through the pictures in Gallery order. Tap the picture to show or hide the controls. The artwork placard
 links to the longer account of how it works and to the controls for what moves it. The Wheel (`web/wheel.js`)

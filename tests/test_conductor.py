@@ -142,6 +142,21 @@ def test_evolution_changes_one_unlocked_setting_at_a_time():
     assert {"shape", "layers"} <= seen
 
 
+def test_evolution_only_varies_atmosphere_that_can_already_be_heard():
+    from ambient import evolve
+    from ambient.state import whole
+    rng = random.Random(3)
+    s = merge(whole("Mode Collapse, acid techno"), {"locks": [p for p in evolve.lockable() if p != "layers.texture"]})
+    assert s["layers"]["texture"]["voice"] == "Off"
+    assert evolve.step_detailed(s, rng, 1, 8) == (None, [])
+    muted = merge(s, {"layers": {"texture": {"voice": "Rain", "level": 0}}})
+    assert evolve.step_detailed(muted, rng, 1, 8, [1, 1], 1) == (None, [])
+    heard = merge(muted, {"layers": {"texture": {"level": 0.4}}})
+    after, items = evolve.step_detailed(heard, rng, 1)
+    assert after["layers"]["texture"] != heard["layers"]["texture"]
+    assert [path for path, _ in items] == ["layers.texture"]
+
+
 def test_scale_evolves_a_tone_at_a_time_and_keeps_the_key_note():
     from ambient import evolve
     rng = random.Random(9)

@@ -274,6 +274,17 @@ class Room:
         return now if now != ("equal" if tune and tune.genre else "just") else None
 
     def _set(self, state: dict) -> None:
+        old, rate = self.state["evolve"]["rate"], state["evolve"]["rate"]
+        if rate != old:
+            if not rate or not old:
+                self.next_evolve = self.evolve_period = None
+            elif self.next_evolve is not None:
+                # Keep the fraction of the current interval already heard,
+                # including its random timing. The next step still lands on a bar.
+                now = time.monotonic()
+                ratio = evolve.interval_s(rate) / evolve.interval_s(old)
+                self.next_evolve = now + max(0, self.next_evolve - now) * ratio
+                self.evolve_period *= ratio
         self.state = state
         self.conductor.apply(state)
         self.version += 1

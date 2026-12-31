@@ -180,6 +180,57 @@ const made = require("./made.cjs");
         assert.equal(await q.textContent("#status"), "playing");
       } finally { await q.close(); }
     },
+    "Amount and Speed change the individual controls, keep the line and work during play": async () => {
+      const q = await b.newPage({viewport:{width:390,height:844},reducedMotion:"reduce"});
+      q.on("pageerror", e => errors.push(e.message));
+      try {
+        const ui = q.locator("#listening"), click = s => ui.locator(s).click();
+        await q.goto(ours.url + "?study=Aestus+Lagoon");
+        await q.waitForFunction(() => document.getElementById("status")?.textContent === "stopped");
+        await click("#choices .adjust");
+        assert.equal(await ui.locator("#evAmount").inputValue(), "30");
+        assert.equal(await ui.locator("#evSpeed").inputValue(), "45");
+        assert.match(await ui.locator("#speedText").textContent(), /38 s/);
+        await ui.locator("#evAmount").fill("100");
+        await q.waitForFunction(() => document.getElementById("ev-count").value === "1");
+        assert.equal(await q.inputValue("#ev-size"), "1");
+        assert.equal(await q.inputValue("#ev-rate"), "0.45");
+        assert.equal(await q.inputValue("#ev-melody"), "0.35");
+        await q.keyboard.press("Escape");
+        await click("#play");
+        await ui.locator('#silence[aria-label="Stop"]').waitFor();
+        await click("#dock .adjust");
+        await ui.locator("#evSpeed").fill("100");
+        await q.waitForFunction(() => document.getElementById("ev-rate").value === "1");
+        assert.match(await ui.locator("#speedText").textContent(), /5 s/);
+        await click("#quickEvolve .evolve");
+        await ui.locator('#quickEvolve [aria-checked="false"]').waitFor();
+        await click("#quickStep");
+        await ui.locator("#quickUndo:enabled").waitFor();
+        await click("#quickUndo");
+        await click("#quickEvolve .evolve");
+        await q.waitForFunction(() => document.getElementById("ev-rate").value === "1");
+        await click("[data-action=evolution]");
+        await q.waitForSelector("#ev-size");
+        assert.equal(await q.textContent("#status"), "playing");
+        await q.click("#collapsePanel");
+        await click("#wheelView");
+        await q.setViewportSize({width:1000,height:660});
+        await q.waitForSelector("#wheelAdjust");
+        assert(await q.evaluate(() => {
+          const box = id => document.getElementById(id).getBoundingClientRect();
+          return box("evoRing").width > 0 && box("evoRing").right <= box("evoStrip").right;
+        }));
+        await q.click("#wheelAdjust");
+        assert.equal(await ui.locator("#evAmount").inputValue(), "100");
+        await ui.locator("#evAmount").fill("30");
+        await q.waitForFunction(() => document.getElementById("ev-count").value === "0");
+        assert.equal(await q.inputValue("#ev-size"), "0.3");
+        assert.equal(await q.inputValue("#ev-rate"), "1");
+        await q.keyboard.press("Escape");
+        await q.click("#playBtn");
+      } finally { await q.close(); }
+    },
     "a silent chord part leaves the Wheel and the next picture moving": async () => {
       const q = await b.newPage();
       q.on("pageerror", e => errors.push(e.message));

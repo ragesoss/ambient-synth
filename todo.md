@@ -4,7 +4,7 @@ What is open, as of 2026-12-30. How to work here is in [CLAUDE.md](CLAUDE.md).
 
 ## For review
 
-- [Listening first](design/listening/README.md) includes melody memory in Entropy, Flow and Kaleidoblot. The mirrors of Far afield now move across chord changes. Gradually retracing evolution and changing mode across the whole score remain proposals.
+- [Listening first](design/listening/README.md) includes melody memory in Entropy, Flow and Kaleidoblot. The mirrors of Far afield now move across chord changes. The arrow beside Evolve opens Amount and Speed. Silent atmosphere stays off. Gradually retracing evolution and changing mode across the whole score remain proposals.
 - [Big Sciota](https://agpedia.org/big-sciota) has an Agpedia source in its placard. When Agpedia has articles for Red Wing and Down Yonder, add the links and use them to write the historical notes in [the placards](web/tune-notes.js).
 - Check the [full-screen rendering changes](design/listening/stray-signals.md) in Stray Signals 0.14.0 on a physical high-resolution display, especially at a change of chord in Kaleidoblot.
 

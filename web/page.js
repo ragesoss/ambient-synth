@@ -975,16 +975,9 @@ function build() {
   $("lockAll").onclick = () => patch({ locks: Object.fromEntries(Object.keys(options.lockable).map((k) => [k, true])) });
   $("unlockAll").onclick = () => patch({ locks: Object.fromEntries(Object.keys(options.lockable).map((k) => [k, k === "volume"])) });
   $("evolveBtn").onclick = () => {
-    const rate = status.state.evolve.rate;
-    if (rate > 0) { try { localStorage.setItem("ambient.rate", rate); } catch (e) {} patch({ evolve: { rate: 0 } }); }
-    else {
-      let r = baked.first.state.evolve.rate;
-      try { r = parseFloat(localStorage.getItem("ambient.rate")) || r; } catch (e) {}
-      const { melody, locks } = status.state;
-      const attach = listening && status.explain.harmony.tune && melody.style === "Tune" && !melody.line && !locks.includes("melody.line");
-      if (attach) patch({ melody:{line:true}, evolve:{rate:r, melody:baked.first.state.evolve.melody} });
-      else patch({ evolve:{rate:r} });
-    }
+    let rate = baked.first.state.evolve.rate;
+    try { rate = parseFloat(localStorage.getItem("ambient.rate")) || rate; } catch (e) {}
+    setEvolveRate(status.state.evolve.rate ? 0 : rate);
   };
   new ResizeObserver(() => { memo.wheel = memo.stage = null; if (status) renderStage(status); }).observe($("stagebody"));
 }
@@ -2502,6 +2495,16 @@ function bindCompass() {
   box.addEventListener("pointerup", () => { setTimeout(() => { compassDrag = null; }, 400); });
 }
 
+function setEvolveRate(rate) {
+  const { evolve, melody, locks } = status.state;
+  if (!rate && evolve.rate) {
+    try { localStorage.setItem("ambient.rate", evolve.rate); } catch (e) {}
+  }
+  const attach = listening && rate && !evolve.rate && status.explain.harmony.tune &&
+    melody.style === "Tune" && !melody.line && !locks.includes("melody.line");
+  return patch(attach ? { melody:{line:true}, evolve:{rate, melody:baked.first.state.evolve.melody} } : { evolve:{rate} });
+}
+
 let lastMelodyChance = baked.first.state.evolve.melody;
 function buildMelodyEvolution() {
   const lock = lockBtn("melody.line");
@@ -2722,6 +2725,7 @@ buildArt().then(() => {
   openSide("controls");
   listener = startListening({
     options, gallery, views: baked.views, panels, picture: gallery ? picture : null, see, step, reshaped, opened, tab: firstTab,
+    setEvolveRate, setEvolveAmount: (size, count) => patch({ evolve:{size, count} }),
     openChange, changeColor: path => CAT[homeOf(path)],
     current: () => status, picked: () => PICKED[status.explain.harmony.tune] || [],
     address: () => renderAddress(status), playOrStop, bringMicrophone, leaveRecord,

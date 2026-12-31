@@ -20,6 +20,22 @@ def attached(name="Red Wing", **controls):
     return merge(whole(name), {"melody": {"line": True, "pull": 1, "density": 0.5}, "evolve": controls})
 
 
+def test_rate_changes_the_pending_interval_without_restarting_it(monkeypatch):
+    room = Room(Engine(), attached(rate=0.45))
+    room.playing = True
+    room._evolve_due(100)
+    initial = room.evolve_period
+    now = 100 + initial / 4
+    monkeypatch.setattr("ambient.room.time.monotonic", lambda: now)
+    room.change({"evolve": {"rate": 1}})
+    assert room.evolve_period == pytest.approx(initial * evolve.interval_s(1) / evolve.interval_s(0.45))
+    assert room.next_evolve == pytest.approx(now + room.evolve_period * .75)
+    room.change({"evolve": {"rate": 0.45}})
+    assert room.next_evolve == pytest.approx(100 + initial)
+    room.change({"evolve": {"rate": 0}})
+    assert room.next_evolve is room.evolve_period is None
+
+
 def first_note(s):
     """A known edit at a known beat, so that we can ask what the lead played there."""
     base = s["melody"]["line"]

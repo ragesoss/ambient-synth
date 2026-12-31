@@ -208,6 +208,75 @@ export function startListening(player) {
       b.style.opacity = Math.min(i ? .75 : 1, (76 - h.ago) / 30);
     });
   }
+  // The two shortcuts read the real settings, including a custom combination
+  // from a shared link. Moving one leaves the other and the melody rules alone.
+  const quick = $("quickEvolve"), amount = $("evAmount"), speed = $("evSpeed");
+  const wheelAdjust = document.createElement("button");
+  wheelAdjust.id = "wheelAdjust";
+  wheelAdjust.title = "Adjust evolution";
+  wheelAdjust.setAttribute("aria-label", wheelAdjust.title);
+  wheelAdjust.setAttribute("aria-haspopup", "dialog");
+  wheelAdjust.textContent = "⌄";
+  control("evolveBtn").after(wheelAdjust);
+  wheelAdjust.onclick = () => adjust(wheelAdjust);
+  let anchor, dragging, atOpen;
+  function placeQuick() {
+    if (!quick.open || !anchor) return;
+    const r = anchor.getBoundingClientRect();
+    const x = Math.max(10, Math.min(innerWidth - quick.offsetWidth - 10, r.left + (r.width - quick.offsetWidth) / 2));
+    const y = r.top > quick.offsetHeight + 24 ? r.top - quick.offsetHeight - 14 : r.bottom + 14;
+    quick.style.left = x + "px";
+    quick.style.top = Math.max(8, Math.min(innerHeight - quick.offsetHeight - 8, y)) + "px";
+  }
+  function adjust(button) {
+    anchor = button;
+    atOpen = player.current().state.evolve;
+    renderQuick(player.current());
+    quick.showModal();
+    placeQuick();
+    wake();
+  }
+  window.addEventListener("resize", placeQuick);
+  // Up to the usual 30% step, move just one setting. Each additional
+  // ten percentage points adds one more, up to the existing limit of eight.
+  function countAt(value) {
+    const usual = size => Math.max(0, (size - .3) / .7);
+    const {size, count} = atOpen;
+    if (Math.abs(usual(size) - count) < .005) return usual(value);
+    // A custom step size and count can come from the full panel or a link.
+    // Interpolate through that pair so moving right never reduces the count.
+    if (value === size) return count;
+    return value < size ? count * value / size : count + (1 - count) * (value - size) / (1 - size);
+  }
+  function readout(input, value, text) {
+    input.value = value;
+    input.setAttribute("aria-valuetext", text);
+    input.style.setProperty("--fill", value + "%");
+    $(input === amount ? "amountText" : "speedText").textContent = text;
+  }
+  function renderQuick(s) {
+    const ev = s.state.evolve;
+    const size = dragging === amount ? +amount.value / 100 : ev.size;
+    const count = dragging === amount ? countAt(size) : ev.count;
+    const n = ev.melody === 1 && s.state.melody.line ? 1 : 1 + Math.round(7 * count);
+    const rate = dragging === speed ? +speed.value / 100 : ev.rate;
+    const percent = Math.round(100 * size);
+    readout(amount, percent, (percent ? percent + "%" : "Minimum") + " · " + (n === 1 ? "1 change" : "up to " + n + " changes"));
+    readout(speed, Math.round(100 * rate), rate ? "About every " + Math.round(200 * .025 ** rate) + " s" : "Off");
+    $("quickUndo").disabled = !s.evolving.history.length;
+  }
+  for (const input of [amount, speed]) {
+    input.oninput = () => { dragging = input; renderQuick(player.current()); };
+    input.onchange = () => {
+      dragging = null;
+      const value = +input.value / 100;
+      if (input === speed) player.setEvolveRate(value);
+      else player.setEvolveAmount(value, countAt(value));
+    };
+  }
+  $("quickStep").onclick = () => control("nudge").click();
+  $("quickUndo").onclick = () => control("undo").click();
+
   function update(s, source, starting) {
     const on = source ? source.playing : s.playing;
     const [title, style] = player.picked();
@@ -230,6 +299,7 @@ export function startListening(player) {
     changes(s.evolving.history, on && !source && playing() && !changed);
     body.classList.toggle("playing", on);
     if (refreshNeeded) { refresh(); wake(); }
+    if (quick.open) renderQuick(s);
     if (wheel) desk.update(s);
     showScale();
   }
@@ -414,6 +484,7 @@ export function startListening(player) {
     if (b.dataset.file) { dialog.close(); openFile(b.dataset.file); }
     const action = b.dataset.action;
     if (!action) return;
+    if (action === "evolve") { control("evolveBtn").click(); wake(); return; }
     if (dialog) dialog.close();
     if (["options","voices","story"].includes(action)) desk.panel(action);
     if (action === "fullscreen") {
@@ -439,11 +510,15 @@ export function startListening(player) {
       $("gallery").showModal();
       $("pictures").querySelector('[aria-pressed=true]')?.scrollIntoView({block:"center"});
     }
-    if (action === "evolve") control("evolveBtn").click();
+    if (action === "adjust") adjust(b);
+    if (action === "evolution") desk.panel("flow");
     wake();
   });
   for (const d of ui.querySelectorAll("dialog")) {
-    d.onclose = () => { placeChanges(); wake(); };
+    d.onclose = () => {
+      if (d === quick) anchor = dragging = atOpen = null;
+      placeChanges(); wake();
+    };
     d.onclick = e => {
       if (e.target !== d) return;
       const r = d.getBoundingClientRect();
