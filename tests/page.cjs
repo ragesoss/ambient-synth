@@ -1011,11 +1011,18 @@ const HOOK = () => {
       await tablet.goto(ours.url + "?study=SF12#disco"); await tablet.waitForSelector("#art canvas");
       const now = () => tablet.evaluate(() => { const box = document.getElementById("art"), r = box.querySelector("canvas").getBoundingClientRect(); return { its: document.querySelector("#artChips .sel").dataset.value, whole: Math.round(r.width) === innerWidth && Math.round(r.height) === innerHeight, turned: box.classList.contains("turned"), rest: document.getElementById("app").inert, quiet: box.classList.contains("quiet") }; });
       const is = async (its, whole, turned = false) => { await tablet.waitForFunction(([w, t]) => { const { classList } = document.getElementById("art"); return classList.contains("filled") === w && classList.contains("turned") === t; }, [whole, turned]); assert.deepEqual(await now(), { its, whole, turned, rest: whole, quiet: false }); };
-      const swipe = (x0, y0, x1, y1) => tablet.evaluate(([x0, y0, x1, y1]) => { const at = (type, clientX, clientY) => document.querySelector("#art canvas").dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, clientX, clientY })); at("pointerdown", x0, y0); at("pointerup", x1, y1); }, [x0, y0, x1, y1]);
+      const swipe = (x0, y0, x1, y1) => tablet.evaluate(([x0, y0, x1, y1]) => {
+        const box = document.getElementById("art");
+        const at = (type, clientX, clientY) => box.querySelector("canvas").dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, clientX, clientY }));
+        at("pointerdown", x0, y0); at("pointerup", x1, y1);
+        return new Promise(resolve => requestAnimationFrame(() => resolve(box.classList.contains("turned"))));
+      }, [x0, y0, x1, y1]);
       await is("SF12", false); await tablet.tap("#art canvas"); await is("SF12", true); assert((await tablet.innerText("#fillCredit")).includes("Igor")); assert.equal(await tablet.evaluate(() => [...document.querySelectorAll(".phoneonly")].some((e) => e.offsetParent)), false);
       // Only the leaf texture turns. Keep the lettering and the horizon level.
       for (const name of ["Spectrogram", "Light & Ink", "Soundings", "Autumn leaves composite", "Harmonium", "Systems"]) {
-        await swipe(100, 400, 300, 410); await is(name, true, name === "Autumn leaves composite");
+        const turned = await swipe(100, 400, 300, 410);
+        if (name === "Spectrogram") assert(!turned, "Spectrogram must be upright from the first frame");
+        await is(name, true, name === "Autumn leaves composite");
       }
       for (const name of ["Harmonium", "Autumn leaves composite", "Soundings", "Light & Ink"]) {
         await swipe(300, 400, 100, 410); await is(name, true, name === "Autumn leaves composite");

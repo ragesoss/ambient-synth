@@ -4,6 +4,7 @@ What is open, as of 2026-12-31. How to work here is in [CLAUDE.md](CLAUDE.md).
 
 ## For review
 
+- **Classic tablet view.** In portrait, open SF12 full screen and swipe right to Spectrogram. It should stay upright from its first frame. Autumn leaves composite should still turn.
 - **Reset to home** in Music and About. Try it from a shared link during playback and check that your saved presets and imported scores are still there. Compare the About logo during playback with the silent animation on the standalone About page.
 - **[Light & Ink](https://modecollapse.ragesoss.com/mode-collapse/light-ink/)** from Stray Signals 0.17.0. Check the still app icon on a phone.
 
@@ -43,7 +44,6 @@ Only tried in Chrome on a computer, at a phone's size and with a made-up microph
 - **Dawn:** Stop in its first 10 seconds makes it louder for about 2.5 s before it fades. Probably `lineto` in Csound.
 - **genres.md:** the link to Esa Lilja's paper on distortion (`iipc.utu.fi/MHM/Lilja2.pdf`) is dead.
 - **The recorded kit's rimshots:** the two microphones are not lined up, so the loudest snare is a little thin. `tools/cut_kit.py`.
-- **`tests/page.cjs`, "on a tablet a tap on the picture has it fill the screen":** failed once on 2026-12-30, with four suites running at once, and never again. The cause is not known. A failure now prints the whole difference.
 
 ## Later, when the owner asks
 

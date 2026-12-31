@@ -2249,12 +2249,13 @@ function frame() {
     }
     if (art) art.tune = named;
     if (art?.study) sayPattern();
-    if (art) tendFill(tnow);
     tendWhere(); const its = art?.study && record?.frame();
     if (art?.study && tonicKey !== status.state.key) sayTonic();
     if (art?.study) lightMix(its ? art.frame(its.now, its.events, its.how) : art.frame(status.playing && clockOffset != null ? now : null, heard, { scale: Object.entries(status.state.tones).map(([slot, its]) => centsOf(+slot, its[0])), beat: 60 / (50 + 100 * status.state.shape.tempo), metre: status.state.harmony.metre, key: KEY_PC[status.state.key], root: heardChord?.root }));
     else if (art) art.frame(status.playing && clockOffset != null ? now : null, heard, { key: KEY_PC[status.state.key] });
-    if (art) tendGround(tnow);
+    // Spectrogram sizes its canvas in frame(). Before that first draw the
+    // browser's 300 × 150 default would turn it sideways on a portrait tablet.
+    if (art) { tendFill(tnow); tendGround(tnow); }
     favicon(tnow);
     if (art?.study && !listener?.wheel) {
       // Keep only live wheel effects, so a switch back can pick them up.
