@@ -93,6 +93,20 @@ def test_explain_says_what_is_playing():
     assert "BPM" in ex["shape"]["tempo"] and "chord" in ex["harmony"]["rhythm"] and "dB" in ex["volume"]
 
 
+def test_wheel_events_name_even_the_short_chords_between_status_reports():
+    clock = Clock()
+    c = Conductor(clock, random.Random(4))
+    c.apply(MOODS["Chatbot Psychosis"])
+    run(c, clock, 33)
+    events = [e for e in c.events if e["kind"] == "chord"]
+    passing = [i for i, e in enumerate(events) if e["chord"] == "B/G"]
+    assert len(passing) == 2
+    for i in passing:
+        assert [(e["chord"], e["bass"]) for e in events[i-1:i+2]] == [("B", "B2"), ("B/G", "G2"), ("Em", "E2")]
+        assert events[i]["dur"] < 0.4
+        assert all("cents" in n and n["name"] for n in events[i]["notes"])
+
+
 def test_chords_change_on_the_downbeat_and_drums_sit_on_the_grid():
     clock = Clock()
     c = Conductor(clock, random.Random(6))

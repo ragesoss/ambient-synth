@@ -326,20 +326,6 @@ def _now(state: dict, c, names: dict[int, str], now_s: float | None) -> dict:
     key = state["key"]
     slots = music.slots_of(state["tones"])
     n = c.now
-    root = music.KEYS.index(key)
-    notes = []
-    for midi in n["voicing"]:
-        rel = (midi - root) % 12
-        label, c_above = c.pitches.get(rel, (music.ET, 100.0 * rel))
-        notes.append({
-            "name": music.note_name(midi, names),
-            "slot": rel,
-            "at": round(c_above, 2),  # cents above the home note, for placing it on the wheel
-            "pitch": label,
-            "interval": music.RATIO_NAMES.get(label, ""),
-            # how far the note sits from the piano's (equal-tempered) pitch
-            "cents": round(c_above - 100 * rel, 1),
-        })
     left = None if now_s is None else max(0, round(n["t"] + n["hold"] - now_s))
     degs, pos = c.harmonist.view(state, c.slot)
     return {
@@ -347,10 +333,6 @@ def _now(state: dict, c, names: dict[int, str], now_s: float | None) -> dict:
         "prog": {"style": state["harmony"]["style"], "degs": degs, "pos": pos, "slot": c.slot,
                  "prog": [harmony.numeral(key, slots, d) for d in degs],
                  "roots": [harmony.item_slot(slots, d) for d in degs]},
-        "numeral": music.numeral(key, slots, n["pcs"]),
-        "root": (n["pcs"][0] - root) % 12,  # the chord's lowest stacked note, as a slot
-        "chord": music.chord_symbol(n["pcs"], names, c.slash_bass(c.slot)),
-        "notes": notes,
-        "bass": music.note_name(n["bass"], names) if n["bass"] is not None else None,
+        **c.chord_details(key, slots, names),
         "next_s": left,
     }

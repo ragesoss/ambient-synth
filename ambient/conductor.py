@@ -616,13 +616,38 @@ class Conductor:
                     "bass": bass_midi if bass != OFF else None}
         self.show_chord(t, hold, bass if held_bass else None)
 
+    def chord_details(self, key: str, slots, names: dict[int, str]) -> dict:
+        """The Wheel needs the name, bass and tuning for every chord, even one between two status reports."""
+        n = self.now
+        root = music.KEYS.index(key)
+        notes = []
+        for midi in n["voicing"]:
+            octave, rel = divmod(midi - 48 - root, 12)
+            label, c_above = self.pitches.get(rel, (music.ET, 100.0 * rel))
+            notes.append({
+                "name": music.note_name(midi, names),
+                "slot": rel, "octave": octave,
+                "at": round(c_above, 2),  # cents above the home note, for placing it on the wheel
+                "pitch": label,
+                "interval": music.RATIO_NAMES.get(label, ""),
+                # how far the note sits from the piano's (equal-tempered) pitch
+                "cents": round(c_above - 100 * rel, 1),
+            })
+        return {
+            "numeral": music.numeral(key, slots, n["pcs"]),
+            "root": (n["pcs"][0] - root) % 12,  # the chord's lowest stacked note, as a slot
+            "chord": music.chord_symbol(n["pcs"], names, self.slash_bass(self.slot)),
+            "notes": notes,
+            "bass": music.note_name(n["bass"], names) if n["bass"] is not None else None,
+        }
+
     def show_chord(self, t: float, hold: float, bass: str | None) -> None:
         """For the page: the chord as it is heard, and a held bass under it."""
-        s, slots, root = self.state, self.slots(), self.pcs[0]
+        s, slots = self.state, self.slots()
         degs, pos = self.harmonist.view(s, self.slot)
         key = music.KEYS.index(s["key"])
-        self.emit(t, "chord", dur=round(hold, 3), root=(root - key) % 12, key=key,
-                  notes=[self.pitch_of(n) for n in self.voicing],
+        self.emit(t, "chord", dur=round(hold, 3), key=key,
+                  **self.chord_details(s["key"], slots, music.spell(s["key"], slots)),
                   # the progression it belongs to: items, numerals, roots, where this chord is; and of a loop of whole bars, this bar's place in it, and its bars
                   slot=self.slot, degs=degs, pos=pos, style=s["harmony"]["style"],
                   prog=[degree_numeral(s["key"], slots, d) for d in degs], roots=[item_slot(slots, d) for d in degs],

@@ -2267,16 +2267,12 @@ function colouredNotes(st, sc) {
   }).join(" ");
 }
 
-// The status reports each chord when it is scheduled, a second or so before
-// it is heard: keep them by score time, and show the one being heard.
-const nowQueue = [];
+// The timed events carry even the short chords between status reports.
 function heardNowChord(s) {
-  const n = s.playing ? s.explain.now : null;
-  if (!n) { nowQueue.length = 0; return null; }
-  if (!nowQueue.length || nowQueue[nowQueue.length - 1].t !== n.t) nowQueue.push(n);
-  const h = heardNow() + 0.05;
-  while (nowQueue.length > 1 && nowQueue[1].t <= h) nowQueue.shift();
-  return nowQueue[0];
+  if (!s.playing) return null;
+  if (!heardChord?.chord) return s.explain.now;
+  const { t, dur, chord, numeral, root, notes, bass } = heardChord;
+  return { t, chord, numeral, root, notes, bass, next_s: Math.max(0, Math.round(t + dur - heardNow())) };
 }
 function renderCorners(s) {
   const st = s.state, ex = s.explain, sc = ex.scale, n = heardNowChord(s);
@@ -2399,7 +2395,7 @@ function renderPitchList(s) {
 
 /* ---------- render ---------- */
 function render(s) {
-  if (s.playing && !(status && status.playing)) { queue.length = fx.length = sparks.length = 0; clockOffset = null; lastStep = { k: 0, t: 0 }; }  // its time is from 0 again
+  if (s.playing && !(status && status.playing)) { queue.length = fx.length = sparks.length = 0; clockOffset = null; heardChord = null; lastStep = { k: 0, t: 0 }; }  // its time is from 0 again
   if (!status || s.version !== status.version) remember(s);
   if (status?.state.melody.line?.generation && !s.state.melody.line && s.evolving.history[0]?.id > (status.evolving.history[0]?.id || 0)) {
     toast("The previous melody was set aside. Undo brings it back.");
