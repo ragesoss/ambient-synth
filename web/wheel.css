@@ -47,6 +47,8 @@
 #app { display:block; position:fixed; inset:0; opacity:0; visibility:hidden; background:radial-gradient(ellipse at 40% 45%,#171c25,#080f12 70%);
   transition:visibility .5s,opacity .5s }
 .wheel-open #app { visibility:visible; opacity:1 }
+/* The chord colour and atmosphere continue under the keys, score and controls. */
+#app > #field { z-index:-1 }
 #layout { display:block; position:absolute; inset:72px var(--rail) 10px 0; padding:0 14px }
 #layout .col { height:100% }
 #layout .stage { padding:0; border:0; background:none; border-radius:0 }
@@ -100,7 +102,8 @@ html:not([data-panel=options]) #wheelDesk #bar,html:not([data-panel=voices]) #wh
 #wheelDesk [data-id=flow]>.sect:first-of-type { border:0; margin-top:0; padding-top:0 }
 @media(min-width:1000px) and (min-height:620px) {
   html.wheel-open { --rail:clamp(380px,30vw,440px) }
-  #app > #bar { width:calc(100% - var(--rail)); height:64px; gap:9px; padding:8px 14px }
+  #app > :is(#field,#bar) { width:calc(100% - var(--rail)) }
+  #app > #bar { height:64px; gap:9px; padding:8px 14px }
   #app > #bar .vol { flex:1 1 150px; min-width:160px; max-width:260px; gap:5px }
   #bar #evoStrip { flex:2 1 200px }
   #bar #status { flex:none; max-width:100px }

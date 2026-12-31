@@ -1834,11 +1834,10 @@ function drawField(now, L, dt) {
   ctx.clearRect(0, 0, W, H);
   const kind = status.playing ? L.texture : null, lvl = L.level.texture, speed = 0.4 + 1.6 * L.motion;
   // the whole stage glows in the colour of the chord's root, brighter with Brightness
-  const wb = $("wheel");
-  if (status.playing && heardChord && wheelGeo && wb) {
+  if (status.playing && heardChord && wheelGeo) {
     const root = heardChord.notes.find((n) => n.slot === heardChord.root) || heardChord.notes[0];
     if (root) {
-      const ox = wb.offsetLeft + wheelGeo.c, oy = wb.offsetTop + wheelGeo.c;
+      const { ox, oy } = wheelGeo;
       const grad = ctx.createRadialGradient(ox, oy, wheelGeo.R * 0.2, ox, oy, Math.max(W, H) * 0.75);
       grad.addColorStop(0, vcol(root.at, 0.16 + 0.22 * L.bright));
       grad.addColorStop(1, vcol(root.at, 0));
@@ -1881,9 +1880,9 @@ function drawField(now, L, dt) {
       ctx.stroke();
     }
   } else if (kind === "Vinyl") {  // grooves around the wheel, slowly turning, and crackle
-    const g = wheelGeo, wb = $("wheel");
-    if (g && wb) {
-      const ox = wb.offsetLeft + g.c, oy = wb.offsetTop + g.c;
+    const g = wheelGeo;
+    if (g) {
+      const { ox, oy } = g;
       ctx.strokeStyle = `rgba(255,255,255,${0.05 * a})`; ctx.lineWidth = 1;
       for (let r = g.R * 0.3; r < g.R * 1.5; r += 7) {
         const rot = now * 0.3 * speed;
@@ -2342,11 +2341,6 @@ function renderStage(s) {
   }
   renderCorners(s);
   renderLegendSide(s);
-  const field = $("field"), dpr = window.devicePixelRatio || 1;
-  if (field.width !== Math.round(W * dpr) || field.height !== Math.round(H * dpr)) {
-    field.width = Math.round(W * dpr); field.height = Math.round(H * dpr);
-    field.style.width = `${W}px`; field.style.height = `${H}px`;
-  }
   let size, left, top;
   if (side) {
     const margin = phoneScore ? 0 : comparing ? Math.max(120, Math.min(240, W - 320)) : 120;
@@ -2366,6 +2360,16 @@ function renderStage(s) {
   const w = $("wheel");
   w.style.left = `${left}px`; w.style.top = `${top}px`;
   renderWheel(s, size);
+  // The field fills the listening pane, or just the stage in classic.
+  // Anchor both the chord glow and the vinyl grooves to the actual hub.
+  const field = $("field"), dpr = window.devicePixelRatio || 1;
+  const area = field.getBoundingClientRect(), wheel = w.getBoundingClientRect();
+  const width = Math.round(area.width * dpr), height = Math.round(area.height * dpr);
+  if (field.width !== width || field.height !== height) {
+    field.width = width; field.height = height;
+  }
+  wheelGeo.ox = wheel.left - area.left + wheelGeo.c;
+  wheelGeo.oy = wheel.top - area.top + wheelGeo.c;
   renderChord(s);
 }
 
@@ -2700,6 +2704,7 @@ function seen() {
 if (listening) {
   $("wheelStyle").media = "all";
   document.body.prepend($("art"));
+  $("app").prepend($("field"));
   $("toast").before($("wheelTemplate").content);
 }
 build();

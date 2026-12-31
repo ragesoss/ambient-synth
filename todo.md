@@ -4,11 +4,7 @@ What is open, as of 2026-12-30. How to work here is in [CLAUDE.md](CLAUDE.md).
 
 ## For review
 
-- Try the full sidebar in the Wheel preview. Click a repeated chord to edit that occurrence, a voice to find its instrument, or Variation to adjust how closely the lead follows the score. On a phone the same shortcuts open a sheet.
-- In the preview, try a genre directly below the tunes in Music, then use Genre during playback to change bands. Check the transition between arrangements in different metres.
-- Recent Evolve steps now appear in the Music placard in the preview. Tap a step for its control on the Wheel. Full screen opens with the placards tucked away.
-- Licium Waves uses the full height in the preview. Its controls sit over the threads, and all 56 stay on screen when a phone turns.
-- Kaleidoblot opens on Far afield in the preview. When Stray Signals adds support, combine its drifting mirrors with a different print for each chord.
+- Kaleidoblot opens on Far afield. When Stray Signals adds support, combine its drifting mirrors with a different print for each chord.
 - [Listening first](design/listening/README.md) and Entropy's melody memory are live. Gradually retracing evolution and changing mode across the whole score remain proposals.
 - [Big Sciota](https://agpedia.org/big-sciota) has an Agpedia source in its placard. When Agpedia has articles for Red Wing and Down Yonder, add the links and use them to write the historical notes in [the placards](web/tune-notes.js).
 - [Full-screen rendering brief for Stray Signals](design/listening/stray-signals.md). Compare fine lines at desktop size with the same studies at their native resolution.
@@ -22,6 +18,8 @@ What is open, as of 2026-12-30. How to work here is in [CLAUDE.md](CLAUDE.md).
 Only tried in Chrome on a computer, at a phone's size and with a made-up microphone. Not in Safari, nor on a phone:
 
 - Press Play as soon as it appears on a first visit. Listen for a steady waltz across the first two bars while the recordings load. The conductor now takes the start time once it is ready.
+- Switch genres while playing, especially between arrangements in different metres.
+- Check that Licium Waves keeps all 56 threads visible at full height when the phone turns. Try the Wheel shortcuts to a chord, instrument and melody control with the glow extending behind them.
 - the microphone, with real music in a room
 - on a phone: the Art and Wheel switch, the drawers, swiping up for placards, the microphone and the way back out of About
 

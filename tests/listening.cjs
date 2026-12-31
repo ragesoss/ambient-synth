@@ -347,6 +347,15 @@ const made = require("./made.cjs");
         assert(await q.isHidden("#silence"));
         await q.click("#playBtn");
         await q.waitForSelector("#cornerProg .c");
+        // The chord colour reaches the padding on both sides and below the score.
+        await q.waitForFunction(() => {
+          const field = document.getElementById("field"), r = field.getBoundingClientRect();
+          const ctx = field.getContext("2d"), w = field.width, h = field.height;
+          const painted = (x,y) => ctx.getImageData(x,y,1,1).data[3] > 0;
+          return r.left === 0 && r.top === 0 && r.bottom === innerHeight &&
+            r.right === document.getElementById("layout").getBoundingClientRect().right &&
+            painted(1,h/2) && painted(w-2,h/2) && painted(w/2,h-2);
+        });
         const music = () => q.evaluate(() => JSON.parse(localStorage.getItem("ambient.seen")).status.state);
         const before = await music();
         const go = async (link,control) => {
@@ -394,6 +403,10 @@ const made = require("./made.cjs");
         assert(await q.isVisible("#scoreForm:focus"));
         await q.setViewportSize({width:390,height:844});
         await q.waitForSelector("#partBar");
+        await q.waitForFunction(() => {
+          const field = document.getElementById("field");
+          return field.width === innerWidth * devicePixelRatio && field.height === innerHeight * devicePixelRatio;
+        });
         await q.click("#tempoNow");
         await q.waitForSelector("#wheelDesk #shape-tempo:focus");
         await q.keyboard.press("Escape");
