@@ -4,6 +4,7 @@ What is open, as of 2026-12-30. How to work here is in [CLAUDE.md](CLAUDE.md).
 
 ## For review
 
+- Recent Evolve steps now appear in the Music placard in the preview. Tap a step for its control on the Wheel. Full screen opens with the placards tucked away.
 - Try Orb2 in the local preview. The entire disc should stay visible with the placards open or hidden and with the phone turned either way.
 - Kaleidoblot opens on Far afield in the preview. When Stray Signals adds support, combine its drifting mirrors with a different print for each chord.
 - [Listening first](design/listening/README.md) and Entropy's melody memory are live. Gradually retracing evolution and changing mode across the whole score remain proposals.

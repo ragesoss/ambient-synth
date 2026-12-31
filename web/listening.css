@@ -84,11 +84,10 @@ h1 { font:italic 400 clamp(110px,min(12vw,19vh),220px)/1.05 var(--serif) }
 .placard .pairing:hover { color:var(--paper) }
 .placard .setting { display:block; margin-bottom:5px; color:var(--mist); font-size:13px; font-style:italic }
 #live>* { transition:opacity .45s }
-.quiet:not(:has(:focus-visible)) #live>:not(#changes) { opacity:0 }
-#changes { position:absolute; top:26px; left:max(26px,env(safe-area-inset-left)); max-width:min(52%,480px);
-  display:flex; flex-direction:column; align-items:flex-start; gap:8px }
-#changes button { max-width:100%; padding:10px 15px; border-radius:20px; background:#0e1418db; backdrop-filter:blur(12px);
-  font-size:14px; font-weight:500; text-align:left; overflow-wrap:anywhere; transition:opacity 1s }
+.quiet:not(:has(:focus-visible)) #live>* { opacity:0 }
+#changes:not(:empty) { margin:10px 0 4px }
+#changes button { display:flex; width:100%; justify-content:flex-start; gap:10px; min-height:38px; margin:0;
+  padding:7px 0; text-align:left; overflow-wrap:anywhere; font-weight:500; transition:opacity 1s }
 #changes button:before { content:""; width:8px; height:8px; border-radius:50%; background:var(--cat); flex:none }
 #changes button:is(:hover,:focus-visible) { opacity:1 !important }
 
@@ -324,7 +323,7 @@ h2 { font:400 clamp(32px,3vw,50px)/1 var(--serif); letter-spacing:-.05em }
 #live[inert],#opening[inert],#choices[inert],.playing:not(.wheel) #mast,
 .quiet:not(:has(:focus-visible)) #views { opacity:0; visibility:hidden }
 :is(.playing,.wheel) #shade { opacity:0 }
-.wheel :is(#tap,#pocket,#changes) { display:none }
+.wheel :is(#tap,#pocket) { display:none }
 #views { z-index:3; top:23px; right:max(24px,env(safe-area-inset-right)); gap:14px }
 #viewSwitch { display:flex; align-items:center; padding:4px; gap:2px; border:1px solid #ffffff35; border-radius:48px; background:#101617b8; backdrop-filter:blur(22px) }
 #viewSwitch button { height:39px; font-size:14px; padding:0 17px; gap:7px; border-radius:44px }
@@ -332,23 +331,18 @@ h2 { font:400 clamp(32px,3vw,50px)/1 var(--serif); letter-spacing:-.05em }
 #viewSwitch svg { width:18px }
 #mast { top:29px }
 #notesToggle { padding:0 }
-#notes .placard button+button,#pair button+button { margin-left:18px }
+#notes .placard>button+button,#pair .placard>button+button { margin-left:18px }
 .choice strong { max-width:min(42vw,100%); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .quiet:not(:has(:focus-visible)) #live :is(#pocket,#dock) button { pointer-events:none }
 #dock,#pocket { pointer-events:auto }
 .quiet:not(:has(:focus-visible)) :is(#dock,#pocket) { pointer-events:none }
 #tap { pointer-events:none }
 @media(max-width:999px),(max-height:619px) {
-  #changes { left:max(16px,env(safe-area-inset-left)); top:calc(16px + env(safe-area-inset-top)) }
-  #changes button { font-size:13px; padding:9px 12px }
   #views { right:16px; top:calc(14px + env(safe-area-inset-top)); gap:9px }
   #mast { top:calc(22px + env(safe-area-inset-top)) }
   #viewSwitch button { padding:0 11px; font-size:13px; height:36px; gap:5px }
   #viewSwitch svg { width:16px }
   .inspecting #live,.art-tools :is(#opening,#choices) { visibility:hidden; opacity:0 }
-}
-@media(max-width:680px) {
-  #changes { top:calc(72px + env(safe-area-inset-top)); right:16px; max-width:none }
 }
 @media(max-width:400px) {
   #viewSwitch button { padding:0 10px }

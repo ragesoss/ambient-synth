@@ -317,7 +317,7 @@ const made = require("./made.cjs");
       await ready();
       assert(await p.evaluate(() => original === document.querySelector("#art canvas")));
     },
-    "Art keeps two evolutions after the controls fade, follows Undo and opens the changed setting": async () => {
+    "The Music placard keeps two evolutions, follows Undo and opens their settings on a phone": async () => {
       await click("#play");
       await wait('#silence[aria-label="Stop"]');
       const entries = root.locator("#changes button");
@@ -335,14 +335,35 @@ const made = require("./made.cjs");
       assert.deepEqual(await ids(), [c,b]);
       await step("undo", c);
       assert.deepEqual(await ids(), [b,a]);
-      await wait("#shell.quiet #changes button:first-child");
+      await wait("#shell.quiet #notes .tune #changes button:first-child");
       await p.waitForFunction(() => {
         const root = document.getElementById("listening").shadowRoot;
         return getComputedStyle(root.getElementById("dock")).opacity === "0" &&
           getComputedStyle(root.getElementById("changes")).opacity === "1";
       });
+      await p.mouse.move(100,200);
+      await click("#notesToggle");
+      await entries.first().waitFor({state:"hidden"});
+      assert.equal(await root.locator("#live #changes").count(), 0);
+      await click("#notesToggle");
+      await wait("#notes .tune #changes button:first-child");
+      if (await p.evaluate(() => document.fullscreenEnabled)) {
+        await click("#dock [data-action=gallery]");
+        await click("#fullScreen");
+        await p.waitForFunction(() => !!document.fullscreenElement);
+        await entries.first().waitFor({state:"hidden"});
+        await p.evaluate(() => document.exitFullscreen());
+        await wait("#notes .tune #changes button:first-child");
+      }
+      await at(390,844);
+      await entries.first().waitFor({state:"hidden"});
+      await click("#pocket button:first-child");
+      await wait("#pair .tune #changes button:first-child");
+      assert.deepEqual(await ids(), [b,a]);
       await entries.first().click();
+      assert(await root.locator("#about").isHidden());
       await p.waitForSelector("html.wheel-open.show-detail");
+      await at(1280,800);
       await p.click("#collapsePanel");
       await click("#artView");
       await click("#silence");

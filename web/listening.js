@@ -88,6 +88,16 @@ export function startListening(player) {
     for (const el of ui.querySelectorAll(".mode")) if (el.textContent !== now) el.textContent = now;
   }
   const genres = [{ id:"" }, ...data.genres];
+  // Keep the same buttons when the placards move into the phone dialog.
+  const log = $("changes");
+  function placeChanges() {
+    const music = $(small.matches || $("about").open ? "pair" : "notes").querySelector(".tune");
+    if (music && log.parentElement !== music) music.querySelector(".mode").after(log);
+  }
+  function showAbout() {
+    $("about").showModal();
+    placeChanges();
+  }
   function screen() {
     const on = playing();
     body.classList.toggle("wheel", wheel);
@@ -129,10 +139,14 @@ export function startListening(player) {
       ' · <a href="licences/stray-signals.txt" target="_blank" rel="noopener">Credits and licences</a>' : "";
     const button = (what,label) => '<button data-action="' + what + '">' + label + icon("more") + '</button>';
     // Text below is from the built-in catalogue. File and microphone input stay outside these placards.
-    const pair = (external ? "" : tunePlacard(song, true)) +
+    const music = recording ? "" : !external ? tunePlacard(song, true) :
+      '<article class="placard tune"><span class="eyebrow">' + icon("music") + 'Music</span><h3></h3><p class="mode"></p></article>';
+    const pair = music +
       '<article class="placard"><span class="eyebrow">' + icon("grid") + 'Artwork</span><h3>' + picture +
       '</h3><p class="credit">' + origin + rights + '</p><p>' + note + '</p>' + button("story","Read more") + button("voices","Art controls") + '</article>';
     $("notes").innerHTML = $("pair").innerHTML = pair;
+    if (external) for (const title of ui.querySelectorAll(":is(#notes,#pair) .tune h3")) title.textContent = external;
+    placeChanges();
     const author = credit.terms ? shortBy(credit.text).replace(/^Traditional,.*/, "Traditional") :
       "AI melody · Marcel Ardans · No licence was given.";
     $("pocket").innerHTML = (external ? "" : '<button data-action="about"><b>' + song.tune + '</b><span>' + author +
@@ -163,7 +177,6 @@ export function startListening(player) {
   // it fades, so polling neither steals focus nor repeats announcements.
   let beforePlay = 0;
   function changes(history, active) {
-    const log = $("changes");
     if (!active) {
       beforePlay = history[0]?.id ?? 0;
       log.replaceChildren();
@@ -180,7 +193,7 @@ export function startListening(player) {
         b.dataset.step = h.id;
         b.textContent = h.items.map(item => item.text).join(" · ");
         b.style.setProperty("--cat", player.changeColor(path));
-        b.onclick = () => { view(true); player.openChange(path); };
+        b.onclick = () => { b.closest("dialog")?.close(); view(true); player.openChange(path); };
         log.insertBefore(b, log.children[i] ?? null);
       }
       b.style.opacity = Math.min(i ? .75 : 1, (76 - h.ago) / 30);
@@ -239,7 +252,7 @@ export function startListening(player) {
       player.step(dx < 0 ? 1 : -1);
       wake();
     } else if (playing() && dy < -70 && -dy > 1.5 * Math.abs(dx)) {
-      $("about").showModal();
+      showAbout();
     }
   });
   canvas.addEventListener("click", () => {
@@ -250,7 +263,7 @@ export function startListening(player) {
     else if (performance.now() - revealed > 450) quiet(true);
   });
   $("notesToggle").onclick = () => {
-    if (small.matches) $("about").showModal();
+    if (small.matches) showAbout();
     else { body.classList.toggle("immersive"); screen(); }
     wake();
   };
@@ -381,15 +394,16 @@ export function startListening(player) {
       $("pick").showModal();
       $("tunes").querySelector('[aria-pressed="true"]').scrollIntoView({block:"nearest"});
     }
-    if (action === "gallery" || action === "about") {
-      $(action).showModal();
-      if (action === "gallery") $("pictures").querySelector('[aria-pressed=true]')?.scrollIntoView({block:"center"});
+    if (action === "about") showAbout();
+    if (action === "gallery") {
+      $("gallery").showModal();
+      $("pictures").querySelector('[aria-pressed=true]')?.scrollIntoView({block:"center"});
     }
     if (action === "evolve") control("evolveBtn").click();
     wake();
   });
   for (const d of ui.querySelectorAll("dialog")) {
-    d.onclose = wake;
+    d.onclose = () => { placeChanges(); wake(); };
     d.onclick = e => {
       if (e.target !== d) return;
       const r = d.getBoundingClientRect();
@@ -413,13 +427,18 @@ export function startListening(player) {
   full.hidden = !document.fullscreenEnabled;
   const fullLabel = () => { full.textContent = document.fullscreenElement ? "Exit full screen" : "Full screen"; };
   fullLabel();
-  document.addEventListener("fullscreenchange", fullLabel);
+  let beforeFullScreen = false;
+  document.addEventListener("fullscreenchange", () => {
+    if (document.fullscreenElement) beforeFullScreen = body.classList.contains("immersive");
+    body.classList.toggle("immersive", !!document.fullscreenElement || beforeFullScreen);
+    fullLabel(); screen(); wake();
+  });
   ui.querySelector(".brand").onclick = e => {
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     document.querySelector("a.about").click();
   };
-  small.onchange = screen;
+  small.onchange = () => { screen(); placeChanges(); };
   const firstPanel = player.tab !== "stage" && Object.hasOwn(player.panels, player.tab) ? player.tab : "";
   const wanted = player.opened.get("study");
   const unavailable = wanted && gallery.studies.length && !gallery.studies.includes(gallery.studyInfo(gallery.INSTEAD[wanted] ?? wanted)?.name);
