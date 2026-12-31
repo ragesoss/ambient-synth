@@ -46,6 +46,7 @@
     <section id="pocket" aria-label="Music and artwork"></section>
     <nav id="dock" aria-label="Listening">
       <button data-action="music"><i data-icon="music"></i>Music</button>
+      <button id="liveGenre" data-action="genre" aria-haspopup="dialog" aria-controls="genrePanel"><i data-icon="tune"></i>Genre</button>
       <button id="silence" aria-label="Stop"><i data-icon="stop"></i></button>
       <button data-action="gallery"><i data-icon="grid"></i>Gallery</button>
       <div class="transport"><button class="evolve" data-action="evolve" role="switch" aria-checked="true"><span></span>Evolve</button></div>
@@ -83,11 +84,14 @@
     <button data-file="playBoxBtn"><b>Open audio</b>Play a recording as it is and let it move the picture.</button>
   </div>
   <footer id="selection">
+    <div id="arrangements">
+      <button id="genre" aria-haspopup="dialog" aria-controls="genrePanel" title="See genres and instruments">Genre<i data-icon="more"></i></button>
+      <div id="styles" role="group" aria-label="Genre"></div>
+    </div>
     <div id="credit" aria-live="polite">
       <div><b id="selectedTune"></b><p id="terms"></p></div>
       <button id="readTune" aria-haspopup="dialog" aria-controls="tuneInfo"><i data-icon="info"></i>Tune notes</button>
     </div>
-    <button id="genre" aria-haspopup="dialog" aria-controls="genrePanel"><small>Genre</small><b></b><i data-icon="more"></i></button>
     <button id="apply" class="play">Done</button>
   </footer>
 </dialog>

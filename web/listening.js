@@ -22,7 +22,7 @@ export function startListening(player) {
   const desk = wheelDesk(player, body, () => $("dock").querySelector('[data-action="music"]').click());
   let picture = player.picture, song = data.songs["Mode Collapse"];
   let evolving = true, wheel = false, recording = null, external = "";
-  let draft, genre, lastScale, transition, timer, prints;
+  let draft, genre, currentGenre, lastScale, transition, timer, prints;
   const small = matchMedia("(max-width:999px), (max-height:619px)");
   const playing = () => body.classList.contains("playing");
   const album = name => data.views[name];
@@ -34,6 +34,10 @@ export function startListening(player) {
     return [attribution, ...details.map(text => text[0].toUpperCase() + text.slice(1))];
   }
   const outside = (url, label) => '<a href="' + url + '" target="_blank" rel="noopener">' + label + '</a>';
+  function genreButton(style) {
+    return '<button data-action="genre" aria-haspopup="dialog" aria-controls="genrePanel" aria-label="Genre, ' +
+      genreName(style) + '">' + genreName(style) + icon("more") + '</button>';
+  }
   function tunePlacard(take, live) {
     const title = take.tune, entry = notes[title], credit = data.songs[title].credit;
     const [attribution, ...rest] = credits(take.credit);
@@ -44,7 +48,7 @@ export function startListening(player) {
       rest.push("No licence was given.");
     }
     const article = entry?.agpedia ? " " + outside(entry.agpedia, "Agpedia ↗") : "";
-    const genre = take.genre ? " · " + genreName(take.genre) : "";
+    const genre = live ? genreButton(take.genre) : take.genre ? " · " + genreName(take.genre) : "";
     let extra = "";
     if (!take.genre && entry?.pairing) {
       const [name, line] = entry.pairing;
@@ -105,6 +109,9 @@ export function startListening(player) {
     $("viewSwitch").hidden = !!recording || !gallery.studies.length;
     $("artView").setAttribute("aria-pressed", !wheel);
     $("wheelView").setAttribute("aria-pressed", wheel);
+    const [tune, style] = player.picked();
+    $("liveGenre").hidden = !!recording || !tune;
+    $("liveGenre").title = "Genre · " + genreName(style);
     $("audioOptions").hidden = !recording;
     $("audioOptions").textContent = recording?.live ? (on ? "Mic on · Level" : "Mic off") : "Playback";
     $("artView").disabled = !picture;
@@ -127,7 +134,8 @@ export function startListening(player) {
   function refresh() {
     const art = album(picture);
     $("art").textContent = picture;
-    $("song").textContent = external || song.tune + (song.genre ? " · " + genreName(song.genre) : "");
+    const title = song.tune + (song.genre ? " · " + genreName(song.genre) : "");
+    $("song").textContent = external || title;
     screen();
     if (!picture) return;
     const credit = song.credit;
@@ -138,18 +146,19 @@ export function startListening(player) {
     const rights = info.implementation === "Stray Signals" ?
       ' · <a href="licences/stray-signals.txt" target="_blank" rel="noopener">Credits and licences</a>' : "";
     const button = (what,label) => '<button data-action="' + what + '">' + label + icon("more") + '</button>';
-    // Text below is from the built-in catalogue. File and microphone input stay outside these placards.
+    // Only trusted catalogue text goes into HTML. Fill custom titles as text below.
     const music = recording ? "" : !external ? tunePlacard(song, true) :
-      '<article class="placard tune"><span class="eyebrow">' + icon("music") + 'Music</span><h3></h3><p class="mode"></p></article>';
+      '<article class="placard tune"><span class="eyebrow">' + icon("music") + 'Music' +
+      (currentGenre == null ? "" : genreButton(currentGenre)) + '</span><h3></h3><p class="mode"></p></article>';
     const pair = music +
       '<article class="placard"><span class="eyebrow">' + icon("grid") + 'Artwork</span><h3>' + picture +
       '</h3><p class="credit">' + origin + rights + '</p><p>' + note + '</p>' + button("story","Read more") + button("voices","Art controls") + '</article>';
     $("notes").innerHTML = $("pair").innerHTML = pair;
-    if (external) for (const title of ui.querySelectorAll(":is(#notes,#pair) .tune h3")) title.textContent = external;
+    if (external) for (const heading of ui.querySelectorAll(":is(#notes,#pair) .tune h3")) heading.textContent = external;
     placeChanges();
     const author = credit.terms ? shortBy(credit.text).replace(/^Traditional,.*/, "Traditional") :
       "AI melody · Marcel Ardans · No licence was given.";
-    $("pocket").innerHTML = (external ? "" : '<button data-action="about"><b>' + song.tune + '</b><span>' + author +
+    $("pocket").innerHTML = (external ? "" : '<button data-action="about"><b>' + title + '</b><span>' + author +
       '</span></button>') + '<button data-action="about"><b>' + picture + '</b><span>' + art.by + '</span></button>';
     showScale();
     for (const el of $("pictures").children) el.setAttribute("aria-pressed", el.dataset.picture === picture);
@@ -205,12 +214,12 @@ export function startListening(player) {
     const tune = data.tunes.find(t => t.id === title);
     const next = tune && data.songs[tune.in[style]];
     const other = source ? source.name : next ? "" : title || s.link?.preset || "Custom music";
-    const changed = source !== recording || other !== external || (next && next !== song);
+    const changed = source !== recording || other !== external || (next && next !== song) || currentGenre !== style;
     const rate = s.state.evolve.rate > 0;
     const refreshNeeded = changed || on !== playing() || rate !== evolving;
     if (changed) {
       if (next) song = next;
-      recording = source; external = other;
+      recording = source; external = other; currentGenre = style;
       lastScale = transition = null;
       if (source) view(false);
     }
@@ -218,7 +227,7 @@ export function startListening(player) {
     $("play").setAttribute("aria-busy", starting);
     $("play").setAttribute("aria-label", starting ? "Starting…" : "Play");
     control("panelPlay").disabled = $("silence").disabled = $("play").disabled = starting;
-    changes(s.evolving.history, on && !source && playing());
+    changes(s.evolving.history, on && !source && playing() && !changed);
     body.classList.toggle("playing", on);
     if (refreshNeeded) { refresh(); wake(); }
     if (wheel) desk.update(s);
@@ -306,9 +315,8 @@ export function startListening(player) {
   function confirmSelection() {
     const next = selection();
     $("selectedTune").textContent = draft;
-    $("genre").querySelector("b").textContent = genreName(genre);
-    $("genre").setAttribute("aria-label", "Genre, " + genreName(genre));
-    $("apply").textContent = playing() && (next !== song || external) ? "Stop & switch" : "Done";
+    for (const b of $("styles").children) b.setAttribute("aria-pressed", b.dataset.genre === genre);
+    $("apply").textContent = playing() && (next !== song || external) ? "Switch" : "Done";
     $("terms").textContent = credits(next.credit).join(" · ") + " · " + (next.credit.terms || "No licence was given.");
     for (const b of $("tunes").children) {
       b.setAttribute("aria-pressed", b.dataset.tune === draft);
@@ -341,27 +349,57 @@ export function startListening(player) {
     $("tuneInfo").showModal();
     $("tuneInfo").scrollTop = 0;
   };
-  $("genre").onclick = () => {
-    $("genreTitle").textContent = draft;
+  function revealGenre() {
+    const row = $("styles"), active = row.querySelector('[aria-pressed="true"]');
+    const end = active.offsetLeft + active.offsetWidth, room = row.clientWidth - parseFloat(getComputedStyle(row).paddingRight);
+    if (active.offsetLeft < row.scrollLeft || end > row.scrollLeft + room) {
+      const previous = active.previousElementSibling;
+      row.scrollLeft = previous && end - previous.offsetLeft <= room ? previous.offsetLeft : active.offsetLeft;
+    }
+  }
+  new ResizeObserver(() => {
+    if ($("pick").open && !$("selection").hidden) revealGenre();
+  }).observe($("styles"));
+  for (const g of genres) {
+    const b = document.createElement("button");
+    b.dataset.genre = g.id;
+    b.textContent = genreName(g.id);
+    b.title = g.about || "The tune in its original arrangement";
+    b.onclick = () => { genre = g.id; confirmSelection(); revealGenre(); };
+    $("styles").append(b);
+  }
+  // The music chooser edits a draft. The transport changes the band immediately.
+  function showGenres(live) {
+    const [title, style] = live ? player.picked() : [draft, genre];
+    if (!title) return;
+    $("genreTitle").textContent = title;
     $("genres").replaceChildren(...genres.map(g => {
       const b = document.createElement("button");
-      const band = g.about || data.songs[draft].about;
+      const band = g.about || data.songs[title]?.about || "The score as written";
       b.innerHTML = '<span><b>' + genreName(g.id) + '</b><small>' +
         band[0].toUpperCase() + band.slice(1) + '</small></span>' + icon("check");
       b.setAttribute("aria-label", genreName(g.id));
-      b.setAttribute("aria-pressed", g.id === genre);
-      b.onclick = () => { genre = g.id; confirmSelection(); $("genrePanel").close(); };
+      b.setAttribute("aria-pressed", g.id === style);
+      b.onclick = () => {
+        $("genrePanel").close();
+        if (live) {
+          if (g.id !== style) player.choose(title, g.id);
+        } else {
+          genre = g.id; confirmSelection(); revealGenre();
+        }
+      };
       return b;
     }));
     $("genrePanel").showModal();
     $("genres").querySelector('[aria-pressed="true"]').scrollIntoView({block:"nearest"});
-  };
+  }
+  $("genre").onclick = () => showGenres(false);
   $("apply").onclick = () => {
     const next = selection();
     $("pick").close();
     if (next === song && !external) return;
     desk.panel();
-    player.choose(next.id);
+    player.choose(draft, genre);
   };
   ui.addEventListener("click", async e => {
     const b = e.target.closest("button");
@@ -382,6 +420,7 @@ export function startListening(player) {
       const request = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
       request.catch(() => player.toast("This browser could not change the screen size."));
     }
+    if (action === "genre") showGenres(true);
     if (action === "music") {
       try { await loadSleeves(); }
       catch {
@@ -392,6 +431,7 @@ export function startListening(player) {
       }
       draft = song.tune; genre = song.genre || ""; input("songs"); confirmSelection();
       $("pick").showModal();
+      revealGenre();
       $("tunes").querySelector('[aria-pressed="true"]').scrollIntoView({block:"nearest"});
     }
     if (action === "about") showAbout();

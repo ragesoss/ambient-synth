@@ -440,7 +440,7 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 }
 @media (orientation: portrait) {
   #app.phone:not(.sheeted) #art.orb:not(.quiet) canvas { padding-block: 48px calc(var(--row) + 128px); }
-  #app.phone.sheeted #art.orb canvas { padding-block: calc((var(--sheet) + var(--row)) / 2); }
+  #app.phone.sheeted #art.orb canvas { --shift: calc((var(--sheet) + var(--row)) / 2); padding-block: calc(var(--shift) + 44px + env(safe-area-inset-top)) var(--shift); }
   #app.phone:has(#musicSheet:not([hidden]) :is([data-id="melody"], [data-id="flow"]):not([hidden])) { --sheet: max(54dvh, min(555px, 100dvh - 136px)); }
 }
 @media (orientation: landscape) {

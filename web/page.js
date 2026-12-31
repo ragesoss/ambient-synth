@@ -2616,10 +2616,7 @@ buildArt().then(() => {
     openChange, changeColor: path => CAT[homeOf(path)],
     current: () => status, picked: () => PICKED[status.explain.harmony.tune] || [],
     address: () => renderAddress(status), playOrStop, bringMicrophone, leaveRecord,
-    choose: async name => {
-      if (sounds() && !record) await send("POST", "/api/stop");
-      await send("POST", "/api/preset/" + encodeURIComponent(name), { keepLine:true });
-    },
+    choose: (tune, genre) => pick(tune, genre, pickedNow()[2]),
     toast
   });
   listener.update(status, record, starting);

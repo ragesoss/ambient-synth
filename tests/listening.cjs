@@ -78,7 +78,7 @@ const made = require("./made.cjs");
             return {fit:s.objectFit, x:l+w/2, y:t+h/2, radius};
           });
           assert.equal(r.fit, "contain");
-          assert(r.radius > 100);
+          assert(r.radius > 75);
           return r;
         };
         const box = id => q.locator("#listening").locator(id).boundingBox();
@@ -88,6 +88,14 @@ const made = require("./made.cjs");
         await q.waitForSelector('#silence[aria-label="Stop"]');
         r = await disc();
         assert(r.y + r.radius < (await box("#pocket")).y);
+        await q.click("#notesToggle");
+        await q.click("#pair [data-action=voices]");
+        await q.waitForSelector("#wheelDesk #mix");
+        r = await disc();
+        const views = await box("#views");
+        assert(r.y - r.radius >= views.y + views.height);
+        assert(r.y + r.radius <= (await q.locator("#wheelDesk").boundingBox()).y);
+        await q.click("#collapsePanel");
         await q.setViewportSize({width:844,height:390});
         r = await disc();
         assert(r.x + r.radius < (await box("#dock")).x);
@@ -100,6 +108,56 @@ const made = require("./made.cjs");
         await q.keyboard.press("ArrowRight");
         await q.waitForSelector("#art canvas[data-ready]");
         assert.equal(await art.evaluate(c => getComputedStyle(c).objectFit), "cover");
+      } finally { await q.close(); }
+    },
+    "Tune and genre changes leave the same performance running, including the phone shortcut": async () => {
+      const q = await b.newPage({reducedMotion:"reduce"});
+      q.on("pageerror", e => errors.push(e.message));
+      const shell = q.locator("#listening"), click = sel => shell.locator(sel).click();
+      const selected = source => q.waitForFunction(source =>
+        JSON.parse(localStorage.getItem("ambient.seen")).status.state.melody.line?.source === source, source);
+      try {
+        await q.goto(ours.url + "?study=Aestus+Lagoon");
+        await q.waitForFunction(() => document.getElementById("status")?.textContent === "stopped");
+        await q.evaluate(async () => {
+          const app = JSON.parse(document.getElementById("baked").textContent).paths.app;
+          const { Synth } = await import(new URL(app+"/synth.js", document.baseURI));
+          const request = Synth.prototype.request;
+          window.transport = [];
+          Synth.prototype.request = function(method, path, body) {
+            if (path === "/api/play" || path === "/api/stop") transport.push(path);
+            return request.call(this,method,path,body);
+          };
+        });
+        await click("#play");
+        await q.waitForSelector('#silence[aria-label="Stop"]');
+        await click("#dock [data-action=music]");
+        await click('[data-tune="Red Wing"]');
+        assert.equal(await shell.locator("#styles button").count(), 10);
+        await click('[data-genre="dub"]');
+        assert.equal(await shell.locator("#apply").textContent(), "Switch");
+        await click("#apply");
+        await selected("Red Wing, dub");
+        // Make a key choice that would be lost if the full preset were loaded.
+        await q.evaluate(() => document.querySelector('#keys [data-value="Eb"]').click());
+        await q.waitForFunction(() => JSON.parse(localStorage.getItem("ambient.seen")).status.state.key === "Eb");
+        await click("#notes [data-action=genre]");
+        await click('#genres [aria-label="Tango"]');
+        await selected("Red Wing, tango");
+        await q.setViewportSize({width:320,height:568});
+        const dock = await shell.locator("#dock").boundingBox();
+        assert(dock.x >= 0 && dock.x + dock.width <= 320);
+        await click("#liveGenre");
+        await click('#genres [aria-label="As written"]');
+        await selected("Red Wing");
+        const state = await q.evaluate(() => JSON.parse(localStorage.getItem("ambient.seen")).status.state);
+        assert.equal(state.key, "Eb");
+        assert.equal(state.evolve.rate, .45);
+        assert.equal(await q.textContent("#status"), "playing");
+        assert.deepEqual(await q.evaluate(() => transport), ["/api/play"]);
+        await q.evaluate(() => document.getElementById("undo").click());
+        await selected("Red Wing, tango");
+        assert.equal(await q.textContent("#status"), "playing");
       } finally { await q.close(); }
     },
     "Kaleidoblot opens on Far afield and still understands fixed patterns and tonic links": async () => {
@@ -436,6 +494,7 @@ const made = require("./made.cjs");
       await mic();
       await wait('#silence[aria-label="Stop"]');
       assert(await root.locator("#wheelView").isHidden());
+      assert(await root.locator("#liveGenre").isHidden());
       await click("#silence");
       await ready();
       assert.equal(await p.evaluate(() => track.readyState), "ended");
@@ -450,6 +509,7 @@ const made = require("./made.cjs");
       await click("#play");
       await wait('#silence[aria-label="Pause"]');
       assert.doesNotMatch(await text("#pocket"), /Kerry Mills/);
+      assert(await root.locator("#liveGenre").isHidden());
       await click("#silence");
       await click("#audioOptions");
       await p.waitForSelector("#where");
@@ -473,6 +533,11 @@ const made = require("./made.cjs");
       await click("#play");
       await wait("#pocket");
       assert.equal(await root.locator("#pocket button").count(), 1);
+      await click("#liveGenre");
+      assert.equal(await text("#genreTitle"), "Brought & Played");
+      await click('#genres [aria-label="Ambient"]');
+      await p.waitForFunction(() => JSON.parse(localStorage.getItem("ambient.seen")).status.state.melody.line?.source === "Brought & Played, ambient");
+      assert.equal(await p.textContent("#status"), "playing");
       await click("#silence");
       await ready();
     },
