@@ -20,6 +20,8 @@ What is open, as of 2026-12-31. How to work here is in [CLAUDE.md](CLAUDE.md).
 
 ## Next
 
+- **Logo.** Stray Signals is making a pair of linked logos as a small visualization. When it ships, use its Mode Collapse mark in the player. The current wave in `web/listening.html` links to About. Check the mark at phone size and use a still frame for reduced motion, the favicon and the app icon in `web/manifest.webmanifest`.
+
 - Try half-time and double-time feel in bluegrass and jazz. Keep the melody, harmony and tempo steady while the rhythm section changes how it marks the pulse. Explore how the band moves into the new feel and back within a song, and how Evolve could make that choice. Chart speed remains independent.
 
 - **[AI transparency](https://github.com/ragesoss/mode-collapse/issues/1):** a typography that tells a person's words from a robot's, a real introduction to About and a real preamble to the README. Later, quotes of the artists, and of the owner about each work. The introduction, the preamble and the owner's quotes are the owner's to write: ask for them, and do not make them up.
