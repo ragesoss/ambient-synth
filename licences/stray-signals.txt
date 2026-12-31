@@ -1,4 +1,4 @@
-Stray Signals 0.14.0
+Stray Signals 0.16.0
 Original project code · BSD-2-Clause
 
 SF12 · Igor Spasić · Gȧrt
@@ -51,7 +51,7 @@ Ten compute shaders reinterpreted as one study with Canvas and WebGL 2 renderers
 Harmonium · Jeff Palmer
 Stray Signals code · BSD-2-Clause
 https://jpalmer.dev/2022/07/harmonium/
-An independent implementation of the published streamline method. One circular field and a warped grid respond to chord roots. Attacks place tapered groups and retire the oldest ink when space runs out. No artist code or images are included.
+An independent implementation of the published streamline method. A chord places a circle over a warped grid. The opening melody and accompaniment shape the field, reserved paper and colour bands as musical phrases revise the drawing. Attacks place tapered groups and returning notes can lift an earlier group. No artist code or images are included.
 
 Flow · Akshay Nair
 Stray Signals code · BSD-2-Clause

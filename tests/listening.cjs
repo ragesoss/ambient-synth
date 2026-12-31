@@ -391,13 +391,82 @@ const made = require("./made.cjs");
               home.hidden ? null : home.querySelector("select").value];
           });
         };
-        assert.deepEqual(await open("?pattern=p2&drift=72"), ["p2","p2",null]);
+        const moving = q.locator('#mix [data-value="movingCenter"]'), zoom = q.locator('#mix [data-value="zoom"]');
+        assert.deepEqual(await open("?pattern=p2&drift=72&movingCenter=1&zoom=0"), ["p2","p2",null]);
         assert.equal(await q.inputValue("#mix input[type=range]"), "72");
+        assert.equal(await moving.getAttribute("aria-pressed"), "true");
+        assert.equal(await zoom.getAttribute("aria-pressed"), "false");
+        await q.waitForFunction(() => location.pathname.endsWith("/kaleidoblot/") && location.search.includes("movingCenter=1") && location.search.includes("zoom=0"));
+        await moving.evaluate(b => b.click());
+        await zoom.evaluate(b => b.click());
+        await q.waitForFunction(() => !location.search.includes("movingCenter") && !location.search.includes("zoom="));
         assert.deepEqual(await open("?pattern=chords&tonic=p5"), ["One for each chord","p3","p5"]);
+        assert.equal(await moving.getAttribute("aria-pressed"), "false");
+        assert.equal(await zoom.getAttribute("aria-pressed"), "true");
         await q.waitForFunction(() => new URLSearchParams(location.search).get("tonic") === "p5");
         await q.click("#play");
         await q.waitForSelector('#art canvas[data-pattern="p5"]');
         await q.click("#silence");
+      } finally { await q.close(); }
+    },
+    "Harmonium and Kaleidoblot follow a performance through new keys and chart speeds": async () => {
+      const q = await b.newPage();
+      q.on("pageerror", e => errors.push(e.message));
+      try {
+        await q.goto(ours.url + "?study=Harmonium");
+        await q.waitForSelector("#art canvas[data-ready]");
+        const result = await q.evaluate(async () => {
+          const app = JSON.parse(document.getElementById("baked").textContent).paths.app;
+          const {Art, ByChord} = await import(new URL(app + "/art.js", document.baseURI));
+          const box = document.createElement("div");
+          box.style.width = box.style.height = "256px";
+          document.body.append(box);
+          const errors = [], art = new Art(box, e => errors.push(e));
+          const turn = new ByChord("Kaleidoblot", "p3");
+          const chart = {kind:"chord", dur:4, key:0, prog:["I","V","IV"], roots:[0,7,5], tones:[[0,4,7],[7,11,2],[5,9,0]]};
+          const chord = (t,pos,key=0) => ({...chart,t,pos,key,root:chart.roots[pos]});
+          const play = (t,...events) => turn.live(turn.between(t, events));
+          play(0,chord(0,0));
+          const there = play(3);
+          play(4,chord(4,1));
+          play(8,chord(8,0));
+          const first = play(10);
+          const two = {name:"Test", beats:8, metre:4, in_two:true, notes:[{beat:0,beats:1,midi:60},{beat:4,beats:1,midi:62}]};
+          const step = (t,bar,in_two) => ({kind:"step",t,bar,k:0,in_two});
+          const attack = (t,bar,in_two,midi) => ({kind:"melody",t,at:0,line:{bar,k:0,in_two,midi,length:in_two?2:4}});
+          art.show("Harmonium");
+          const sheet = box.querySelector("canvas");
+          const pulses = art.frame(0,[step(0,0,true),chord(0,0,5),{kind:"bass",t:0,at:0,dur:.35},attack(0,0,true,53)]);
+          art.frame(1,[{kind:"stab",t:1},attack(1,0,true,53)]);
+          art.frame(2,[step(2,2,false),chord(2,1,5)]);
+          art.frame(null,[]);
+          const kept = sheet === box.querySelector("canvas");
+          art.show("Kaleidoblot");
+          art.setScore({current:two},0);
+          art.frame(0,[step(0,0,true),chord(0,0),attack(0,0,true,60)]);
+          art.frame(1,[{...step(1,0,true),k:8},{kind:"melody",t:1,at:400,line:{bar:0,k:8,in_two:true,midi:64,length:2}}]);
+          art.setScore({current:{...two,in_two:false}},5);
+          const incoming = art.frame(2,[step(2,2,false),chord(2,0,5),attack(2,2,false,65)]);
+          const played = art.melody.played.notes;
+          art.show(null);
+          box.remove();
+          return {errors,kept,pulses,there,first,played,incoming};
+        });
+        assert.deepEqual(result.errors, []);
+        assert(result.kept);
+        const at = name => result.pulses.find(p => p.name === name);
+        assert.equal(at("clock").beats, .25);
+        assert.equal(at("bass").duration, .35);
+        assert.equal(at("bass").pitch, -700);
+        assert.equal(at("melody").pitch, -700);
+        assert.equal(at("chord").pitch, 500);
+        assert.equal(result.there.mix,.5);
+        assert.deepEqual(result.there.chords[result.there.to],[700,1100,200]);
+        assert.equal(Object.keys(result.first.chords).length,5);
+        assert.equal(new Set(Object.values(result.first.chords).flat()).size,12);
+        assert.deepEqual(result.played,[[0,1,1700],[4,1,1600]]);
+        assert.equal(result.incoming.find(p=>p.name==="melody").position,8);
+        assert.deepEqual(result.incoming.filter(p=>p.name==="chord").map(p=>p.pitch),[1200,900,500]);
       } finally { await q.close(); }
     },
     "Entropy, Flow and Kaleidoblot remember the lead across changes, rests, repeats and picture switches": async () => {

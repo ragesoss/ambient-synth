@@ -55,9 +55,13 @@ Run `python3 -m pytest tests/test_sleeves.py` to check repeatability and the eff
 
 ### Pictures that remember the last pass
 
-Stray Signals 0.14.0 gives Entropy, Flow and Kaleidoblot a memory of the tune. It shapes Entropy’s lines, Flow’s currents and Kaleidoblot’s mirrors. At Play the whole written line is there. An extra attack adds a mark, a rest clears one when its time has passed, and playing the written note again can repair a variation. The part of the previous pass still ahead of the player stays in the print. The chord patterns and immediate gestures keep moving over these slower changes.
+Entropy, Flow and Kaleidoblot remember the tune. It shapes Entropy’s lines, Flow’s currents and Kaleidoblot’s mirrors. At Play the whole written line is there. An extra attack adds a mark, a rest clears one when its time has passed, and playing the written note again can repair a variation. The part of the previous pass still ahead of the player stays in the print. The chord patterns and immediate gestures keep moving over these slower changes.
 
 A written edit reaches the image as the player reaches the edited notes. Stop restores the current score. If the tune is already edited, its original line supplies the reference print. A new tune starts a new picture. Recordings and the microphone supply gestures and chord changes without a written line. The catalogue covers stay fixed.
+
+In [Stray Signals 0.16.0](https://github.com/ragesoss/stray-signals/releases/tag/v0.16.0), Kaleidoblot uses the intervals between notes leaving and joining a chord to steer the folds. The same pair of prints can meet differently on the return trip. After a key change the chord tones and sounding notes still share the opening melody’s pitch reference. Each attack and clock tick carries its own chart speed so a switch between 1× and 2× preserves the previous pass. Art controls let the listener move the centre or hold the zoom without starting the print over.
+
+Harmonium learns from the opening performance. Keep its canvas through repeats. The first forty melody notes and sixty-four beats of accompaniment help shape the curves, colours and empty space that later phrases leave. The playhead supplies a quarter-beat clock through rests. Each bass note carries its sounding duration and repeated chord strikes count as attacks. Stopping leaves the sheet on display until the next performance.
 
 ## Tune placards
 

@@ -55,7 +55,12 @@ def test_the_band_explores_all_seven_styles_without_an_edit_or_clock_change():
         assert c.state["melody"] == state["melody"]
         assert c.state["shape"]["tempo"] == state["shape"]["tempo"]
         assert c.state["layers"]["texture"]["voice"] == "Off"
-        downbeats.append(next(e["t"] for e in reversed(c.events) if e["kind"] == "step" and e["k"] == 0))
+        beat = next(e for e in reversed(c.events) if e["kind"] == "step" and e["k"] == 0)
+        assert beat["in_two"] == (form.k == 2)
+        for e in c.events:
+            if e.get("line", {}).get("bar") == c.bar and e["t"] >= beat["t"]:
+                assert e["line"]["in_two"] == beat["in_two"]
+        downbeats.append(beat["t"])
     assert set(visits[:7]) == set(dance.STYLES)
     assert speeds == [2, 1, 2]
     # Step event times for the Wheel are rounded to tenths of a millisecond.

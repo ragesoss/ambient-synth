@@ -1,5 +1,5 @@
 /*!
-Stray Signals 0.14.0
+Stray Signals 0.16.0
 Original project code · BSD-2-Clause
 
 SF12 · Igor Spasić · Gȧrt
@@ -52,7 +52,7 @@ Ten compute shaders reinterpreted as one study with Canvas and WebGL 2 renderers
 Harmonium · Jeff Palmer
 Stray Signals code · BSD-2-Clause
 https://jpalmer.dev/2022/07/harmonium/
-An independent implementation of the published streamline method. One circular field and a warped grid respond to chord roots. Attacks place tapered groups and retire the oldest ink when space runs out. No artist code or images are included.
+An independent implementation of the published streamline method. A chord places a circle over a warped grid. The opening melody and accompaniment shape the field, reserved paper and colour bands as musical phrases revise the drawing. Attacks place tapered groups and returning notes can lift an earlier group. No artist code or images are included.
 
 Flow · Akshay Nair
 Stray Signals code · BSD-2-Clause
@@ -722,7 +722,7 @@ function collectionScore(patterns9, cycle6, reduced) {
   let rate, anchor, position, sign2, origin3, beatOffset;
   let selection, playlist, index2, since, beatAt, from;
   return ({ t, reset, resetAt, pulses, values }) => {
-    const direction2 = values?.direction === "in" ? -1 : 1;
+    const direction3 = values?.direction === "in" ? -1 : 1;
     const drift = min(1.5, max(0, values?.drift ?? 1));
     if (reset || last == null || t < last) {
       start = resetAt ?? t;
@@ -733,7 +733,7 @@ function collectionScore(patterns9, cycle6, reduced) {
       change = start;
       rate = drift;
       anchor = position = origin3 = beatOffset = 0;
-      sign2 = direction2;
+      sign2 = direction3;
     }
     last = t;
     const choice = values?.pattern;
@@ -773,7 +773,7 @@ function collectionScore(patterns9, cycle6, reduced) {
         change = p2.t;
         harmony = (pitch - 0.5) * 2 * p2.amount;
       }
-      hits.push({ part, t: p2.t, pitch, amount: p2.amount, direction: direction2 });
+      hits.push({ part, t: p2.t, pitch, amount: p2.amount, direction: direction3 });
     }
     const beat = clock(t, []);
     const time = t - start;
@@ -781,7 +781,7 @@ function collectionScore(patterns9, cycle6, reduced) {
     const phase = new Float64Array(5);
     const waves2 = [];
     const currents2 = [];
-    hits = hits.filter((h) => t - h.t < life[h.part]);
+    hits = hits.filter((h2) => t - h2.t < life[h2.part]);
     for (const hit of hits) {
       const part = hit.part, age = t - hit.t;
       const rise2 = ease(clamp(age / (part > 2 ? 0.145 : 0.28)));
@@ -804,8 +804,8 @@ function collectionScore(patterns9, cycle6, reduced) {
       rate = drift;
     }
     const flow2 = origin3 + sign2 * travel;
-    if (sign2 !== direction2) {
-      sign2 = direction2;
+    if (sign2 !== direction3) {
+      sign2 = direction3;
       origin3 = flow2 - sign2 * travel;
     }
     const amount = force.reduce((sum2, f2, i) => sum2 + length(f2, phase[i]), 0);
@@ -841,13 +841,13 @@ function layersOf(state) {
     { id, weight: progress2 }
   ];
 }
-function pairLabel(from, to, mix4, details) {
-  if (details && from && from !== to && mix4 > 0 && mix4 < 1)
+function pairLabel(from, to, mix5, details) {
+  if (details && from && from !== to && mix5 > 0 && mix5 < 1)
     details.blend = [
-      { pattern: from, weight: 1 - mix4 },
-      { pattern: to, weight: mix4 }
+      { pattern: from, weight: 1 - mix5 },
+      { pattern: to, weight: mix5 }
     ];
-  return mix4 < 0.5 ? from : to;
+  return mix5 < 0.5 ? from : to;
 }
 function paintCollection(context, width10, height8, reduced, score3, paint14) {
   const image = context.createImageData(width10, height8);
@@ -855,7 +855,7 @@ function paintCollection(context, width10, height8, reduced, score3, paint14) {
   let last;
   return (picture, details) => {
     const state = score3(picture);
-    if (!picture.reset && reduced && state.id === last?.id && state.from === last.from && state.progress === last.progress && state.variation === last.variation && state.accent === last.accent)
+    if (!picture.reset && reduced && state.id === last?.id && state.from === last.from && state.progress === last.progress && state.variation === last.variation && state.movingCenter === last.movingCenter && state.zoom === last.zoom && state.accent === last.accent)
       return;
     last = state;
     const pattern = paint14(state, pixels, reduced, details);
@@ -911,9 +911,9 @@ function parameters() {
   if (cache) return cache;
   const levels2 = [trace(width, height, -2.05, scale)];
   const boxes2 = [];
-  for (let w = width, h = height; h >= 32; w /= 2, h /= 2) {
-    const input = levels2.at(-1), output = new Uint32Array(w * h / 4);
-    for (let j = 0, k = 0; j < h; j += 2) {
+  for (let w = width, h2 = height; h2 >= 32; w /= 2, h2 /= 2) {
+    const input = levels2.at(-1), output = new Uint32Array(w * h2 / 4);
+    for (let j = 0, k = 0; j < h2; j += 2) {
       for (let i = 0; i < w; i += 2) {
         const n2 = i + w * j;
         const a = input[n2], b = input[n2 + 1], c = input[n2 + w], d = input[n2 + w + 1];
@@ -1049,7 +1049,7 @@ var charts = [
   [0, 0.24, 0, -SQRT2 / 7.7, 0, 0, 0],
   [0, -1.1, 0, -SQRT2 / 1.2, 0, 0, 0],
   [0.5 / 9, 0.8 / 9, 1 / 24, -1 / 6, 0.29, -0.08, 0.5]
-].map(([px, py, ax, ay, bx, by, tiles2]) => {
+].map(([px, py, ax, ay, bx, by, tiles3]) => {
   const x = -0.75 - bx, y = -by, d = x * x + y * y;
   return {
     neckX: px + (ax * x + ay * y) / d,
@@ -1058,31 +1058,31 @@ var charts = [
     angle: Math.atan2(ay, ax),
     bx,
     by,
-    tiles: tiles2
+    tiles: tiles3
   };
 });
 function projection({ id, from, progress: progress2, flow: flow2, harmony, force, phase }) {
   const a = charts[(from || id) - 1], b = charts[id - 1];
-  const between = (key2) => a[key2] + (b[key2] - a[key2]) * progress2;
+  const between2 = (key2) => a[key2] + (b[key2] - a[key2]) * progress2;
   const flame = id === 1 ? progress2 : from === 1 ? 1 - progress2 : 0;
-  const scars = 2 * between("tiles");
+  const scars = 2 * between2("tiles");
   const drift = sin2(0.66 * flow2), roll = sin2(0.91 * flow2);
   const tune = 0.64 * harmony + 0.36 * tanh(phase[2]);
   const tilt = 0.047 * drift + 0.106 * tune + 0.033 * tanh(force[1]);
-  const angle = between("angle") + tilt;
-  const scale4 = exp(between("scale") + (1 - 0.8 * flame) * (0.037 * roll + 0.068 * tune));
+  const angle = between2("angle") + tilt;
+  const scale4 = exp(between2("scale") + (1 - 0.8 * flame) * (0.037 * roll + 0.068 * tune));
   const ax = cos2(angle) * scale4, ay = sin2(angle) * scale4;
-  const bx = between("bx") + (1 - 0.85 * flame) * (0.014 * drift + 0.018 * tanh(force[1]));
-  const by = between("by") + 0.011 * sin2(flow2) + 0.024 * tanh(phase[1]);
+  const bx = between2("bx") + (1 - 0.85 * flame) * (0.014 * drift + 0.018 * tanh(force[1]));
+  const by = between2("by") + 0.011 * sin2(flow2) + 0.024 * tanh(phase[1]);
   const x = -0.75 - bx, y = -by, d = x * x + y * y;
   return {
-    px: between("neckX") + 0.018 * sin2(flow2) - (ax * x + ay * y) / d,
-    py: between("neckY") + 9e-3 * roll - (ay * x - ax * y) / d,
+    px: between2("neckX") + 0.018 * sin2(flow2) - (ax * x + ay * y) / d,
+    py: between2("neckY") + 9e-3 * roll - (ay * x - ax * y) / d,
     ax,
     ay,
     bx,
     by,
-    tiles: between("tiles") * (1 + scars * 0.052 * (tune + 0.6 * roll))
+    tiles: between2("tiles") * (1 + scars * 0.052 * (tune + 0.6 * roll))
   };
 }
 function ripples({ currents: currents2, id, from, progress: progress2 }, stretch) {
@@ -1129,11 +1129,11 @@ function paint(ctx, reduced = false) {
     if (!picture.reset && last?.id === state.id && last.from === state.from && state.progress === last.progress && state.flow === last.flow && state.harmony === last.harmony && state.accent === last.accent && !state.currents.length && !last.currents.length)
       return title;
     last = state;
-    const { px, py, ax, ay, bx, by, tiles: tiles2 } = projection(state);
+    const { px, py, ax, ay, bx, by, tiles: tiles3 } = projection(state);
     palette(state, reduced, ink4, table.boxes);
     const scale4 = Math.hypot(ax, ay) / width10;
     ripples(state, stretch);
-    const gap2 = tiles2 ? 1 / tiles2 : 0;
+    const gap2 = tiles3 ? 1 / tiles3 : 0;
     for (let j = 0, k = 0; j < height8; j++) {
       const y = (j + 0.5 - height8 / 2) / width10 - py;
       for (let i = 0; i < width10; i++) {
@@ -1141,9 +1141,9 @@ function paint(ctx, reduced = false) {
         const d = 1 / Math.max(1e-20, x * x + y * y);
         let u2 = bx + (ax * x + ay * y) * d;
         let v = by + (ay * x - ax * y) * d;
-        if (tiles2) {
-          u2 -= round((u2 + 0.46) * tiles2) * gap2;
-          v -= round((v + 0.08) * tiles2) * gap2;
+        if (tiles3) {
+          u2 -= round((u2 + 0.46) * tiles3) * gap2;
+          v -= round((v + 0.08) * tiles3) * gap2;
         }
         const r2 = (u2 * u2 + v * v) * 1024;
         const s = r2 < stretch.length ? stretch[r2 | 0] : 1;
@@ -1277,7 +1277,7 @@ function resolve(anchors, held, passing) {
 }
 function chordScore(patterns9) {
   let key2, anchors, held, passing, lastChord, turns2, last;
-  return ({ t, pulses, reset, values }, reduced) => {
+  return ({ t, pulses, reset, values }, reduced, moves) => {
     const chords = values?.pattern?.chords;
     if (!chords) {
       key2 = void 0;
@@ -1297,7 +1297,7 @@ function chordScore(patterns9) {
     }
     last = t;
     if (reduced) return [{ id: anchors[0].id, weight: 1 }];
-    function turn3(at2) {
+    function turn4(at2) {
       const weights2 = resolve(anchors, held, passing);
       if (!weights2) return;
       if (turns2.at(-1).at === at2) turns2.pop();
@@ -1309,7 +1309,7 @@ function chordScore(patterns9) {
         do {
           passing.shift();
         } while (passing[0]?.end === at2);
-        turn3(at2);
+        turn4(at2);
       }
     }
     for (const p2 of pulses) {
@@ -1324,28 +1324,46 @@ function chordScore(patterns9) {
         passing.push({ ...note4, end: p2.t + Math.max(0.38, p2.duration ?? 1.1) });
         passing.sort((a, b) => a.end - b.end);
       }
-      turn3(p2.t);
+      turn4(p2.t);
     }
     release(t);
     const span2 = 1.8;
     while (turns2.length > 1 && t - turns2[1].at >= span2) turns2.shift();
-    const { to, mix: mix4 = 0 } = values.pattern;
+    const { to, mix: mix5 = 0 } = values.pattern;
     const targetId = patterns9.indexOf(to) + 1;
-    if (mix4 === 1) return [{ id: targetId, weight: 1 }];
+    if (mix5 === 1) return [{ id: targetId, weight: 1 }];
     const weights = new Float64Array(anchors.length);
     let previous = 0;
     for (let i = turns2.length - 1; i >= 0; i--) {
       const target = turns2[i];
       const x = Math.min(1, (t - target.at) / span2);
       const amount = x * x * (3 - 2 * x);
+      if (moves && previous > 0) {
+        for (let a = 0; a < weights.length; a++) {
+          for (let b = a + 1; b < weights.length; b++) {
+            const net = target.weights[a] * weights[b] - target.weights[b] * weights[a];
+            if (net)
+              moves.push({
+                from: anchors[a].id,
+                to: anchors[b].id,
+                strength: 4 * net * (amount - previous) * (1 - mix5) ** 2
+              });
+          }
+        }
+      }
       for (let j = 0; j < weights.length; j++) weights[j] += (amount - previous) * target.weights[j];
       previous = amount;
     }
-    const blend7 = anchors.map(({ id }, i) => ({ id, weight: weights[i] * (1 - mix4) }));
-    if (mix4) {
+    const blend7 = anchors.map(({ id }, i) => ({ id, weight: weights[i] * (1 - mix5) }));
+    if (mix5) {
+      if (moves) {
+        for (const { id, weight } of blend7)
+          if (weight && id !== targetId)
+            moves.push({ from: id, to: targetId, strength: 4 * weight * mix5 });
+      }
       const target = blend7.find((layer3) => layer3.id === targetId);
-      if (target) target.weight += mix4;
-      else blend7.push({ id: targetId, weight: mix4 });
+      if (target) target.weight += mix5;
+      else blend7.push({ id: targetId, weight: mix5 });
     }
     const layers = blend7.filter(({ weight }) => weight > 1e-5);
     const total = layers.reduce((s, l) => s + l.weight, 0);
@@ -1356,8 +1374,8 @@ function chordScore(patterns9) {
 function chordCollection(patterns9, cycle6, reduced) {
   const advance = collectionScore(patterns9, cycle6, reduced);
   const follow = chordScore(patterns9);
-  return (frame) => {
-    const layers = follow(frame, reduced);
+  return (frame, moves) => {
+    const layers = follow(frame, reduced, moves);
     const state = advance(
       layers ? { ...frame, values: { ...frame.values, pattern: patterns9[0] } } : frame
     );
@@ -1373,14 +1391,27 @@ function chordCollection(patterns9, cycle6, reduced) {
 var { sin: sin3, cos: cos3, PI: PI2, sqrt: sqrt2, min: min2 } = Math;
 var orders = [null, [3, 3], [8, 3], [16, 3], [6, 4], [7, 3], [8, 3]];
 var lerp = (a, b, t) => a + (b - a) * t;
-function geometry(id, w, h) {
+function spokes(inks9) {
+  if (inks9.length === 1) return;
+  const folds = [];
+  for (const { shape: shape2, weight } of inks9) {
+    const order2 = PI2 / shape2.angle;
+    const n2 = Math.floor(order2);
+    const fraction = order2 - n2;
+    folds.push(n2, (1 - fraction) * weight, fraction * weight);
+  }
+  return folds;
+}
+function geometry(id, w, h2, zoom) {
   const [n2, m] = orders[id];
   const a = cos3(PI2 / m);
   return {
     angle: PI2 / n2,
     centre: id === 1 ? 1 : a / sqrt2(a * a - sin3(PI2 / n2) ** 2),
     tilt: id === 1 ? -PI2 / 6 : 0,
-    scale: id === 1 ? 1 / w : (id === 4 ? 1 : 1.2) / min2(w, h),
+    // With zoom locked, keep p3's framing even as a chord brings in
+    // p1 or p4, which normally have their own magnifications.
+    scale: zoom && id === 1 ? 1 / w : (zoom && id === 4 ? 1 : 1.2) / min2(w, h2),
     offset: 0,
     dx: 0,
     dy: 0,
@@ -1396,8 +1427,8 @@ var parts = [
   [2, 0, 1, 3],
   [1, 3, 2, 0]
 ];
-function mirrors(id, w, h, rules, phrases) {
-  const shape2 = geometry(id, w, h);
+function mirrors(id, w, h2, { variation: rules, phrases, movingCenter, zoom = true }) {
+  const shape2 = geometry(id, w, h2, zoom);
   if (!rules) return { shape: shape2 };
   const [a, b, c, d] = parts[id].map((j) => rules[j]);
   const [n2] = orders[id];
@@ -1410,15 +1441,17 @@ function mirrors(id, w, h, rules, phrases) {
     8 - 4 * a.pitch,
     5 + 2 * a.pitch
   ][id];
-  const direction2 = id % 2 ? 1 : -1;
+  const direction3 = id % 2 ? 1 : -1;
   shape2.angle = PI2 / (n2 + a.weight * (target - n2));
   shape2.centre = lerp(shape2.centre, 1.35 + 0.27 * b.x, b.weight);
   shape2.offset = 0.23 * b.weight * sin3(b.tilt);
-  shape2.scale *= 1 - 0.24 * b.weight * b.reach;
+  if (zoom) shape2.scale *= 1 - 0.24 * b.weight * b.reach;
   shape2.tilt += 0.22 * a.tilt * (phrases ? 1 : a.weight);
-  shape2.twist = direction2 * (2 + 2.5 * sin3(d.tilt)) * d.weight ** 2;
-  shape2.dx = d.weight * 0.42 * d.x;
-  shape2.dy = d.weight * 0.36 * d.y;
+  shape2.twist = direction3 * (2 + 2.5 * sin3(d.tilt)) * d.weight ** 2;
+  if (movingCenter) {
+    shape2.dx = d.weight * 0.42 * d.x;
+    shape2.dy = d.weight * 0.36 * d.y;
+  }
   const ink4 = {
     colour: c.weight * d.weight,
     balance: 0.5 + 0.5 * sin3(c.tilt + d.pitch),
@@ -1432,7 +1465,7 @@ function mirrors(id, w, h, rules, phrases) {
   };
   return { shape: shape2, ink: ink4 };
 }
-function sharedMirror(layers) {
+function sharedMirror(layers, { turn: turn4, force, phase }) {
   if (layers.length === 1) return layers[0].shape;
   const shape2 = { ...layers[0].shape };
   let total = layers[0].weight, arc = 0;
@@ -1442,7 +1475,79 @@ function sharedMirror(layers) {
     for (const key2 in shape2) shape2[key2] = lerp(shape2[key2], next[key2], weight / total);
   }
   shape2.offset += 0.24 * arc;
+  const solo = layers.find((l) => l.weight > 0.6);
+  if (solo) {
+    const t = (solo.weight - 0.6) / 0.4;
+    shape2.solo = t * t * (3 - 2 * t);
+    shape2.soloAngle = solo.shape.angle;
+    shape2.soloCentre = solo.shape.centre;
+    shape2.soloOffset = solo.shape.offset;
+  }
+  if (turn4) {
+    const a = 0.35 * Math.tanh(force[1] + 0.5 * phase[0]);
+    const sweep = turn4.x * cos3(a) - turn4.y * sin3(a);
+    const wind = turn4.x * sin3(a) + turn4.y * cos3(a);
+    shape2.tilt += 0.14 * sweep;
+    shape2.twist += 0.25 * wind;
+    shape2.angle *= 1 + 0.08 * wind;
+    shape2.offset += 0.045 * sweep;
+  }
   return shape2;
+}
+
+// studies/kaleidoblot/turns.js
+var h = Math.sqrt(3) / 2;
+var steps = [
+  [0, 0],
+  [0, 2 * h],
+  [2, 0],
+  [0.5, -h],
+  [0.5, h],
+  [-1, 0]
+];
+var classes = (tones) => [...new Set(tones.map((p2) => (Math.round(p2 / 100) % 12 + 12) % 12))];
+function direction(from, to) {
+  const a = classes(from), b = classes(to);
+  const leaving = a.filter((n2) => !b.includes(n2));
+  const arriving = b.filter((n2) => !a.includes(n2));
+  if (!leaving.length && !arriving.length) return [0, 0];
+  let x = 0, y = 0;
+  for (const p2 of leaving.length ? leaving : a) {
+    for (const q of arriving.length ? arriving : b) {
+      const d = (q - p2 + 12) % 12;
+      if (d === 6) continue;
+      const [dx2, dy] = steps[Math.min(d, 12 - d)];
+      x += d < 6 ? dx2 : -dx2;
+      y += d < 6 ? dy : -dy;
+    }
+  }
+  if (Math.hypot(x, y) < 1e-8) {
+    for (const p2 of [...leaving, ...arriving]) {
+      const sign2 = arriving.includes(p2) ? 1 : -1;
+      x += sign2 * Math.cos(p2 * 7 * Math.PI / 6);
+      y += sign2 * Math.sin(p2 * 7 * Math.PI / 6);
+    }
+  }
+  const length3 = Math.max(1, Math.hypot(x, y));
+  return [x / length3, y / length3];
+}
+function turn(state, moves, tones) {
+  let x = 0, y = 0;
+  for (const { from, to, strength } of moves) {
+    const a = tones(from), b = tones(to);
+    if (a && b) {
+      const [dx2, dy] = direction(a, b);
+      x += strength * dx2;
+      y += strength * dy;
+    } else {
+      const { force, phase, harmony } = state;
+      const sound2 = Math.hypot(harmony, ...force.slice(0, 4), ...phase.slice(0, 4));
+      const bend2 = Math.sign(to - from) * strength * Math.tanh(3 * sound2);
+      x += bend2 * Math.cos(harmony * 2);
+      y += bend2 * Math.sin(harmony * 2);
+    }
+  }
+  if (x || y) state.turn = { x, y };
 }
 
 // studies/kaleidoblot/motifs.js
@@ -1719,8 +1824,8 @@ function fractal() {
     const inverse = 1 / (3 * (x * x + y * y)), a = x * inverse, b = -y * inverse;
     let u2 = 0, v = 0;
     for (let i = 1; i <= 90; ++i) {
-      const s = sin4(u2), c = cos4(u2), h = exp2(v);
-      const sh = (h - 1 / h) / 2, ch = (h + 1 / h) / 2;
+      const s = sin4(u2), c = cos4(u2), h2 = exp2(v);
+      const sh = (h2 - 1 / h2) / 2, ch = (h2 + 1 / h2) / 2;
       const den = c * c + sh * sh;
       const p2 = c * ch + s * c / den + a;
       const q = -s * sh + sh * ch / den + b;
@@ -1769,37 +1874,83 @@ var height2 = 720;
 var patterns2 = ["p1", "p2", "p3", "p4", "p5", "p6"];
 var cycle = [3, 2, 6, 1, 4, 5];
 var densities = [0, 410, 820, 820, 510, 960, 670];
-function fold(xy, w, h, across, { angle, centre: c, tilt, scale: scale4, offset = 0, dx: dx2 = 0, dy = 0, twist = 0 }) {
+function fold(xy, w, h2, across, {
+  angle,
+  centre,
+  tilt,
+  scale: scale4,
+  offset,
+  dx: dx2,
+  dy,
+  twist,
+  solo = 0,
+  soloAngle = 0,
+  soloCentre,
+  soloOffset
+}, folds) {
   const nx = -sin5(angle), ny = cos5(angle);
-  const radius22 = c * c - 1;
   const ca = cos5(tilt), sa = sin5(tilt);
-  const down = tilt || dy || twist ? h : Math.ceil(h / 2);
+  const soloX = -sin5(soloAngle), soloY = cos5(soloAngle);
+  const down = tilt || dy || twist ? h2 : Math.ceil(h2 / 2);
   for (let j = 0, k = 0; j < down; ++j) {
-    const v = (j + 0.5 - h / 2) * scale4 - dy;
+    const v = (j + 0.5 - h2 / 2) * scale4 - dy;
     for (let i = 0; i < across; i++) {
       const u2 = (i + 0.5 - w / 2) * scale4 - dx2;
       let x = u2 * ca - v * sa, y = v * ca + u2 * sa;
-      if (twist) {
-        const a = twist * (x * x + y * y);
-        const X = x * cos5(a) - y * sin5(a);
-        y = x * sin5(a) + y * cos5(a);
-        x = X;
-      }
-      for (let pass = 0; pass < 16; ++pass) {
-        y = abs2(y);
-        const d = x * nx + y * ny;
-        if (d > 0) {
-          x -= 2 * d * nx;
-          y -= 2 * d * ny;
+      const incidentX = x, incidentY = y;
+      if (folds) {
+        const r2 = x * x + y * y;
+        const theta = (Math.atan2(y, x) + twist * r2) / (2 * PI4);
+        let mean = 0, square = 0;
+        for (let i2 = 0; i2 < folds.length; i2 += 3) {
+          const sector = theta * folds[i2];
+          const distance3 = 2 * abs2(sector - Math.round(sector));
+          mean += distance3 * folds[i2 + 1];
+          square += distance3 * distance3 * folds[i2 + 1];
+          if (folds[i2 + 2]) {
+            const next = sector + theta;
+            const d = 2 * abs2(next - Math.round(next));
+            mean += d * folds[i2 + 2];
+            square += d * d * folds[i2 + 2];
+          }
         }
-        const r2 = (x - c) * (x - c) + (y - offset) * (y - offset);
-        if (r2 < radius22 && r2 > 1e-12) {
-          x = c + (x - c) * radius22 / r2;
-          y = offset + (y - offset) * radius22 / r2;
-        } else if (d <= 0) break;
+        const phi = angle * (mean + 0.85 * (square - mean * mean));
+        const radius4 = sqrt4(r2);
+        x = radius4 * cos5(phi);
+        y = radius4 * sin5(phi);
       }
-      xy[k++] = min4(1, abs2(x));
-      xy[k++] = min4(1, abs2(y));
+      const fx = x, fy = y;
+      let sx = 0, sy = 0;
+      for (let path2 = solo ? 1 : 0; path2 >= 0; path2--) {
+        x = path2 ? incidentX : fx;
+        y = path2 ? incidentY : fy;
+        const normalX = path2 ? soloX : nx, normalY = path2 ? soloY : ny, c = path2 ? soloCentre : centre, cy2 = path2 ? soloOffset : offset, radius22 = c * c - 1;
+        if ((!folds || path2) && twist) {
+          const a = twist * (x * x + y * y);
+          const X = x * cos5(a) - y * sin5(a);
+          y = x * sin5(a) + y * cos5(a);
+          x = X;
+        }
+        for (let pass = 0; pass < 16; ++pass) {
+          y = abs2(y);
+          const d = x * normalX + y * normalY;
+          if (d > 0) {
+            x -= 2 * d * normalX;
+            y -= 2 * d * normalY;
+          }
+          const r2 = (x - c) * (x - c) + (y - cy2) * (y - cy2);
+          if (r2 < radius22 && r2 > 1e-12) {
+            x = c + (x - c) * radius22 / r2;
+            y = cy2 + (y - cy2) * radius22 / r2;
+          } else if (d <= 0) break;
+        }
+        if (path2) {
+          sx = min4(1, abs2(x));
+          sy = min4(1, abs2(y));
+        }
+      }
+      xy[k++] = (1 - solo) * min4(1, abs2(x)) + solo * sx;
+      xy[k++] = (1 - solo) * min4(1, abs2(y)) + solo * sy;
     }
   }
   return down;
@@ -1873,16 +2024,24 @@ function kaleidoblotScore(reduced = false) {
   const advance = chordCollection(patterns2, cycle, reduced);
   return (frame) => {
     if (frame.before) for (const boundary of frame.before) advance(boundary);
-    const state = advance(frame);
+    const moves = [];
+    const state = advance(frame, moves);
+    if (!reduced) {
+      const { from, id, progress: progress2 } = state;
+      if (from && progress2) moves.push({ from, to: id, strength: 4 * progress2 * (1 - progress2) });
+      if (moves.length) turn(state, moves, (i) => frame.values?.pattern?.chords?.[patterns2[i - 1]]);
+    }
     if (frame.variation) state.variation = frame.variation;
+    state.movingCenter = frame.values?.movingCenter === true;
+    state.zoom = frame.values?.zoom !== false;
     return state;
   };
 }
 function kaleidoblot(ctx, reduced = false) {
-  const { width: w = width2, height: h = height2 } = ctx.canvas ?? {};
-  return paintCollection(ctx, w, h, reduced, kaleidoblotScore(reduced), renderKaleidoblot(w, h));
+  const { width: w = width2, height: h2 = height2 } = ctx.canvas ?? {};
+  return paintCollection(ctx, w, h2, reduced, kaleidoblotScore(reduced), renderKaleidoblot(w, h2));
 }
-function mirrorsFor(state, w, h, details) {
+function mirrorsFor(state, w, h2, details) {
   const layers = layersOf(state);
   if (details && layers.length > 1)
     details.blend = layers.map(({ id, weight }) => ({ pattern: patterns2[id - 1], weight }));
@@ -1890,26 +2049,28 @@ function mirrorsFor(state, w, h, details) {
   const inks9 = layers.map(({ id, weight }) => {
     total += weight;
     const alpha = Math.round(256 * weight / total);
-    return { id, weight, alpha, ...mirrors(id, w, h, state.variation, state.phrases) };
+    return { id, weight, alpha, ...mirrors(id, w, h2, state) };
   });
   const title = patterns2[(state.progress < 0.5 ? state.from : state.id) - 1];
-  return { inks: inks9, shape: sharedMirror(inks9), title };
+  const shape2 = sharedMirror(inks9, state);
+  return { inks: inks9, shape: shape2, folds: spokes(inks9), title };
 }
-function renderKaleidoblot(w = width2, h = height2) {
+function renderKaleidoblot(w = width2, h2 = height2) {
   const cells = [];
-  const xy = new Float32Array(2 * w * h);
-  let down, across, previous;
+  const xy = new Float32Array(2 * w * h2);
+  let down, across, previous, lastFolds;
   return (state, pixels, reduced, details) => {
-    const { inks: inks9, shape: shape2, title } = mirrorsFor(state, w, h, details);
+    const { inks: inks9, shape: shape2, folds, title } = mirrorsFor(state, w, h2, details);
     for (const ink4 of inks9) {
       const draw3 = cells[ink4.id] ??= cell(ink4.id);
       ink4.colour = draw3(state, reduced, ink4.ink);
     }
     const columns2 = !state.variation && inks9.length === 1 && inks9[0].id !== 5 ? Math.ceil(w / 2) : w;
-    if (across !== columns2 || Object.keys(shape2).some((key2) => shape2[key2] !== previous[key2])) {
+    if (across !== columns2 || previous.solo !== shape2.solo || Object.keys(shape2).some((key2) => shape2[key2] !== previous[key2]) || folds?.length !== lastFolds?.length || folds?.some((f2, i) => f2 !== lastFolds[i])) {
       across = columns2;
-      down = fold(xy, w, h, across, shape2);
+      down = fold(xy, w, h2, across, shape2, folds);
       previous = shape2;
+      lastFolds = folds;
     }
     const first = inks9[0].colour;
     for (let j = 0, k = 0; j < down; ++j) {
@@ -1925,8 +2086,8 @@ function renderKaleidoblot(w = width2, h = height2) {
         if (across < w) pixels[row + w - 1 - i] = rgb4;
       }
     }
-    if (down < h)
-      for (let j = 0; j < h - down; ++j) pixels.copyWithin((h - j - 1) * w, j * w, (j + 1) * w);
+    if (down < h2)
+      for (let j = 0; j < h2 - down; ++j) pixels.copyWithin((h2 - j - 1) * w, j * w, (j + 1) * w);
     return title;
   };
 }
@@ -2128,30 +2289,57 @@ void main() {
 var reflect = header + `
 uniform highp sampler2DArray cells;
 uniform vec2 size, shift, centre, normal, rotation;
-uniform float scale, twist;
+uniform float scale, twist, angle;
+uniform vec3 solo;
+uniform vec2 soloCentre;
 uniform int count;
 uniform vec2 layers[6];
+uniform vec3 spokes[6];
+vec2 trace(vec2 p, vec2 line, vec2 circle){
+  float radius2=circle.x*circle.x-1.;
+  for(int i=0;i<16;i++){
+    p.y=abs(p.y);
+    float d=dot(p,line);
+    if(d>0.) p-=2.*d*line;
+    vec2 v=p-circle;
+    float r2=dot(v,v);
+    if(r2<radius2 && r2>1.e-12) p=circle+v*(radius2/r2);
+    else if(d<=0.) break;
+  }
+  return min(vec2(1.),abs(p));
+}
 void main(){
   vec2 p=(vec2(gl_FragCoord.x,size.y-gl_FragCoord.y)-size*.5)*scale-shift;
   p=mat2(rotation,vec2(-rotation.y,rotation.x))*p;
   float a=twist*dot(p,p);
-  p=mat2(cos(a),sin(a),-sin(a),cos(a))*p;
-  float radius2=centre.x*centre.x-1.;
-  for(int i=0;i<16;i++){
-    p.y=abs(p.y);
-    float d=dot(p,normal);
-    if(d>0.) p-=2.*d*normal;
-    vec2 v=p-centre;
-    float r2=dot(v,v);
-    if(r2<radius2 && r2>1.e-12) p=centre+v*(radius2/r2);
-    else if(d<=0.) break;
+  vec2 incoming=p;
+  if(angle>0.) {
+    float radius=length(p);
+    float theta=radius==0. ? 0. : (atan(p.y,p.x)+a)/6.28318530718;
+    float mean=0., square=0.;
+    for(int i=0;i<6;i++){
+      if(i>=count) break;
+      vec2 sector=theta*(spokes[i].x+vec2(0.,1.));
+      vec2 d=2.*abs(sector-round(sector));
+      mean+=dot(d,spokes[i].yz);
+      square+=dot(d*d,spokes[i].yz);
+    }
+    float phi=angle*(mean+.85*(square-mean*mean));
+    p=radius*vec2(cos(phi),sin(phi));
+  } else p=mat2(cos(a),sin(a),-sin(a),cos(a))*p;
+  p=trace(p, normal, centre);
+  if(solo.z>0.){
+    vec2 q=mat2(cos(a),sin(a),-sin(a),cos(a))*incoming;
+    p=mix(p,trace(q,solo.xy,soloCentre),solo.z);
   }
-  p=min(vec2(1.),abs(p));
   vec3 c=vec3(0.);
   for(int k=0;k<6;k++){
     if(k>=count) break;
     vec2 uv=(p*layers[k].x+.5)/vec2(textureSize(cells,0).xy);
     c=mix(c,texture(cells,vec3(uv,float(k))).rgb,layers[k].y);
+    // The packed Canvas blend drops the fractional channel after
+    // adding each new ink. Keep the original single-print sampling.
+    if(k>0) c=floor(c*255.)/255.;
   }
   colour=vec4(c,1.);
 }`;
@@ -2215,8 +2403,8 @@ var wrap = (n2) => (n2 % side + side) % side;
 function key(pitch) {
   const note4 = round2(pitch / 100);
   const pc = wrap(note4);
-  const octave2 = min5(5, max4(-6, floor4(note4 / 12)));
-  return side * wrap(5 + 5 * pc - octave2) + wrap(5 + pc);
+  const octave3 = min5(5, max4(-6, floor4(note4 / 12)));
+  return side * wrap(5 + 5 * pc - octave3) + wrap(5 + pc);
 }
 var pitches = new Int16Array(sets.length);
 for (let p2 = -7200; p2 <= 7100; p2 += 100) pitches[key(p2)] = p2;
@@ -2263,13 +2451,13 @@ function visitSet(mark, x, y, rings, notes, now, reduced) {
         if (age <= 0) continue;
         const power = gain2 * ease3(age / (reduced ? 0.18 : 0.065)) * (1 - ease3((age - hold) / voice.decay));
         if (!power) continue;
-        const dye3 = power * (note4.echo ? 0.12 : 1) * (1 - ease3((age - hold * 0.4) / (voice.decay * 0.78)));
-        if (voice === voices2.melody) lead2 += dye3;
+        const dye4 = power * (note4.echo ? 0.12 : 1) * (1 - ease3((age - hold * 0.4) / (voice.decay * 0.78)));
+        if (voice === voices2.melody) lead2 += dye4;
         else {
-          pigment3 += dye3;
-          red2 += dye3 * (voice.ink >> 16);
-          green += dye3 * (voice.ink >> 8 & 255);
-          blue += dye3 * (voice.ink & 255);
+          pigment3 += dye4;
+          red2 += dye4 * (voice.ink >> 16);
+          green += dye4 * (voice.ink >> 8 & 255);
+          blue += dye4 * (voice.ink & 255);
         }
         light2 += power;
         if (reduced) continue;
@@ -2327,13 +2515,13 @@ function cache2(scale4) {
   const sheet2 = new OffscreenCanvas(tile * side, tile * side);
   const c = sheet2.getContext("2d");
   c.scale(scale4, scale4);
-  const tiles2 = sets.map(({ x, y, rings }) => {
+  const tiles3 = sets.map(({ x, y, rings }) => {
     const u2 = x / size2 * tile, v = y / size2 * tile;
     const left = round2((x - 20) * scale4) / scale4, top2 = round2((y - 20) * scale4) / scale4;
     drawSet(c, u2 / scale4 + x - left, v / scale4 + y - top2, rings);
     return [u2, v, tile, tile, left, top2, tile / scale4, tile / scale4];
   });
-  return (ctx, i) => ctx.drawImage(sheet2, ...tiles2[i]);
+  return (ctx, i) => ctx.drawImage(sheet2, ...tiles3[i]);
 }
 function circleScore(reduced = false) {
   let last, anchor, position, speed, serial, notes;
@@ -2489,8 +2677,8 @@ function brush() {
 }
 function runs(v = field()) {
   const points = source();
-  const steps2 = 63;
-  const n2 = count2 * steps2;
+  const steps3 = 63;
+  const n2 = count2 * steps3;
   const xx = new Float32Array(n2);
   const yy = new Float32Array(n2);
   for (let l = 0; l < count2; l++) {
@@ -2679,13 +2867,13 @@ function trace2({ paths: paths2, xx, yy, colours: colours5 }, { coverage, offset
     const dx2 = sample3(mesh4, i, a, b, c, d);
     const dy = sample3(mesh4, i + 1, a, b, c, d);
     const offset = sample3(mesh4, i + 2, a, b, c, d);
-    const dye3 = sample3(mesh4, i + 3, a, b, c, d);
+    const dye4 = sample3(mesh4, i + 3, a, b, c, d);
     let colour3 = colours5[seed2];
-    if (dye3 >= 1) {
-      const r = sample3(mesh4, i + 4, a, b, c, d) / dye3;
-      const g2 = sample3(mesh4, i + 5, a, b, c, d) / dye3;
-      const blue = sample3(mesh4, i + 6, a, b, c, d) / dye3;
-      colour3 = blend(colour3, rgba(r << 16 | g2 << 8 | blue), dye3 | 0);
+    if (dye4 >= 1) {
+      const r = sample3(mesh4, i + 4, a, b, c, d) / dye4;
+      const g2 = sample3(mesh4, i + 5, a, b, c, d) / dye4;
+      const blue = sample3(mesh4, i + 6, a, b, c, d) / dye4;
+      colour3 = blend(colour3, rgba(r << 16 | g2 << 8 | blue), dye4 | 0);
     }
     const ahead = max5(0, (index2 / count2 | 0) + offset * (0.4 + 0.6 * (seed2 % 17) / 16));
     const p0 = (ahead | 0) * count2 + seed2;
@@ -2812,14 +3000,14 @@ var lakeside = palette3("e4ebc9 14765e 3d2774 e69514");
 var pollen = palette3("110b1a f90074 9c62df ffc790");
 function design(id, [a, b, c, d], inks9) {
   const [, one, two, light2] = inks9;
-  const turn3 = b.tilt + 1.4 * c.curl;
-  const ca = cos8(turn3), sa = sin8(turn3);
+  const turn4 = b.tilt + 1.4 * c.curl;
+  const ca = cos8(turn4), sa = sin8(turn4);
   const cx2 = 0.29 * a.x, cy2 = 0.135 * a.y;
   const r1 = 0.21 + 0.1 * c.pitch, r2 = 0.21 + 0.18 * d.reach;
   switch (id) {
     case 1: {
       const eyes = [a, b, c, d].map((r, i) => {
-        const phi = i * PI6 / 2 + turn3;
+        const phi = i * PI6 / 2 + turn4;
         return {
           x: 0.49 * r.x + 0.26 * cos8(phi),
           y: 0.25 * r.y + 0.16 * sin8(phi),
@@ -2853,7 +3041,7 @@ function design(id, [a, b, c, d], inks9) {
       return {
         angle(x, y) {
           const s = ca * x + sa * y, t = ca * y - sa * x;
-          return turn3 + 1.35 * sin8(bend2 * s + c.tilt) + 1.1 * cos8(freq * t + 3 * b.curl * sin8(5 * s)) + 0.45 * a.pitch;
+          return turn4 + 1.35 * sin8(bend2 * s + c.tilt) + 1.1 * cos8(freq * t + 3 * b.curl * sin8(5 * s)) + 0.45 * a.pitch;
         },
         launch(p2, i, u2, v) {
           const band = (i % 5 - 2) * 0.19;
@@ -2871,7 +3059,7 @@ function design(id, [a, b, c, d], inks9) {
           x -= cx2;
           y -= cy2;
           const u2 = x * ca + y * sa, v = y * ca - x * sa;
-          return turn3 + 1.35 * sin8(lobe * PI6 * v + 1.75 * sin8(4 * u2 + c.tilt)) + 1.42 * cos8(4 * u2 - 3 * v + d.tilt) + 2.3 * a.curl;
+          return turn4 + 1.35 * sin8(lobe * PI6 * v + 1.75 * sin8(4 * u2 + c.tilt)) + 1.42 * cos8(4 * u2 - 3 * v + d.tilt) + 2.3 * a.curl;
         },
         launch(p2, i, u2, v) {
           const t = (u2 - 0.5) * (3.2 + 2.7 * a.reach) + c.tilt;
@@ -2890,7 +3078,7 @@ function design(id, [a, b, c, d], inks9) {
       return {
         angle(x, y, u2, v) {
           const dx2 = x - cx2, dy = y - cy2, phi = atan2(dy, dx2), r = sqrt6(dx2 * dx2 + dy * dy);
-          return phi + turn3 + 0.94 * sin8(3 * phi + 9 * r * c.curl) + 0.6 * sin8(7 * phi + d.tilt) + 0.45 * (u2 * sa + v * ca);
+          return phi + turn4 + 0.94 * sin8(3 * phi + 9 * r * c.curl) + 0.6 * sin8(7 * phi + d.tilt) + 0.45 * (u2 * sa + v * ca);
         },
         launch(p2, i, u2, v) {
           const t = u2 * tau3, r = (r1 + 0.15 * v) * (1 + 0.34 * sin8(t * 5 + c.tilt) + 0.26 * cos8(t * 3 + d.tilt));
@@ -2908,11 +3096,11 @@ function design(id, [a, b, c, d], inks9) {
       return {
         angle(x, y) {
           const dx2 = x - cx2, dy = y - cy2, r = sqrt6(dx2 * dx2 + dy * dy), t = atan2(dy, dx2);
-          return t + PI6 / 2 + 1.1 * d.curl + 0.78 * sin8(t * 3 + b.tilt + twist * r) + 0.35 * sin8(5 * t - turn3);
+          return t + PI6 / 2 + 1.1 * d.curl + 0.78 * sin8(t * 3 + b.tilt + twist * r) + 0.35 * sin8(5 * t - turn4);
         },
         launch(p2, i, u2, v) {
           const f2 = i / 1150;
-          const t = turn3 + tau3 * (i % 5) / 5 + twist * f2 * (0.4 + a.curl) + 0.6 * sin8(tau3 * (i % 3) / 3) * d.pitch;
+          const t = turn4 + tau3 * (i % 5) / 5 + twist * f2 * (0.4 + a.curl) + 0.6 * sin8(tau3 * (i % 3) / 3) * d.pitch;
           const r = (0.055 + 0.63 * f2) * (1 + 0.28 * cos8(4 * t + d.tilt)) + 0.014 * (u2 - 0.5);
           p2.x = cx2 + r * cos8(t);
           p2.y = cy2 + r * sin8(t);
@@ -2931,9 +3119,9 @@ function design(id, [a, b, c, d], inks9) {
         angle(x, y) {
           const dx2 = x - sunX, dy = y - sunY, r = sqrt6(dx2 * dx2 + dy * dy);
           const waves2 = 0.6 * cos8(swell * x + b.tilt + 1.7 * y) + 0.2 * sin8(11 * x + d.tilt);
-          const h = max6(0, min7(1, 0.5 + 10 * (horizon(x) - y)));
-          const k = h * min7(1, (0.065 + 0.18 * a.reach) / (r * r + 0.028));
-          const wind = lerp2(waves2, 0.45 * sin8(5 * x + c.tilt) + 0.32 * d.curl, h);
+          const h2 = max6(0, min7(1, 0.5 + 10 * (horizon(x) - y)));
+          const k = h2 * min7(1, (0.065 + 0.18 * a.reach) / (r * r + 0.028));
+          const wind = lerp2(waves2, 0.45 * sin8(5 * x + c.tilt) + 0.32 * d.curl, h2);
           return atan2(lerp2(sin8(wind), dx2 / (r + 0.01), k), lerp2(cos8(wind), -dy / (r + 0.01), k));
         },
         launch(p2, i, u2, v) {
@@ -2956,11 +3144,11 @@ function design(id, [a, b, c, d], inks9) {
       return {
         angle(x, y) {
           const u2 = x * ca + y * sa, v = y * ca - x * sa;
-          return turn3 + PI6 * sin8(freq * u2 + 2.5 * sin8(v * 7 + d.tilt)) + 1.54 * cos8(6 * v + 4 * u2 + b.tilt);
+          return turn4 + PI6 * sin8(freq * u2 + 2.5 * sin8(v * 7 + d.tilt)) + 1.54 * cos8(6 * v + 4 * u2 + b.tilt);
         },
         launch(p2, i, u2, v) {
           p2.x = (u2 - 0.5) * 1.68;
-          p2.y = 0.27 * sin8(5 * p2.x + turn3) + (v - 0.5) * 0.55;
+          p2.y = 0.27 * sin8(5 * p2.x + turn4) + (v - 0.5) * 0.55;
           p2.a = i % 2 ? one : two;
           p2.b = light2;
           p2.length = 0.64 + 0.78 * v;
@@ -2968,20 +3156,20 @@ function design(id, [a, b, c, d], inks9) {
       };
     }
     case 8: {
-      const axis = 0.64 * b.x;
+      const axis2 = 0.64 * b.x;
       return {
         angle(x, y) {
           const dx2 = x - cx2, dy = y - cy2, t = atan2(dy, dx2), r = sqrt6(dx2 * dx2 + dy * dy);
-          return t + 0.86 * sin8(5 * t + turn3 + 8 * r * c.curl) + 0.55 * sin8(3 * t + d.tilt) + 0.77 * b.pitch;
+          return t + 0.86 * sin8(5 * t + turn4 + 8 * r * c.curl) + 0.55 * sin8(3 * t + d.tilt) + 0.77 * b.pitch;
         },
         launch(p2, i, u2, v) {
           if (i < 240) {
-            p2.x = cx2 + axis * v * 0.24 + 0.05 * sin8(v * 5) + (u2 - 0.5) * 0.03;
+            p2.x = cx2 + axis2 * v * 0.24 + 0.05 * sin8(v * 5) + (u2 - 0.5) * 0.03;
             p2.y = cy2 + 0.44 * v;
             p2.a = leaf;
             p2.b = forest;
           } else {
-            const t = tau3 * (i % 8) / 8 + turn3 + (0.17 + 0.64 * d.reach) * (v - 0.5);
+            const t = tau3 * (i % 8) / 8 + turn4 + (0.17 + 0.64 * d.reach) * (v - 0.5);
             const r = (0.015 + u2 * 0.19) * (1 + 0.44 * sin8(3 * t + d.tilt));
             p2.x = cx2 + r * cos8(t);
             p2.y = cy2 + r * sin8(t);
@@ -2996,7 +3184,7 @@ function design(id, [a, b, c, d], inks9) {
     case 9:
       return {
         angle(x, y) {
-          return PI6 / 2 + 0.8 * sin8(8 * x + turn3 + sin8(5 * y)) + 0.55 * cos8(11 * y + c.tilt);
+          return PI6 / 2 + 0.8 * sin8(8 * x + turn4 + sin8(5 * y)) + 0.55 * cos8(11 * y + c.tilt);
         },
         launch(p2, i) {
           p2.a = i % 11 ? one : two;
@@ -3350,9 +3538,9 @@ var permutation = new Uint8Array([
   180
 ]);
 function gradient(i, j, x, y) {
-  const h = permutation[i + permutation[j & 255] & 255] & 7;
-  const u2 = h < 4 ? x : y, v = h < 4 ? y : x;
-  return (h & 1 ? -u2 : u2) + (h & 2 ? -2 * v : 2 * v);
+  const h2 = permutation[i + permutation[j & 255] & 255] & 7;
+  const u2 = h2 < 4 ? x : y, v = h2 < 4 ? y : x;
+  return (h2 & 1 ? -u2 : u2) + (h2 & 2 ? -2 * v : 2 * v);
 }
 var fade = (x) => x * x * x * (10 + x * (6 * x - 15));
 function perlin(x, y) {
@@ -3377,14 +3565,14 @@ function simplex(x, y) {
   const u2 = x > y ? 1 : 0, v = 1 - u2;
   return 0.5 + 22.615325 * (corner(i, j, x, y) + corner(i + u2, j + v, x - u2 + unskew, y - v + unskew) + corner(i + 1, j + 1, x - 1 + 2 * unskew, y - 1 + 2 * unskew));
 }
-function direction(id, x, y) {
+function direction2(id, x, y) {
   const u2 = x / cols, v = y / rows, dx2 = 96 - x, dy = 54 - y;
   switch (id) {
     case 1: {
       const a = atan22(86.4 - y, 38.4 - x) + PI7 / 2, b = atan22(21.6 - y, 153.6 - x) + PI7 / 2;
       const d = hypot(38.4 - x, 86.4 - y) - hypot(153.6 - x, 21.6 - y);
-      const h = hypot(dx2, dy) - hypot(134.4 - x, 86.4 - y);
-      return lerp3(lerp3(a, b, smooth2((d + 70) / 70)), b, smooth2((h + 30) / 40));
+      const h2 = hypot(dx2, dy) - hypot(134.4 - x, 86.4 - y);
+      return lerp3(lerp3(a, b, smooth2((d + 70) / 70)), b, smooth2((h2 + 30) / 40));
     }
     case 2:
       return tau4 * simplex(0.5 * u2, 0.5 * v);
@@ -3413,14 +3601,14 @@ function* field2(id) {
   const grid3 = new Float32Array(cols * rows * 2);
   for (let i = 0; i < cols * rows; i++) {
     if (i && i % 1024 === 0) yield;
-    const angle = direction(id, 1 + i % cols, 1 + floor6(i / cols));
+    const angle = direction2(id, 1 + i % cols, 1 + floor6(i / cols));
     grid3[2 * i] = cos9(angle);
     grid3[2 * i + 1] = sin9(angle);
   }
   return grid3;
 }
 var counts = [0, 1200, 1e3, 2e3, 3800, 1150, 1200, 300, 1600, 2400];
-var steps = [0, 700, 500, 700, 800, 800, 3600, 800, 500, 360];
+var steps2 = [0, 700, 500, 700, 800, 800, 3600, 800, 500, 360];
 var paper = [
   "#000000",
   "#242b36",
@@ -3527,11 +3715,11 @@ function trace3(grid3, path2, startX, startY, ticks, speed, force, vx, vy) {
 }
 function* spaceRibbons(id, points, grid3) {
   const cell4 = 6, stride6 = W / cell4, mask = new Uint8Array(stride6 * H / cell4);
-  const path2 = new Float32Array((steps[id] / 5 + 1) * 2);
+  const path2 = new Float32Array((steps2[id] / 5 + 1) * 2);
   for (let index2 = 0; index2 < counts[id]; index2++) {
     if (index2 % 8 === 0) yield;
     const p2 = points[index2];
-    trace3(grid3, path2, p2.x, p2.y, steps[id], 1, 0.06, 0, 0);
+    trace3(grid3, path2, p2.x, p2.y, steps2[id], 1, 0.06, 0, 0);
     const r = (p2.width + (id === 2 ? 10 : 6)) / cell4, d = ceil(r);
     let k = 0;
     outer: for (; k < path2.length; k += 2) {
@@ -3581,7 +3769,7 @@ function paths(cpu) {
     for (let i = 0; i < count5; i++) {
       const p2 = a.points[i], q = b.points[i];
       const s = strands[i] ??= {};
-      const lengthA = steps[a.id] * p2.limit, lengthB = steps[b.id] * q.limit;
+      const lengthA = steps2[a.id] * p2.limit, lengthB = steps2[b.id] * q.limit;
       const length3 = lerp3(lengthA, lengthB, f2);
       const x = lerp3(p2.x, q.x, f2), y = lerp3(p2.y, q.y, f2);
       const phase = fract4((i + 1) * 0.61803399);
@@ -3667,9 +3855,9 @@ function brush2() {
       const t = u2;
       u2 = U;
       U = t;
-      const h = v;
+      const h2 = v;
       v = V;
-      V = h;
+      V = h2;
     }
     if (U - u2 < 1e-3 || a < 1) return;
     const slope = (V - v) / (U - u2), r = 0.5 * width10 * sqrt7(1 + slope * slope);
@@ -3732,11 +3920,11 @@ function flowMaterials(cpu = true) {
   }
   function layer3(bundle, map, state, a, b, f2, strength, reduced) {
     const weight = (id) => (id === a ? 1 - f2 : 0) + (id === b ? f2 : 0);
-    const spiral = weight(5), silk = weight(3), echo = weight(7), thick = weight(2) + weight(6);
+    const spiral = weight(5), silk2 = weight(3), echo = weight(7), thick = weight(2) + weight(6);
     const midColour = weight(6) + echo;
-    const saturation = 1.3 + 0.32 * silk + 0.34 * spiral + 0.62 * echo + 0.6 * weight(8);
-    const bass = state.currents.filter((h) => h.part === 0);
-    const drum = state.currents.filter((h) => h.part === 4);
+    const saturation = 1.3 + 0.32 * silk2 + 0.34 * spiral + 0.62 * echo + 0.6 * weight(8);
+    const bass = state.currents.filter((h2) => h2.part === 0);
+    const drum = state.currents.filter((h2) => h2.part === 4);
     const light2 = state.accent * (reduced ? 1 : 0.29);
     const { strands } = bundle;
     for (let index2 = 0; index2 < strands.length; index2++) {
@@ -3745,17 +3933,17 @@ function flowMaterials(cpu = true) {
       s.t = fract4(s.phase + state.travel * 0.32);
       s.alpha = 256 * strength * s.strength;
       let burst = 0, front2 = 0, split = 0;
-      for (const h of bass) {
-        const distance3 = abs4(s.phase - h.pitch);
-        const power = h.power * clamp3(1 - min8(distance3, 1 - distance3) * 7);
+      for (const h2 of bass) {
+        const distance3 = abs4(s.phase - h2.pitch);
+        const power = h2.power * clamp3(1 - min8(distance3, 1 - distance3) * 7);
         if (power > burst) {
           burst = power;
-          front2 = h.age * 0.44;
+          front2 = h2.age * 0.44;
         }
       }
-      for (const h of drum) {
-        const distance3 = abs4(s.phase - h.pitch);
-        split += h.power * clamp3(1 - 12 * min8(distance3, 1 - distance3));
+      for (const h2 of drum) {
+        const distance3 = abs4(s.phase - h2.pitch);
+        split += h2.power * clamp3(1 - 12 * min8(distance3, 1 - distance3));
       }
       s.burst = burst;
       s.front = front2;
@@ -3765,7 +3953,7 @@ function flowMaterials(cpu = true) {
       ...bundle,
       map,
       spiral,
-      silk,
+      silk: silk2,
       echo,
       thick,
       midColour,
@@ -3829,7 +4017,7 @@ function renderFlow() {
   const moved = new Float32Array(2 * segments + 2);
   const jet = new Float32Array(moved.length);
   function draw3(layer3) {
-    const { grid: grid3, strands, map, spiral, silk, echo, thick, midColour, saturation } = layer3;
+    const { grid: grid3, strands, map, spiral, silk: silk2, echo, thick, midColour, saturation } = layer3;
     for (let index2 = 0; index2 < strands.length; index2++) {
       const s = strands[index2];
       if (!s.strength) continue;
@@ -3859,8 +4047,8 @@ function renderFlow() {
         if (echo && index2 < counts[7]) {
           const length3 = sqrt7((X - x) ** 2 + (Y - y) ** 2) || 1, dx2 = (X - x) / length3, dy = (Y - y) / length3;
           if (k > 2) {
-            for (let h = 1; h <= 10; h++) {
-              const d = 0.13 * (h * 4.7) ** 2 * scale2;
+            for (let h2 = 1; h2 <= 10; h2++) {
+              const d = 0.13 * (h2 * 4.7) ** 2 * scale2;
               line(
                 x + lastX * d,
                 y + lastY * d,
@@ -3868,7 +4056,7 @@ function renderFlow() {
                 Y + dy * d,
                 0.86,
                 c,
-                opacity * echo * (1 - h / 11) * 0.93
+                opacity * echo * (1 - h2 / 11) * 0.93
               );
             }
           }
@@ -3880,7 +4068,7 @@ function renderFlow() {
       }
     }
     bassTrails(layer3, (x, y, vx, vy, colour3, front2, power) => {
-      trace3(grid3, jet, x, y, 820, 1 + silk, 0.06, vx, vy);
+      trace3(grid3, jet, x, y, 820, 1 + silk2, 0.06, vx, vy);
       move(jet, moved, map);
       for (let k = 2; k < moved.length; k += 2) {
         const d = front2 - (k - 1) / (2 * segments);
@@ -4080,7 +4268,7 @@ function recut(rules, cycle6) {
   const cuts = /* @__PURE__ */ new Map();
   const distance3 = rules.reduce((s, r) => s + r.weight, 0) / 4;
   const amount = min9(1, 1.35 * distance3);
-  return (id, palette8) => {
+  return (id, palette9) => {
     if (cuts.has(id)) return cuts.get(id);
     const i = cycle6.indexOf(id);
     const a = rules[i % 4], b = rules[(i + 1) % 4], c = rules[(i + 2) % 4], d = rules[(i + 3) % 4];
@@ -4110,8 +4298,8 @@ function recut(rules, cycle6) {
       b,
       c,
       d,
-      palette: palette8.map((ink4, j) => {
-        if (id === 6 && j === 1) ink4 = mix(ink4, palette8[2], round3(124 * depth3));
+      palette: palette9.map((ink4, j) => {
+        if (id === 6 && j === 1) ink4 = mix(ink4, palette9[2], round3(124 * depth3));
         return tint(
           ink4,
           amount * (1.7 * a.curl + 1.15 * b.pitch + 0.5 * c.y + 0.17 * (j - 1) * d.tilt)
@@ -4282,8 +4470,8 @@ var colors2 = [
   ["901b3d", "be3659", "e994a1", "ffd6d7"]
 ].map((row) => row?.map((c) => packed("#" + c)));
 var inks4 = /* @__PURE__ */ new WeakMap();
-function ink(id, palette8 = colors2[id]) {
-  if (inks4.has(palette8)) return inks4.get(palette8);
+function ink(id, palette9 = colors2[id]) {
+  if (inks4.has(palette9)) return inks4.get(palette9);
   const table = new Uint32Array(2048);
   for (let i = 0; i < table.length; i++) {
     const x = i / 64;
@@ -4296,7 +4484,7 @@ function ink(id, palette8 = colors2[id]) {
     if (id === 7) value += 0.035;
     const v = clamp4((value - 0.47) * 1.4) * 2.999;
     const k = floor7(v);
-    table[i] = mix(palette8[k], palette8[k + 1], floor7(256 * (v - k)));
+    table[i] = mix(palette9[k], palette9[k + 1], floor7(256 * (v - k)));
   }
   const soft = new Uint32Array(table.length);
   for (let i = 0; i < soft.length; i++) {
@@ -4311,7 +4499,7 @@ function ink(id, palette8 = colors2[id]) {
     haze[i] = mix(soft[i], mix(left, right, 128), 184);
   }
   const result = { table, soft, haze };
-  inks4.set(palette8, result);
+  inks4.set(palette9, result);
   return result;
 }
 function pack() {
@@ -4403,35 +4591,35 @@ function bowField(field7, bows) {
   return field7;
 }
 function movingDiscs(shape2, u2) {
-  const [bass, roll, , lead2, lift2, , chord2, tilt, , pluck, , tug, , , beat] = shape2;
+  const [bass, roll, , lead2, lift, , chord2, tilt, , pluck, , tug, , , beat] = shape2;
   const slant = 0.16 * lead2 + 0.11 * tilt + 0.04 * pluck;
   return discs.map((d, i) => ({
-    x: d.x * (1 + 0.18 * bass) + d.y * slant + 0.024 * (lead2 * cos11(i) + lift2 * sin11(i)),
-    y: d.y * (1 - 0.14 * bass) - d.x * slant + 0.022 * (lead2 * sin11(i) - lift2 * cos11(i)),
+    x: d.x * (1 + 0.18 * bass) + d.y * slant + 0.024 * (lead2 * cos11(i) + lift * sin11(i)),
+    y: d.y * (1 - 0.14 * bass) - d.x * slant + 0.022 * (lead2 * sin11(i) - lift * cos11(i)),
     r: d.r * (0.89 + 0.1 * cos11(i + u2) + 0.23 * roll + 0.15 * beat + 0.32 * (chord2 * cos11(i * 1.7) + tilt * sin11(i * 1.7)) + 0.19 * tug * sin11(i * 3))
   }));
 }
-function trace5({ line, tint: tint2 }, id, { travel: u2, flow: flow2, waves: waves2, harmony: h, force: a, phase: b, shape: shape2 }, cut) {
-  const [bass, roll, depth3, lead2, lift2, song, chord2, tilt, span2, pluck, flick, tug, , , beat] = shape2;
+function trace5({ line, tint: tint2 }, id, { travel: u2, flow: flow2, waves: waves2, harmony: h2, force: a, phase: b, shape: shape2 }, cut) {
+  const [bass, roll, depth3, lead2, lift, song, chord2, tilt, span2, pluck, flick, tug, , , beat] = shape2;
   const fixed = geometry2 ??= spatialTerms();
   const band = id === 7 ? pressure(waves2) : null;
-  const w = sin11(u2 * 0.63), sway = sin11(u2 * 0.46), bend2 = 0.18 * w + 0.09 * h;
-  const lobes = max9(-1, min10(1, 0.14 * sin11(u2 * 0.42) + 0.4 * h + 0.38 * tilt));
+  const w = sin11(u2 * 0.63), sway = sin11(u2 * 0.46), bend2 = 0.18 * w + 0.09 * h2;
+  const lobes = max9(-1, min10(1, 0.14 * sin11(u2 * 0.42) + 0.4 * h2 + 0.38 * tilt));
   const fold2 = 0.08 + 0.048 * depth3 + 0.028 * chord2 + 0.018 * lead2;
-  const wing = 0.04 + 0.055 * span2 + 0.038 * bass + 0.023 * lift2;
+  const wing = 0.04 + 0.055 * span2 + 0.038 * bass + 0.023 * lift;
   const slant = 0.16 * lead2 + 0.11 * tilt + 0.04 * pluck;
-  const stretch = 0.23 * bass - 0.19 * span2 + 0.11 * lift2;
-  const axis = id === 7 ? 0 : [1, 3, 5, 6, 8, 10].includes(id) ? 0.16 : 0.65;
-  const cx2 = axis * (0.018 * sin11(u2 * 0.61) + 25e-4 * a[1] + 2e-3 * b[2]), cy2 = axis * (0.014 * sin11(u2 * 0.84) + 2e-3 * b[1]);
-  const rotation3 = axis * (0.035 * sin11(u2 * 0.53) + 0.026 * h);
+  const stretch = 0.23 * bass - 0.19 * span2 + 0.11 * lift;
+  const axis2 = id === 7 ? 0 : [1, 3, 5, 6, 8, 10].includes(id) ? 0.16 : 0.65;
+  const cx2 = axis2 * (0.018 * sin11(u2 * 0.61) + 25e-4 * a[1] + 2e-3 * b[2]), cy2 = axis2 * (0.014 * sin11(u2 * 0.84) + 2e-3 * b[1]);
+  const rotation3 = axis2 * (0.035 * sin11(u2 * 0.53) + 0.026 * h2);
   const ca = cos11(rotation3), sa = sin11(rotation3);
   let bubbles = id === 9 ? movingDiscs(shape2, u2) : null;
   if (bubbles && cut) bubbles = cut.discs(bubbles);
   for (let j = 0, k = 0; j < rows3; j++) {
     const Y = (j * step - sheetHeight / 2) / sheetWidth;
     const fiber = (noise2(Y * 170) - 0.5) * 0.51;
-    const cross = axis * (sin11(Y * 15 + u2) * 3e-3 + b[3] * sin11(Y * 61 - u2) * 65e-5);
-    const weave = (lead2 * sin11(Y * 10) + lift2 * cos11(Y * 10)) * 0.048 + 0.022 * (pluck * sin11(Y * 24) + flick * cos11(Y * 24)) + 0.017 * beat * sin11(Y * 39);
+    const cross = axis2 * (sin11(Y * 15 + u2) * 3e-3 + b[3] * sin11(Y * 61 - u2) * 65e-5);
+    const weave = (lead2 * sin11(Y * 10) + lift * cos11(Y * 10)) * 0.048 + 0.022 * (pluck * sin11(Y * 24) + flick * cos11(Y * 24)) + 0.017 * beat * sin11(Y * 39);
     for (let i = 0; i < cols3; i++, k++) {
       const X = (i * step - sheetWidth / 2) / sheetWidth;
       const base2 = 10 * k;
@@ -4449,14 +4637,14 @@ function trace5({ line, tint: tint2 }, id, { travel: u2, flow: flow2, waves: wav
       switch (id) {
         case 1: {
           const px = abs6(x + 0.27 * weave) - fold2;
-          const angle = atan23(y, px) + sin11(y * (3 + bend2 + 0.48 * roll + 0.22 * lift2)) * (2 + 0.24 * span2 + 0.085 * beat);
+          const angle = atan23(y, px) + sin11(y * (3 + bend2 + 0.48 * roll + 0.22 * lift)) * (2 + 0.24 * span2 + 0.085 * beat);
           const den = cos11(angle);
           s = 89 * px * den / (den * den + 5e-4) - 1.65 * noise2(y * 13) - 0.5 * sin11(y * 65);
           shade3 = -0.66 * radius4;
           break;
         }
         case 2: {
-          const warp = x + 0.01 * sin11(y * 5 + u2) + 0.01 * h * sin11(x * 13) + weave + 0.042 * span2 * sin11(x * 8 + y * 4) + 0.04 * bass * cos11(y * 9);
+          const warp = x + 0.01 * sin11(y * 5 + u2) + 0.01 * h2 * sin11(x * 13) + weave + 0.042 * span2 * sin11(x * 8 + y * 4) + 0.04 * bass * cos11(y * 9);
           const weft = y + 8e-3 * cos11(x * 10 + u2) + 0.048 * roll * sin11(x * 12) + x * slant;
           s = 239 * warp + 2 * noise2(warp * 55);
           shade3 = weft * 130 + noise2(x * 9 + y * 5) * 0.7;
@@ -4464,21 +4652,21 @@ function trace5({ line, tint: tint2 }, id, { travel: u2, flow: flow2, waves: wav
         }
         case 3: {
           const py = y + 0.31 + 9e-3 * sway - 0.085 * depth3 - 0.047 * chord2;
-          let f2 = (y + 0.31 + 9e-3 * sway) * (20 + 0.34 * h) + 0.1 * w + 2.9 * stretch * y + 0.34 * roll + 0.82 * (lead2 * cos11(x * 9) + lift2 * sin11(x * 9)) + 0.31 * pluck * cos11(x * 24) + 0.19 * beat * sin11(x * 16);
+          let f2 = (y + 0.31 + 9e-3 * sway) * (20 + 0.34 * h2) + 0.1 * w + 2.9 * stretch * y + 0.34 * roll + 0.82 * (lead2 * cos11(x * 9) + lift * sin11(x * 9)) + 0.31 * pluck * cos11(x * 24) + 0.19 * beat * sin11(x * 16);
           if (cut) f2 = cut.split(x, y, f2);
           const den = cos11(f2);
           s = 70 * length2(x + slant * y, py) - 4 * texture2(abs6(x) * 8) - 2.4 * sin11(f2) * den / (den * den + 4e-3);
           break;
         }
         case 4: {
-          const py = y - 0.16 + 0.098 * depth3 - 0.044 * lift2 + 0.014 * beat, px = x + slant * 0.57 + 0.2 * weave, d = length2(px * (1 + stretch * 0.55), py) + 1e-5;
+          const py = y - 0.16 + 0.098 * depth3 - 0.044 * lift + 0.014 * beat, px = x + slant * 0.57 + 0.2 * weave, d = length2(px * (1 + stretch * 0.55), py) + 1e-5;
           s = 71 * (2 * d + (py + px * (0.09 * lead2 + 0.07 * chord2)) / d * (1 + bend2 * 0.27 + 0.11 * roll + 0.033 * tug)) - 0.57 * noise2(py * 37);
           shade3 = radius4;
           break;
         }
         case 5: {
           const th = atan23(y, x);
-          const ring2 = r - 0.238 - 0.014 * w - 0.051 * bass - 5e-3 * cos11(3 * th + u2) * h - 0.042 * (lead2 * cos11(3 * th) + lift2 * sin11(3 * th)) - 0.021 * pluck * sin11(7 * th + u2) - 0.033 * (tilt * cos11(2 * th) + chord2 * sin11(2 * th));
+          const ring2 = r - 0.238 - 0.014 * w - 0.051 * bass - 5e-3 * cos11(3 * th + u2) * h2 - 0.042 * (lead2 * cos11(3 * th) + lift * sin11(3 * th)) - 0.021 * pluck * sin11(7 * th + u2) - 0.033 * (tilt * cos11(2 * th) + chord2 * sin11(2 * th));
           const width10 = ring2 / (1 + 0.36 * roll + 0.22 * beat);
           const v = abs6(width10) < 0.06 ? x : y;
           s = v * 140 + 10 * texture2(x * 37 + 3 * noise2(y * 49)) + 4 * sin11(y * 88 + x * 19);
@@ -4496,7 +4684,7 @@ function trace5({ line, tint: tint2 }, id, { travel: u2, flow: flow2, waves: wav
         case 7: {
           const th = fixed[base2 + 1];
           const open = r / (r + 0.1);
-          const theta = 8 * th + u2 * 0.34 + 0.12 * sin11(3 * th - u2) + (2.3 * lead2 + 1.7 * tilt) * open + 1.38 * lift2 * sin11(r * 13) + 0.55 * flick * sin11(4 * th);
+          const theta = 8 * th + u2 * 0.34 + 0.12 * sin11(3 * th - u2) + (2.3 * lead2 + 1.7 * tilt) * open + 1.38 * lift * sin11(r * 13) + 0.55 * flick * sin11(4 * th);
           const petals = sin11(theta) * (1 - abs6(lobes)) + max9(lobes, 0) * sin11(11 * th - u2) + max9(-lobes, 0) * sin11(5 * th + u2);
           let d = r - open * ((0.067 + 0.029 * bass + 0.018 * song + 0.012 * beat) * petals + 0.019 * pluck * sin11(16 * th + u2) + 0.028 * roll * cos11(3 * th - r * 12));
           if (cut) d = cut.bloom(x, y, d);
@@ -4508,7 +4696,7 @@ function trace5({ line, tint: tint2 }, id, { travel: u2, flow: flow2, waves: wav
         }
         case 8: {
           const px = x * 10, py = y * 10;
-          const d = length2(px - 2 - sway * 0.34 + 1.15 * lead2 + 0.88 * span2, py + 1 + 1.1 * lift2) - 2.4 - 0.14 * h - 0.78 * bass - 0.29 * beat;
+          const d = length2(px - 2 - sway * 0.34 + 1.15 * lead2 + 0.88 * span2, py + 1 + 1.1 * lift) - 2.4 - 0.14 * h2 - 0.78 * bass - 0.29 * beat;
           const l = px - py * py * py * (0.05 + 0.036 * tilt) + 0.8 + roll;
           const m = py + exp3(min10(5, px + 3 + chord2)) * 0.1 - sin11(px * 2) * (0.2 + 0.46 * tug) - 0.5;
           const n2 = py - px * px * (0.1 + 0.06 * chord2) + 0.4 * pluck;
@@ -4524,7 +4712,7 @@ function trace5({ line, tint: tint2 }, id, { travel: u2, flow: flow2, waves: wav
           break;
         }
         case 10: {
-          const grid3 = sin11((15 + bend2 + 3.9 * roll) * x + u2 * 0.27 + 1.1 * lead2 + weave * 9) * sin11((15 + 4.2 * chord2) * y + lift2 + x * 1.9 * pluck) - cos11((31.25 + 2 * h + 14 * tilt) * x * y + u2 * 0.22 + 1.4 * bass + 0.43 * beat);
+          const grid3 = sin11((15 + bend2 + 3.9 * roll) * x + u2 * 0.27 + 1.1 * lead2 + weave * 9) * sin11((15 + 4.2 * chord2) * y + lift + x * 1.9 * pluck) - cos11((31.25 + 2 * h2 + 14 * tilt) * x * y + u2 * 0.22 + 1.4 * bass + 0.43 * beat);
           s = (r * 0.25 - grid3) * 12 + 0.2 * noise2(x * 37 + y * 96);
           break;
         }
@@ -4650,8 +4838,8 @@ function bend(row, field7, y) {
     }
   }
 }
-function develop(pixels, { active: layers, palette: palette8, roughness, baseLight, bow }, row, grain3) {
-  const { table, soft, haze } = palette8;
+function develop(pixels, { active: layers, palette: palette9, roughness, baseLight, bow }, row, grain3) {
+  const { table, soft, haze } = palette9;
   const washes = layers.filter((l) => l.wash);
   for (let y = 0, k = 0; y < sheetHeight; y++) {
     row.filter.fill(0);
@@ -4710,8 +4898,8 @@ function entropyMaterials() {
     const pattern = patterns4[(state.progress < 0.5 ? state.from : state.id) - 1];
     const roughness = 0.049 + 0.171 * (active.find((l) => l.id === 5)?.weight ?? 0);
     const baseLight = 235 + state.accent * 117;
-    const palette8 = paletteFor(active, blended, state.travel);
-    return { pattern, active, palette: palette8, roughness, baseLight, bow };
+    const palette9 = paletteFor(active, blended, state.travel);
+    return { pattern, active, palette: palette9, roughness, baseLight, bow };
   }
   return { prepare: prepare2, grain: grain3, samples, pressure, movingDiscs };
 }
@@ -5223,14 +5411,14 @@ function pencils(angles2, state, phases) {
   const { time, bass, notes } = state;
   for (let i = 0; i < angles2.length; i++) {
     const a = angles2[i];
-    let tilt = 0, lift2 = 0;
+    let tilt = 0, lift = 0;
     for (const note4 of notes) {
       const distance3 = 1 - cos12(note4.angle - a);
-      if (note4.narrow) lift2 += note4.gain * exp4(-distance3 * 32);
+      if (note4.narrow) lift += note4.gain * exp4(-distance3 * 32);
       else tilt += note4.gain * exp4(-distance3 * 2.3);
     }
-    const x = a + bass + 0.13 * sin12(0.21 * time) - 0.12 * tanh6(lift2);
-    const y = a - 0.09 * sin12(0.16 * time) + 0.38 * tanh6(tilt) + 0.12 * tanh6(lift2);
+    const x = a + bass + 0.13 * sin12(0.21 * time) - 0.12 * tanh6(lift);
+    const y = a - 0.09 * sin12(0.16 * time) + 0.38 * tanh6(tilt) + 0.12 * tanh6(lift);
     phases[i * 4] = sin12(x);
     phases[i * 4 + 1] = cos12(x);
     phases[i * 4 + 2] = sin12(y);
@@ -5326,8 +5514,8 @@ function pair(a, b) {
   const phases = new Float64Array(many.length * 4);
   const left = new Float64Array(a.steps * 10), right = new Float64Array(b.steps * 10);
   const path2 = a === b ? null : joinPaths(a, b);
-  return (field7, state, mix4) => {
-    const t = many === first ? 1 - mix4 : mix4;
+  return (field7, state, mix5) => {
+    const t = many === first ? 1 - mix5 : mix5;
     weights.fill(t);
     for (let j = 0; j < few.length; j++) {
       const i = floor8(j * many.length / few.length);
@@ -5337,11 +5525,11 @@ function pair(a, b) {
     pencils(angles2, state, phases);
     coefficients(a, a.second ?? a.curve, state, left);
     if (path2) coefficients(b, b.second ?? b.curve, state, right);
-    trace6(field7, phases, path2 ? path2(left, right, mix4) : left, weights);
+    trace6(field7, phases, path2 ? path2(left, right, mix5) : left, weights);
     if (a.second || b.second) {
       const inner = a.second ? a : b;
       const table = a.second ? left : right;
-      const growth2 = a === b ? 1 : a.second ? 1 - mix4 : mix4;
+      const growth2 = a === b ? 1 : a.second ? 1 - mix5 : mix5;
       coefficients(inner, inner.curve, state, table, sin12(growth2 * PI10 / 2));
       trace6(field7, phases, table, weights, growth2);
     }
@@ -5365,23 +5553,23 @@ function joinPaths(a, b) {
   }
   const from = locate(x), to = locate(y);
   const out = new Float64Array(points.length * 10);
-  return (left, right, mix4) => {
+  return (left, right, mix5) => {
     for (let j = 0; j < points.length; j++) {
       const u2 = from[j], v = to[j];
       for (let k = 0; k < 10; k++) {
         const x2 = u2.start + k, y2 = v.start + k;
         const l = lerp5(left[x2], left[x2 + 10], u2.t);
         const r = lerp5(right[y2], right[y2 + 10], v.t);
-        out[j * 10 + k] = lerp5(l, r, mix4);
+        out[j * 10 + k] = lerp5(l, r, mix5);
       }
     }
     return out;
   };
 }
-function combineInk(a, b, mix4) {
+function combineInk(a, b, mix5) {
   let colour3 = 0;
   for (const shift of [0, 8, 16])
-    colour3 |= Math.round(lerp5(a >> shift & 255, b >> shift & 255, mix4)) << shift;
+    colour3 |= Math.round(lerp5(a >> shift & 255, b >> shift & 255, mix5)) << shift;
   return colour3;
 }
 function renderer(print4, ctx, reduced) {
@@ -5393,7 +5581,7 @@ function renderer(print4, ctx, reduced) {
   let previous, draw3, source2, target, position, above, below;
   return (frame, details) => {
     const state = advance(frame);
-    let a = print4, b = print4, mix4 = 1;
+    let a = print4, b = print4, mix5 = 1;
     if (choose) {
       const pattern = patternChoice(frame.values?.pattern, patterns5);
       const { id, from, progress: progress2 } = choose({
@@ -5403,28 +5591,28 @@ function renderer(print4, ctx, reduced) {
       });
       a = prints[(from || id) - 1];
       b = progress2 === 0 ? a : prints[id - 1];
-      if (a !== b) mix4 = Math.round(progress2 * 1e10) / 1e10;
+      if (a !== b) mix5 = Math.round(progress2 * 1e10) / 1e10;
     }
-    const label = choose ? pairLabel("H" + a.id, "H" + b.id, mix4, details) : void 0;
+    const label = choose ? pairLabel("H" + a.id, "H" + b.id, mix5, details) : void 0;
     const changed = source2 !== a || target !== b;
-    const moved = changed || mix4 !== position;
+    const moved = changed || mix5 !== position;
     if (changed) {
       draw3 = pair(a, b);
       source2 = a;
       target = b;
     }
     if (moved) {
-      position = mix4;
-      const alpha = lerp5(a.alpha, b.alpha, mix4) * (1 - 1.45 * mix4 * (1 - mix4));
+      position = mix5;
+      const alpha = lerp5(a.alpha, b.alpha, mix5) * (1 - 1.45 * mix5 * (1 - mix5));
       above = palette4(charcoal2, paper2, alpha);
-      below = palette4(paper2, combineInk(a.ink, b.ink, mix4), alpha);
+      below = palette4(paper2, combineInk(a.ink, b.ink, mix5), alpha);
     }
     const still2 = !state.bass && !state.chord && !state.notes.length && !state.waves.length;
     if (!moved && still2 && previous?.time === state.time && previous.pressure === state.pressure && !frame.reset)
       return label;
     if (moved || !reduced || !previous) {
       field7.fill(0);
-      draw3(field7, state, mix4);
+      draw3(field7, state, mix5);
     }
     previous = still2 ? state : void 0;
     const weight = state.pressure;
@@ -5624,11 +5812,11 @@ function tieFor({ name, pitch, amount, t, duration: duration3 }) {
 }
 function routes(t, hits) {
   const active = [], edges = [];
-  for (const h of hits) {
-    if (!h.tie || t - h.tie.end >= 0.5) continue;
-    if (t - h.t >= 0.5) active.push(h.tie);
-    else edges.push({ t: h.t, tie: h.tie });
-    if (t >= h.tie.end) edges.push({ t: h.tie.end, tie: h.tie });
+  for (const h2 of hits) {
+    if (!h2.tie || t - h2.tie.end >= 0.5) continue;
+    if (t - h2.t >= 0.5) active.push(h2.tie);
+    else edges.push({ t: h2.t, tie: h2.tie });
+    if (t >= h2.tie.end) edges.push({ t: h2.tie.end, tie: h2.tie });
   }
   edges.sort((a, b) => a.t - b.t);
   let before = active.length ? comb(active) : opening2;
@@ -5680,15 +5868,15 @@ function paint4(c, reduced = false) {
     travel += drift * delta;
     last = t;
     ticks = ticks.filter((p2) => t - p2.t < 1);
-    hits = hits.filter((h) => t < h.end).sort((a, b) => a.t - b.t);
+    hits = hits.filter((h2) => t < h2.end).sort((a, b) => a.t - b.t);
     const slots = reduced ? opening2 : routes(t, hits);
     const stretch = new Float64Array(passes);
     const ink4 = new Float64Array(n);
-    for (const h of hits) {
-      const age = t - h.t;
-      const power = h.amount * ease6(age / (h.name === "bass" ? 0.23 : 0.11)) * (1 - ease6(age / (h.end - h.t)));
-      if (h.name === "bass" || h.name === "drum") {
-        const bass = h.name === "bass";
+    for (const h2 of hits) {
+      const age = t - h2.t;
+      const power = h2.amount * ease6(age / (h2.name === "bass" ? 0.23 : 0.11)) * (1 - ease6(age / (h2.end - h2.t)));
+      if (h2.name === "bass" || h2.name === "drum") {
+        const bass = h2.name === "bass";
         const at2 = bass ? 0.6 + age * 4.5 : 12 - age * 13;
         for (let r = 0; r < passes; r++) {
           stretch[r] += power * (bass ? 0.58 : -0.32) * bell2((r - at2) / (bass ? 1.8 : 1.15));
@@ -5696,8 +5884,8 @@ function paint4(c, reduced = false) {
         for (let i = 0; i < n; i++) {
           ink4[i] += power * 0.55 * (bass ? bell2(i / 13) : bell2((i - 50) / 11));
         }
-      } else if (h.tie) {
-        const { row, at: at2, space: space2 } = h.tie;
+      } else if (h2.tie) {
+        const { row, at: at2, space: space2 } = h2.tie;
         for (let i = 0; i < n; i++) {
           const x = slots[row * n + i];
           for (const start of at2) ink4[i] += power * (bell2(x - start) + bell2(x - start - space2));
@@ -5719,14 +5907,14 @@ function paint4(c, reduced = false) {
       c.beginPath();
       c.moveTo(x, y);
       for (let r = 0; r < passes; r++) {
-        const h = stretch[r] * unit2, next = margin + (slots[(r + 1) * n + i] + 0.5) * wide;
+        const h2 = stretch[r] * unit2, next = margin + (slots[(r + 1) * n + i] + 0.5) * wide;
         if (x !== next) {
-          const mid = y + 0.675 * h;
-          c.lineTo(x, y + 0.35 * h);
-          c.bezierCurveTo(x, mid, next, mid, next, y + h);
+          const mid = y + 0.675 * h2;
+          c.lineTo(x, y + 0.35 * h2);
+          c.bezierCurveTo(x, mid, next, mid, next, y + h2);
         }
         x = next;
-        y += h;
+        y += h2;
       }
       c.lineTo(x, margin + span);
       c.lineWidth = wide;
@@ -5742,8 +5930,8 @@ function paint4(c, reduced = false) {
 function threadOf(pitch) {
   const key2 = round4(pitch / 100) + 24;
   const pc = (key2 % 12 + 12) % 12;
-  const octave2 = min12(pc < 8 ? 4 : 3, max11(0, floor9(key2 / 12)));
-  return 4 * pc + min12(pc, 8) + octave2;
+  const octave3 = min12(pc < 8 ? 4 : 3, max11(0, floor9(key2 / 12)));
+  return 4 * pc + min12(pc, 8) + octave3;
 }
 var keys = new Int16Array(n);
 for (let pitch = -2400; pitch <= 3100; pitch += 100) keys[threadOf(pitch)] = pitch;
@@ -5892,7 +6080,7 @@ function paintWaves(c, reduced = false) {
       const voice = voices4[p2.name];
       const i = Number.isFinite(p2.pitch) ? threadOf(p2.pitch) : serial[p2.name] ?? voice.first;
       if (!Number.isFinite(p2.pitch)) serial[p2.name] = (i + 13) % n;
-      const direction2 = p2.direction === "up" || p2.direction === "down" ? p2.direction : voice.direction;
+      const direction3 = p2.direction === "up" || p2.direction === "down" ? p2.direction : voice.direction;
       const lastHit = previous[i];
       const gap2 = lastHit ? (p2.t - lastHit.t) / beat : Infinity;
       const echo = gap2 > 0 && gap2 < 3 ? 1.6 * (1 - ease6(gap2 / 3)) * sin13(2.5 * gap2) : 0;
@@ -5903,7 +6091,7 @@ function paintWaves(c, reduced = false) {
         i,
         t: p2.t,
         start: position + (p2.t - anchor) * speed,
-        sign: direction2 === "up" ? -1 : 1,
+        sign: direction3 === "up" ? -1 : 1,
         voice,
         phase,
         tempo: Math.sqrt(0.5 / beat),
@@ -6281,9 +6469,9 @@ var permutation2 = new Uint8Array([
   180
 ]);
 function gradient2(i, j, x, y) {
-  const h = permutation2[i + permutation2[j & 255] & 255] & 7;
-  const u2 = h < 4 ? x : y, v = h < 4 ? y : x;
-  return (h & 1 ? -u2 : u2) + (h & 2 ? -2 * v : 2 * v);
+  const h2 = permutation2[i + permutation2[j & 255] & 255] & 7;
+  const u2 = h2 < 4 ? x : y, v = h2 < 4 ? y : x;
+  return (h2 & 1 ? -u2 : u2) + (h2 & 2 ? -2 * v : 2 * v);
 }
 var fade2 = (x) => x * x * x * (10 + x * (6 * x - 15));
 function perlin2(x, y) {
@@ -6337,7 +6525,7 @@ var inks6 = [
 var colour = (mode, i) => mode === 8 && i % 13 === 0 ? 2 : mode === 8 && i % 21 === 0 ? 3 : inks6[mode].length === 1 ? 0 : 1 - i % 2;
 var heavy = (mode, i) => mode >= 6 && i % (mode === 7 ? 13 : 11) === 0;
 var lengths = [0, 5e-3, 9e-3, 9e-3, 9e-3, 9e-3, 0.02, 9e-3, 0.02];
-function turn(mode, x, y, r) {
+function turn2(mode, x, y, r) {
   switch (mode) {
     case 1:
       return simplex2(x * 50, y * 50) - 0.5;
@@ -6357,11 +6545,11 @@ function turn(mode, x, y, r) {
       return (x < 0 ? -1 : 1) * PI11 / 3 + (r - 0.5) * 0.1;
   }
 }
-function step2(b, from, to, mix4, r) {
+function step2(b, from, to, mix5, r) {
   const { x, y } = b;
-  const length3 = lerp6(lengths[from], lengths[to], mix4);
-  const first = turn(from, x, y, r);
-  const aim = b.a + (from === to ? first : lerp6(first, turn(to, x, y, r), mix4));
+  const length3 = lerp6(lengths[from], lengths[to], mix5);
+  const first = turn2(from, x, y, r);
+  const aim = b.a + (from === to ? first : lerp6(first, turn2(to, x, y, r), mix5));
   let a = aim, u2 = x + length3 * cos13(a), v = y + length3 * sin14(a);
   if (v <= -0.25) {
     a = 0;
@@ -6443,11 +6631,11 @@ function garden(mode, pixels) {
   let serial = 0, tilt = 0, onset = 0;
   const rand = random2(91);
   let tips = [];
-  function start(x, y, a, weight = 0, steps2 = 36 + floor10(rand() * 30), speed = 1) {
-    const path2 = new Float32Array(2 * (steps2 + 1));
+  function start(x, y, a, weight = 0, steps3 = 36 + floor10(rand() * 30), speed = 1) {
+    const path2 = new Float32Array(2 * (steps3 + 1));
     path2[0] = x * size5;
     path2[1] = y * size5;
-    tips.push({ x, y, a, path: path2, weight, steps: steps2, speed, age: 0, n: 0, id: ++serial });
+    tips.push({ x, y, a, path: path2, weight, steps: steps3, speed, age: 0, n: 0, id: ++serial });
   }
   function seed2(id) {
     const { points } = bank(id, pixels);
@@ -6455,7 +6643,7 @@ function garden(mode, pixels) {
     start(x, y, a);
   }
   for (let i = 0; i < liveLimit; i++) seed2(mode);
-  function tick(from, to, mix4) {
+  function tick(from, to, mix5) {
     let live = tips.reduce((n3, b) => n3 + (!b.weight && b.n < b.steps), 0);
     const n2 = tips.length;
     for (let i = 0; i < n2; i++) {
@@ -6463,7 +6651,7 @@ function garden(mode, pixels) {
       b.age++;
       if (b.n === b.steps) continue;
       for (let j = 0; j < b.speed && b.n < b.steps; j++) {
-        if (!step2(b, from, to, mix4, rand())) {
+        if (!step2(b, from, to, mix5, rand())) {
           b.steps = b.n;
           break;
         }
@@ -6477,7 +6665,7 @@ function garden(mode, pixels) {
       }
     }
     tips = tips.filter((b) => b.age < b.steps / b.speed + period);
-    const target = rand() < mix4 ? to : from;
+    const target = rand() < mix5 ? to : from;
     if (live < liveLimit || rand() < 0.6) seed2(target);
     tilt *= 0.98;
   }
@@ -6525,32 +6713,32 @@ function garden(mode, pixels) {
 }
 var css = (a, b, t) => "rgb(" + a.map((v, i) => Math.round(lerp6(v, b[i], t))).join(",") + ")";
 var nib = [0, 0.72, 1.03, 1.1, 1.22, 0.83, 0.55, 0.76, 0.47];
-function draw(ctx, pixels, branches, from, to, mix4, fraction, tint2) {
-  ctx.fillStyle = css(paper3[from], paper3[to], mix4);
+function draw(ctx, pixels, branches, from, to, mix5, fraction, tint2) {
+  ctx.fillStyle = css(paper3[from], paper3[to], mix5);
   ctx.fillRect(0, 0, size5, size5);
   ctx.save();
   ctx.translate(size5 / 2, size5 / 2);
-  if (from !== to && mix4 > 0) {
-    ctx.globalAlpha = mix4 * 0.86;
+  if (from !== to && mix5 > 0) {
+    ctx.globalAlpha = mix5 * 0.86;
     ctx.drawImage(bank(to, pixels).plate, -size5 / 4, -size5 / 4, size5 / 2, size5 / 2);
   }
-  if (from === to || mix4 < 1) {
-    ctx.globalAlpha = (from === to ? 1 : 1 - mix4) * 0.86;
+  if (from === to || mix5 < 1) {
+    ctx.globalAlpha = (from === to ? 1 : 1 - mix5) * 0.86;
     ctx.drawImage(bank(from, pixels).plate, -size5 / 4, -size5 / 4, size5 / 2, size5 / 2);
   }
   ctx.lineJoin = "round";
-  const colours5 = inks6[from].map((a) => inks6[to].map((b) => css(a, b, mix4)));
+  const colours5 = inks6[from].map((a) => inks6[to].map((b) => css(a, b, mix5)));
   const wet = (mode) => inks6[mode].map((ink4) => ink4.map((v) => mode === 2 ? v * 0.26 : min13(255, v * 1.35 + 16)));
-  const accents = wet(from).map((a) => wet(to).map((b) => css(a, b, mix4)));
-  const width10 = lerp6(nib[from], nib[to], mix4);
-  const gamma = lerp6(from <= 3 ? 2.2 : 1, to <= 3 ? 2.2 : 1, mix4);
+  const accents = wet(from).map((a) => wet(to).map((b) => css(a, b, mix5)));
+  const width10 = lerp6(nib[from], nib[to], mix5);
+  const gamma = lerp6(from <= 3 ? 2.2 : 1, to <= 3 ? 2.2 : 1, mix5);
   for (const b of branches) {
     const { path: path2, n: n2, weight, id } = b;
     const age = b.age - 1 + fraction;
     const end = min13(age * b.speed, n2);
     const visibility = smooth3((end - (weight ? 0 : 6)) / (weight ? 2 : 8)) * (1 - smooth3((age - b.steps / b.speed) / period));
     if (visibility <= 0) continue;
-    const thick = lerp6(+heavy(from, id), +heavy(to, id), mix4);
+    const thick = lerp6(+heavy(from, id), +heavy(to, id), mix5);
     ctx.lineWidth = width10 * (1 + thick * 2) + weight * 3.1;
     ctx.strokeStyle = (weight ? accents : colours5)[colour(from, id)][colour(to, id)];
     const last = floor10(end);
@@ -6580,21 +6768,21 @@ var index = (name) => patterns6.indexOf(name) + 1;
 function paint5(ctx, reduced = false) {
   const pixels = Math.ceil((ctx.canvas?.width ?? size5) / 2);
   let bed2, last, position, speed, tempo, clock, energy, since, choice, current3, list;
-  let from, to, mix4, manual, transitionAt;
+  let from, to, mix5, manual, transitionAt;
   function advance(until) {
     if (until <= last) return;
     const dt = until - last;
     const decay = Math.exp(-dt / 0.72);
     if (!reduced) {
       const beatTime = clock == null ? 0 : max12(0, min13(until, clock + 2) - last);
-      const steps2 = speed * (dt * 9 + tempo * beatTime * 3) + energy * 8 * (1 - decay);
-      const next = position + min13(steps2, 360);
+      const steps3 = speed * (dt * 9 + tempo * beatTime * 3) + energy * 8 * (1 - decay);
+      const next = position + min13(steps3, 360);
       for (let n2 = floor10(position) + 1; n2 <= next; n2++) {
-        if (!manual) mix4 = smooth3((n2 - transitionAt) / 84);
-        bed2.tick(from, to, mix4);
+        if (!manual) mix5 = smooth3((n2 - transitionAt) / 84);
+        bed2.tick(from, to, mix5);
       }
       position = next;
-      if (!manual) mix4 = smooth3((position - transitionAt) / 84);
+      if (!manual) mix5 = smooth3((position - transitionAt) / 84);
     }
     energy *= decay;
     last = until;
@@ -6616,9 +6804,9 @@ function paint5(ctx, reduced = false) {
       speed = drift;
       clock = void 0;
       since = last = resetAt ?? t;
-      transitionAt = mix4 = position = tempo = energy = 0;
+      transitionAt = mix5 = position = tempo = energy = 0;
     }
-    if (manual) mix4 = clamp6(pattern.mix);
+    if (manual) mix5 = clamp6(pattern.mix);
     for (const pulse2 of pulses) {
       if (pulse2.t > t) continue;
       advance(pulse2.t);
@@ -6626,13 +6814,13 @@ function paint5(ctx, reduced = false) {
         if (clock != null && pulse2.t > clock) tempo = min13(4, (pulse2.beats ?? 1) / (pulse2.t - clock));
         clock = pulse2.t;
       } else if (voices5.includes(pulse2.name) && pulse2.amount > 0) {
-        if (!reduced && !manual && list.length > 1 && (from === to || mix4 === 1) && pulse2.t - since >= (pulse2.name === "chord" ? 10 : 14)) {
+        if (!reduced && !manual && list.length > 1 && (from === to || mix5 === 1) && pulse2.t - since >= (pulse2.name === "chord" ? 10 : 14)) {
           from = to;
           current3 = (current3 + 1) % list.length;
           to = list[current3];
           transitionAt = position;
           since = pulse2.t;
-          mix4 = 0;
+          mix5 = 0;
         }
         if (!reduced) bed2.attack(pulse2);
         energy = min13(2.3, energy + pulse2.amount);
@@ -6640,8 +6828,8 @@ function paint5(ctx, reduced = false) {
     }
     advance(t);
     speed = drift;
-    draw(ctx, pixels, bed2.strokes(), from, to, mix4, fract6(position), reduced ? 0.045 * energy : 0);
-    return pairLabel(patterns6[from - 1], patterns6[to - 1], mix4, details);
+    draw(ctx, pixels, bed2.strokes(), from, to, mix5, fract6(position), reduced ? 0.045 * energy : 0);
+    return pairLabel(patterns6[from - 1], patterns6[to - 1], mix5, details);
   };
 }
 var studies7 = [
@@ -6926,9 +7114,9 @@ var permutation3 = new Uint8Array([
   180
 ]);
 function gradient3(i, j, x, y) {
-  const h = permutation3[i + permutation3[j & 255] & 255] & 7;
-  const u2 = h < 4 ? x : y, v = h < 4 ? y : x;
-  return (h & 1 ? -u2 : u2) + (h & 2 ? -2 * v : 2 * v);
+  const h2 = permutation3[i + permutation3[j & 255] & 255] & 7;
+  const u2 = h2 < 4 ? x : y, v = h2 < 4 ? y : x;
+  return (h2 & 1 ? -u2 : u2) + (h2 & 2 ? -2 * v : 2 * v);
 }
 var fade3 = (x) => x * x * x * (10 + x * (6 * x - 15));
 function perlin3(x, y) {
@@ -7019,8 +7207,8 @@ function priority(id, x, y) {
   }
 }
 function city(x, y, count5, rand) {
-  const h = 0.22 + 0.16 * rand();
-  if (y > 67.2 + 120 * h * sign(sin15(x * 30 / 160))) return y > 102 ? 1 + floor12(rand() * count5) : 1;
+  const h2 = 0.22 + 0.16 * rand();
+  if (y > 67.2 + 120 * h2 * sign(sin15(x * 30 / 160))) return y > 102 ? 1 + floor12(rand() * count5) : 1;
   if (moon(x, y) < 11.2 && moon(x + 6.4, y + 4.32) > 11.2) return 1 + floor12(rand() * 2);
   return 0;
 }
@@ -7356,8 +7544,8 @@ var fract7 = (x) => x - floor14(x);
 function front(x, y) {
   return 0.22 + 0.36 * x + 0.2 * y + 0.087 * sin16(10 * y + 4 * x) + 0.057 * sin16(19 * x - 12 * y);
 }
-function prepare(index2, w, h) {
-  const p2 = plate2(sketches[index2 - 1][0], w, h);
+function prepare(index2, w, h2) {
+  const p2 = plate2(sketches[index2 - 1][0], w, h2);
   const { count: count5, x, y, step: step6, start } = p2;
   const phase = new Float32Array(count5), recipe = new Float32Array(count5);
   for (let i = 0; i < count5; i++) {
@@ -7374,14 +7562,14 @@ function prepare(index2, w, h) {
   };
 }
 function sound(p2, state) {
-  const { x, y, step: step6, start, phase, pressure: pressure3, bend: bend2, turn: turn3, count: count5 } = p2;
+  const { x, y, step: step6, start, phase, pressure: pressure3, bend: bend2, turn: turn4, count: count5 } = p2;
   const { currents: currents2, flow: flow2, harmony } = state;
   const reach = flow2 * 0.67, wet = smooth4(clamp7(abs10(flow2) * 4));
   for (let i = 0; i < count5; i++) {
     const distance3 = fract7(phase[i] - reach);
     const head = max15(0, 1 - abs10(distance3 - 0.17) / 0.13);
     pressure3[i] = head * head * 0.3 * wet;
-    turn3[i] = head * head * 0.72 * wet + max15(0, harmony * (start[i] - 0.5) * 2);
+    turn4[i] = head * head * 0.72 * wet + max15(0, harmony * (start[i] - 0.5) * 2);
   }
   for (const { part, age, pitch, power } of currents2) {
     if (power <= 0) continue;
@@ -7414,7 +7602,7 @@ function sound(p2, state) {
       const leading = max15(0, 1 - abs10(front2 - 0.22) * 1.5);
       const trail = max15(0, 1 - abs10(front2 + 0.6) * 1.15);
       pressure3[i] += amount * (1.13 * leading - 0.45 * trail);
-      turn3[i] += 1.32 * amount * trail;
+      turn4[i] += 1.32 * amount * trail;
     }
   }
 }
@@ -7425,7 +7613,7 @@ function stamp(samples2, pixels, a, b, ink4) {
   }
 }
 function render(p2, pixels, state, progress2, incoming, reduced) {
-  const { count: count5, point, samples: samples2, switches, ink: ink4, line, turn: turn3, pressure: pressure3, recipe, bg, accent } = p2;
+  const { count: count5, point, samples: samples2, switches, ink: ink4, line, turn: turn4, pressure: pressure3, recipe, bg, accent } = p2;
   if (!reduced) sound(p2, state);
   for (let i = 0; i < count5; i++) {
     const v = reduced ? state.accent : pressure3[i];
@@ -7441,7 +7629,7 @@ function render(p2, pixels, state, progress2, incoming, reduced) {
   let a = point[count5];
   for (let j = 0; j < switches.length; j += 4) {
     const i = switches[j], k = switches[j + 1], b = switches[j + 2], c = switches[j + 3];
-    const change = smooth4(clamp7((max15(turn3[i], turn3[k]) - 0.33) * 2));
+    const change = smooth4(clamp7((max15(turn4[i], turn4[k]) - 0.33) * 2));
     if (change && (ink4[i] !== bg || ink4[k] !== bg)) {
       const weight = round6(change * 256);
       if (p2.id === 8) {
@@ -7465,14 +7653,14 @@ function paint6(ctx, reduced = false) {
   const image = ctx.createImageData(cw, ch);
   const out = new Uint32Array(image.data.buffer);
   const small2 = cw <= 336 && ch <= 252;
-  const w = small2 ? 2 * cw : cw, h = small2 ? 2 * ch : ch;
-  const pixels = small2 ? new Uint32Array(w * h) : out;
+  const w = small2 ? 2 * cw : cw, h2 = small2 ? 2 * ch : ch;
+  const pixels = small2 ? new Uint32Array(w * h2) : out;
   const cache3 = /* @__PURE__ */ new Map();
   const score3 = collectionScore(patterns7, cycle5, reduced);
   function get(index2) {
     if (!cache3.has(index2)) {
       if (!small2 && cache3.size === 2) cache3.delete(cache3.keys().next().value);
-      cache3.set(index2, prepare(index2, w, h));
+      cache3.set(index2, prepare(index2, w, h2));
     }
     return cache3.get(index2);
   }
@@ -7485,10 +7673,10 @@ function paint6(ctx, reduced = false) {
     if (from) {
       const old = get(from);
       if (!sheet2) {
-        sheet2 = new Uint16Array(w * h);
-        for (let j = 0; j < h; j++)
+        sheet2 = new Uint16Array(w * h2);
+        for (let j = 0; j < h2; j++)
           for (let i = 0; i < w; i++)
-            sheet2[j * w + i] = round6(1024 * min15(0.875, max15(0.125, front(i / w, j / h))));
+            sheet2[j * w + i] = round6(1024 * min15(0.875, max15(0.125, front(i / w, j / h2))));
       }
       const offset = round6(progress2 * 1024) + 128;
       for (let k = 0; k < sheet2.length; k++) {
@@ -7889,8 +8077,8 @@ function* contours2(iterations = 640) {
         heads[bin] = k;
       }
       for (let row = at2 - stride4; row <= at2 + stride4; row += stride4) {
-        for (let h = row - 1; h <= row + 1; h++) {
-          for (let j = heads[h]; j !== -1; j = next[j]) {
+        for (let h2 = row - 1; h2 <= row + 1; h2++) {
+          for (let j = heads[h2]; j !== -1; j = next[j]) {
             if (i - j >= n2 - 2) continue;
             const dx2 = px - x[j];
             const dy = py - y[j];
@@ -7954,8 +8142,8 @@ function bed(first, last) {
     let best = radius * radius;
     other[i] = i;
     for (let row = at2 - stride4; row <= at2 + stride4; row += stride4)
-      for (let h = row - 1; h <= row + 1; h++)
-        for (let j = heads[h]; j !== -1; j = next[j]) {
+      for (let h2 = row - 1; h2 <= row + 1; h2++)
+        for (let j = heads[h2]; j !== -1; j = next[j]) {
           const gap2 = Math.abs(i - j);
           if (gap2 <= 7 || gap2 >= n2 - 7) continue;
           const dx3 = x[i] - x[j], dy2 = y[i] - y[j];
@@ -8017,9 +8205,9 @@ function tissue(bed2) {
       const a = i ? i - 1 : n2 - 1, b = i === n2 - 1 ? 0 : i + 1, j = other[i];
       const compression = max16(0, (px[j] - px[i]) * ux[i] + (py[j] - py[i]) * uy[i]);
       const repel = 0.4 * compression;
-      const lift2 = (0.48 + 0.76 * height8) / max16(1, Math.abs(food2[i]));
-      x[i] = lift2 * (0.55 * px[i] + 0.225 * (px[a] + px[b]) + repel * ux[i]);
-      y[i] = lift2 * (0.55 * py[i] + 0.225 * (py[a] + py[b]) + repel * uy[i]);
+      const lift = (0.48 + 0.76 * height8) / max16(1, Math.abs(food2[i]));
+      x[i] = lift * (0.55 * px[i] + 0.225 * (px[a] + px[b]) + repel * ux[i]);
+      y[i] = lift * (0.55 * py[i] + 0.225 * (py[a] + py[b]) + repel * uy[i]);
     }
     return { x, y, food: food2 };
   };
@@ -8037,9 +8225,9 @@ var inks7 = [
 function pigment2(i) {
   const j = 2 * i % 241;
   const k = min17(3, floor16(j / 60));
-  const steps2 = k === 3 ? 61 : 60;
+  const steps3 = k === 3 ? 61 : 60;
   const n2 = j - 60 * k;
-  const t = n2 === steps2 - 1 ? 1 : n2 / steps2;
+  const t = n2 === steps3 - 1 ? 1 : n2 / steps3;
   const rgb4 = inks7[k].map((v, c) => round7(v + t * (inks7[k + 1][c] - v)));
   return rgb4;
 }
@@ -8161,9 +8349,9 @@ function excite(path2, field7, note4, now, reduced) {
   if (!power) return;
   const centre = reduced ? 0 : age * voice.speed / step3;
   const width10 = voice.span / step3;
-  for (const direction2 of [1, -1]) {
-    const head = at2 + direction2 * centre;
-    const amplitude2 = power * (direction2 === 1 ? 1 : 0.57);
+  for (const direction3 of [1, -1]) {
+    const head = at2 + direction3 * centre;
+    const amplitude2 = power * (direction3 === 1 ? 1 : 0.57);
     for (let i = floor16(head - width10) + 1; i < head + width10; i++) {
       const point = path2[(i % path2.length + path2.length) % path2.length];
       const u2 = (i - head) / width10;
@@ -8173,16 +8361,16 @@ function excite(path2, field7, note4, now, reduced) {
     }
   }
 }
-var turn2 = (a) => Math.atan2(sin18(a), cos15(a));
+var turn3 = (a) => Math.atan2(sin18(a), cos15(a));
 function hueAt(wash2, now) {
   if (!wash2) return 0;
   const age = now - wash2.start;
   const phase = wash2.x ** 2 + wash2.y ** 2 < 1e-12 ? wash2.low : Math.atan2(wash2.y, wash2.x);
-  const target = turn2(phase + Math.PI * 5 / 12) * wash2.gain;
+  const target = turn3(phase + Math.PI * 5 / 12) * wash2.gain;
   const to = ease7(age / 0.32);
   const release = ease7((age - max17(0.5, wash2.hold)) / 0.95);
   if (release === 1) return 0;
-  return (target + turn2(wash2.from - target) * (1 - to)) * (1 - release);
+  return (target + turn3(wash2.from - target) * (1 - to)) * (1 - release);
 }
 function chord(wash2, pitch, gain2, start, hold) {
   const phase = (round7(pitch / 100) % 12 + 12) % 12 * Math.PI / 6;
@@ -8386,25 +8574,25 @@ function sample5(a, i, t, u2) {
 }
 var original;
 function paint7(c, reduced) {
-  let play, frame, dye3, folds, pixels;
+  let play, frame, dye4, folds, pixels;
   let resting = false;
   function draw3(time) {
     if (!play) {
       if (!original) {
-        const steps2 = draw3.opening ?? print2(c);
-        while (!steps2.next().done) {
+        const steps3 = draw3.opening ?? print2(c);
+        while (!steps3.next().done) {
         }
       }
       play = motion(original.path, reduced, original.bed);
       frame = c.createImageData(1200, 1200);
       pixels = new Uint32Array(frame.data.buffer);
-      dye3 = palette5(original.image.data);
+      dye4 = palette5(original.image.data);
       folds = liveInk(original.layers, original.bed);
     }
     const field7 = play(time);
     if (resting && !field7) return;
     resting = !field7;
-    frame.data.set(dye3(field7?.hue));
+    frame.data.set(dye4(field7?.hue));
     folds(pixels, field7 ?? {});
     c.putImageData(frame, 0, 0);
   }
@@ -8517,17 +8705,17 @@ function note(pulse2, start) {
   const hold = min18(8, max18(0, duration3 ?? 0));
   const cents = Number.isFinite(pitch) ? pitch : 0;
   const angle = (cents % 1200 / 1200 - 0.25) * tau8;
-  const turn3 = voice.turn * (1 + 0.26 * tanh9(cents / 2400));
-  return { ...voice, start, hold, angle, turn: turn3, gain: voice.gain * amount };
+  const turn4 = voice.turn * (1 + 0.26 * tanh9(cents / 2400));
+  return { ...voice, start, hold, angle, turn: turn4, gain: voice.gain * amount };
 }
 function field4(notes, now, reduced) {
   const waves2 = [];
   for (const note4 of notes) {
-    const { arms, spread: spread4, rise: rise2, tail: tail2, start, hold, turn: turn3, gain: gain2, angle } = note4;
+    const { arms, spread: spread4, rise: rise2, tail: tail2, start, hold, turn: turn4, gain: gain2, angle } = note4;
     const age = now - start;
     if (age <= 0) continue;
     const release = 1 - ease8((age - rise2 - hold) / tail2);
-    const phase = age * turn3;
+    const phase = age * turn4;
     const strength = release * gain2;
     const arrive = ease8(age / (rise2 * 0.48));
     const charge = strength * (0.62 + 0.48 * exp6(-age * 1.6));
@@ -8846,7 +9034,7 @@ var voices8 = {
 function strike4(p2, pitch, start) {
   const note4 = round8(pitch / 100);
   const key2 = (note4 % 12 + 12) % 12;
-  const octave2 = max19(-4, min19(4, floor18(note4 / 12)));
+  const octave3 = max19(-4, min19(4, floor18(note4 / 12)));
   const voice = voices8[p2.name];
   const hold = min19(8, max19(0, p2.duration ?? 0));
   const end = start + voice.rise + hold + voice.tail + voice.sweep;
@@ -8857,11 +9045,11 @@ function strike4(p2, pitch, start) {
     end,
     amount: p2.amount,
     x: 128 + key2 % 4 * 256,
-    y: 512 + (1 - floor18(key2 / 4)) * 288 - 48 * octave2
+    y: 512 + (1 - floor18(key2 / 4)) * 288 - 48 * octave3
   };
 }
 function move2(sheet2, i, notes, now, reduced) {
-  let slide = 0, lift2 = 0, spread4 = 0, tug = 0, squeeze = 0, light2 = 0;
+  let slide = 0, lift = 0, spread4 = 0, tug = 0, squeeze = 0, light2 = 0;
   for (const { voice, start, hold, amount, x, y } of notes) {
     const d = hypot3(x - sheet2.x, y - sheet2.y) / voice.reach;
     const t = now - start - voice.sweep * d;
@@ -8869,23 +9057,23 @@ function move2(sheet2, i, notes, now, reduced) {
     const gain2 = amount * ease9(1 - d) * ease9(t / voice.rise) * (1 - ease9((t - voice.rise - hold) / voice.tail));
     if (reduced) light2 += gain2;
     else if (voice === voices8.bass) slide += gain2 * (0.75 + 0.25 * cos17(4 * t));
-    else if (voice === voices8.melody) lift2 += gain2 * (1 + 0.18 * sin20(6 * t));
+    else if (voice === voices8.melody) lift += gain2 * (1 + 0.18 * sin20(6 * t));
     else if (voice === voices8.chord) spread4 += gain2 * (0.9 + 0.15 * sin20(3 * t));
     else if (voice === voices8.pluck) tug += gain2 * cos17(12 * (t - voice.rise));
     else squeeze += gain2 * cos17(7 * (t - voice.rise));
   }
   if (reduced) return { ...sheet2, light: tanh10(light2) };
-  if (!(slide || lift2 || spread4 || tug || squeeze)) return sheet2;
+  if (!(slide || lift || spread4 || tug || squeeze)) return sheet2;
   const sign2 = i % 2 ? 1 : -1;
   const dx2 = sign2 * 42 * tanh10(slide) - 15 * tanh10(tug);
-  const dy = -29 * tanh10(lift2) + 15 * tanh10(squeeze);
+  const dy = -29 * tanh10(lift) + 15 * tanh10(squeeze);
   const reach = sheet2.r * 0.49 - 20;
   const points = sheet2.points.map(({ x, y }, k) => {
     const u2 = k === 1 || k === 2 ? 1 : -1;
     const v = k < 2 ? -1 : 1;
     const size7 = spread4 - 1.4 * squeeze;
     const pull = k === 0 ? 2 * tug : 0;
-    const rise2 = k === 1 ? 1.8 * lift2 : 0;
+    const rise2 = k === 1 ? 1.8 * lift : 0;
     return {
       x: x + dx2 + reach * tanh10(u2 * size7 - v * slide + rise2 - pull),
       y: y + dy + reach * tanh10(v * size7 - rise2 - pull)
@@ -13132,9 +13320,9 @@ function growth() {
     const weeks = /* @__PURE__ */ new Set();
     const events = [], counts2 = /* @__PURE__ */ new Map();
     for (; row < commits.length && commits[row] < starts[y + 1] * 86400; row += 4) {
-      const day = commits[row] / 86400 - starts[y], turn3 = day / days;
+      const day = commits[row] / 86400 - starts[y], turn4 = day / days;
       const adds = commits[row + 1], dels = commits[row + 2], births = commits[row + 3];
-      const at2 = round9(bins * turn3);
+      const at2 = round9(bins * turn4);
       const weight = 0.52 + 0.38 * log1p(adds) - 0.26 * log1p(dels);
       for (let i = 0; i < bins; i++) {
         const j = i - at2 & bins - 1;
@@ -13146,7 +13334,7 @@ function growth() {
       weeks.add(floor20(day / 7));
       const date4 = floor20(day), rank = counts2.get(date4) ?? 0;
       counts2.set(date4, rank + 1);
-      events.push({ date: date4, turn: turn3, adds, dels, births, rank });
+      events.push({ date: date4, turn: turn4, adds, dels, births, rank });
     }
     const a = wobble(rng, 27), b = wobble(rng, 10), c = wobble(rng, 3.5);
     const inner = years[y].edge;
@@ -13154,17 +13342,17 @@ function growth() {
       (w, i) => inner[i] + max20(42, 60 + 118 * asinh(0.8 * w) + 5.5 * a[i] + 3 * b[i] + c[i])
     );
     years.push({ edge, lines: weeks.size, busy, mid, wide: wide2, days, count: events.length });
-    for (const { date: date4, turn: turn3, adds, dels, births, rank } of events) {
+    for (const { date: date4, turn: turn4, adds, dels, births, rank } of events) {
       const n2 = counts2.get(date4);
       const lane = n2 === 1 ? 0.2 + 0.6 * lanes.double() : 0.15 + 0.7 * (rank + 0.5) / n2;
-      const phi = turn3 * tau9, i = floor20(turn3 * bins);
+      const phi = turn4 * tau9, i = floor20(turn4 * bins);
       for (let q = 0; q < max20(1, births); q++) {
         const u2 = births > 1 ? 0.16 + 0.68 * q / (births - 1) : lane;
         const radius4 = inner[i] + u2 * (edge[i] - inner[i]);
         marks.push({
           k: y + 1,
           phi,
-          turn: turn3,
+          turn: turn4,
           u: u2,
           x: radius4 * sin21(phi),
           y: -radius4 * cos18(phi),
@@ -13380,11 +13568,11 @@ function movement({ years, marks }, reduced = false) {
       if (!(p2.t <= t && p2.amount > 0) || !Object.hasOwn(voices9, p2.name)) continue;
       const v = voices9[p2.name], k = v.k;
       const pitched = Number.isFinite(p2.pitch);
-      const turn3 = pitched ? date3(p2.pitch, years[k].days) : gold[k][count5[k]++ % gold[k].length].turn;
+      const turn4 = pitched ? date3(p2.pitch, years[k].days) : gold[k][count5[k]++ % gold[k].length].turn;
       const pace = v.pace * (pitched ? 2 ** max22(-1, min21(1, p2.pitch / 4800)) : 1);
       const start = position + (p2.t - anchor) * speed;
       const hold = max22(0, min21(8, p2.duration ?? 0));
-      notes.push({ v, start, hold, turn: turn3, pace, gain: p2.amount });
+      notes.push({ v, start, hold, turn: turn4, pace, gain: p2.amount });
     }
     last = t;
     if (rate !== speed) {
@@ -13395,11 +13583,11 @@ function movement({ years, marks }, reduced = false) {
     notes = notes.filter((n2) => now < n2.start + n2.hold + n2.v.decay);
     if (!notes.length) return;
     for (const row of light2) row.fill(0);
-    for (const { v, start, turn: turn3, pace, gain: gain2, hold } of notes) {
+    for (const { v, start, turn: turn4, pace, gain: gain2, hold } of notes) {
       const age = now - start;
       const height8 = gain2 * smooth5(0, reduced ? 0.2 : v.rise, age) * smooth5(v.decay, 0, age - hold);
       if (!height8) continue;
-      const centre = bins * (turn3 + (reduced ? 0 : age * pace));
+      const centre = bins * (turn4 + (reduced ? 0 : age * pace));
       const span2 = bins * v.span;
       const band = light2[v.k];
       for (let j = floor22(centre - span2); j <= centre + span2; j++) {
@@ -13408,12 +13596,12 @@ function movement({ years, marks }, reduced = false) {
       }
     }
     for (let i = 0; i < bins; i++) {
-      let lift2 = 0;
+      let lift = 0;
       for (let k = 1; k <= 5; k++) {
         const energy = light2[k][i];
-        lift2 *= 0.8;
-        if (energy && !reduced) lift2 += (98 - lift2) * tanh11(energy * pressure2[k]);
-        edge[k][i] = years[k].edge[i] + lift2;
+        lift *= 0.8;
+        if (energy && !reduced) lift += (98 - lift) * tanh11(energy * pressure2[k]);
+        edge[k][i] = years[k].edge[i] + lift;
         light2[k][i] = tanh11(1.7 * energy) * (reduced ? 0.55 : 1);
       }
     }
@@ -13486,8 +13674,8 @@ var fire = [0, 1598202, 9612304, 1061596, 1678591, 7858943].map((pigment3) => {
   return shades;
 });
 function stamp2(out, m, field7, reduced) {
-  const { k, turn: turn3, phi, size: size7, gold, deleted } = m;
-  const a = floor23(turn3 * bins);
+  const { k, turn: turn4, phi, size: size7, gold, deleted } = m;
+  const a = floor23(turn4 * bins);
   const power = field7?.light[k][a] ?? 0;
   if (field7 && power < 0.02) return;
   const low = field7?.edge[k - 1][a];
@@ -13495,13 +13683,13 @@ function stamp2(out, m, field7, reduced) {
   const x = cx + r * sin23(phi) / unit, y = cy - r * cos19(phi) / unit * tall;
   const scale4 = (1 + (reduced ? 0 : power * (gold ? 0.5 : 0.72))) / unit;
   const w = scale4 * (gold ? (4.4 + 6.2 * size7) * (k === 1 ? 0.72 : 1) : 1.22 + 1.6 * size7);
-  const h = scale4 * (gold ? (3.75 + 2.55 * size7) * (k === 1 ? 0.69 : 1) : 2.05 + 4.56 * size7);
-  const b = Math.ceil(max23(w, h) * 1.8 * tall);
+  const h2 = scale4 * (gold ? (3.75 + 2.55 * size7) * (k === 1 ? 0.69 : 1) : 2.05 + 4.56 * size7);
+  const b = Math.ceil(max23(w, h2) * 1.8 * tall);
   const s = sin23(phi + m.tilt), c = cos19(phi + m.tilt), blur2 = 0.51 / w;
   for (let j = round10(y) - b; j <= round10(y) + b; j++) {
     for (let i = round10(x) - b; i <= round10(x) + b; i++) {
       const dx2 = i - x, dy = (j - y) / tall;
-      const u2 = (dx2 * c + dy * s) / w, v = (dx2 * s - dy * c) / h;
+      const u2 = (dx2 * c + dy * s) / w, v = (dx2 * s - dy * c) / h2;
       const d2 = u2 * u2 + v * v;
       if (d2 > 3) continue;
       const rnd = hash(round10(dx2), round10(dy));
@@ -13542,8 +13730,8 @@ function paint10(c, reduced = false) {
   function draw3(time) {
     if (!play) {
       if (!original2) {
-        const steps2 = draw3.opening ?? opening4(c);
-        while (!steps2.next().done) {
+        const steps3 = draw3.opening ?? opening4(c);
+        while (!steps3.next().done) {
         }
       }
       printerFrame = printer(original2);
@@ -13591,12 +13779,12 @@ var hash2 = (n2) => (n2 = sin24(n2 * 127.1 + 11.7) * 43758.5453, n2 - floor24(n2
 function pose(i, s, far, amount) {
   const a = i * 2.399963;
   const wave = (seconds, phase) => sin24(tau10 * s / (seconds * (0.85 + 0.3 * hash2(i + seconds))) + phase);
-  const { size: size7, pan, zoom, turn: turn3, ripple, stretch, alone = 0 } = amount;
+  const { size: size7, pan, zoom, turn: turn4, ripple, stretch, alone = 0 } = amount;
   const crowd = size7 * (1 + 0.18 * zoom * wave(89, 4 * a + 3)) - 1;
   return {
     x: far * pan * (0.075 * wave(71, a) + 0.03 * wave(43, 3 * a)),
     y: far * pan * (0.075 * wave(83, 2 * a + 1) + 0.03 * wave(47, 5 * a)),
-    turn: far * turn3 * (0.34 * wave(97, 3 * a + 2) + 0.12 * wave(59, a + 4)),
+    turn: far * turn4 * (0.34 * wave(97, 3 * a + 2) + 0.12 * wave(59, a + 4)),
     zoom: far * (crowd + (max24(0.38, crowd) - crowd) * alone),
     ripple: far * ripple * (0.034 + 0.02 * wave(67, a + 5)),
     phase: [a + tau10 * s / 46, 2 * a - tau10 * s / 61],
@@ -13707,8 +13895,8 @@ var wrap2 = (x) => x - floor25(x);
 var note2 = (cents) => Math.round((Number.isFinite(cents) ? cents : 0) / 100);
 var pitchClass = (n2) => (n2 % 12 + 12) % 12;
 function placeOf(cents) {
-  const n2 = note2(cents), pc = pitchClass(n2), octave2 = floor25(n2 / 12);
-  return { x: (pc + 0.5) / 12, y: 0.06 + 0.88 * wrap2(pc * 0.618034 - octave2 / 5 + 0.45) };
+  const n2 = note2(cents), pc = pitchClass(n2), octave3 = floor25(n2 / 12);
+  return { x: (pc + 0.5) / 12, y: 0.06 + 0.88 * wrap2(pc * 0.618034 - octave3 / 5 + 0.45) };
 }
 function photoOf(name, cents) {
   const n2 = note2(cents), list = voices10[name];
@@ -13888,8 +14076,8 @@ function performance2(reduced = false) {
       for (const p3 of recent) s += reach(p3, i) * ease10((t - p3.t) / pushTakes);
       const p2 = pose(i, s, reduced ? 0 : far, amount);
       if (sent > 0) {
-        const [x, y, turn3, zoom] = hung[i].map((g2) => sent * glide(g2, t)[0]);
-        Object.assign(p2, { x: p2.x + x, y: p2.y + y, turn: p2.turn + turn3, zoom: p2.zoom + zoom });
+        const [x, y, turn4, zoom] = hung[i].map((g2) => sent * glide(g2, t)[0]);
+        Object.assign(p2, { x: p2.x + x, y: p2.y + y, turn: p2.turn + turn4, zoom: p2.zoom + zoom });
       }
       return p2;
     });
@@ -13908,8 +14096,8 @@ function performance2(reduced = false) {
     for (const s of spots2) look(s, { rise, fall, reach: 0.34 }, 0.94 * w.focus * (1 - w.every), 0);
     return { name: w.name, poses, weights, key: key2, focused, thin, resting: far === 0 && !focused.length };
   }
-  const mix4 = (t, drift, pattern, tune) => render3(t, aim(t, drift, pattern, tune));
-  return { reset, strike: strike5, aim, render: render3, mix: mix4 };
+  const mix5 = (t, drift, pattern, tune) => render3(t, aim(t, drift, pattern, tune));
+  return { reset, strike: strike5, aim, render: render3, mix: mix5 };
 }
 
 // studies/autumn-leaves/light.js
@@ -14059,13 +14247,13 @@ function paint11(c, reduced = false) {
     }
     shown = aim;
     last = t;
-    const mix4 = played.render(t, shown);
-    if (!(still2 && mix4.resting)) {
-      table.expose(mix4);
+    const mix5 = played.render(t, shown);
+    if (!(still2 && mix5.resting)) {
+      table.expose(mix5);
       c.drawImage(surface, 0, 0);
-      still2 = mix4.resting;
+      still2 = mix5.resting;
     }
-    return mix4.name;
+    return mix5.name;
   }
   draw3.prepare = (images) => {
     surface = typeof OffscreenCanvas === "undefined" ? Object.assign(document.createElement("canvas"), { width: width5, height: height4 }) : new OffscreenCanvas(width5, height4);
@@ -14233,26 +14421,26 @@ var exposure = Uint16Array.from(
   (_, i) => Math.round(256 * (1 - Math.exp(-i / 1024)))
 );
 function sheet() {
-  const opening5 = new Uint32Array(size6 * size6);
-  for (let k = 0; k < opening5.length; k++) {
+  const opening6 = new Uint32Array(size6 * size6);
+  for (let k = 0; k < opening6.length; k++) {
     const x = k % size6 - center, y = floor26(k / size6) - center;
-    opening5[k] = mix(
+    opening6[k] = mix(
       background,
       disc,
       floor26(256 * min25(1, max26(0, 0.48 * size6 + 0.5 - sqrt21(x * x + y * y))))
     );
   }
-  return opening5;
+  return opening6;
 }
 function lamp({ travel, harmony, currents: currents2 }) {
   let bass = 0, melody = 0, chord2 = 0;
-  for (const h of currents2) {
-    if (h.part === 0) {
-      const f2 = min25(1, h.age / 0.6);
-      bass += h.power * f2 * f2 * (3 - 2 * f2);
+  for (const h2 of currents2) {
+    if (h2.part === 0) {
+      const f2 = min25(1, h2.age / 0.6);
+      bass += h2.power * f2 * f2 * (3 - 2 * f2);
     }
-    if (h.part === 2) chord2 += h.power;
-    if (h.part === 1) melody += h.power * sin26(2 * PI15 * h.pitch + 1.4 * h.age);
+    if (h2.part === 2) chord2 += h2.power;
+    if (h2.part === 1) melody += h2.power * sin26(2 * PI15 * h2.pitch + 1.4 * h2.age);
   }
   const theta = 0.48 * travel + 0.28 * harmony + 0.085 * Math.tanh(melody) + 0.035 * Math.tanh(chord2);
   const r = 1 - 0.19 * (1 - cos22(travel * 1.7)) - 0.2 * Math.tanh(bass);
@@ -14398,7 +14586,7 @@ function pulse(light2, paths2, packet, t) {
 function reflections(context, reduced = false) {
   const score3 = reflectionScore(reduced);
   const image = context.createImageData(size6, size6);
-  const pixels = new Uint32Array(image.data.buffer), opening5 = sheet();
+  const pixels = new Uint32Array(image.data.buffer), opening6 = sheet();
   const soft = new Uint32Array(half * half), base2 = new Uint32Array(size6 * size6), light2 = new Uint32Array(half * half);
   const path2 = new Float64Array(2 * (depth2 + 1));
   const softEdge = new Uint32Array(half * half);
@@ -14425,7 +14613,7 @@ function reflections(context, reduced = false) {
     for (let i = half; i < light2.length - half; i++) {
       light2[i] = (softEdge[i - half] + 2 * softEdge[i] + softEdge[i + half]) / 4;
     }
-    pixels.set(opening5);
+    pixels.set(opening6);
     const strength = (1 + accent) / 64;
     for (let y = 2; y < size6 - 2; y++) {
       const row = (y >> 1) * half, other = y & 1 ? half : -half;
@@ -14435,7 +14623,7 @@ function reflections(context, reduced = false) {
         const edge = (base2[i] * 4 + base2[i - 1] + base2[i + 1] + base2[i - size6] + base2[i + size6]) / 8;
         const value = spread4 + edge;
         if (value)
-          pixels[i] = mix(opening5[i], sand, exposure[min25(8191, Math.round(value * strength))]);
+          pixels[i] = mix(opening6[i], sand, exposure[min25(8191, Math.round(value * strength))]);
       }
     }
     context.putImageData(image, 0, 0);
@@ -14454,24 +14642,24 @@ function randomSource(seed2) {
 }
 var clamp8 = (x, a, b) => min26(b, max27(a, x));
 var gaussian = (rnd) => (rnd() + rnd() + rnd() + rnd() + rnd() + rnd() - 3) * Math.SQRT2;
-function flight(rnd, kind, t, start, h, p2, q, speed, red2, life2) {
+function flight(rnd, kind, t, start, h2, p2, q, speed, red2, life2) {
   const light2 = kind === "light" || kind === "delta";
   const loss = LOSS * (light2 ? 1 : 0.12);
   const weight = (1 + 0.4 * min26(1, 8 / p2)) * (kind === "delta" ? 0.7 : 1);
   let { x, y } = start;
   let acc = 0, turned = 0, distance3 = 0;
-  const points = [{ x, y, h }];
+  const points = [{ x, y, h: h2 }];
   const dots = [];
   while (p2 > 0.08 && x > -margin2 && x < 1024 + margin2 && y > -margin2 && y < 1024 + margin2) {
     const bend2 = q * STEP / (p2 * RADIUS);
     turned += abs14(bend2);
     const fade5 = light2 ? 1 : clamp8((1.2 * PI16 - turned) / (0.4 * PI16), 0, 1);
     if (fade5 <= 0) break;
-    h += bend2 + gaussian(rnd) * 0.02 * Math.sqrt(STEP) / max27(0.3, p2);
-    const dx2 = cos23(h), dy = sin27(h);
+    h2 += bend2 + gaussian(rnd) * 0.02 * Math.sqrt(STEP) / max27(0.3, p2);
+    const dx2 = cos23(h2), dy = sin27(h2);
     x += STEP * dx2;
     y += STEP * dy;
-    points.push({ x, y, h });
+    points.push({ x, y, h: h2 });
     const ion = 1 + 1.6 / p2;
     p2 -= STEP * loss * (1 + 0.5 * (ion - 1));
     const spacing2 = max27(0.9, GAP / ion);
@@ -14505,21 +14693,21 @@ function positionAt(track, t) {
 }
 function chamber(seed2 = 71) {
   const rnd = randomSource(seed2);
-  const between = (a, b) => a + (b - a) * rnd();
+  const between2 = (a, b) => a + (b - a) * rnd();
   const sign2 = () => rnd() < 0.5 ? -1 : 1;
-  let tracks = [], vertices = [];
+  let tracks2 = [], vertices = [];
   let nextBeam = -16, nextStray = -15.8;
   let lastAccent = -Infinity, lastHit = -Infinity, load = 0, follow;
   function launch2(...args) {
     const track = flight(rnd, ...args);
-    tracks.push(track);
+    tracks2.push(track);
     return track;
   }
   function feed(t) {
     while (min26(nextBeam, nextStray) <= t) {
       if (nextStray < nextBeam) {
         const a = floor27(rnd() * 4) * PI16 / 2;
-        const across = between(-460, 460);
+        const across = between2(-460, 460);
         const source2 = {
           x: 512 - 534 * cos23(a) - across * sin27(a),
           y: 512 - 534 * sin27(a) + across * cos23(a)
@@ -14528,14 +14716,14 @@ function chamber(seed2 = 71) {
           "stray",
           nextStray,
           source2,
-          a + between(-0.73, 0.73),
-          between(12, 45),
+          a + between2(-0.73, 0.73),
+          between2(12, 45),
           sign2(),
-          between(185, 320),
+          between2(185, 320),
           false,
           11
         );
-        nextStray += between(1.25, 2.4);
+        nextStray += between2(1.25, 2.4);
       } else {
         const y = clamp8(556 + 90 * sin27(nextBeam * 0.27) + gaussian(rnd) * 150, 150, 914);
         launch2(
@@ -14543,22 +14731,22 @@ function chamber(seed2 = 71) {
           nextBeam,
           { x: -20, y },
           0.12 * sin27(nextBeam * 0.4) + gaussian(rnd) * 0.045,
-          between(48, 90),
+          between2(48, 90),
           -1,
-          between(244, 322),
+          between2(244, 322),
           false,
           9
         );
-        nextBeam += between(0.77, 1.13);
+        nextBeam += between2(0.77, 1.13);
       }
     }
-    tracks = tracks.filter((track) => track.end + track.life > t);
+    tracks2 = tracks2.filter((track) => track.end + track.life > t);
     vertices = vertices.filter((vertex4) => vertex4.t + 1 > t);
   }
   function target(t, bass, knock) {
     let best, high = -Infinity;
     const recent = vertices.at(-1);
-    for (const track of tracks) {
+    for (const track of tracks2) {
       if (track.light || t <= track.start || t >= track.end) continue;
       const at2 = positionAt(track, t);
       const edge = min26(at2.x, at2.y, 1024 - at2.x, 1024 - at2.y);
@@ -14605,7 +14793,7 @@ function chamber(seed2 = 71) {
     if (track.kind === "stray") track.kind = "heavy";
     track.life = life2;
     const joint = bass && melody;
-    const spread4 = bass ? between(0.38, 1.04) : between(0.15, 0.57);
+    const spread4 = bass ? between2(0.38, 1.04) : between2(0.15, 0.57);
     const angle = at2.h + hand * spread4;
     const vertex4 = {
       ...at2,
@@ -14619,23 +14807,23 @@ function chamber(seed2 = 71) {
       t,
       at2,
       heading,
-      between(9, 23) + energy * 9,
+      between2(9, 23) + energy * 9,
       q,
-      between(245, 355) + energy * 94,
+      between2(245, 355) + energy * 94,
       red2,
       life2
     );
-    const curl = (heading, p2, q) => launch2("light", t, at2, heading, p2, q, between(320, 435) + 65 * energy, red2, life2);
+    const curl = (heading, p2, q) => launch2("light", t, at2, heading, p2, q, between2(320, 435) + 65 * energy, red2, life2);
     follow = heavy2(angle, hand);
-    if (bass && (accent || rnd() < 0.8 * space2)) heavy2(at2.h - hand * between(0.35, 1.55), -hand);
+    if (bass && (accent || rnd() < 0.8 * space2)) heavy2(at2.h - hand * between2(0.35, 1.55), -hand);
     const momentum = 1.1 + (1 + pitchFraction * 3.7 + energy) * space2;
     if (melody || accent || rnd() < 0.5 * space2) {
-      const p2 = accent ? between(4.5, 6.45) : melody ? momentum : between(0.95, 2.1);
-      curl(at2.h - hand * between(0.08, 0.48), p2, -hand);
+      const p2 = accent ? between2(4.5, 6.45) : melody ? momentum : between2(0.95, 2.1);
+      curl(at2.h - hand * between2(0.08, 0.48), p2, -hand);
     }
     if (accent || joint && rnd() < space2 * 0.65)
-      curl(at2.h + hand * 0.12, between(1.1, 2.85), hand);
-    if (accent) heavy2(at2.h + hand * between(1.7, 2.7), -hand);
+      curl(at2.h + hand * 0.12, between2(1.1, 2.85), hand);
+    if (accent) heavy2(at2.h + hand * between2(1.7, 2.7), -hand);
   }
   for (const t of [
     -11,
@@ -14677,7 +14865,7 @@ function chamber(seed2 = 71) {
       }
     }
     feed(t);
-    return { tracks, vertices };
+    return { tracks: tracks2, vertices };
   };
 }
 
@@ -14686,10 +14874,10 @@ var { PI: PI17, min: min27, max: max28, floor: floor28, ceil: ceil4, cos: cos24,
 var paper7 = "#ded5af";
 var chalk = "#fff6cf";
 var SIZE = 1024;
-function layer(w, h) {
-  const canvas = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(w, h) : document.createElement("canvas");
+function layer(w, h2) {
+  const canvas = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(w, h2) : document.createElement("canvas");
   canvas.width = w;
-  canvas.height = h;
+  canvas.height = h2;
   return canvas.getContext("2d");
 }
 function dot(c, x, y, r) {
@@ -14767,10 +14955,10 @@ function expose2(cache3, data, track, t, levels2) {
   const old = max28(0, t - track.end) / track.life;
   const opacity = red2 ? 1 : track.kind === "stray" ? 0.37 : track.kind === "beam" ? 0.72 : track.light ? 0.98 : 0.88;
   const ink4 = (1 - old) ** 1.65 * opacity;
-  const lift2 = levels2 ? 0.28 * levels2[track.light ? 1 : 0] : 0;
-  const r = (red2 ? 240 : 222) + lift2 * 70;
-  const g2 = (red2 ? 96 : 213) + lift2 * 190;
-  const b = (red2 ? 49 : 175) + lift2 * 160;
+  const lift = levels2 ? 0.28 * levels2[track.light ? 1 : 0] : 0;
+  const r = (red2 ? 240 : 222) + lift * 70;
+  const g2 = (red2 ? 96 : 213) + lift * 190;
+  const b = (red2 ? 49 : 175) + lift * 160;
   const count5 = visibleDots(track.dots, distance3);
   for (let j = 0; j < offsets[count5]; j++) {
     const i = pixels[j], a = coverage[j] * ink4;
@@ -14820,7 +15008,7 @@ function leadingEdge(c, track, t, count5) {
   dot(c, x, y, hot ? 3.1 : 2.35);
   c.fill();
 }
-function collision(c, { x, y, h, t, energy, red: red2 }, now) {
+function collision(c, { x, y, h: h2, t, energy, red: red2 }, now) {
   const age = now - t;
   if (age < 0 || age >= 0.62) return;
   const flash2 = Math.exp(-age * 8);
@@ -14830,7 +15018,7 @@ function collision(c, { x, y, h, t, energy, red: red2 }, now) {
   c.globalAlpha = heat;
   c.beginPath();
   for (let i = 0; i < 22; i++) {
-    const a = h + i * 2.4;
+    const a = h2 + i * 2.4;
     const r = (1 - flash2 * 0.91) * energy * (7 + i * 17 % 33);
     dot(c, x + cos24(a) * r, y + sin28(a) * r, 1 + i % 3 * 0.5);
   }
@@ -14862,12 +15050,12 @@ function plate3(c, reducedMotion = false) {
     }
     const now = reducedMotion ? 0 : t - origin3;
     const hits = reducedMotion ? [] : pulses.map((p2) => ({ ...p2, t: p2.t - origin3 }));
-    const { tracks, vertices } = advance(now, hits);
+    const { tracks: tracks2, vertices } = advance(now, hits);
     image.data.set(glass.data);
-    const counts2 = tracks.map((track) => expose2(cache3, image.data, track, now, levels2));
+    const counts2 = tracks2.map((track) => expose2(cache3, image.data, track, now, levels2));
     c.putImageData(image, 0, 0);
     if (!reducedMotion) {
-      tracks.forEach((track, i) => leadingEdge(c, track, now, counts2[i]));
+      tracks2.forEach((track, i) => leadingEdge(c, track, now, counts2[i]));
       for (const v of vertices) collision(c, v, now);
     }
     c.globalAlpha = 1;
@@ -15026,7 +15214,7 @@ function paint12(c, { strings, sun: sun2, strikes, reduced }, back) {
   c.fillStyle = colour3;
   c.beginPath();
   for (let i = 0; i < count4; i++) {
-    const { x, width: width10, mix: mix4, shift, pressure: pressure3 } = strings[i];
+    const { x, width: width10, mix: mix5, shift, pressure: pressure3 } = strings[i];
     const k = i + 1;
     const n2 = k * max29(12, Math.ceil(90 / k));
     if (reduced) {
@@ -15037,7 +15225,7 @@ function paint12(c, { strings, sun: sun2, strikes, reduced }, back) {
       const u2 = j / n2, angle = PI18 * u2;
       const y = 40 + 944 * u2;
       const phase = k * angle + shift * PI18 * sin29(angle);
-      const mode = (1 - abs15(mix4)) * sin29(phase) + mix4 * sin29(phase + angle);
+      const mode = (1 - abs15(mix5)) * sin29(phase) + mix5 * sin29(phase + angle);
       let cut = 0;
       if (!reduced)
         for (const strike5 of strikes) {
@@ -15183,7 +15371,7 @@ function sea(reduced = false) {
       serial[p2.name] = id + 1;
       history.push(event(p2, id));
     }
-    history = history.filter((h) => t - h.start < duration[h.name]);
+    history = history.filter((h2) => t - h2.start < duration[h2.name]);
     const swell = reduced ? 1 : max30(0, min29(1.5, values?.swell ?? 1));
     const bands = layers.map(() => ({
       edge: new Float32Array(columns),
@@ -15208,7 +15396,7 @@ function sea(reduced = false) {
         }
       }
     }
-    const lift2 = 79 * tanh13(tide), slope = 140 * tanh13(tilt);
+    const lift = 79 * tanh13(tide), slope = 140 * tanh13(tilt);
     for (let i = 0; i < bands.length; i++) {
       const { edge } = bands[i];
       const row = i - 2;
@@ -15219,7 +15407,7 @@ function sea(reduced = false) {
         const carrier = layers[i](x - travel + 58 * sin30(6e-3 * x + i + 0.26 * beat));
         const cross = 21 * sin30(0.013 * x + i * 3 + 0.43 * beat);
         const shift = 125 * tanh13(((carrier + cross) * swell + edge[j]) / 125);
-        edge[j] = row * step4 + arc + shift - lift2 + slope * (u2 - 0.5);
+        edge[j] = row * step4 + arc + shift - lift + slope * (u2 - 0.5);
       }
     }
     return { beat, bands };
@@ -15344,19 +15532,19 @@ function scatter(pixels, edge, { name, x, age, power, high, seed: seed2, life: l
       const a = rnd(), b = rnd(), size7 = rnd(), drift = rnd() - 0.5;
       const u2 = life2 * (1 + 0.55 * size7) - 0.17 * b;
       if (u2 <= 0 || u2 >= 1) continue;
-      let px, lift2;
+      let px, lift;
       if (skip) {
         px = x + 370 * age - 88 * a;
-        lift2 = 65 * abs16(sin30(tau12 * 1.5 * u2)) * (1 - u2) + 22 * drift;
+        lift = 65 * abs16(sin30(tau12 * 1.5 * u2)) * (1 - u2) + 22 * drift;
       } else if (drum) {
         px = x + (i % 2 ? 1 : -1) * age * (high ? 490 : 370) + drift * 86;
-        lift2 = (high ? 26 : 13) * a * sin30(PI19 * u2) - 20 * b;
+        lift = (high ? 26 : 13) * a * sin30(PI19 * u2) - 20 * b;
       } else {
         px = x + 135 * age + (80 + 300 * u2) * drift;
-        lift2 = (36 + 130 * a) * 4 * u2 * (1 - u2) - 34 * b;
+        lift = (36 + 130 * a) * 4 * u2 * (1 - u2) - 34 * b;
       }
       if (px < 0 || px > width6) continue;
-      const py = at(edge, px) + 1 - lift2 * sqrt22(power);
+      const py = at(edge, px) + 1 - lift * sqrt22(power);
       const radius4 = (2 + 6.5 * size7) * sqrt22(power) * min29(1, u2 * 14) * (1 - u2 * u2);
       if (radius4 > 0.4) speck(pixels, px, py, radius4, foam[colour3]);
     }
@@ -15391,41 +15579,562 @@ function lagoon(c, reduced = false) {
   };
 }
 
+// harmonium-fields.js
+var { abs: abs17, atan2: atan24, cos: cos27, floor: floor30, min: min30, max: max31, PI: PI20, sin: sin31, sqrt: sqrt23 } = Math;
+var half2 = PI20 / 2;
+var tau13 = PI20 * 2;
+var fract8 = (x) => x - floor30(x);
+var mix4 = (a, b, t) => a + (b - a) * t;
+function ease11(t) {
+  t = min30(1, max31(0, t));
+  return t * t * (3 - 2 * t);
+}
+function axis(a, b, t) {
+  if (t === 0) return a;
+  if (t === 1) return b;
+  const d = 2 * (b - a);
+  return a + 0.5 * atan24(t * sin31(d), 1 - t + t * cos27(d));
+}
+function moons(x, y, r) {
+  const left = x < 0;
+  const u2 = x + (left ? 0.237 : -0.22);
+  const v = y + (left ? 0.16 : -0.17) * (1 + 0.5 * r.pitch);
+  const d = sqrt23(u2 * u2 + v * v) / (left ? 0.235 : 0.177 + r.reach * 0.04);
+  const a = atan24(v, u2);
+  const grid3 = 0.6 * sin31(17 * x + 3 * sin31(8 * y)) + 0.4 * sin31(28 * y - 13 * x);
+  return [axis(a + half2, grid3, ease11(12 * (d - 0.96))), d < 1 ? 0.42 * d : 0.52 + 0.33 * sin31(d * 3)];
+}
+function silk(x, y, r) {
+  const a = (6 + r.reach * 3) * x + r.pitch;
+  const height8 = 0.148 + r.curl * 0.08;
+  return [atan24(height8 * (6 + r.reach * 3) * cos27(a), 1), (y - height8 * sin31(a)) * 1.63];
+}
+function tiles2(x, y, r) {
+  const n2 = 3.2 + 4 * r.reach;
+  const u2 = n2 * x + 0.22 * sin31(8 * y + r.pitch);
+  const v = n2 * y + 0.2 * cos27(7 * x);
+  const a = fract8(u2) - 0.5, b = fract8(v) - 0.5;
+  const twist = ((floor30(u2) + floor30(v)) % 2 ? -1 : 1) * (0.28 + 0.24 * r.curl);
+  return [atan24(a ** 3, -(b ** 3)) + twist, 1.65 * max31(abs17(a), abs17(b)) + 0.16 * sin31(u2 + v)];
+}
+function poles(x, y, r) {
+  const s = 0.128 + 0.145 * r.reach;
+  const a = atan24(y, x + s), b = atan24(y, x - s);
+  return [a + b + half2 + 0.18 * r.curl, (a - b) / PI20 + 0.15 * r.pitch];
+}
+function relief(x, y, r) {
+  const u2 = 10 * x + 2.2 * sin31(6 * y + r.curl);
+  const v = 13 * y + 1.9 * cos27(9 * x);
+  const w = 32 * (x + y) + 3 * sin31(17 * (x - y));
+  const dx2 = 10 * cos27(u2) - 17.1 * sin31(9 * x) * cos27(v);
+  const dy = 13.2 * cos27(6 * y + r.curl) * cos27(u2) + 13 * cos27(v);
+  const ripple = 0.22 * cos27(w), skew5 = 51 * cos27(17 * (x - y));
+  return [
+    atan24(dx2 + ripple * (32 + skew5), -dy - ripple * (32 - skew5)),
+    0.36 * (sin31(u2) + sin31(v) + 0.22 * sin31(w))
+  ];
+}
+function tracks(x, y, r) {
+  const n2 = 2.7 + 2.8 * r.reach;
+  const v = (fract8(y * n2) - 0.5) / n2;
+  const offset = 0.144 * sin31(floor30(y * n2) * 5 + r.pitch);
+  const u2 = x - offset;
+  const end = 0.22 + r.curl * 0.1;
+  const dx2 = u2 - max31(-end, min30(end, u2));
+  return [atan24(dx2, -v), n2 * sqrt23(v * v + dx2 * dx2) + 0.13 * floor30(y * n2)];
+}
+function shell(x, y, r) {
+  const a = atan24(y, x), d = sqrt23(x * x + y * y);
+  const turn4 = 0.36 + r.curl * 0.21;
+  return [a + half2 - turn4, (a - Math.log(d + 1e-3) / Math.tan(turn4)) / PI20];
+}
+function scales(x, y, r) {
+  const n2 = 4 + r.reach * 6;
+  const row = floor30(y * n2);
+  const u2 = fract8(x * n2 + row * 0.5) - 0.5, v = fract8(y * n2) - 0.5;
+  const d = sqrt23(u2 * u2 + v * v);
+  return [atan24(v, u2) + half2 + r.curl * d, d * 1.37 + 0.28 * sin31(row * 2.4)];
+}
+function facets(x, y, r) {
+  const u2 = x + y, v = y - x;
+  const ripples2 = sin31(14 * u2 + r.pitch) + sin31(16 * v + 2.6 * sin31(8 * u2));
+  const fold2 = floor30(ripples2 * 1.7);
+  return [fold2 * PI20 / 6 + 0.13 * sin31(27 * x), 0.064 * fold2 + 0.94 * v];
+}
+var fields = [moons, silk, tiles2, poles, relief, tracks, shell, scales, facets];
+var palettes2 = [
+  ["163940", "397178", "8bb5ad", "e3dac1", "da583d", "ffb862"],
+  ["192944", "455b7c", "95a8b5", "f4e8ca", "ba815c", "ffe1a0"],
+  ["2b2e34", "53423e", "bd8059", "f9ca8d", "549c92", "cee4b1"],
+  ["222b44", "434d76", "9b99ab", "efdebf", "df6e54", "ffd497"],
+  ["123341", "266b82", "60bdb1", "b8d5b3", "e69630", "ffdc7a"],
+  ["261c33", "754457", "cc6a55", "fdd397", "749998", "e8e1ca"],
+  ["163241", "28606a", "62ada8", "e1e4be", "d77d36", "ffdb76"]
+];
+function between(list, position, callback) {
+  const i = floor30(position), k = (i % list.length + list.length) % list.length;
+  const t = ease11((fract8(position) - 0.22) / 0.56);
+  return callback(list[k], list[(k + 1) % list.length], t);
+}
+function palette8(position) {
+  return between(
+    palettes2,
+    position,
+    (a, b, t) => a.map((hex, i) => {
+      let colour3 = "#";
+      for (let j = 0; j < 6; j += 2) {
+        const from = parseInt(hex.slice(j, j + 2), 16), to = parseInt(b[i].slice(j, j + 2), 16);
+        colour3 += Math.round(mix4(from, to, t)).toString(16).padStart(2, "0");
+      }
+      return colour3;
+    })
+  );
+}
+function layout(average2, tilt, pitch, curl, reach) {
+  const sample7 = average2("sample");
+  const mean = (key2) => min30(1, average2(key2) / sample7);
+  const climb = mean("climb"), strides = mean("strides"), thirds = mean("thirds");
+  const broad = ease11((mean("leaps") - 0.38) / 0.35);
+  const rising = ease11((climb - 0.56) / 0.19) * (1 - ease11((thirds - 0.15) / 0.34));
+  const walking = ease11((strides - 0.29) / 0.2) * (1 - ease11((thirds - 0.3) / 0.18));
+  const held = mean("sustain"), bass = mean("bassRate"), chords = mean("chordRate");
+  const back = mean("backbeat");
+  const on = ease11(average2("heard"));
+  const off = mean("chordOff"), split = mean("chordSplit");
+  const cut = mean("bassSplit"), lift = mean("bassOff");
+  const still2 = ease11((held - 0.39) / 0.56);
+  const sweep = still2 * ease11(back / 0.25);
+  const open = on * (1 - rising * sweep);
+  const arc = average2("arc");
+  const phase = 1.8 * pitch + 0.5 * tilt + curl;
+  const sway = 0.39 * arc + 2 * (thirds - strides) + 0.72 * curl;
+  const swing = sin31(sway + phase);
+  const pulse2 = open * (0.59 + 0.41 * swing);
+  const answer = open * (0.59 - 0.41 * swing);
+  const echoes2 = 2.5 * pulse2 * split * cut * (1 - bass);
+  const facets2 = 1.8 * answer * split * (1 - cut) * lift;
+  const march = pulse2 * (1 - off) * back * (1 - still2);
+  const waves2 = 1.7 * answer * off * (1 - chords);
+  const fan = 1.4 * pulse2 * off * chords * (1 - held);
+  const concertina = 1.4 * answer * off * (1 - split) * (held + chords);
+  const rotor = 1.6 * answer * bass * (1 - chords) * lift;
+  const blocks = pulse2 * bass * chords * (0.6 + 0.4 * cos27(phase - sway));
+  const drift = open * still2 * (1 - sweep);
+  const travel = open * (1.8 * thirds + 2.15 * broad + 1.35 * strides + 2 * (bass - chords) + arc * (0.34 + 1.86 * drift - 0.18 * back) + 0.48 * sin31(phase));
+  const direction3 = open * (0.75 * (thirds - climb) + 0.31 * sin31(phase)) + 0.87 * march + 1.2 * waves2 + 0.6 * concertina;
+  const ink4 = [rising, walking * (1 - rising), (1 - walking) * (1 - rising), broad];
+  const fold2 = 0.94 * march + 0.82 * facets2 + 0.58 * blocks;
+  const pleat = (0.44 + 0.13 * pitch) * (1 + 0.24 * curl);
+  const release = open * ease11((reach - 0.36 * pulse2 - 0.35) / 0.54) * (1 - still2);
+  const scale4 = 1 + 0.12 * open * (walking - broad) - 0.34 * drift - 0.14 * echoes2 - 0.36 * release;
+  const aspect = 1 + 0.51 * march + 0.22 * waves2 + 0.43 * open * walking;
+  const band = 1 + 0.68 * rotor + 0.43 * facets2 - 0.43 * drift + 0.54 * concertina;
+  const step6 = tau13 / (5 + Math.round(4 * thirds));
+  const rosette = open * broad;
+  const arch = open * (1 - broad) * (1 - rising) * (1 - walking);
+  const swingPhase = 0.22 * arc + 0.54 * pitch + 0.38 * curl;
+  const bend2 = sin31(swingPhase);
+  const curlSize = 0.34 + 0.06 * bend2;
+  const slant = 0.11 * climb + 0.12 * thirds;
+  const mirror = open * walking * (1 - broad) * (1 - rising);
+  function map(x, y) {
+    let u2 = x * scale4 * aspect, v = y * scale4 / aspect;
+    let turn4 = 0;
+    if (rosette > 0 || fan > 0 || rotor > 0 || echoes2 > 0) {
+      const a = atan24(v, u2), d = sqrt23(u2 * u2 + v * v);
+      turn4 = rosette * step6 * floor30(a / step6 + 0.5) + (echoes2 * 0.58 + rotor * 0.72) * sin31((7 + 6 * reach) * d + phase);
+      const ca = cos27(turn4), sa = sin31(turn4);
+      const radial = 1 + rotor * 0.18 * cos27(7 * a + pitch) + fan * 0.1 * sin31(5 * a);
+      [u2, v] = [radial * (ca * u2 + sa * v), radial * (ca * v - sa * u2)];
+    }
+    if (waves2 > 0) u2 += 0.15 * waves2 * sin31(v * 9 + phase);
+    if (arch > 0) {
+      const bow = 1.4 * arch * (0.7 + 0.3 * cos27(phase));
+      v -= bow * (u2 * u2 - 0.12);
+      turn4 += atan24(2 * bow * u2, 1);
+    }
+    if (mirror > 0) {
+      const layer3 = floor30(u2 / curlSize + 0.5);
+      const offset2 = u2 - curlSize * layer3;
+      u2 = mix4(u2, (layer3 % 2 ? -1 : 1) * offset2 + slant, mirror);
+      if (layer3 % 2) turn4 += PI20 * 0.5 * mirror;
+    }
+    if (march > 0) v += 0.08 * march * abs17(sin31(7 * u2 + phase));
+    if (concertina > 0) v += 0.17 * concertina * sin31(u2 * 11 + phase);
+    if (facets2 > 0 || blocks > 0) {
+      const row = floor30(v / pleat), col = floor30(u2 / pleat);
+      u2 += (row % 2 ? -1 : 1) * (0.12 * facets2 + 0.2 * blocks);
+      v += (col % 2 ? 1 : -1) * 0.16 * blocks;
+    }
+    return [u2, v, turn4];
+  }
+  const response = cos27(sway - 0.35 * tilt + 1.9 * pitch);
+  const width10 = open * min30(0.3, 0.09 + 0.17 * (cut + off) + 0.11 * back + 0.09 * chords);
+  const spacing2 = 0.65 + 0.54 * strides + 0.52 * bass + 0.28 * bend2;
+  const offset = 0.31 * swingPhase + 0.28 * pitch + 0.4 * lift;
+  const interval = 4 + 8 * split + 3 * chords;
+  const cross = 1.45 * (back - lift) + 0.62 * swing;
+  const curve2 = 2.8 * (off - cut) + 2 * curl;
+  const repeat = 1.45 * split + 1.2 * reach;
+  function margin4(bandAt, x, y, u2, v) {
+    const level = 0.28 + 0.75 * response + 0.44 * sin31(interval * u2 + 4 * v + phase);
+    if (level <= 0) return false;
+    const beat = bandAt(x, y) * spacing2 + cross * u2 + curve2 * v + repeat * (u2 * u2 + v * v) + offset;
+    return abs17(fract8(beat) - 0.5) < width10 * min30(1, level);
+  }
+  return { open, travel, direction: direction3, ink: ink4, map, band, fold: fold2, margin: margin4, echoes: echoes2, drift };
+}
+var dyes = [
+  ["163940", "397178", "8bb5ad", "e3dac1", "da583d", "ffb862"],
+  ["192449", "354cad", "7382f7", "b5e8ff", "df4386", "ffd9cc"],
+  ["213725", "58812a", "bed444", "f7e391", "ed6831", "fffadd"],
+  ["302040", "7c3363", "df6d85", "f6c2ba", "89ceca", "fff2d9"]
+].map((row) => row.map((hex) => parseInt(hex, 16)));
+function dye3(ink4, layout2, phase) {
+  const {
+    open,
+    ink: [a, b, c, d]
+  } = layout2;
+  if (!open) return ink4;
+  const strength = open * (0.69 + 0.19 * sin31(phase));
+  return ink4.map((hex, i) => {
+    const base2 = parseInt(hex.slice(1), 16);
+    let result = "#";
+    for (const k of [16, 8, 0]) {
+      const channel = (row) => row[i] >> k & 255;
+      const pigment3 = mix4(
+        a * channel(dyes[0]) + b * channel(dyes[1]) + c * channel(dyes[2]),
+        channel(dyes[3]),
+        d
+      );
+      result += Math.round(mix4(base2 >> k & 255, pigment3, strength)).toString(16).padStart(2, "0");
+    }
+    return result;
+  });
+}
+function reviser(at2, size7) {
+  return (base2, pulse2, root2) => {
+    const rules = at2(pulse2.t);
+    if (!rules) return;
+    const mean = (key2) => (rules[0][key2] + rules[1][key2] + rules[2][key2] + rules[3][key2]) / 4;
+    const weight = mean("weight");
+    if (!weight) return;
+    const amount = ease11(weight * 5);
+    const tilt = mean("tilt"), pitch = mean("pitch"), curl = mean("curl");
+    const x = mean("x"), y = mean("y"), reach = mean("reach");
+    const r = { pitch, reach, curl };
+    const branch = mean("sample") ? layout(mean, tilt, pitch, curl, reach) : void 0;
+    const travel = (branch?.travel ?? 0) + 0.6 * tilt + 0.95 * pitch + 0.5 * curl + 0.65 * (x - y);
+    const direction3 = (branch?.direction ?? 0) + 0.73 * tilt + 0.55 * y;
+    const ca = cos27(direction3), sa = sin31(direction3);
+    const focus = rules[root2 % 4];
+    const cx2 = (0.5 + 0.15 * x) * size7, cy2 = (0.5 + 0.15 * y) * size7;
+    const sample7 = between(fields, travel, (a, b, t) => (px, py, bandOnly) => {
+      const dx2 = (px - cx2) / size7, dy = (py - cy2) / size7;
+      const u2 = ca * dx2 + sa * dy, v = ca * dy - sa * dx2;
+      if (branch?.open) {
+        const [x2, y2, angle] = branch.map(u2, v);
+        const [aa2, da2] = (t === 1 ? b : a)(x2, y2, r);
+        const [ab2, db2] = t > 0 && t < 1 ? b(x2, y2, r) : [aa2, da2];
+        if (bandOnly)
+          return mix4(da2, db2, t) * branch.band + 0.35 * branch.echoes * sin31(24 * x2 + curl);
+        const theta = axis(aa2, ab2, t);
+        const local = theta + angle;
+        const snapped = PI20 / 4 * Math.round(local * 4 / PI20);
+        const fold2 = min30(1, branch.fold);
+        return axis(local, snapped, fold2);
+      }
+      if (!t) return a(u2, v, r)[bandOnly ? 1 : 0];
+      if (t === 1) return b(u2, v, r)[bandOnly ? 1 : 0];
+      const [aa, da] = a(u2, v, r), [ab, db] = b(u2, v, r);
+      return bandOnly ? mix4(da, db, t) : axis(aa, ab, t);
+    });
+    const bandAt = (x2, y2) => sample7(x2, y2, true);
+    const phase = 0.49 * tilt - 1.5 * curl + 1.35 * pitch;
+    const colours5 = palette8(phase);
+    const ink4 = branch ? dye3(colours5, branch, phase) : colours5;
+    return {
+      amount,
+      drift: branch?.drift ?? 0,
+      field: {
+        cx: mix4(base2.cx, cx2 + 0.21 * size7 * focus.x, amount),
+        cy: mix4(base2.cy, cy2 + 0.21 * size7 * focus.y, amount),
+        radius: base2.radius * (1 + 0.5 * focus.weight * focus.pitch),
+        margin: branch?.open ? (x2, y2) => branch.margin(bandAt, x2, y2, (x2 - cx2) / size7, (y2 - cy2) / size7) : void 0,
+        angle(x2, y2) {
+          const a = sample7(x2, y2, false) + direction3;
+          return amount === 1 ? a : axis(base2.angle(x2, y2), a, amount);
+        }
+      },
+      colour(p2, i, fallback) {
+        if (amount < fract8(i * 0.618 + 0.1)) return fallback;
+        const stripe2 = fract8(bandAt(p2.x, p2.y) + 0.28 * y);
+        if (stripe2 < 0.048 || pulse2.name === "melody" && i === 0) return ink4[5];
+        if (stripe2 < 0.21) return ink4[4];
+        return ink4[floor30(3.99 * (0.5 - 0.5 * cos27(6.8 * (stripe2 - 0.15))))];
+      },
+      forget(old, fraction) {
+        if (old.root !== root2 || old.name !== pulse2.name || pulse2.t - old.t < 1.5) return false;
+        const d = abs17(old.fraction - fraction);
+        return focus.weight > 0.35 && min30(d, 1 - d) < 0.048 * focus.weight ** 2;
+      }
+    };
+  };
+}
+
+// walk/listen.js
+var { PI: PI21, sin: sin32, cos: cos28, min: min31, max: max32, tanh: tanh14, abs: abs18 } = Math;
+var tau14 = 2 * PI21;
+var clamp11 = (x) => min31(1, max32(0, x));
+var lerp9 = (a, b, u2) => a + (b - a) * u2;
+var empty = () => ({ x: 0, y: 0, tilt: 0, pitch: 0, reach: 0, curl: 0, weight: 0 });
+function revise(old, notes) {
+  const lead2 = notes.filter((p2) => p2.name === "melody");
+  const line = lead2.length >= 2 ? lead2 : notes;
+  const pitches2 = line.filter((p2) => Number.isFinite(p2.pitch)).map((p2) => p2.pitch / 100);
+  const last = pitches2.at(-1) ?? 0;
+  const bass = notes.findLast((p2) => p2.name === "bass" && Number.isFinite(p2.pitch));
+  const root2 = (bass?.pitch ?? notes.findLast((p2) => p2.name === "chord")?.pitch ?? 0) / 100;
+  let gaps = 0, steps3 = 0, bend2 = 0;
+  for (let i = 1; i < line.length; i++) {
+    const dt = line[i].t - line[i - 1].t;
+    gaps += dt * dt;
+  }
+  for (let i = 1; i < pitches2.length; i++) {
+    const d = pitches2[i] - pitches2[i - 1];
+    steps3 += abs18(d);
+    bend2 += (i % 2 ? 1 : -1) * d;
+  }
+  const pace = Math.sqrt(gaps / max32(1, line.length - 1));
+  const leap = steps3 / max32(1, pitches2.length - 1);
+  const power = notes.reduce((s, p2) => s + (p2.amount ?? 1), 0) / notes.length;
+  const offbeat = notes.filter((p2) => p2.name === "drum" || p2.name === "pluck").length;
+  const turn4 = tanh14((last - (pitches2[0] ?? 0)) / 7 + 0.08 * bend2);
+  const angle = tau14 * (last - root2) / 12 + 2 * pace + 0.09 * offbeat;
+  const reach = tanh14(0.13 * leap + 0.5 * pace);
+  const gain2 = (0.16 + 0.28 * power) * (0.8 + 0.2 * reach);
+  return {
+    x: lerp9(old.x, cos28(angle) * (0.45 + 0.55 * reach), 0.68),
+    y: lerp9(old.y, sin32(angle) * (0.45 + 0.55 * reach), 0.68),
+    tilt: old.tilt + 0.68 * turn4 + 0.18 * sin32(root2 * tau14 / 12) + 0.1 * offbeat,
+    pitch: lerp9(old.pitch, sin32(last * tau14 / 12), 0.65),
+    reach: lerp9(old.reach, reach, 0.72),
+    curl: lerp9(old.curl, tanh14(bend2 * 0.13 + pace - 0.4), 0.56),
+    weight: lerp9(old.weight, 1, gain2)
+  };
+}
+function listen(pulses = [], span2 = 1, opening6) {
+  const home = Array.from(
+    { length: 4 },
+    () => opening6 ? { ...empty(), ...Object.fromEntries(openingKeys.map((key2) => [key2, 0])), arc: 0 } : empty()
+  );
+  const changes = [];
+  let rules = home, notes = [], strength = 0, previous = -Infinity;
+  function hear(batch) {
+    for (const p2 of batch) {
+      if (p2.name !== "clock" && p2.amount <= 0) continue;
+      opening6?.hear(p2);
+      if (p2.name === "clock") continue;
+      notes.push(p2);
+      strength += (p2.amount ?? 1) * (p2.name === "melody" ? 1.5 : 1);
+      if (strength < (changes.length ? 14 : 28) * span2 || p2.t - previous < 3 * span2) continue;
+      const i = changes.length % home.length;
+      const next = rules.slice();
+      next[i] = revise(rules[i], notes);
+      if (opening6) Object.assign(next[i], opening6.read(rules[i], next[i]));
+      changes.push({ t: p2.t, i, from: rules[i], rules: next });
+      previous = p2.t;
+      rules = next;
+      notes = [];
+      strength = 0;
+    }
+  }
+  hear(pulses);
+  function count5(t) {
+    let lo = 0, hi = changes.length;
+    while (lo < hi) {
+      const mid = lo + hi >> 1;
+      if (changes[mid].t <= t) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  }
+  function at2(t) {
+    const change = changes[count5(t) - 1];
+    if (!change) return home;
+    const { rules: rules2, i, from } = change;
+    const a = clamp11((t - change.t) / (3 * span2));
+    if (a === 1) return rules2;
+    const state = rules2.slice();
+    state[i] = {};
+    for (const key2 in from) state[i][key2] = lerp9(from[key2], rules2[i][key2], a * a * (3 - 2 * a));
+    return state;
+  }
+  function discardPast() {
+    if (changes.length > home.length)
+      changes.splice(0, Math.floor((changes.length - 1) / home.length) * home.length);
+  }
+  return { changes, count: count5, at: at2, home, hear, discardPast };
+}
+var openingKeys = [
+  "sample",
+  "climb",
+  "leaps",
+  "strides",
+  "thirds",
+  "sustain",
+  "bassRate",
+  "chordRate",
+  "bassOff",
+  "chordOff",
+  "bassSplit",
+  "chordSplit",
+  "backbeat",
+  "heard"
+];
+
+// harmonium-opening.js
+var { abs: abs19, min: min32, max: max33, round: round11, sin: sin33, PI: PI22 } = Math;
+var clamp12 = (x) => min32(1, max33(0, x));
+var octave = (a, b) => abs19(a - b - 12 * round11((a - b) / 12));
+function lineOf(notes) {
+  if (notes.length < 16) return notes;
+  const repeats = [0, 0];
+  for (let i = 2; i < 16; i++) if (octave(notes[i], notes[i - 2]) < 0.5) repeats[i % 2]++;
+  const side7 = repeats[0] > repeats[1] ? 0 : 1;
+  if (repeats[side7] < 5 || repeats[1 - side7] > 2) return notes;
+  return notes.filter((_, i) => i % 2 !== side7);
+}
+function contour(notes) {
+  const line = lineOf(notes).slice(0, 40);
+  let rise2 = 0, wide2 = 0, steps3 = 0, smallThirds = 0, largeThirds = 0;
+  for (let i = 1; i < line.length; i++) {
+    const d = line[i] - line[i - 1];
+    const gap2 = octave(line[i], line[i - 1]);
+    rise2 += Math.sign(d) * min32(1, abs19(d));
+    steps3 += clamp12(1 - abs19(gap2 - 2));
+    smallThirds += clamp12(1 - abs19(gap2 - 3));
+    largeThirds += clamp12(1 - abs19(gap2 - 4));
+    wide2 += clamp12(gap2 - 2);
+  }
+  const counts2 = Array(12).fill(0);
+  for (const pitch of line) counts2[(round11(pitch) % 12 + 12) % 12] += 1 / line.length;
+  const colour3 = counts2.reduce(
+    (sum2, v, i) => sum2 + v * (v + counts2[(i + 7) % 12]) * (counts2[(i + 4) % 12] - counts2[(i + 3) % 12]),
+    0
+  );
+  const neighbours = counts2.reduce(
+    (sum2, v, i) => sum2 + v * counts2[(i + 4) % 12] * counts2[(i + 5) % 12],
+    0
+  );
+  const n2 = max33(1, line.length - 1);
+  const confidence = clamp12((line.length - 1) / 25);
+  return {
+    climb: confidence * clamp12(0.5 + rise2 / n2),
+    leaps: confidence * wide2 / n2,
+    strides: confidence * steps3 / n2,
+    thirds: confidence * clamp12(0.5 + (largeThirds - smallThirds) / n2 + 20 * colour3 + 42 * (neighbours - 4e-3))
+  };
+}
+function opening5() {
+  const notes = [];
+  let clock, origin3, beat = 0.5, position = 0, melody;
+  let bass = 0, chords = 0, length3 = 0, durationCount = 0;
+  let back = 0, halves = 0, quarters = 0, sub = 0, drums = 0, span2 = 0;
+  function hear(p2) {
+    if (p2.name === "clock") {
+      if (span2 >= 64) return;
+      if (clock != null && p2.t > clock) {
+        position += p2.beats ?? 1;
+        beat = max33(0.15, min32(2, (p2.t - clock) / (p2.beats ?? 1)));
+      }
+      clock = p2.t;
+      return;
+    }
+    if (p2.name === "melody" && Number.isFinite(p2.pitch) && notes.length < 80) {
+      notes.push(p2.pitch / 100);
+      melody = void 0;
+    }
+    if (span2 >= 64) return;
+    origin3 ??= p2.t;
+    const at2 = clock == null ? (p2.t - origin3) / beat : position + (p2.t - clock) / beat;
+    span2 = min32(64, max33(span2, at2));
+    if (at2 >= 64) return;
+    if (p2.name === "bass") {
+      bass++;
+      halves += sin33(PI22 * at2) ** 2;
+      sub += sin33(2 * PI22 * at2) ** 2;
+      if (Number.isFinite(p2.duration)) {
+        durationCount++;
+        length3 += clamp12(p2.duration / (3 * beat));
+      }
+    } else if (p2.name === "chord") {
+      chords++;
+      back += sin33(PI22 * at2) ** 2;
+      quarters += sin33(2 * PI22 * at2) ** 2;
+    } else if (p2.name === "drum") drums++;
+  }
+  function read(old, next) {
+    const beats = max33(12, span2);
+    return {
+      ...melody ??= contour(notes),
+      sample: 1,
+      // Distance through changing phrases, even when successive turns
+      // cancel. Keep the first revision at the opening field.
+      arc: old?.weight ? old.arc + 0.44 * abs19(next.pitch - old.pitch) + 0.64 * abs19(next.curl - old.curl) + 0.52 * abs19(next.tilt - old.tilt) + 0.28 * abs19(next.y - old.y) + 0.22 * next.reach : 0,
+      sustain: durationCount ? length3 / durationCount : 0.5,
+      bassRate: clamp12(bass / (3 * beats)),
+      chordRate: clamp12(chords / (3 * beats)),
+      bassOff: halves / max33(1, bass),
+      chordOff: back / max33(1, chords),
+      bassSplit: sub / max33(1, bass),
+      chordSplit: quarters / max33(1, chords),
+      backbeat: clamp12(drums / beats),
+      heard: clamp12(span2 / 32)
+    };
+  }
+  return { hear, read };
+}
+function listenHarmonium(pulses, span2) {
+  return listen(pulses, span2, opening5());
+}
+
 // harmonium.js
-var { abs: abs17, atan2: atan24, cos: cos27, floor: floor30, max: max31, min: min30, PI: PI20, round: round11, sin: sin31 } = Math;
+var { abs: abs20, atan2: atan25, cos: cos29, floor: floor31, max: max34, min: min33, PI: PI23, round: round12, sin: sin34 } = Math;
 var side5 = 1280;
-var tau13 = 2 * PI20;
+var reviser2 = (at2) => reviser(at2, side5);
+var tau15 = 2 * PI23;
 var paper8 = "#09131c";
 var gap = 4.85;
 var step5 = 2.1;
 var margin3 = 3;
-var clamp11 = (v, lo, hi) => min30(hi, max31(lo, v));
-var octave = (cents) => (cents % 1200 + 1200) % 1200;
-var fract8 = (x) => x - floor30(x);
+var clamp13 = (v, lo, hi) => min33(hi, max34(lo, v));
+var octave2 = (cents) => (cents % 1200 + 1200) % 1200;
+var fract9 = (x) => x - floor31(x);
 var golden = 0.61803398875;
 function field6(root2) {
-  const a = tau13 * root2 / 12;
-  const cx2 = 0.5 + 0.19 * cos27(a + 0.58);
-  const cy2 = 0.5 + 0.21 * sin31(a + 0.58);
-  const radius4 = 0.298 + 0.044 * cos27(3 * a + 0.82);
+  const a = tau15 * root2 / 12;
+  const cx2 = 0.5 + 0.19 * cos29(a + 0.58);
+  const cy2 = 0.5 + 0.21 * sin34(a + 0.58);
+  const radius4 = 0.298 + 0.044 * cos29(3 * a + 0.82);
   const n2 = 112, stride6 = (n2 + 1) * 2;
   const map = new Float32Array(stride6 * (n2 + 1));
   for (let j = 0; j <= n2; j++)
     for (let i = 0; i <= n2; i++) {
       const x = i / n2, y = j / n2, u2 = x - cx2, v = y - cy2;
       const d2 = u2 * u2 + v * v + 1e-7;
-      const bend2 = 0.31 * sin31(9 * y + 4 * x + 2 * a) + 0.17 * cos27(15 * x - 7 * y + a) + 0.064 * sin31(35 * y + 19 * x - a);
+      const bend2 = 0.31 * sin34(9 * y + 4 * x + 2 * a) + 0.17 * cos29(15 * x - 7 * y + a) + 0.064 * sin34(35 * y + 19 * x - a);
       const theta = 2 * (a * 0.5 - 0.41 + bend2);
       const weight = 1 / (1 + (d2 / (radius4 * radius4)) ** 3);
       const k = j * stride6 + i * 2;
-      map[k] = (1 - weight) * cos27(theta) + weight * (v * v - u2 * u2) / d2;
-      map[k + 1] = (1 - weight) * sin31(theta) - weight * 2 * u2 * v / d2;
+      map[k] = (1 - weight) * cos29(theta) + weight * (v * v - u2 * u2) / d2;
+      map[k + 1] = (1 - weight) * sin34(theta) - weight * 2 * u2 * v / d2;
     }
   function angle(x, y) {
-    const u2 = x * n2 / side5, v = y * n2 / side5, i = floor30(u2), j = floor30(v), dx2 = u2 - i, dy = v - j;
+    const u2 = x * n2 / side5, v = y * n2 / side5, i = floor31(u2), j = floor31(v), dx2 = u2 - i, dy = v - j;
     const k = j * stride6 + 2 * i, l = k + stride6;
     const a2 = (1 - dx2) * (1 - dy), b = dx2 * (1 - dy), c = (1 - dx2) * dy, d = dx2 * dy;
-    return 0.5 * atan24(
+    return 0.5 * atan25(
       a2 * map[k + 1] + b * map[k + 3] + c * map[l + 1] + d * map[l + 3],
       a2 * map[k] + b * map[k + 2] + c * map[l] + d * map[l + 2]
     );
@@ -15435,7 +16144,7 @@ function field6(root2) {
 function spacing() {
   const stride6 = Math.ceil(side5 / gap) + 2;
   const bins2 = Array(stride6 * stride6);
-  const bin = (x, y) => (floor30(y / gap) + 1) * stride6 + floor30(x / gap) + 1;
+  const bin = (x, y) => (floor31(y / gap) + 1) * stride6 + floor31(x / gap) + 1;
   let count5 = 0;
   function clear(x, y, id, index2) {
     if (x < margin3 || y < margin3 || x >= side5 - margin3 || y >= side5 - margin3) return false;
@@ -15445,7 +16154,7 @@ function spacing() {
         const list = bins2[i];
         if (!list) continue;
         for (const p2 of list) {
-          if (id === p2.id && abs17(p2.index - index2) <= 3) continue;
+          if (id === p2.id && abs20(p2.index - index2) <= 3) continue;
           const dx2 = p2.x - x, dy = p2.y - y;
           if (dx2 * dx2 + dy * dy < gap * gap) return false;
         }
@@ -15474,11 +16183,11 @@ function spacing() {
     }
   };
 }
-function trace8(space2, field7, x, y, turn3, id) {
-  if (!space2.clear(x, y)) return;
-  const offset = turn3 ? PI20 / 2 : 0;
+function trace8(space2, field7, x, y, turn4, id) {
+  if (!space2.clear(x, y) || field7.margin?.(x, y)) return;
+  const offset = turn4 ? PI23 / 2 : 0;
   const t = field7.angle(x, y) + offset;
-  const seed2 = space2.add({ x, y, id, index: 0, dx: cos27(t), dy: sin31(t) });
+  const seed2 = space2.add({ x, y, id, index: 0, dx: cos29(t), dy: sin34(t) });
   function arm(sign2) {
     let p2 = seed2;
     const pts = [];
@@ -15486,15 +16195,15 @@ function trace8(space2, field7, x, y, turn3, id) {
       const ux = p2.dx, uy = p2.dy;
       const mx = p2.x + 0.5 * step5 * sign2 * ux, my = p2.y + 0.5 * step5 * sign2 * uy;
       const angle = field7.angle(mx, my) + offset;
-      let dx2 = cos27(angle), dy = sin31(angle);
+      let dx2 = cos29(angle), dy = sin34(angle);
       const dot2 = dx2 * ux + dy * uy;
-      if (abs17(dot2) < 0.78) break;
+      if (abs20(dot2) < 0.78) break;
       if (dot2 < 0) {
         dx2 = -dx2;
         dy = -dy;
       }
       const x2 = p2.x + step5 * sign2 * dx2, y2 = p2.y + step5 * sign2 * dy;
-      if ((x2 - field7.cx) ** 2 + (y2 - field7.cy) ** 2 < gap * gap * 2 || !space2.clear(x2, y2, id, sign2 * j))
+      if ((x2 - field7.cx) ** 2 + (y2 - field7.cy) ** 2 < gap * gap * 2 || !space2.clear(x2, y2, id, sign2 * j) || field7.margin?.(x2, y2))
         break;
       p2 = space2.add({ x: x2, y: y2, id, index: sign2 * j, dx: dx2, dy });
       pts.push(p2);
@@ -15514,27 +16223,31 @@ var inks8 = {
   melody: ["#aa553b", "#df713e", "#f49c50", "#ffd47a", "#ffc677", "#f0884d", "#c56242"],
   pluck: ["#254658", "#356175", "#49798a", "#699598", "#92afa8", "#739aa4", "#477885"]
 };
-function dress(line, part, group, i, strength) {
+function dress(line, part, group, i, strength, revision2) {
+  const mix5 = revision2?.amount ?? 0;
   const pts = line.points, n2 = pts.length;
   const level = part === "bass" ? 1 : part === "melody" ? 0.85 : 0.84;
-  const weight = gap * 0.46 * level * (0.46 + 0.54 * Math.sqrt(min30(1, n2 / 220))) * (0.82 + 0.18 * strength);
+  const original3 = gap * 0.46 * level * (0.46 + 0.54 * Math.sqrt(min33(1, n2 / 220))) * (0.82 + 0.18 * strength);
+  const weight = original3 + mix5 * (gap * (part === "bass" ? 0.497 : 0.46) - original3);
   const inksForPart = inks8[part];
-  const shade3 = fract8(group * 0.3819 + i * 0.066);
-  const tone2 = 0.5 - 0.49 * cos27(tau13 * shade3);
-  line.ink = inksForPart[round11(tone2 * (inksForPart.length - 1))];
+  const shade3 = fract9(group * 0.3819 + i * 0.066);
+  const tone2 = 0.5 - 0.49 * cos29(tau15 * shade3);
+  line.ink = inksForPart[round12(tone2 * (inksForPart.length - 1))];
+  line.chunk = revision2 ? 16 : 6;
+  if (revision2) line.ink = revision2.colour(pts[floor31(n2 / 2)], i, line.ink);
   for (let j = 0; j < n2; j++) {
     const p2 = pts[j];
-    const r = weight * sin31(PI20 * j / (n2 - 1)) ** 0.62;
+    const r = weight * sin34(PI23 * j / (n2 - 1)) ** (0.62 - 0.29 * mix5);
     p2.nx = -p2.dy * r;
     p2.ny = p2.dx * r;
   }
 }
 function beside(line, fraction, distance3) {
-  const pts = line.points, p2 = pts[round11(fraction * (pts.length - 1))];
+  const pts = line.points, p2 = pts[round12(fraction * (pts.length - 1))];
   return [p2.x - p2.dy * distance3, p2.y + p2.dx * distance3];
 }
 function plate4(rewrite) {
-  const space2 = spacing(), groups = [], fields = [];
+  const space2 = spacing(), groups = [], fields2 = [];
   let root2 = 0, turned = false, serial = 0, pathId = 0, lastBass, beat = 0.53, tick;
   let unpitched = 0;
   function retire(index2 = 0) {
@@ -15546,13 +16259,13 @@ function plate4(rewrite) {
   function strike5(pulse2, breadth2 = 1) {
     const { name, t, pitch, amount = 1 } = pulse2;
     if (name === "clock") {
-      if (tick != null && t > tick) beat = clamp11((t - tick) / (pulse2.beats || 1), 0.22, 1.1);
+      if (tick != null && t > tick) beat = clamp13((t - tick) / (pulse2.beats || 1), 0.22, 1.1);
       tick = t;
       return;
     }
     if (!(amount > 0)) return;
     if (name === "chord") {
-      root2 = Number.isFinite(pitch) ? round11(octave(pitch) / 100) % 12 : (root2 + 5) % 12;
+      root2 = Number.isFinite(pitch) ? round12(octave2(pitch) / 100) % 12 : (root2 + 5) % 12;
       return;
     }
     if (name === "drum") {
@@ -15560,58 +16273,69 @@ function plate4(rewrite) {
       return;
     }
     if (!Object.hasOwn(inks8, name)) return;
-    const original3 = fields[root2] ??= field6(root2);
+    const original3 = fields2[root2] ??= field6(root2);
     const revision2 = rewrite?.(original3, pulse2, root2);
     const f2 = revision2?.field ?? original3;
-    const turn3 = turned;
+    const turn4 = turned;
     turned = false;
-    const fraction = Number.isFinite(pitch) ? octave(pitch) / 1200 : fract8(++unpitched * golden);
+    const fraction = Number.isFinite(pitch) ? octave2(pitch) / 1200 : fract9(++unpitched * golden);
     const bass = name === "bass", melody = name === "melody";
     const index2 = serial++;
     const retired = [];
-    const group = { index: index2, root: root2, turn: turn3, name, t, lines: [], beat, fraction };
+    const group = { index: index2, root: root2, turn: turn4, name, t, lines: [], beat, fraction };
     if (revision2?.forget) {
       for (let i = groups.length - 1; i >= 0; --i)
-        if (revision2.forget(groups[i], fraction)) retired.push(retire(i));
+        if (revision2.forget(groups[i], fraction)) {
+          retired.push(retire(i));
+          break;
+        }
     }
     const { lines: lines3 } = group;
-    while (groups.length && (space2.coverage > 0.695 || groups.length >= 240)) retired.push(retire());
-    const strength = clamp11(amount, 0, 1);
-    const wanted = 1 + round11((bass ? 34 : melody ? turn3 ? 17 : 10 : 20) * breadth2 * (0.6 + 0.4 * strength));
-    const start = tau13 * (fraction + 0.11 + root2 / 12);
-    const r = f2.radius * (0.59 + 0.19 * sin31(tau13 * fraction));
-    const target = [f2.cx + cos27(start) * r, f2.cy + sin31(start) * r];
+    const mix5 = revision2?.amount ?? 0;
+    const limit2 = 240 + (27 - 15 * (revision2?.drift ?? 0) - 240) * mix5;
+    while (groups.length && (space2.coverage > 0.695 + mix5 * 0.09 || groups.length >= limit2))
+      retired.push(retire());
+    const strength = clamp13(amount, 0, 1);
+    const count5 = 1 + round12((bass ? 34 : melody ? turn4 ? 17 : 10 : 20) * breadth2 * (0.6 + 0.4 * strength));
+    const goal = mix5 ? min33(
+      0.8,
+      space2.coverage + (0.04 + 0.028 * strength + 0.05 * (revision2?.drift ?? 0)) * breadth2
+    ) : Infinity;
+    const wanted = count5 + round12((count5 - 1) * mix5 * 6);
+    const start = tau15 * (fraction + 0.11 + root2 / 12);
+    const r = f2.radius * (0.59 + 0.19 * sin34(tau15 * fraction));
+    const target = [f2.cx + cos29(start) * r, f2.cy + sin34(start) * r];
     const anchor = lastBass?.root === root2 ? lastBass.spine : null;
     const recent = groups.at(-1)?.spine;
     let minimum = bass ? 132 : melody ? 34 : 59;
     function tryLine(x, y, eitherAxis = false) {
       if (eitherAxis) {
-        const other = trace8(space2, f2, x, y, !turn3, ++pathId);
+        const other = trace8(space2, f2, x, y, !turn4, ++pathId);
         if (!other) return false;
         space2.remove(other.points);
         if (other.points.length < minimum) return false;
       }
-      const line = trace8(space2, f2, x, y, turn3, ++pathId);
+      const line = trace8(space2, f2, x, y, turn4, ++pathId);
       if (!line) return false;
       if (!lines3.length && line.points.length < minimum) {
         space2.remove(line.points);
         return false;
       }
-      dress(line, name, index2, lines3.length, strength);
+      dress(line, name, index2, lines3.length, strength, revision2);
       lines3.push(line);
       return true;
     }
     const base2 = melody ? anchor : !bass ? recent : null;
     if (base2)
       for (let i = 0; i < 75 && !lines3.length; i++) {
-        const u2 = 0.06 + 0.88 * fraction + 9e-3 * sin31(i * 4) * floor30(i / 17);
-        const distance3 = (i % 2 ? 1 : -1) * gap * (1.16 + floor30(i / 2) * (melody ? 1.04 : 1.88));
+        const u2 = 0.06 + 0.88 * fraction + 9e-3 * sin34(i * 4) * floor31(i / 17);
+        const distance3 = (i % 2 ? 1 : -1) * gap * (1.16 + floor31(i / 2) * (melody ? 1.04 : 1.88));
         tryLine(...beside(base2, u2, distance3), melody);
       }
     if (!lines3.length && (bass || melody)) {
       for (let i = 0; i < 42 && !lines3.length; i++) {
-        const a = tau13 * golden * i, d = gap * i * 0.69;
-        tryLine(target[0] + cos27(a) * d, target[1] + sin31(a) * d);
+        const a = tau15 * golden * i, d = gap * i * 0.69;
+        tryLine(target[0] + cos29(a) * d, target[1] + sin34(a) * d);
       }
     }
     while (!lines3.length) {
@@ -15620,8 +16344,8 @@ function plate4(rewrite) {
         if (i === 64) minimum = 10;
         const k = index2 * 101 + i + 1;
         tryLine(
-          side5 * fract8(0.37 + 0.754877666 * k + fraction * 0.31),
-          side5 * fract8(0.81 + 0.569840291 * k)
+          side5 * fract9(0.37 + 0.754877666 * k + fraction * 0.31),
+          side5 * fract9(0.81 + 0.569840291 * k)
         );
       }
       if (lines3.length) break;
@@ -15629,12 +16353,24 @@ function plate4(rewrite) {
       retired.push(retire());
     }
     group.spine = lines3[0];
-    for (let j = 0; j < wanted * 8 && lines3.length < wanted; j++) {
+    const attempts = mix5 ? wanted : wanted * 8;
+    for (let j = 0; j < attempts && lines3.length < wanted && space2.coverage < goal; j++) {
       const k = lines3.length - 1;
-      const source2 = lines3[j % 4 === 3 ? floor30(fract8(j * golden) * lines3.length) : k];
-      const u2 = 0.14 + 0.72 * fract8(0.39 + j * golden);
-      const d = gap * (1.068 + 0.04 * sin31(j * 3.2));
+      const source2 = lines3[j % 4 === 3 ? floor31(fract9(j * golden) * lines3.length) : k];
+      const u2 = 0.14 + 0.72 * fract9(0.39 + j * golden);
+      const d = gap * (1.068 + 0.04 * sin34(j * 3.2));
       if (!tryLine(...beside(source2, u2, d))) tryLine(...beside(source2, u2, -d));
+    }
+    if (mix5 && lines3.length < wanted && space2.coverage < 0.76) {
+      for (let j = 0; j < wanted * 3 && lines3.length < wanted && space2.coverage < goal; j++) {
+        const k = 989 * index2 + j;
+        if (j % 10 === 0)
+          tryLine(side5 * fract9(k * 0.754877666), side5 * fract9(k * 0.569840291 + fraction));
+        else {
+          const u2 = 0.16 + 0.68 * fract9(golden * k);
+          tryLine(...beside(lines3.at(-1), u2, (j % 2 ? 1 : -1) * gap * 1.05));
+        }
+      }
     }
     if (bass) lastBass = group;
     groups.push(group);
@@ -15667,59 +16403,47 @@ function section(ctx, pts, a, b) {
 function expose3(ctx, line, age) {
   const { points, seed: seed2, ink: ink4 } = line;
   const end = points.length - 1;
-  const length3 = max31(seed2, end - seed2);
-  const chunk = 6, target = min30(length3, chunk + floor30(age * length3 / chunk) * chunk);
+  const length3 = max34(seed2, end - seed2);
+  const chunk = line.chunk, target = min33(length3, chunk + floor31(age * length3 / chunk) * chunk);
   let old = line.drawn ?? 0;
   if (target > old) ctx.fillStyle = ink4;
   while (old < target) {
-    const tip = min30(length3, old + chunk);
-    if (!old) section(ctx, points, max31(0, seed2 - tip), min30(end, seed2 + tip));
+    const tip = min33(length3, old + chunk);
+    if (!old) section(ctx, points, max34(0, seed2 - tip), min33(end, seed2 + tip));
     else {
-      if (seed2 > old) section(ctx, points, max31(0, seed2 - tip), seed2 - old + 1);
-      if (end - seed2 > old) section(ctx, points, seed2 + old - 1, min30(end, seed2 + tip));
+      if (seed2 > old) section(ctx, points, max34(0, seed2 - tip), seed2 - old + 1);
+      if (end - seed2 > old) section(ctx, points, seed2 + old - 1, min33(end, seed2 + tip));
     }
     old = tip;
   }
   line.drawn = old;
   return old === length3;
 }
-function lift(ctx, group) {
-  ctx.strokeStyle = paper8;
-  ctx.lineWidth = gap * 1.11;
-  ctx.lineCap = ctx.lineJoin = "round";
-  ctx.beginPath();
-  for (const line of group.lines) {
-    const { points } = line;
-    const p2 = points[0];
-    ctx.moveTo(p2.x, p2.y);
-    for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
-  }
-  ctx.stroke();
-}
 function harmonium(ctx, reduced = false, rewrite) {
-  let sheet2, active, retained;
+  let sheet2, active, retained, music;
   return ({ t, pulses = [], reset, values = {} }) => {
     if (reset || !sheet2) {
-      sheet2 = plate4(rewrite);
+      if (!rewrite) music = listenHarmonium();
+      sheet2 = plate4(rewrite ?? reviser2(music.at));
       active = /* @__PURE__ */ new Set();
-      if (rewrite) retained = /* @__PURE__ */ new Set();
+      retained = /* @__PURE__ */ new Set();
       ctx.fillStyle = paper8;
       ctx.fillRect(0, 0, side5, side5);
     }
+    music?.hear(pulses);
     let rebuild = false;
     for (const event2 of pulses) {
       const added = sheet2.strike(event2, values.breadth);
       if (!added) continue;
       for (const old of added.retired) {
         active.delete(old);
-        if (retained) {
-          retained.delete(old);
-          if (old.spine.drawn) rebuild = true;
-        } else lift(ctx, old);
+        retained.delete(old);
+        if (old.spine.drawn) rebuild = true;
       }
       active.add(added.group);
-      retained?.add(added.group);
+      retained.add(added.group);
     }
+    music?.discardPast();
     if (rebuild) {
       ctx.fillStyle = paper8;
       ctx.fillRect(0, 0, side5, side5);
@@ -15733,7 +16457,7 @@ function harmonium(ctx, reduced = false, rewrite) {
       for (let i = 0; i < lines3.length; i++) {
         const line = lines3[i];
         const delay = beat * 0.54 * i / lines3.length;
-        const time = beat * (0.47 + min30(1, line.points.length / 450) * 1.32);
+        const time = beat * (0.47 + min33(1, line.points.length / 450) * 1.32);
         const age = reduced ? 1 : (elapsed - delay) / time;
         if (age < 0 || !expose3(ctx, line, age)) complete = false;
       }
@@ -15743,11 +16467,11 @@ function harmonium(ctx, reduced = false, rewrite) {
 }
 
 // substrate.js
-var { PI: PI21, sin: sin32, cos: cos28, floor: floor31, min: min31, max: max32 } = Math;
+var { PI: PI24, sin: sin35, cos: cos30, floor: floor32, min: min34, max: max35 } = Math;
 var paperWidth = 1280;
 var height6 = 1024;
 var width7 = paperWidth;
-var half2 = PI21 / 2;
+var half3 = PI24 / 2;
 var paper9 = packed("#f6f1e5");
 var seam = packed("#38261b");
 var earth = [
@@ -15764,7 +16488,7 @@ var earth = [
   "#647069",
   "#93412f"
 ].map(packed);
-var fract9 = (v) => v - floor31(v);
+var fract10 = (v) => v - floor32(v);
 function random7(seed2) {
   return () => (seed2 = Math.imul(1664525, seed2) + 1013904223 >>> 0) / 4294967296;
 }
@@ -15779,7 +16503,7 @@ var parts2 = {
   drum: { reach: 46, weight: 1.22, light: packed("#c42918") }
 };
 function space(lines3, x, y, dx2, dy, cutoff) {
-  let room = min31(
+  let room = min34(
     dx2 === 0 ? Infinity : ((dx2 > 0 ? width7 : 0) - x) / dx2,
     dy === 0 ? Infinity : ((dy > 0 ? height6 : 0) - y) / dy
   );
@@ -15806,26 +16530,26 @@ function city2(onStrike) {
     while (lines3.length && t - lines3[0].born >= memory - 1e-9) lines3.shift();
   }
   function strike5(p2, pigment3) {
-    const kind = p2.name, part = parts2[kind], power = min31(1, p2.amount);
+    const kind = p2.name, part = parts2[kind], power = min34(1, p2.amount);
     const i = serial[kind] || 0;
     serial[kind] = i + 1;
     const pitched = Number.isFinite(p2.pitch);
-    const degree = pitched ? fract9(p2.pitch / 1200) : fract9(0.27 + i * 0.382);
+    const degree = pitched ? fract10(p2.pitch / 1200) : fract10(0.27 + i * 0.382);
     const note4 = kind === "melody" && pitched;
     const tilt = note4 ? (degree - 0.5) * 0.42 : 0;
-    if (kind === "chord") hue2 = floor31(earth.length * degree);
+    if (kind === "chord") hue2 = floor32(earth.length * degree);
     const cutoff = p2.t - (power > 0.8 ? 7 : memory);
     const lean = -0.95 + degree * 1.78 + (rnd() - 0.5) * 0.26;
     const choices = [];
     function tryWay(x, y, angle, parent = 0, boundaryOnly = false) {
       const limit2 = boundaryOnly ? Infinity : cutoff;
-      const dx2 = cos28(angle), dy = sin32(angle);
+      const dx2 = cos30(angle), dy = sin35(angle);
       const run = space(lines3, x, y, dx2, dy, limit2);
       const back = part.both ? space(lines3, x, y, -dx2, -dy, limit2) : 0;
       const length4 = run + back;
       if (length4 < 8) return;
       const mx = x + (run - back) * dx2 / 2, my = y + (run - back) * dy / 2;
-      const halfWidth = min31(
+      const halfWidth = min34(
         260,
         space(lines3, mx, my, -dy, dx2, cutoff),
         space(lines3, mx, my, dy, -dx2, cutoff)
@@ -15834,12 +16558,12 @@ function city2(onStrike) {
     }
     for (let j = 0; j < 36; j++) {
       if (lines3.length && kind !== "chord") {
-        const parent = lines3[floor31(rnd() * lines3.length)];
-        const offset = (0.06 + 0.88 * fract9(degree + rnd())) * parent.length - parent.back;
+        const parent = lines3[floor32(rnd() * lines3.length)];
+        const offset = (0.06 + 0.88 * fract10(degree + rnd())) * parent.length - parent.back;
         tryWay(
           parent.x + offset * parent.dx,
           parent.y + offset * parent.dy,
-          parent.angle + (rnd() < 0.5 ? half2 : -half2) + tilt,
+          parent.angle + (rnd() < 0.5 ? half3 : -half3) + tilt,
           parent.id
         );
       } else {
@@ -15848,9 +16572,9 @@ function city2(onStrike) {
     }
     if (!choices.length) tryWay((0.2 + 0.6 * rnd()) * width7, height6 / 2, lean, 0, true);
     choices.sort((a, b) => b.worth - a.worth);
-    const path2 = choices[floor31((1 - power) * choices.length * 0.8)];
+    const path2 = choices[floor32((1 - power) * choices.length * 0.8)];
     const span2 = path2.run + path2.back;
-    const length3 = min31(span2, 32 + 1620 * power ** 5);
+    const length3 = min34(span2, 32 + 1620 * power ** 5);
     const scale4 = length3 / span2;
     const line = {
       ...path2,
@@ -15862,9 +16586,9 @@ function city2(onStrike) {
       id: ++count5,
       born: p2.t,
       pigment: pigment3,
-      seed: floor31(rnd() * 4294967296),
+      seed: floor32(rnd() * 4294967296),
       side: rnd() < 0.5 ? -1 : 1,
-      colour: earth[note4 ? Math.round(degree * earth.length) % earth.length : (hue2 + floor31(rnd() * 4)) % earth.length],
+      colour: earth[note4 ? Math.round(degree * earth.length) % earth.length : (hue2 + floor32(rnd() * 4)) % earth.length],
       weight: part.weight * (0.7 + 1.35 * power ** 3)
     };
     onStrike?.(lines3, line);
@@ -15878,7 +16602,7 @@ function city2(onStrike) {
       hue2 = count5 = 0;
       now = void 0;
     }
-    const pigment3 = max32(0, min31(1.5, values?.pigment ?? 1));
+    const pigment3 = max35(0, min34(1.5, values?.pigment ?? 1));
     for (const p2 of pulses) {
       if (!Object.hasOwn(parts2, p2.name) || !(p2.amount > 0) || !(p2.t <= t)) continue;
       if (now != null && p2.t <= now - memory) continue;
@@ -15890,25 +16614,25 @@ function city2(onStrike) {
     return lines3;
   };
 }
-var clampCell = (v, n2) => min31(n2 - 1, max32(0, floor31(v)));
+var clampCell = (v, n2) => min34(n2 - 1, max35(0, floor32(v)));
 function wash(lines3, line) {
   const { x, y, dx: dx2, dy, side: side7, power, length: length3, back, pigment: pigment3, born } = line;
   if (pigment3 === 0) return new Uint32Array(0);
   const reach = parts2[line.kind].reach * (0.4 + 0.6 * power);
   const nx = -dy * side7, ny = dx2 * side7;
-  const rnd = random7(line.seed), phase = rnd() * 2 * PI21;
+  const rnd = random7(line.seed), phase = rnd() * 2 * PI24;
   const room = new Float32Array(Math.ceil(length3 / 4));
   for (let i = 0; i < room.length; i++) {
     const d = 4 * i - back;
-    room[i] = min31(reach, space(lines3, x + d * dx2, y + d * dy, nx, ny, born - memory)) * (0.76 + 0.13 * sin32(phase + d / 53) + 0.09 * sin32(d / 18));
+    room[i] = min34(reach, space(lines3, x + d * dx2, y + d * dy, nx, ny, born - memory)) * (0.76 + 0.13 * sin35(phase + d / 53) + 0.09 * sin35(d / 18));
   }
-  const grains = new Uint32Array(min31(54e3, floor31(length3 * reach * 0.43)));
+  const grains = new Uint32Array(min34(54e3, floor32(length3 * reach * 0.43)));
   for (let i = 0; i < grains.length; i++) {
     const spread4 = 1 - Math.sqrt(1 - (i + 1) / grains.length);
-    const d = (rnd() * length3 - back) * min31(1, 0.22 + spread4 * 2);
-    const u2 = rnd(), r = u2 * u2 * room[floor31((d + back) / 4)] * spread4;
+    const d = (rnd() * length3 - back) * min34(1, 0.22 + spread4 * 2);
+    const u2 = rnd(), r = u2 * u2 * room[floor32((d + back) / 4)] * spread4;
     const a = clampCell(x + dx2 * d + nx * r, width7), b = clampCell(y + dy * d + ny * r, height6);
-    const alpha = floor31(pigment3 * (0.35 + 0.65 * power) * (84 - 77 * u2));
+    const alpha = floor32(pigment3 * (0.35 + 0.65 * power) * (84 - 77 * u2));
     grains[i] = alpha << 21 | a + b * width7;
   }
   return grains;
@@ -15916,27 +16640,27 @@ function wash(lines3, line) {
 var progress = (age) => age >= flash ? 1 : 1 - 0.78 * Math.exp(-age / 0.046);
 function stroke4(pixels, line, fraction, weight, colour3, opacity, stamp3) {
   const steep = Math.abs(line.dy) > Math.abs(line.dx);
-  const [x, y, dx2, dy, w, h] = steep ? [line.y, line.x, line.dy, line.dx, height6, width7] : [line.x, line.y, line.dx, line.dy, width7, height6];
+  const [x, y, dx2, dy, w, h2] = steep ? [line.y, line.x, line.dy, line.dx, height6, width7] : [line.x, line.y, line.dx, line.dy, width7, height6];
   const back = -line.back * fraction, front2 = line.run * fraction;
   const first = x + dx2 * back, last = x + dx2 * front2;
-  const start = max32(0, floor31(min31(first, last) - weight / 2)), end = min31(w, Math.ceil(max32(first, last) + weight / 2));
+  const start = max35(0, floor32(min34(first, last) - weight / 2)), end = min34(w, Math.ceil(max35(first, last) + weight / 2));
   const radius4 = weight / (2 * Math.abs(dx2));
   for (let u2 = start; u2 < end; u2++) {
     const center2 = y + dy * (u2 + 0.5 - x) / dx2;
-    const bottom = max32(0, center2 - radius4), top2 = min31(h, center2 + radius4);
-    for (let v = floor31(bottom); v < top2; v++) {
+    const bottom = max35(0, center2 - radius4), top2 = min34(h2, center2 + radius4);
+    for (let v = floor32(bottom); v < top2; v++) {
       const k = steep ? u2 * width7 + v : v * width7 + u2;
       const projection2 = (u2 + 0.5 - x) * dx2 + (v + 0.5 - y) * dy;
-      let coverage = min31(v + 1, top2) - max32(v, bottom);
+      let coverage = min34(v + 1, top2) - max35(v, bottom);
       if (projection2 < back || projection2 > front2) {
         const tip = projection2 < back ? back : front2;
-        coverage = min31(
+        coverage = min34(
           1,
           weight / 2 + 0.5 - Math.hypot(u2 + 0.5 - x - dx2 * tip, v + 0.5 - y - dy * tip)
         );
         if (coverage <= 0) continue;
       }
-      const amount = floor31(opacity * coverage);
+      const amount = floor32(opacity * coverage);
       pixels[k] = mix(pixels[k], colour3, amount);
       if (stamp3 && amount) stamp3(k, pixels[k]);
     }
@@ -15952,16 +16676,16 @@ function substrate(c, reduced = false) {
     insert(wet, { ...line, grains: wash(lines3, line) });
   });
   function fade5(t) {
-    const end = floor31((t - origin3) * 60);
-    for (let n2 = max32(coats + 1, end - 240); n2 <= end; n2++) {
+    const end = floor32((t - origin3) * 60);
+    for (let n2 = max35(coats + 1, end - 240); n2 <= end; n2++) {
       const time = n2 / 60;
       for (let i = n2 * 109 % 241; i < ink4.length; i += 241) {
         const age = time - born[i];
         if (age > 7)
-          dry[i] = age >= memory ? paper9 : mix(ink4[i], paper9, floor31(256 * (age - 7) / (memory - 7)));
+          dry[i] = age >= memory ? paper9 : mix(ink4[i], paper9, floor32(256 * (age - 7) / (memory - 7)));
       }
     }
-    coats = max32(coats, end);
+    coats = max35(coats, end);
   }
   function lay(line, age, settled) {
     const dest = settled ? dry : pixels;
@@ -15970,7 +16694,7 @@ function substrate(c, reduced = false) {
       born[i] = line.born - origin3;
     } : null;
     const spread4 = settled ? 1 : 1 - (1 - age / bloom) ** 5;
-    const end = floor31(line.grains.length * spread4);
+    const end = floor32(line.grains.length * spread4);
     for (let i = 0; i < end; i++) {
       const g2 = line.grains[i], k = g2 & 2097151;
       dest[k] = mix(dest[k], line.colour, g2 >>> 21);
@@ -15986,7 +16710,7 @@ function substrate(c, reduced = false) {
         extent,
         line.weight + 24 * line.power ** 1.55 * pulse2,
         parts2[line.kind].light,
-        min31(256, 490 * pulse2)
+        min34(256, 490 * pulse2)
       );
     }
   }
@@ -16020,26 +16744,26 @@ function substrate(c, reduced = false) {
 
 // upstream/ruby-trader/docs/js/utilities/random.js
 function hashString(text) {
-  let h = 1779033703 ^ text.length;
+  let h2 = 1779033703 ^ text.length;
   for (let i = 0; i < text.length; i++) {
-    h = Math.imul(h ^ text.charCodeAt(i), 3432918353);
-    h = h << 13 | h >>> 19;
+    h2 = Math.imul(h2 ^ text.charCodeAt(i), 3432918353);
+    h2 = h2 << 13 | h2 >>> 19;
   }
-  return finish(h);
+  return finish(h2);
 }
-function finish(h) {
-  h = Math.imul(h ^ h >>> 16, 2246822507);
-  h = Math.imul(h ^ h >>> 13, 3266489909);
-  return (h ^ h >>> 16) >>> 0;
+function finish(h2) {
+  h2 = Math.imul(h2 ^ h2 >>> 16, 2246822507);
+  h2 = Math.imul(h2 ^ h2 >>> 13, 3266489909);
+  return (h2 ^ h2 >>> 16) >>> 0;
 }
 function hashInts(...ints) {
-  let h = 2654435769;
+  let h2 = 2654435769;
   for (const n2 of ints) {
-    h = Math.imul(h ^ (n2 | 0), 3432918353);
-    h = h << 15 | h >>> 17;
-    h = Math.imul(h, 461845907) + 1390208809 | 0;
+    h2 = Math.imul(h2 ^ (n2 | 0), 3432918353);
+    h2 = h2 << 15 | h2 >>> 17;
+    h2 = Math.imul(h2, 461845907) + 1390208809 | 0;
   }
-  return finish(h);
+  return finish(h2);
 }
 var hashUnit = (...ints) => hashInts(...ints) / 4294967296;
 var Random = class {
@@ -16118,7 +16842,7 @@ var names = "Artemisia Gentiana Rosales Poales Amaranthus Leonotis Verbena Myoti
 var epsilon = 11102230246251565e-32;
 var splitter = 134217729;
 var resulterrbound = (3 + 8 * epsilon) * epsilon;
-function sum(elen, e, flen, f2, h) {
+function sum(elen, e, flen, f2, h2) {
   let Q, Qnew, hh, bvirt;
   let enow = e[0];
   let fnow = f2[0];
@@ -16144,7 +16868,7 @@ function sum(elen, e, flen, f2, h) {
     }
     Q = Qnew;
     if (hh !== 0) {
-      h[hindex++] = hh;
+      h2[hindex++] = hh;
     }
     while (eindex < elen && findex < flen) {
       if (fnow > enow === fnow > -enow) {
@@ -16160,7 +16884,7 @@ function sum(elen, e, flen, f2, h) {
       }
       Q = Qnew;
       if (hh !== 0) {
-        h[hindex++] = hh;
+        h2[hindex++] = hh;
       }
     }
   }
@@ -16171,7 +16895,7 @@ function sum(elen, e, flen, f2, h) {
     enow = e[++eindex];
     Q = Qnew;
     if (hh !== 0) {
-      h[hindex++] = hh;
+      h2[hindex++] = hh;
     }
   }
   while (findex < flen) {
@@ -16181,11 +16905,11 @@ function sum(elen, e, flen, f2, h) {
     fnow = f2[++findex];
     Q = Qnew;
     if (hh !== 0) {
-      h[hindex++] = hh;
+      h2[hindex++] = hh;
     }
   }
   if (Q !== 0 || hindex === 0) {
-    h[hindex++] = Q;
+    h2[hindex++] = Q;
   }
   return hindex;
 }
@@ -16844,10 +17568,10 @@ function makeNoise(seed2) {
   };
   return noise4;
 }
-var clamp12 = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
-var lerp9 = (a, b, t) => a + (b - a) * t;
+var clamp14 = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
+var lerp10 = (a, b, t) => a + (b - a) * t;
 var smoothstep = (a, b, v) => {
-  const t = clamp12((v - a) / (b - a), 0, 1);
+  const t = clamp14((v - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
 };
 
@@ -17038,12 +17762,12 @@ var ENOUGH = {
   grassland: 500
 };
 var Island = class {
-  constructor(fields) {
-    Object.assign(this, fields);
+  constructor(fields2) {
+    Object.assign(this, fields2);
   }
   indexAt(x, y) {
-    const cx2 = clamp12(Math.floor(x / CELL), 0, GRID - 1);
-    const cy2 = clamp12(Math.floor(y / CELL), 0, GRID - 1);
+    const cx2 = clamp14(Math.floor(x / CELL), 0, GRID - 1);
+    const cy2 = clamp14(Math.floor(y / CELL), 0, GRID - 1);
     return this.grid[cy2 * GRID + cx2];
   }
 };
@@ -17106,8 +17830,8 @@ function attemptIsland(seed2) {
     out[1] = y + 21 * ripple(u2 + 71, v - 33) + 9 * ripple(u2 * 2.7, v * 2.7 + 57) + 4 * ripple(u2 * 7 - 44, v * 7);
   };
   const nearest = (x, y) => {
-    const ci = clamp12(Math.floor(x / SPACING), 0, ACROSS - 1);
-    const cj = clamp12(Math.floor(y / SPACING), 0, ACROSS - 1);
+    const ci = clamp14(Math.floor(x / SPACING), 0, ACROSS - 1);
+    const cj = clamp14(Math.floor(y / SPACING), 0, ACROSS - 1);
     let found = 0;
     let least = Infinity;
     for (let j = Math.max(0, cj - 2); j <= Math.min(ACROSS - 1, cj + 2); j++) {
@@ -17205,13 +17929,13 @@ function findCoast(record, random8, noise4, xs, ys, neighbors) {
     const nx = xs[r] / MAP_SIZE * 2 - 1;
     const ny = ys[r] / MAP_SIZE * 2 - 1;
     const square = 1 - (1 - nx * nx) * (1 - ny * ny);
-    const round12 = Math.min(1, (nx * nx + ny * ny) / 1.15);
-    let h = noise4.fbm(nx * frequency2 + ox, ny * frequency2 + oy, 6, 0.55) * raggedness - lerp9(round12, square, squareness) * 1.05;
+    const round13 = Math.min(1, (nx * nx + ny * ny) / 1.15);
+    let h2 = noise4.fbm(nx * frequency2 + ox, ny * frequency2 + oy, 6, 0.55) * raggedness - lerp10(round13, square, squareness) * 1.05;
     for (const bay of bays) {
       const d = ((nx - bay.x) ** 2 + (ny - bay.y) ** 2) / (bay.size * bay.size);
-      if (d < 1) h -= bay.depth * (1 - d) * (1 - d);
+      if (d < 1) h2 -= bay.depth * (1 - d) * (1 - d);
     }
-    height8[r] = h;
+    height8[r] = h2;
   }
   const level = height8.slice().sort()[Math.floor(REGIONS * (1 - random8.float(0.38, 0.45)))];
   const water3 = new Uint8Array(REGIONS);
@@ -17339,7 +18063,7 @@ function letItRain(record, random8, weather, xs, ys, triangles, halfedges, eleva
   for (let i = order2.length - 1; i >= 0; i--) {
     const t = order2[i];
     if (atSea[t]) continue;
-    flow2[t] += clamp12(0.75 + 0.9 * weather(cx2[t] / 900, cy2[t] / 900), 0.12, 2);
+    flow2[t] += clamp14(0.75 + 0.9 * weather(cx2[t] / 900, cy2[t] / 900), 0.12, 2);
     if (downhill[t] >= 0) flow2[downhill[t]] += flow2[t];
   }
   const enough = random8.float(30, 42);
@@ -17361,15 +18085,15 @@ function letItRain(record, random8, weather, xs, ys, triangles, halfedges, eleva
   Object.assign(record, { cx: cx2, cy: cy2, downhill, flow: flow2, enough, drain });
   return { paths: joinRivers(paths2), wet };
 }
-function joinRivers(steps2) {
-  const from = new Map(steps2.map((s) => [s.from, s]));
+function joinRivers(steps3) {
+  const from = new Map(steps3.map((s) => [s.from, s]));
   const biggestInto = /* @__PURE__ */ new Map();
-  for (const s of steps2) {
+  for (const s of steps3) {
     const rival = biggestInto.get(s.to);
     if (!rival || s.flow > rival.flow) biggestInto.set(s.to, s);
   }
   const rivers = [];
-  for (const s of steps2) {
+  for (const s of steps3) {
     if (biggestInto.has(s.from)) continue;
     const points = [s.points[0]];
     const flows = [s.flow];
@@ -17412,7 +18136,7 @@ function seeWhatGrows(record, random8, weather, xs, ys, neighbors, elevation, oc
   }
   const thirst = random8.float(-0.03, 0.05);
   land2.slice().sort((a, b) => moisture[a] - moisture[b]).forEach((r, i) => {
-    moisture[r] = clamp12(i / land2.length + thirst, 0, 1);
+    moisture[r] = clamp14(i / land2.length + thirst, 0, 1);
   });
   const north = random8.float(-0.02, 0.08);
   const south = random8.float(0.98, 1.1);
@@ -17420,7 +18144,7 @@ function seeWhatGrows(record, random8, weather, xs, ys, neighbors, elevation, oc
   const temperature = new Float32Array(REGIONS);
   const biome = new Uint8Array(REGIONS);
   for (let r = 0; r < REGIONS; r++) {
-    const t = lerp9(north, south, ys[r] / MAP_SIZE) + tilt * (xs[r] / MAP_SIZE * 2 - 1) + 0.07 * weather(xs[r] / 700, ys[r] / 700 + 50) - 0.42 * Math.max(0, elevation[r]) ** 1.3;
+    const t = lerp10(north, south, ys[r] / MAP_SIZE) + tilt * (xs[r] / MAP_SIZE * 2 - 1) + 0.07 * weather(xs[r] / 700, ys[r] / 700 + 50) - 0.42 * Math.max(0, elevation[r]) ** 1.3;
     temperature[r] = t;
     if (ocean[r]) biome[r] = B2.ocean;
     else if (lake[r]) biome[r] = t < 0.08 ? B2.glacier : B2.lake;
@@ -17500,10 +18224,10 @@ function drawRivers(grid3, rivers) {
     for (let p2 = 1; p2 < points.length; p2++) {
       const [x0, y0] = points[p2 - 1];
       const [x1, y1] = points[p2];
-      const steps2 = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / (CELL / 2));
-      for (let s = 0; s <= steps2; s++) {
-        const i = Math.floor(lerp9(x0, x1, s / steps2) / CELL);
-        const j = Math.floor(lerp9(y0, y1, s / steps2) / CELL);
+      const steps3 = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / (CELL / 2));
+      for (let s = 0; s <= steps3; s++) {
+        const i = Math.floor(lerp10(x0, x1, s / steps3) / CELL);
+        const j = Math.floor(lerp10(y0, y1, s / steps3) / CELL);
         for (const [di, dj] of [[0, 0], [1, 0], [0, 1]]) {
           const c = (j + dj) * GRID + i + di;
           if (c >= 0 && c < grid3.length && !isSea(grid3[c]) && grid3[c] !== B2.lake && grid3[c] !== B2.glacier) grid3[c] = B2.river;
@@ -17580,10 +18304,10 @@ var Heap = class {
   }
 };
 function smoothHeights(elevation, regionGrid) {
-  let h = new Float32Array(GRID * GRID);
-  for (let c = 0; c < h.length; c++) h[c] = Math.max(0, elevation[regionGrid[c]]);
-  for (const radius4 of [2, 2, 1]) h = blur(h, radius4);
-  return h;
+  let h2 = new Float32Array(GRID * GRID);
+  for (let c = 0; c < h2.length; c++) h2[c] = Math.max(0, elevation[regionGrid[c]]);
+  for (const radius4 of [2, 2, 1]) h2 = blur(h2, radius4);
+  return h2;
 }
 function blur(source2, radius4) {
   const width10 = 2 * radius4 + 1;
@@ -17592,14 +18316,14 @@ function blur(source2, radius4) {
   for (let j = 0; j < GRID; j++) {
     for (let i = 0; i < GRID; i++) {
       let sum2 = 0;
-      for (let k = -radius4; k <= radius4; k++) sum2 += source2[j * GRID + clamp12(i + k, 0, GRID - 1)];
+      for (let k = -radius4; k <= radius4; k++) sum2 += source2[j * GRID + clamp14(i + k, 0, GRID - 1)];
       middle[j * GRID + i] = sum2 / width10;
     }
   }
   for (let j = 0; j < GRID; j++) {
     for (let i = 0; i < GRID; i++) {
       let sum2 = 0;
-      for (let k = -radius4; k <= radius4; k++) sum2 += middle[clamp12(j + k, 0, GRID - 1) * GRID + i];
+      for (let k = -radius4; k <= radius4; k++) sum2 += middle[clamp14(j + k, 0, GRID - 1) * GRID + i];
       out[j * GRID + i] = sum2 / width10;
     }
   }
@@ -17718,7 +18442,7 @@ function smooth6(source2, radius4, step6) {
   }
   return out;
 }
-function relief(seed2) {
+function relief2(seed2) {
   const isle = raiseIsland(seed2);
   const { regions, regionGrid, grid: grid3, shore } = isle;
   const hills = smoothHeights(regions.elevation, regionGrid);
@@ -17740,9 +18464,9 @@ function relief(seed2) {
   });
   for (let i = 0; i < N * N; i++) {
     if (isSea(grid3[i])) continue;
-    const d = shore[i], h = 100 * hills[i];
+    const d = shore[i], h2 = 100 * hills[i];
     const f2 = Math.min(1, d / 9);
-    z[N + Math.floor(i / N) * width8 + i % N] = grid3[i] === B2.lake ? -2 : (1 - f2) * d + f2 * (6 + h);
+    z[N + Math.floor(i / N) * width8 + i % N] = grid3[i] === B2.lake ? -2 : (1 - f2) * d + f2 * (6 + h2);
   }
   const levels2 = new Uint16Array(2 * width8 * side6);
   for (let y = 0; y < N; y++) {
@@ -17808,14 +18532,14 @@ var reverseLabels = [
   "Lift the contours",
   "The living print"
 ];
-var clamp13 = (v, min32 = 0, max33 = 1) => Math.max(min32, Math.min(max33, v));
-var lerp10 = (a, b, q) => a + q * (b - a);
+var clamp15 = (v, min35 = 0, max36 = 1) => Math.max(min35, Math.min(max36, v));
+var lerp11 = (a, b, q) => a + q * (b - a);
 var rgb3 = (s) => [0, 2, 4].map((i) => parseInt(s.slice(i, i + 2), 16));
-var blend6 = (a, b, q) => a.map((v, i) => lerp10(v, b[i], clamp13(q)));
+var blend6 = (a, b, q) => a.map((v, i) => lerp11(v, b[i], clamp15(q)));
 var ramp = (colors3) => {
   const inks9 = colors3.split(" ").map(rgb3);
   return (q) => {
-    const i = clamp13(q) * (inks9.length - 1), k = Math.min(inks9.length - 2, Math.floor(i));
+    const i = clamp15(q) * (inks9.length - 1), k = Math.min(inks9.length - 2, Math.floor(i));
     return blend6(inks9[k], inks9[k + 1], i - k);
   };
 };
@@ -17890,7 +18614,7 @@ function print3(ctx) {
     const d = i / 32;
     phases[i] = 122 * Math.log1p(d / 105);
     bands[i] = Math.floor(Math.log1p(d / 55) * 12.32) * 256;
-    rims[i] = 0.89 * clamp13(1 - Math.abs(d - 1.8) / 0.65);
+    rims[i] = 0.89 * clamp15(1 - Math.abs(d - 1.8) / 0.65);
     fade5[i] = 255 / (1 + 9e-3 * d);
   }
   function fitTerrain() {
@@ -17921,7 +18645,7 @@ function print3(ctx) {
         ink4.beginPath();
         ink4.moveTo(...points[i - 1]);
         ink4.lineTo(...points[i]);
-        ink4.lineWidth = clamp13(Math.sqrt(flows[i]) * 0.45, 3.4, 12);
+        ink4.lineWidth = clamp15(Math.sqrt(flows[i]) * 0.45, 3.4, 12);
         ink4.stroke();
       }
     }
@@ -17933,8 +18657,8 @@ function print3(ctx) {
   function historyOf(map) {
     const r = map.record;
     const N2 = map.side / 2, count5 = r.xs.length;
-    const speed = (a, b, t) => clamp13((t - a) / (b - a));
-    const ease11 = (x) => x * x * (3 - 2 * x);
+    const speed = (a, b, t) => clamp15((t - a) / (b - a));
+    const ease12 = (x) => x * x * (3 - 2 * x);
     const sky = "#102e47", skyInk = pack2(rgb3(sky.slice(1)));
     const lake = pack2(rgb3("63b9af"));
     const biomass = r.biomeInks.map((hex) => pack2(blend6(rgb3(hex.slice(1)), rgb3("f6d99c"), 0.18)));
@@ -17957,9 +18681,9 @@ function print3(ctx) {
     );
     for (let i = 0; i < r.flood.length; i++) flood[r.flood[i]] = i / r.flood.length;
     for (const i of sequence) {
-      const h = r.height[i] - r.level;
+      const h2 = r.height[i] - r.level;
       const margin4 = 1 - 2 * Math.max(Math.abs(r.xs[i] / map.extent - 0.5), Math.abs(r.ys[i] / map.extent - 0.5));
-      soil[i] = r.water[i] ? interpolate(skyInk, pack2(water2(0.22 - 0.42 * h)), clamp13(margin4 * 6)) : pack2(land(0.07 + 0.91 * h));
+      soil[i] = r.water[i] ? interpolate(skyInk, pack2(water2(0.22 - 0.42 * h2)), clamp15(margin4 * 6)) : pack2(land(0.07 + 0.91 * h2));
       rain[i] = r.damp[i] < 0 ? 1 : r.damp[i] / far;
     }
     const mesh4 = [], edges = [];
@@ -18002,15 +18726,15 @@ function print3(ctx) {
       path2.lineTo(r.cx[j], r.cy[j]);
     });
     const accentsByOrder = new Float32Array(256);
-    const xIndex = Uint8Array.from(r.xs, (x) => clamp13(x / map.extent) * 255);
+    const xIndex = Uint8Array.from(r.xs, (x) => clamp15(x / map.extent) * 255);
     let pressure3, driftOfRain;
-    function listen() {
+    function listen2() {
       accentsByOrder.fill(0);
       let bass = 0, drums = 0, harmony = 0;
       for (const hit of accents) {
         const age = now - hit.t;
         if (age < 0) continue;
-        const power = hit.amount * clamp13(age / 0.085) * clamp13(1 - age / 1.8) ** 2;
+        const power = hit.amount * clamp15(age / 0.085) * clamp15(1 - age / 1.8) ** 2;
         const { name, pitch } = hit;
         if (name === "bass") bass += power;
         if (name === "drum") drums += power;
@@ -18025,8 +18749,8 @@ function print3(ctx) {
       pressure3 = Math.tanh(bass - 0.84 * drums + heightChange + 0.35 * harmony);
       driftOfRain = Math.tanh(drums + 0.55 * bass - 0.4 * harmony);
     }
-    const push2 = (q, f2) => q + q * (1 - q) * clamp13(f2, -0.9, 0.9);
-    const band = (i, n2) => clamp13(accentsByOrder[Math.floor(255 * i / Math.max(n2, 1))]);
+    const push2 = (q, f2) => q + q * (1 - q) * clamp15(f2, -0.9, 0.9);
+    const band = (i, n2) => clamp15(accentsByOrder[Math.floor(255 * i / Math.max(n2, 1))]);
     function lines3(paths2, q, color3, thick, front2) {
       ctx.strokeStyle = color3;
       const n2 = Math.round(q * paths2.length);
@@ -18039,34 +18763,34 @@ function print3(ctx) {
       }
     }
     function surface(t) {
-      const noise4 = ease11(speed(4.2, 5.7, t));
-      const lift2 = ease11(speed(9, 11, t)), rank = ease11(speed(10.8, 12, t));
+      const noise4 = ease12(speed(4.2, 5.7, t));
+      const lift = ease12(speed(9, 11, t)), rank = ease12(speed(10.8, 12, t));
       const ingress = push2(speed(6.5, 8.7, t), 0.8 * pressure3);
-      const coast = ease11(speed(4.25, 6.5, t));
-      const crest = clamp13(0.06 * waterline + 0.35 * heightChange, -0.32, 0.32);
+      const coast = ease12(speed(4.25, 6.5, t));
+      const crest = clamp15(0.06 * waterline + 0.35 * heightChange, -0.32, 0.32);
       const green = speed(15.4, 17.95, t);
       for (let i = 0; i < count5; i++) {
-        const note4 = clamp13(accentsByOrder[xIndex[i]]);
+        const note4 = clamp15(accentsByOrder[xIndex[i]]);
         let c = soil[i];
         if (t < 6.5) {
           const level = 0.96 * (1 - push2(coast, 0.65 * note4 - 0.75 * pressure3 - crest));
           const height8 = r.height[i] - r.level;
-          c = interpolate(c, skyInk, clamp13((level - height8) * 8) * (1 - speed(5.7, 6.5, t)));
+          c = interpolate(c, skyInk, clamp15((level - height8) * 8) * (1 - speed(5.7, 6.5, t)));
         } else if (r.ocean[i]) {
           const front2 = push2(ingress, 0.38 * note4) - flood[i];
           c = front2 >= 0 ? interpolate(lake, skyInk, front2 * 17) : soil[i];
         } else if (r.lake[i]) {
           c = interpolate(c, lake, speed(8, 9, t));
         } else {
-          const arrive = clamp13(
-            (push2(lift2, 0.6 * pressure3 + 0.42 * note4) * 1.2 - r.inland[i] / inland) * 5
+          const arrive = clamp15(
+            (push2(lift, 0.6 * pressure3 + 0.42 * note4) * 1.2 - r.inland[i] / inland) * 5
           );
-          const rough = clamp13(0.07 + r.raw[i] * 1.22);
-          const h = push2(
-            lerp10(rough, r.elevation[i], rank),
-            (0.52 * note4 + 0.22 * pressure3 + heightChange * 2.4) * clamp13((18 - t) / 2)
+          const rough = clamp15(0.07 + r.raw[i] * 1.22);
+          const h2 = push2(
+            lerp11(rough, r.elevation[i], rank),
+            (0.52 * note4 + 0.22 * pressure3 + heightChange * 2.4) * clamp15((18 - t) / 2)
           );
-          c = interpolate(c, slopes[Math.floor(255 * h)], arrive);
+          c = interpolate(c, slopes[Math.floor(255 * h2)], arrive);
           if (t > 15.4) {
             const reach = push2(green, 0.6 * driftOfRain + 0.4 * note4 + 0.25 * pressure3);
             c = interpolate(c, biomass[r.biome[i]], (reach * 1.23 - rain[i]) * 4.5);
@@ -18074,11 +18798,11 @@ function print3(ctx) {
         }
         values[i] = interpolate(skyInk, c, noise4);
       }
-      const warp = push2(ease11(speed(18, 19.7, t)), 0.65 * pressure3 + 0.3 * driftOfRain + crest);
+      const warp = push2(ease12(speed(18, 19.7, t)), 0.65 * pressure3 + 0.3 * driftOfRain + crest);
       if (warp > 0 && warp < 1) {
         for (let i = 0; i < ink4.length; i++) {
-          const x = clamp13(Math.round(i % N2 + r.dx[i] * warp), 0, N2 - 1);
-          const y = clamp13(Math.round(Math.floor(i / N2) + r.dy[i] * warp), 0, N2 - 1);
+          const x = clamp15(Math.round(i % N2 + r.dx[i] * warp), 0, N2 - 1);
+          const y = clamp15(Math.round(Math.floor(i / N2) + r.dy[i] * warp), 0, N2 - 1);
           ink4[i] = values[r.plain[x + y * N2]];
         }
       } else {
@@ -18090,13 +18814,13 @@ function print3(ctx) {
     }
     function contours4(t) {
       engrave();
-      const q = speed(19.7, duration2, t), reach = push2(ease11(q), 0.5 * pressure3 + 0.35 * driftOfRain) * 720;
+      const q = speed(19.7, duration2, t), reach = push2(ease12(q), 0.5 * pressure3 + 0.35 * driftOfRain) * 720;
       const region = r.regionGrid;
       const yEnd = canvas.height, w = canvas.width;
       for (let y = 0, k = 0; y < yEnd; y++)
         for (let x = 0; x < w; x++, k++) {
-          const h = ((terrain[k] & 32767) - 24576) / 32;
-          const d = h > 0 ? h * 2 : -h;
+          const h2 = ((terrain[k] & 32767) - 24576) / 32;
+          const d = h2 > 0 ? h2 * 2 : -h2;
           const j = x - offset;
           const base2 = j >= 0 && j < map.side ? values[region[(j >> 1) + (y >> 1) * N2]] : skyInk;
           pixels[k] = interpolate(base2, colours5[terrain[k]], (reach - d) / (3 + 0.16 * reach));
@@ -18104,7 +18828,7 @@ function print3(ctx) {
       ctx.putImageData(image, 0, 0);
     }
     return (t) => {
-      listen();
+      listen2();
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       if (t >= 4.2) surface(t);
@@ -18162,17 +18886,17 @@ function print3(ctx) {
     for (let k = 0; k < edge; k++) {
       const d = edge - k;
       const stripe2 = Math.abs((phases[d] + wave) % 6 - 3);
-      const coverage = Math.min(255, fade5[d] * (0.53 * clamp13(1 - stripe2 / 0.51) + rims[d])) | 0;
+      const coverage = Math.min(255, fade5[d] * (0.53 * clamp15(1 - stripe2 / 0.51) + rims[d])) | 0;
       colours5[k] = ocean[bands[d] + coverage];
     }
-    const turn3 = 1.2 * Math.sin(drift * 0.41);
+    const turn4 = 1.2 * Math.sin(drift * 0.41);
     for (let k = edge; k < 28300; k++) {
       const height8 = (k - edge) / 32;
-      const h = height8 * ridge + turn3 * clamp13(height8 / 10);
-      const level = Math.floor(h / 4);
-      const line = clamp13(1 - Math.abs((h + 0.15) % 4 - 0.15) / 0.48);
+      const h2 = height8 * ridge + turn4 * clamp15(height8 / 10);
+      const level = Math.floor(h2 / 4);
+      const line = clamp15(1 - Math.abs((h2 + 0.15) % 4 - 0.15) / 0.48);
       const pigment3 = level % 4 === 0 ? 139 : 216;
-      colours5[k] = height8 < 0.9 ? pack2(blend6(land(0), navy, clamp13(1 - height8 / 0.9))) : mountain[level * 256 + Math.floor(line * pigment3)];
+      colours5[k] = height8 < 0.9 ? pack2(blend6(land(0), navy, clamp15(1 - height8 / 0.9))) : mountain[level * 256 + Math.floor(line * pigment3)];
       colours5[k + 32768] = mountain[level * 256 + Math.floor(pigment3 * (0.08 + 0.17 * line))];
     }
     for (let k = 24576; k < edge; k++) colours5[k + 32768] = colours5[k];
@@ -18184,9 +18908,9 @@ function print3(ctx) {
       const a = distances[i - 1], b = distances[i];
       if (b < lo || b === a) continue;
       const [x, y] = points[i - 1], [u2, v] = points[i];
-      if (a <= lo) ctx.moveTo(lerp10(x, u2, (lo - a) / (b - a)), lerp10(y, v, (lo - a) / (b - a)));
-      const f2 = clamp13((hi - a) / (b - a));
-      ctx.lineTo(lerp10(x, u2, f2), lerp10(y, v, f2));
+      if (a <= lo) ctx.moveTo(lerp11(x, u2, (lo - a) / (b - a)), lerp11(y, v, (lo - a) / (b - a)));
+      const f2 = clamp15((hi - a) / (b - a));
+      ctx.lineTo(lerp11(x, u2, f2), lerp11(y, v, f2));
     }
   }
   function thread2(path2, lo, hi, amount, colour3) {
@@ -18224,7 +18948,7 @@ function print3(ctx) {
       if (e.name === "melody") {
         const head = age * 680, end = path2.length;
         if (head >= end + 650) continue;
-        ctx.globalAlpha = e.amount * clamp13((end + 650 - head) / 460) * clamp13((position - 12) / 3);
+        ctx.globalAlpha = e.amount * clamp15((end + 650 - head) / 460) * clamp15((position - 12) / 3);
         if (head < end + 420)
           thread2(path2, Math.max(0, head - 420), Math.min(end, head), e.amount, "#fffddd");
         if (head > end) {
@@ -18238,7 +18962,7 @@ function print3(ctx) {
         const distance3 = Math.min(path2.length * 0.64, 1300);
         const a = (e.pitch * path2.length + Math.max(0, age - 0.75) * 910) % path2.length;
         const l = Math.min(age * 910, distance3);
-        ctx.globalAlpha = e.amount * clamp13((2.7 - age) / 1.25) * clamp13((position - 8) / 1.25);
+        ctx.globalAlpha = e.amount * clamp15((2.7 - age) / 1.25) * clamp15((position - 8) / 1.25);
         thread2(path2, a, a + l, e.amount, "#ffb54b");
       }
     }
@@ -18310,7 +19034,7 @@ var width9;
 var height7;
 self.onmessage = ({ data }) => {
   if (data.raise) {
-    const map = relief(data.raise);
+    const map = relief2(data.raise);
     self.postMessage(map, mapBuffers(map));
   } else if (data.prepare) {
     render2.prepare(data.prepare);

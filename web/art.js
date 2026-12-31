@@ -8,11 +8,15 @@ export { collectionInfo };
 // Pictures of our own, that are not in the collection. Each has its INFO, as studyInfo() of the collection says it, and a mount(). They are given the sound, and what the notes are in
 const OWN = new Map([spectrogram].map((its) => [its.INFO.name, its])), all = [...theirs, ...OWN.keys()];
 const BLOT = "Kaleidoblot", AFIELD_DRIFT = 0.36;
+const FRAMING = [
+  { key: "movingCenter", label: "Moving center", initial: false },
+  { key: "zoom", label: "Zoom", initial: true },
+];
 // Autumn leaves composite has one additional control for its photographs.
 const LEAVES = "Autumn leaves composite", PHOTOS = { key: "photos", label: "Photographs", min: 0, max: 1, initial: 0.5 };
 export const studyInfo = (name) => {
   const its = OWN.get(name)?.INFO ?? theirInfo(name);
-  if (name === BLOT) return { ...its, controls: its.controls.map(c => c.key === "drift" ? { ...c, initial: AFIELD_DRIFT } : c) };
+  if (name === BLOT) return { ...its, switches: FRAMING, controls: its.controls.map(c => c.key === "drift" ? { ...c, initial: AFIELD_DRIFT } : c) };
   return name === LEAVES ? { ...its, controls: [PHOTOS, ...its.controls] } : its;
 };
 export const placardFor = (name, pattern) => OWN.get(name)?.INFO.placard ?? theirPlacard(name, pattern);
@@ -247,7 +251,9 @@ export class Backbeat {
       if (s.name === "drum") { if (BACK.has(s.source) && s.amount >= STRONG) this.#at = s.t; continue; }
       if (s.source === "stab" && s.t - this.#drummer > NO_DRUMMER && Math.abs(s.t - this.#bass) >= WITH) this.#at = s.t;
       if (["bass", "melody"].includes(s.name) && s.t - this.#at < WITH) out.push({ name: "drum", t: s.t, amount: 1, source: "backbeat" });
-      out.push(s.name === "chord" && s.pitch != null ? { ...s, pitch: s.pitch + 100 * key } : s);
+      // Harmonium learns the contour of the first melody and the length
+      // of the bass notes. Keep their sounding pitches through key changes.
+      out.push(s.name === "chord" && s.pitch != null ? { ...s, pitch: s.pitch + 100 * key } : asItSounds(s, key));
     }
     return out;
   }
@@ -340,11 +346,13 @@ export class Changes {
 // patterns; but then, or after some keys, a new chord has that of the one that was heard the longest ago, though never that of the tonic there is, and those of other
 // tonics last. A change takes the last half of the chord before, and not more than 2.4 s
 export class ByChord {
+  #blot; #departure = null;
   #seen; #names; #of = new Map(); #homes = new Map(); #home = null; #key = null;  // patterns by their place in #names; #of: of each chord, the one heard last at the end; #homes: of each that has been the tonic, for good; #home: the tonic there is, in #key
   #from = null; #to = null; #at = 0; #long = 0; #due = null; #prog = null;  // #from: null for the one that was seen before, #seen; #due: the next change, if it is known
   #chord = null; #map = null;  // #map: the chord that sounds and the others of its progression, as [pattern, notes], for live()
   #few;  // whether it is for what chords do, and not for chords: then these are "home", "away" and "back", in any key
   constructor(name, seen) {
+    this.#blot = name === BLOT;
     this.#few = FEW.has(name);
     const { rotation } = studyInfo(name); seen ??= rotation[0];  // (a worker may not have drawn it yet)
     const others = rotation.filter((n) => n !== seen), first = rotation.indexOf(others[Math.floor(Math.random() * others.length)]);
@@ -372,30 +380,63 @@ export class ByChord {
     for (const e of events) {
       if (e.kind !== "chord") continue;
       due(e.t); this.#due = null;
+      const previousKey = this.#key;
       const chord = called(e), its = this.#place(chord, e.root, e.key), after = following(e, this.#prog), long = Math.min(2.4, 0.5 * e.dur); this.#prog = e.prog?.join();
+      // For an unannounced chord keep the departing print first. The
+      // incoming tones then pull the folds forward, even on a recording.
+      if (this.#blot && chord !== this.#chord) {
+        this.#departure = null;
+        if (this.#map && its !== this.#to && this.#map[0][0] !== its) {
+          const [place, pitches] = this.#map[0], delta = (previousKey ?? 0) - (e.key ?? 0);
+          const old = pitches.map(n => (n + delta + 12) % 12), next = notesOf(e);
+          if (!old.every(n => next.includes(n))) this.#departure = [place, old];
+        }
+      }
       if (its !== this.#to) this.#begin(its, e.t, long);  // it was not told, or this is the first
       if (after && after.chord !== chord) this.#due = { to: this.#place(after.chord, after.root, e.key), at: e.t + e.dur - long, long };
-      if (chord !== this.#chord || !this.#map) this.#map = this.#mapped(e, its); this.#chord = chord;
+      if (this.#blot || chord !== this.#chord || !this.#map) this.#map = this.#mapped(e, its);
+      this.#chord = chord;
     }
     due(now);
     const names = this.#names, home = this.#homes.get(this.#home), other = names.indexOf(tonics?.[this.#key]);
-    if (home != null && other >= 0 && other !== home) { [names[home], names[other]] = [names[other], names[home]]; this.#map = null; }  // the two change places
+    if (home != null && other >= 0 && other !== home) {
+      [names[home], names[other]] = [names[other], names[home]];
+      if (!this.#blot) this.#map = null;
+    }
     return { from: names[this.#from] ?? this.#seen, to: names[this.#to] ?? this.#seen, mix: eased(now, this.#at, this.#long) };
   }
   // The chord `e`, first, and those of its progression that have been heard, or are next. One that is all in it is left out: it would be there for as long as the chord is
   #mapped(e, its) {
     const notes = notesOf(e), map = [[its, notes]]; if (notes.length < 2) return null;
-    e.prog?.forEach((numeral, i) => {
-      const place = this.#of.get(named(numeral, e.roots?.[i], e.key)), tones = e.tones?.[i] ?? [];
-      if (place != null && !map.some(([one]) => one === place) && !tones.every((n) => notes.includes(n))) map.push([place, tones]);
-    });
+    if (!e.prog || !e.tones) return map;
+    const chart = new Map(e.prog.map((numeral, i) => [named(numeral, e.roots?.[i], e.key), e.tones[i] ?? []]));
+    // Kaleidoblot can fold in a print before its first chord arrives.
+    // Reserve the places already in use, including a triad under its seventh.
+    const taken = new Set([...chart.keys()].map(c => this.#of.get(c)));
+    taken.add(its);
+    const spare = this.#blot ? this.#names.map((_, i) => i).filter(i => !taken.has(i)) : [];
+    for (const [chord, tones] of chart) {
+      const place = this.#of.get(chord) ?? spare.shift();
+      if (place != null && place !== its && !tones.every(n => notes.includes(n))) map.push([place, tones]);
+    }
+    if (spare.length) {
+      // As in Far afield, share pitches outside the entire chart among
+      // unused prints. A vote needs at least two distinct pitch classes.
+      const used = new Set([...notes, ...e.tones.flat()]);
+      const outside = Array.from({ length: 12 }, (_, i) => ((e.roots?.[0] ?? 0) + i) % 12).filter(n => !used.has(n));
+      const extra = spare.slice(0, Math.floor(outside.length / 2));
+      extra.forEach((place, i) => map.push([place, outside.filter((_, j) => j % extra.length === i)]));
+    }
     return map;
   }
   get notes() { return this.#map?.[0][1]; }  // of the chord that sounds
   // What between() said, for a picture that is PULLED. The picture begins each new map at the first of it, all of that: and so it is, as the chord has just arrived
-  live({ from, to, mix }) {
+  live({ from, to, mix }, shift = 0) {
     if (!this.#map) return { from, to, mix };
-    const chords = Object.fromEntries(this.#map.map(([i, notes]) => [this.#names[i], notes.map((n) => 100 * n)])), here = to === this.#names[this.#map[0][0]];
+    const here = to === this.#names[this.#map[0][0]];
+    const map = this.#departure ? [this.#departure, ...this.#map.filter(([i]) => i !== this.#departure[0])] : this.#map;
+    const chords = Object.fromEntries(map.map(([i, notes]) => [this.#names[i], notes.map(n => 100 * (n + shift))]));
+    if (here && this.#departure) return { chords };
     return !here ? { chords, to, mix } : mix < 1 ? { chords, to: from, mix: 1 - mix } : { chords };
   }
 }
@@ -418,8 +459,10 @@ export class Art {
       name: s.name, metre: s.metre, in_two: s.in_two, key,
       written: lineOf(s, key), binding: data.original ? lineOf(data.original, key) : undefined,
     } : null;
+    // A 1×/2× change still plays the same written beats. Each clock tick
+    // and attack carries the speed of the bar that produced it.
     if (!this.#running || !s || !start || s.name !== start.name || s.metre !== start.metre ||
-        s.in_two !== start.in_two || s.beats !== start.written.beats) this.#begin();
+        s.beats !== start.written.beats) this.#begin();
   }
   #begin() {
     this.#opening = this.#score;
@@ -572,9 +615,13 @@ export class Art {
       else if (!way) this.#changes = new ByChord(this.study, this.pattern);
     }
     let pattern = this.#changes?.between(now, this.muted.has("chord") ? events.filter((e) => e.kind !== "chord") : events, this.values.tonics);
+    // The remembered lead is measured from the opening key. After a
+    // modulation keep the chord votes and other voices on that same grid.
+    const shift = this.study === BLOT && this.#bound ? (this.#chord?.key ?? key) - this.#bound.key : 0;
+    if (shift) given = given.map(s => s.pitch != null && s.position == null ? { ...s, pitch: s.pitch + 100 * shift } : s);
     if (PULLED.has(this.study) && this.#changes?.live) {
-      pattern = this.#changes.live(pattern); const { notes } = this.#changes;
-      if (pattern.chords) given = given.flatMap((s) => (s.name === "chord" ? notes.map((n) => ({ ...s, pitch: 100 * n })).reverse() : s));  // the root is the last
+      pattern = this.#changes.live(pattern, shift); const { notes } = this.#changes;
+      if (pattern.chords) given = given.flatMap((s) => (s.name === "chord" ? notes.map((n) => ({ ...s, pitch: 100 * (n + shift) })).reverse() : s));  // the root is the last
     }
     if (this.#voyage) { const { drift, clock } = this.#voyage.pace(now, events, beat, metre, this.values.drift); this.#view.frame(now, [...given, ...clock], { ...this.#named, drift }); return given; }
     if (this.#rounds) {

@@ -2087,7 +2087,7 @@ function sayPattern() {
 }
 // Which parts of the music move it, and its own settings. The sound stays as it is
 function buildMix(name) {
-  const { inputs, controls, patterns, choices = [] } = gallery.studyInfo(name), voices = el("div", "chips"), heard = !inputs.length;  // heard: it is drawn from the sound, all of it, and no part can be kept from it
+  const { inputs, controls, patterns, choices = [], switches = [] } = gallery.studyInfo(name), voices = el("div", "chips"), heard = !inputs.length;  // heard: it is drawn from the sound, all of it, and no part can be kept from it
   $("artTabs").lastElementChild.textContent = heard ? "View" : "Voices"; Object.assign($("mixBtn"), { textContent: heard ? "View" : "Voices", title: `${heard ? "How the sound is drawn" : "Which parts of the music move the picture"}; the sound stays as it is` });
   $("mix").setAttribute("aria-label", heard ? "How the sound is drawn" : "What moves the picture"); $("mix").dataset.says = heard ? "How it is drawn" : "Voices: what moves it";
   for (const v of Object.keys(gallery.VOICES).filter((v) => inputs.includes(v) && (gallery.LEADS[name] ?? [v]).includes(v))) {
@@ -2113,6 +2113,18 @@ function buildMix(name) {
     range.value = 100 * (art.values[key] ?? initial);
     range.oninput = () => { art.values[key] = range.value / 100; says.textContent = `${range.value}%`; };
     range.oninput(); $("mix").append(row);
+  }
+  if (switches.length) {
+    const row = el("div", "chips");
+    for (const { key, label, initial } of switches) {
+      const b = chip(key, label, "", () => {
+        art.values[key] = !(art.values[key] ?? initial);
+        press(b, art.values[key]);
+      });
+      press(b, art.values[key] ?? initial);
+      row.append(b);
+    }
+    $("mix").append(row);
   }
 }
 let tonicKey = null;

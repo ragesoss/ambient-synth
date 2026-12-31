@@ -358,6 +358,7 @@ class Conductor:
         changes."""
         s = self.state
         tune = tunes.playing(s)
+        self.in_two = bool(tune and tune.k == 2)
         self.jig = bool(tune and tune.jig and tune.genre in (None, irish.NAME))
         genre = genres.of(tune) if self.bands else None
         if genre is None:
@@ -528,7 +529,8 @@ class Conductor:
         if lead and self.breaker is not None and self.bar >= 0:
             midi, length, _, offset = lead[:4]
             by = getattr(lead[5], "by", None) if len(lead) > 5 else "free"
-            data["line"] = {"edition": self.on_stage, "bar": self.bar, "k": self.steps % self.steps_in_bar() + offset,
+            data["line"] = {"edition": self.on_stage, "bar": self.bar, "in_two": self.in_two,
+                            "k": self.steps % self.steps_in_bar() + offset,
                             "length": length, "midi": midi, "by": by}
             if len(lead) > 4 and lead[4] == "double":
                 data["line"]["double"] = True  # the second string is heard but doesn't replace the lead
@@ -643,7 +645,9 @@ class Conductor:
             if self.breaker is not None:  # the Tune line: the break's bar, or the free line's
                 self.plan_break()
         tp = t + self.swung(k)
-        self.emit(t, "step", k=k, bar=self.bar, edition=self.on_stage)  # the score follows the bar being heard, including any introduction
+        # A change of chart speed can be on the page before the preceding
+        # bar has finished sounding. Each event keeps its own reading.
+        self.emit(t, "step", k=k, bar=self.bar, edition=self.on_stage, in_two=self.in_two)
         self.drums(tp, k)
         self.bass_line(tp, k)
         self.chords(tp, k, new_chord)

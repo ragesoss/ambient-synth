@@ -16,7 +16,7 @@ What is open, as of 2026-12-31. How to work here is in [CLAUDE.md](CLAUDE.md).
 - Chatbot Psychosis is ready to hear in the player. Check the fiddle over the two B/G changes at the ends of the second and third parts, and the chromatic run in the third part. The MusicXML export and catalog entry now play through the same arrangement code. Try switching both to bossa nova and dub.
 - [Listening first](design/listening/README.md) includes melody memory in Entropy, Flow and Kaleidoblot. The mirrors of Far afield now move across chord changes. The arrow beside Evolve opens Amount and Speed. Silent atmosphere stays off. Gradually retracing evolution and changing mode across the whole score remain proposals.
 - [Big Sciota](https://agpedia.org/big-sciota) has an Agpedia source in its placard. When Agpedia has articles for Red Wing and Down Yonder, add the links and use them to write the historical notes in [the placards](web/tune-notes.js).
-- Check the [full-screen rendering changes](design/listening/stray-signals.md) in Stray Signals 0.14.0 on a physical high-resolution display, especially at a change of chord in Kaleidoblot.
+- **Stray Signals 0.16.0.** Compare Harmonium's opening with the same passage several passes later, then try the same tune with another band. Check [full-screen rendering](design/listening/stray-signals.md) on a physical high-resolution display, especially Kaleidoblot's folds on the way out and back between two chords. Try Moving center and Zoom independently.
 
 ## Next
 

@@ -24,6 +24,7 @@ export function seenAs(art, info, key) {
   if (patterns && !its.pattern && its.tonics?.[key]) out.tonic = its.tonics[key];
   else if (patterns && its.pattern) out.pattern = its.pattern;
   for (const { key: name, initial } of controls) if (Math.round(100 * (its[name] ?? initial)) !== Math.round(100 * initial)) out[name] = `${Math.round(100 * its[name])}`;
+  for (const { key: name, initial } of info.switches ?? []) if ((its[name] ?? initial) !== initial) out[name] = its[name] ? "1" : "0";
   for (const { key: name, options } of choices) if (its[name] && its[name] !== Object.keys(options)[0]) out[name] = its[name];
   return out;
 }
@@ -32,6 +33,7 @@ export function setAsOpened(art, info, ways) {
   for (const v of (opened.get("without") ?? "").split(" ")) if (inputs.includes(v)) art.muted.add(v);
   if ([...(patterns ?? []), ...ways].includes(opened.get("pattern"))) its.pattern = opened.get("pattern");
   for (const { key, min, max } of controls) { const percent = opened.has(key) ? +opened.get(key) / 100 : NaN; if (percent >= min && percent <= max) its[key] = percent; }
+  for (const { key } of info.switches ?? []) if (["0", "1"].includes(opened.get(key))) its[key] = opened.get(key) === "1";
   for (const { key, options } of choices) if (Object.hasOwn(options, opened.get(key) ?? "")) its[key] = opened.get(key);
 }
 // and this once the key is known

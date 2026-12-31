@@ -37,9 +37,10 @@ function arrows(key, index, count) {
   if (key === "ArrowRight" || key === "ArrowUp") return Math.min(count - 1, index + 1);
 }
 
-export const noteLength = (score, line) => line.length * (score.in_two ? .5 : .25);
+const writtenBars = (score, event) => (event.in_two ?? score.in_two) ? 2 : 1;
+export const noteLength = (score, line) => line.length * writtenBars(score, line) / 4;
 export const position = (score, step, fraction = 0) =>
-  (step.bar * score.metre + (step.k + fraction) / 4) * (score.in_two ? 2 : 1);
+  (step.bar * score.metre + (step.k + fraction) / 4) * writtenBars(score, step);
 const axis = (width, p) => (beat) => 30 + (width - 34) * (beat - p.beat) / p.beats;
 
 function drawing(sv) {
