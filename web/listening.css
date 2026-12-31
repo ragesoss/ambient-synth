@@ -315,15 +315,15 @@ h2 { font:400 clamp(32px,3vw,50px)/1 var(--serif); letter-spacing:-.05em }
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after { transition:none !important; animation:none !important }
 }
-/* Keep Play clear of the orb. Sideways phones have room beside the
+/* Keep Play clear of framed prints. Sideways phones have room beside the
    drawing for the transport and credits, upright phones have room below. */
 @media(max-width:680px) and (orientation:portrait) {
-  .orb #opening { top:69%; width:max-content; left:50%; transform:translate(-50%,-50%) }
-  .orb #shade { background:linear-gradient(#0710169c,transparent 24%,transparent 46%,#091014eb 83%) }
+  .framed #opening { top:69%; width:max-content; left:50%; transform:translate(-50%,-50%) }
+  .framed #shade { background:linear-gradient(#0710169c,transparent 24%,transparent 46%,#091014eb 83%) }
 }
 @media(max-height:530px) and (orientation:landscape) {
-  .orb.playing:not(.wheel) #live { left:auto; width:min(60vw,var(--orb-dock)) }
-  .orb #tap { left:auto; width:100vw }
+  .framed.playing:not(.wheel) #live { left:auto; width:min(60vw,var(--frame-dock)) }
+  .framed #tap { left:auto; width:100vw }
 }
 /* Leave the real canvas at full size, including under the placards. */
 #opening,#choices,#mast,#live,#views { transition:opacity .42s, visibility .42s }

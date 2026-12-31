@@ -1865,8 +1865,11 @@ function see(name) {
   // The wheel keeps its beat while hidden. Don't leave the old trail frozen on it.
   if (name && !art.study && wheelGeo?.trail) wheelGeo.trail.clearRect(0, 0, wheelGeo.size, wheelGeo.size);
   if (!name) { fill(false); stir(); }
-  $("art").classList.toggle("orb", name === "Orb2");
-  art.tune = named; art.beside = onPhone(); art.show(name); last = name || last; groundAt = 0;
+  const frame = gallery.FRAMES.get(name), box = $("art");
+  box.classList.toggle("framed", !!frame);
+  box.style.setProperty("--surround", frame || "");
+  if (frame) box.classList.remove("spread", "turned");
+  art.tune = named; art.beside = onPhone() && !frame; art.show(name); last = name || last; groundAt = 0;
   if (name && onPhone()) try { localStorage.setItem(LAST_KEY, name); } catch (e) {}
   $("stagebody").classList.toggle("show-art", !!name && !listening);
   for (const b of [...$("viewChips").children, ...$("wall").querySelectorAll("button")]) press(b, [name || "", name && "art"].includes(b.dataset.value));
@@ -1899,15 +1902,14 @@ function stir() { hush(false); quietAt = performance.now() + 3500; }
 function step(by) { const all = gallery.studies, at = all.indexOf(art.study); see(at < 0 ? all.at(by > 0 ? 0 : -1) : all[(at + by + all.length) % all.length]); stir(); }
 let groundAt = 0;
 function tendGround(t) {  // each frame: what is beside a picture that is not as wide as a phone on its side has the picture's own colour, at its edge
-  const box = $("art"); if (t < groundAt || !onPhone() || !whole() || !box.querySelector("canvas") || box.classList.contains("spread")) return;
+  const box = $("art"); if (t < groundAt || !onPhone() || box.classList.contains("framed") || !whole() || !box.querySelector("canvas") || box.classList.contains("spread")) return;
   const its = art.edge; groundAt = t + (its ? 2000 : 100); if (its) box.style.background = `rgb(${its})`;
 }
 function tendFill(t) {  // each frame
   const on = (listening || whole()) && sounds(), box = $("art"), c = whole() && box.querySelector("canvas"), phone = onPhone();
-  if (c) {  // two of them take the shape of the screen by themselves. A phone that is held upright is filled, and what is at the sides of a picture is cut off; on its side it shows all of it, or nearly, unless it has nothing in it that could be missed
+  if (c && !box.classList.contains("framed")) {
     box.classList.toggle("turned", !phone && UPRIGHT.matches && c.width > 1.15 * c.height);
-    box.classList.toggle("long", phone && UPRIGHT.matches && gallery.LONG.has(art.study));
-    box.classList.toggle("spread", phone && !box.classList.contains("orb") && (UPRIGHT.matches || art.even || Math.abs(Math.log(c.width / c.height * innerHeight / innerWidth)) < 0.36));
+    box.classList.toggle("spread", phone && (UPRIGHT.matches || art.even || Math.abs(Math.log(c.width / c.height * innerHeight / innerWidth)) < 0.36));
   }
   if (!listening && on && t > quietAt && !$("aboutBox").open && (phone ? !sheet : $("mix").hidden) && !(phone ? $("phone") : box).querySelector("button:focus-visible")) hush(true);
   if (on !== lit) { lit = on; lamp?.then((l) => l?.release()); lamp = on ? navigator.wakeLock?.request("screen").catch(() => null) : null; }

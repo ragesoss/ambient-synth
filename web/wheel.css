@@ -8,33 +8,34 @@
 }
 #art { position:fixed; inset:0; border-radius:0; overflow:hidden; background:#091114 }
 #art canvas { inset:0 !important; width:100% !important; height:100% !important; object-fit:cover !important }
-/* Keep the entire disc on the visible part of the stage. The canvas stays
-   mounted at full size, including while the placards slide in and out. */
-#art.orb canvas { transition:padding .56s ease }
-#art.orb[data-layout=opening] canvas { padding:0 0 max(0px,95px - 11dvh) 38vw }
-#art.orb:not(.uncovered):is([data-layout=playing],[data-layout=placards]) canvas {
-  padding-bottom:max(0px,130px - 11dvh);
+/* Fit the whole print beside Play or the placards, clear of the controls.
+   Only the padding moves. The renderer and the music keep their clocks. */
+#art.framed canvas { transition:padding .56s ease }
+#art.framed[data-layout=opening] canvas { padding:78px 0 max(100px,12vh) 38vw }
+#art.framed:not(.uncovered):is([data-layout=playing],[data-layout=placards]) canvas {
+  padding-bottom:116px;
 }
 @media(min-width:1000px) and (min-height:620px) {
-  #art.orb[data-layout=placards] canvas, .show-detail #art.orb canvas { padding-right:var(--rail) }
+  #art.framed[data-layout=playing]:not(.uncovered) canvas { padding-top:76px }
+  #art.framed[data-layout=placards] canvas, .show-detail #art.framed canvas { padding-right:var(--rail) }
 }
 @media(max-width:999px),(max-height:619px) {
-  #art.orb[data-layout=playing]:not(.uncovered) canvas {
-    padding-block:calc(56px + env(safe-area-inset-top)) calc(182px + env(safe-area-inset-bottom));
+  #art.framed[data-layout=playing]:not(.uncovered) canvas {
+    padding-block:calc(64px + env(safe-area-inset-top)) calc(196px + env(safe-area-inset-bottom));
   }
-  html.show-detail #art.orb[data-layout] canvas { padding:calc(56px + env(safe-area-inset-top)) 0 min(68dvh,660px) }
+  html.show-detail #art.framed[data-layout] canvas { padding:calc(56px + env(safe-area-inset-top)) 0 min(68dvh,660px) }
 }
 @media(max-width:680px) and (orientation:portrait) {
-  #art.orb[data-layout=opening] canvas { padding:calc(56px + env(safe-area-inset-top)) 0 40dvh }
+  #art.framed[data-layout=opening] canvas { padding:calc(56px + env(safe-area-inset-top)) 0 40dvh }
 }
 @media(max-height:530px) and (orientation:landscape) {
-  :root { --orb-dock:max(422px,48vw) }
-  #art.orb[data-layout=opening] canvas { padding-block:18px }
-  #art.orb[data-layout=playing]:not(.uncovered) canvas { padding:0 min(60vw,var(--orb-dock)) 0 0 }
-  html.show-detail #art.orb[data-layout] canvas { padding:0 min(460px,75%) 0 0 }
+  :root { --frame-dock:max(422px,48vw) }
+  #art.framed[data-layout=opening] canvas { padding-block:54px }
+  #art.framed[data-layout=playing]:not(.uncovered) canvas { padding:0 min(60vw,var(--frame-dock)) 0 0 }
+  html.show-detail #art.framed[data-layout] canvas { padding:0 min(460px,75%) 0 0 }
 }
 @media(max-height:530px) and (max-width:680px) {
-  :root { --orb-dock:max(336px,48vw) }
+  :root { --frame-dock:max(336px,48vw) }
 }
 #look,#phone,#art :is(button,.artmix,.fillonly),#keys+#credit,.stage>#credit,#micBtn,#playMic { display:none !important }
 #app { display:block; position:fixed; inset:0; opacity:0; visibility:hidden; background:radial-gradient(ellipse at 40% 45%,#171c25,#080f12 70%);

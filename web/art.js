@@ -106,8 +106,16 @@ export function signals(events, chord = null, each = false, score = null) {
 
 // When the music stops a picture goes back to how it was, to rest; but one that is drawn a line at a time stays, to be looked at, until there is music again
 const STAYS = new Set(["Substrate", "Harmonium"]);
-// On a phone that is held upright a picture is cut at its sides, to fill it. These are drawn long instead, with all of their width: they are made of upright threads, and each note has its own
-export const LONG = new Set(["Licium Waves"]);
+// Keep a complete print when the frame, the outline or the placement of
+// pitches matters. Extend its paper into the margins. A changing or divided
+// background gets a dark surround. Fields of marks can run to the screen edge.
+export const FRAMES = new Map([
+  ["SF12", "#cac4a2"], ["Overtone", "#cac4a2"], ["Harmongraph", "#101617"],
+  ["Licium Waves", "#1b2a2e"], ["Pale Circles", "#1a1a1a"], ["Rects Over", "#2a2727"],
+  ["Rugae", "#33332d"], ["Awaking", "#33332d"], ["Orb2", "#33332d"],
+  ["Autobiography", "#eae7df"], ["Harmonium", "#09131c"], ["Reflections", "#001721"],
+  ["Constraints", "#101617"], ["Fractals", "#002424"], ["Systems", "#0a1a29"],
+]);
 // The only parts that are given to a picture. Substrate is drawn by the melody: a line for every note, so that a fast passage is seen to be one. A line is the stronger if
 // its note is on the beat. Licium Waves has a thread for every pitch, two octaves down and more than two up: so each note that is heard has its own, those of a chord too,
 // and the drums, that have no pitch, have none. Harmonium goes without the arpeggio, which would fill the sheet within seconds, and hide what the bass and the melody draw
@@ -120,13 +128,6 @@ const AS_IT_SOUNDS = new Set(["Pale Circles", "Rugae", "Awaking", "Orb2", "Rects
 // They have a place for a drum too: each kind has its own, always the same, in semitones from C. Most of them go round like a clock, with C at the top: so the snare is across from the kick
 const DRUM_AT = { kick: 0, tom: 2, rim: 4, snare: 6, clap: 7, hat: 9, ohat: 10 }, OTHER_DRUM = 11;
 const asItSounds = (s, key = 0) => (s.name === "drum" ? { ...s, pitch: 100 * (DRUM_AT[s.source] ?? OTHER_DRUM) } : s.pitch == null ? s : { ...s, pitch: s.pitch + 100 * key - 1200 });
-// Pale Circles has a stack of circles for each pitch, in twelve columns, one for each note, C in the sixth; and an octave is a row. A phone that is held upright shows the six columns in the middle.
-// So there two notes share a column that are a tritone apart, and are six rows from each other: every pitch has a stack that is seen, and an octave is a row still
-const IN_COLUMNS = "Pale Circles", UPRIGHT = 0.75;  // as wide as this, for its height, or less
-export function inSix(pitch) {
-  const n = Math.round(pitch / 100), note = ((n % 12) + 12) % 12, octave = Math.floor(n / 12);
-  return 100 * ((note % 6 + 10) % 12 + 12 * (note < 6 ? octave : (octave + 12) % 12 - 6));
-}
 // Awaking is as large as all that sounds is strong, and with the whole band it would be at its largest all the time. So the others are soft there, and it is the melody that opens it
 const SOFT = { Awaking: { bass: 0.3, chord: 0.22, pluck: 0.22, drum: 0.2 } };
 // Rugae has the colour of a chord for as long as that sounds, but for eight seconds at the most: so a longer one is given again, too softly for anything to move
@@ -556,9 +557,9 @@ export class Art {
     let given = signals(events, this.#chord, EACH_NOTE.has(this.study), this.#bound).filter(({ name }) => !this.muted.has(name) && (!lead || lead.includes(name)));
     this.#chord = events.findLast((e) => e.kind === "chord") ?? this.#chord;
     if (AS_IT_SOUNDS.has(this.study)) given = given.map((s) => asItSounds(s, this.#chord?.key));
-    const upright = this.#root.clientWidth < UPRIGHT * this.#root.clientHeight;
-    if (this.study === IN_COLUMNS && upright) given = given.map((s) => (s.pitch == null ? s : { ...s, pitch: inSix(s.pitch) }));
-    if (this.#voyage && upright) given = given.map((s) => (s.name === "melody" && s.pitch != null ? { ...s, pitch: midmost(s.pitch) } : s));
+    if (this.#voyage && this.#root.clientWidth < 0.75 * this.#root.clientHeight) {
+      given = given.map((s) => (s.name === "melody" && s.pitch != null ? { ...s, pitch: midmost(s.pitch) } : s));
+    }
     const soft = !this.muted.has("melody") && SOFT[this.study];
     if (soft) given = given.map((s) => ({ ...s, amount: s.amount * (soft[s.name] ?? 1) }));
     if (this.study === HELD && this.#chord && !this.muted.has("chord")) {

@@ -118,7 +118,7 @@ export function startListening(player) {
     $("opening").inert = $("choices").inert = on || wheel;
     $("live").inert = !on && !wheel;
     $("notes").inert = !on || wheel || small.matches || body.classList.contains("immersive");
-    body.classList.toggle("orb", canvas.classList.contains("orb"));
+    body.classList.toggle("framed", canvas.classList.contains("framed"));
     canvas.dataset.layout = !on ? "opening" : $("notes").inert ? "playing" : "placards";
     for (const el of ui.querySelectorAll(".transport")) el.hidden = !!recording;
     for (const el of ui.querySelectorAll(".evolve")) el.setAttribute("aria-checked", evolving);

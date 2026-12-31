@@ -105,9 +105,19 @@ const made = require("./made.cjs");
         assert(r.x + r.radius < (await box("#notes")).x);
         await q.click("#notesToggle");
         assert.equal((await disc()).x, 512);
-        await q.keyboard.press("ArrowRight");
-        await q.waitForSelector("#art canvas[data-ready]");
-        assert.equal(await art.evaluate(c => getComputedStyle(c).objectFit), "cover");
+        const choose = async name => {
+          await q.click("#dock [data-action=gallery]");
+          await q.click('[data-picture="' + name + '"]');
+          await q.waitForSelector("#art canvas[data-ready]");
+          return art.evaluate(c => getComputedStyle(c).objectFit);
+        };
+        assert.equal(await choose("Licium Waves"), "contain");
+        await q.setViewportSize({width:390,height:844});
+        assert.deepEqual(await art.evaluate(c => [c.width === c.height, getComputedStyle(c).objectFit]), [true, "contain"]);
+        assert.equal(await choose("Pale Circles"), "contain");
+        assert.equal(await choose("Systems"), "contain");
+        assert.equal(await choose("Aestus Lagoon"), "cover");
+        assert.equal(await art.evaluate(c => getComputedStyle(c).padding), "0px");
       } finally { await q.close(); }
     },
     "Tune and genre changes leave the same performance running, including the phone shortcut": async () => {
