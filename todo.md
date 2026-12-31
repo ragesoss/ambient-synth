@@ -4,8 +4,6 @@ What is open, as of 2026-12-31. How to work here is in [CLAUDE.md](CLAUDE.md).
 
 ## For review
 
-- [Shitposter's Hornpipe](https://modecollapse.ragesoss.com/shitposter-s-hornpipe/?evolve=0). The 2025 Barnburner version loops its first ending. Try the four-note pickup into the next pass and the slide from D to D sharp over B7. Compare the string band with Irish traditional and UK garage.
-
 - [Techno](genres.md#variations-within-a-genre). Try Mode Collapse with Evolve off. Hold the blend just before the bass comes in, then cue another style. Check the change of chart speed when dubstep or future bass comes in at the top. Try the same approach to variations with Irish guitar once the strums are settled.
 
 - **Evolve on the musical form.** Compare Once per pass, Every section and Every phrase on Mode Collapse and on Down Yonder with its shorter middle part. Leave only tempo unlocked to hear the difference between a whole-pass transition and a short one. Try Every bar over Techno's changes of chart speed. Listen for mode changes at section starts and key changes at the top. The previous timer is available by turning off Follow musical form in the full Evolution controls.

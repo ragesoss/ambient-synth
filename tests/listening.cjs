@@ -503,7 +503,11 @@ const made = require("./made.cjs");
           return JSON.stringify(written) !== JSON.stringify(binding);
         });
         const edited = await q.evaluate(() => pictureView().melody);
-        assert.deepEqual(edited.played, edited.written);
+        // An edit can introduce triplets. The score rounds to six decimal
+        // places and Stray Signals stores the take at 960 ticks per beat.
+        const onGrid = beat => Math.round(beat * 960) / 960;
+        const notes = edited.written.notes.map(([at, length, pitch]) => [onGrid(at), onGrid(length), pitch]);
+        assert.deepEqual(edited.played, { ...edited.written, notes });
         assert.deepEqual(edited.binding.notes.map(n => n.slice(0,2)), opening.written.notes.map(n => n.slice(0,2)));
 
         // Give the real mount one short form in two. Musical positions are
