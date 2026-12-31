@@ -1865,6 +1865,7 @@ function see(name) {
   // The wheel keeps its beat while hidden. Don't leave the old trail frozen on it.
   if (name && !art.study && wheelGeo?.trail) wheelGeo.trail.clearRect(0, 0, wheelGeo.size, wheelGeo.size);
   if (!name) { fill(false); stir(); }
+  $("art").classList.toggle("orb", name === "Orb2");
   art.tune = named; art.beside = onPhone(); art.show(name); last = name || last; groundAt = 0;
   if (name && onPhone()) try { localStorage.setItem(LAST_KEY, name); } catch (e) {}
   $("stagebody").classList.toggle("show-art", !!name && !listening);
@@ -1906,7 +1907,7 @@ function tendFill(t) {  // each frame
   if (c) {  // two of them take the shape of the screen by themselves. A phone that is held upright is filled, and what is at the sides of a picture is cut off; on its side it shows all of it, or nearly, unless it has nothing in it that could be missed
     box.classList.toggle("turned", !phone && UPRIGHT.matches && c.width > 1.15 * c.height);
     box.classList.toggle("long", phone && UPRIGHT.matches && gallery.LONG.has(art.study));
-    box.classList.toggle("spread", phone && (UPRIGHT.matches || art.even || Math.abs(Math.log(c.width / c.height * innerHeight / innerWidth)) < 0.36));
+    box.classList.toggle("spread", phone && !box.classList.contains("orb") && (UPRIGHT.matches || art.even || Math.abs(Math.log(c.width / c.height * innerHeight / innerWidth)) < 0.36));
   }
   if (!listening && on && t > quietAt && !$("aboutBox").open && (phone ? !sheet : $("mix").hidden) && !(phone ? $("phone") : box).querySelector("button:focus-visible")) hush(true);
   if (on !== lit) { lit = on; lamp?.then((l) => l?.release()); lamp = on ? navigator.wakeLock?.request("screen").catch(() => null) : null; }

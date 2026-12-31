@@ -61,6 +61,47 @@ const made = require("./made.cjs");
         for (const [i,t] of times.entries()) assert(Math.abs(t - times[0] - i * .1) < .001, times.join(", "));
       } finally { release(); await fresh.close(); }
     },
+    "Orb2 keeps its rim clear of Play, controls and placards as the screen turns": async () => {
+      const q = await b.newPage({viewport:{width:390,height:844}, reducedMotion:"reduce"});
+      q.on("pageerror", e => errors.push(e.message));
+      try {
+        await q.goto(ours.url + "?study=Orb2");
+        await q.waitForSelector("#art canvas[data-ready]");
+        const art = q.locator("#art canvas");
+        const disc = async () => {
+          const r = await art.evaluate(c => {
+            const s = getComputedStyle(c), box = c.getBoundingClientRect();
+            const l = box.left + parseFloat(s.paddingLeft), t = box.top + parseFloat(s.paddingTop);
+            const w = box.right - parseFloat(s.paddingRight) - l, h = box.bottom - parseFloat(s.paddingBottom) - t;
+            // Orb2 draws a circle of radius 400 in a 1024-unit square.
+            const radius = Math.min(w,h) * 400 / 1024;
+            return {fit:s.objectFit, x:l+w/2, y:t+h/2, radius};
+          });
+          assert.equal(r.fit, "contain");
+          assert(r.radius > 100);
+          return r;
+        };
+        const box = id => q.locator("#listening").locator(id).boundingBox();
+        let r = await disc();
+        assert(r.y + r.radius < (await box("#play")).y);
+        await q.click("#play");
+        await q.waitForSelector('#silence[aria-label="Stop"]');
+        r = await disc();
+        assert(r.y + r.radius < (await box("#pocket")).y);
+        await q.setViewportSize({width:844,height:390});
+        r = await disc();
+        assert(r.x + r.radius < (await box("#dock")).x);
+        await q.setViewportSize({width:1024,height:768});
+        await q.waitForSelector("#notes .tune");
+        r = await disc();
+        assert(r.x + r.radius < (await box("#notes")).x);
+        await q.click("#notesToggle");
+        assert.equal((await disc()).x, 512);
+        await q.keyboard.press("ArrowRight");
+        await q.waitForSelector("#art canvas[data-ready]");
+        assert.equal(await art.evaluate(c => getComputedStyle(c).objectFit), "cover");
+      } finally { await q.close(); }
+    },
     "Kaleidoblot opens on Far afield and still understands fixed patterns and tonic links": async () => {
       const q = await b.newPage();
       q.on("pageerror", e => errors.push(e.message));

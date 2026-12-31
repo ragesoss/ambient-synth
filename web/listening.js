@@ -13,7 +13,7 @@ export function startListening(player) {
   const ui = host.attachShadow({mode:"open"});
   ui.append(control("listeningTemplate").content);
   const $ = id => ui.getElementById(id);
-  const body = $("shell");
+  const body = $("shell"), canvas = control("art");
   const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24"><use href="#' + name + '"/></svg>';
   for (const i of ui.querySelectorAll("[data-icon]")) i.outerHTML = icon(i.dataset.icon);
   const data = { ...player.options, views:player.views, songs:Object.fromEntries(player.options.presets.map(p => [p.id,p])) };
@@ -101,6 +101,8 @@ export function startListening(player) {
     $("opening").inert = $("choices").inert = on || wheel;
     $("live").inert = !on && !wheel;
     $("notes").inert = !on || wheel || small.matches || body.classList.contains("immersive");
+    body.classList.toggle("orb", canvas.classList.contains("orb"));
+    canvas.dataset.layout = !on ? "opening" : $("notes").inert ? "playing" : "placards";
     for (const el of ui.querySelectorAll(".transport")) el.hidden = !!recording;
     for (const el of ui.querySelectorAll(".evolve")) el.setAttribute("aria-checked", evolving);
     const action = !on ? "Play" : recording && !recording.live ? "Pause" : "Stop";
@@ -138,11 +140,15 @@ export function startListening(player) {
     showScale();
     for (const el of $("pictures").children) el.setAttribute("aria-pressed", el.dataset.picture === picture);
   }
+  function quiet(on) {
+    body.classList.toggle("quiet", on);
+    canvas.classList.toggle("uncovered", on && !body.matches(":has(:focus-visible)"));
+  }
   function wake() {
     clearTimeout(timer);
-    body.classList.remove("quiet");
+    quiet(false);
     if (playing() && !wheel && !recording?.live && !ui.querySelector("dialog[open]")) {
-      timer = setTimeout(() => body.classList.add("quiet"), 5500);
+      timer = setTimeout(() => quiet(true), 5500);
     }
   }
   function view(on) {
@@ -217,7 +223,6 @@ export function startListening(player) {
     await player.bringMicrophone();
     $("useMic").disabled = false;
   };
-  const canvas = control("art");
   let origin, swiped, revealed = -Infinity;
   canvas.addEventListener("pointerdown", e => {
     origin = e.isPrimary && !desk.active ? [e.clientX, e.clientY] : null;
@@ -242,7 +247,7 @@ export function startListening(player) {
     if (!playing() || wheel || recording?.live) return;
     if (desk.active) { desk.closePanel(); return; }
     if (body.classList.contains("quiet")) wake();
-    else if (performance.now() - revealed > 450) body.classList.add("quiet");
+    else if (performance.now() - revealed > 450) quiet(true);
   });
   $("notesToggle").onclick = () => {
     if (small.matches) $("about").showModal();

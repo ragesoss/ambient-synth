@@ -908,6 +908,8 @@ const HOOK = () => {
       await swipe(300, 400, 100, 410); await is("Pale Circles", "spread"); await swipe(100, 400, 300, 410); await phone.tap('#fillRow [data-step="-1"]'); await is("Harmongraph", "spread"); await phone.tap('#fillRow [data-step="1"]'); await is("Licium Waves", "spread long");
       await phone.tap("#artBtn"); await phone.tap("#artChips >> text=SF12"); await phone.tap("#musicBtn"); await phone.tap("#pickTune >> text=Red Wing"); await phone.tap("#pickGenre >> text=Dub");
       await phone.waitForFunction(() => location.pathname.endsWith("/red-wing-dub/sf12/")); await phone.evaluate(() => history.replaceState(null, "", document.baseURI)); await open(); await is("SF12", "spread", "Red Wing, Dub");
+      await open("mode-collapse/orb2/"); await is("Orb2", "");
+      assert.equal(await phone.locator("#art canvas").evaluate(c => getComputedStyle(c).objectFit), "contain");
       }], ["on a phone the placard is a tap on the picture's name away, or a swipe up, and its words are at the top", async (phone, open, is, swipe) => {
       await open("mode-collapse-dub/entropy/"); await is("Entropy", "spread");
       const says = () => phone.evaluate(() => { const its = document.querySelector("#placard h3"), at = its.getBoundingClientRect(), pane = document.getElementById("artPane").getBoundingClientRect(); return its.offsetParent && at.top >= pane.top && at.top - pane.top < 30 ? its.textContent : null; });

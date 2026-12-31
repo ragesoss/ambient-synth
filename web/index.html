@@ -367,6 +367,8 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 .tile.sel img { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--home); } .tile.sel b { color: var(--home); } @media (hover: hover) { .tile:not(.sel):hover img { box-shadow: 0 0 0 2px var(--muted); } }
 .stagebody.show-art > :not(.look) { visibility: hidden; pointer-events: none; } .stagebody:not(.show-art) :is(.art, #artCredit, #stepper) { display: none; }
 .art { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; border-radius: 10px; background: radial-gradient(ellipse at center, #102024, #080d11 74%); }
+/* Orb2 has a circular rim on a solid charcoal field. Extend the field to the edges. */
+#art.orb canvas { object-fit: contain !important; background: #33332d; }
 .art canvas { position: absolute; inset: 0; } .art canvas.turns { cursor: grab; touch-action: pan-y pinch-zoom; } :is(#art.filled, #app.phone .art) canvas.turns { touch-action: pinch-zoom; } .look .credit { margin: 0; }
 .artmix { position: absolute; inset: 6px; z-index: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; } .artmix > * { pointer-events: auto; }
 .artmix .chip { font-size: 13px; padding: 5px 10px; } #mix:not([hidden]) { display: flex; flex-direction: column; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
@@ -437,11 +439,15 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
   #sheetRow #evoRing { width: 16px; }
 }
 @media (orientation: portrait) {
+  #app.phone:not(.sheeted) #art.orb:not(.quiet) canvas { padding-block: 48px calc(var(--row) + 128px); }
+  #app.phone.sheeted #art.orb canvas { padding-block: calc((var(--sheet) + var(--row)) / 2); }
   #app.phone:has(#musicSheet:not([hidden]) :is([data-id="melody"], [data-id="flow"]):not([hidden])) { --sheet: max(54dvh, min(555px, 100dvh - 136px)); }
 }
 @media (orientation: landscape) {
   #app.phone { --side: calc(min(400px, 48vw) + env(safe-area-inset-right)); --row: calc(70px + env(safe-area-inset-bottom)); } #app.phone .stage:not(:has(> .show-art)) { inset: 46px 0 var(--row); padding: 0 12px; } #phone.plain #nowBtn { display: none; } #app.phone .stagebody { min-height: 0; }
   #sheet { left: auto; top: 0; bottom: 0; height: auto; width: var(--side); padding: 0 env(safe-area-inset-right) 0 0; border: 0; border-left: 1px solid var(--line); border-radius: 18px 0 0 18px; }
+  #app.phone #art.orb:not(.quiet) canvas { padding-block: 44px calc(var(--row) + 60px); }
+  #app.phone.sheeted #art.orb canvas { padding: 44px calc(var(--side) / 2) var(--row); }
   #app.phone.sheeted #layout { transform: translateX(calc(var(--side) / -2)); } #app.phone.sheeted :is(#phoneTop, .fillbar) { right: var(--side); } #app.phone.sheeted .fillbar { padding-top: 40px; background: linear-gradient(transparent, rgb(8 13 17 / .88) 36px); }
   #phone .fillbar { gap: 2px; } #phone #fillRow { height: 62px; } #phone #fillRow #fillPlay { width: 60px; height: 60px; } #phone #fillRow #fillPlay.on { width: 52px; height: 52px; } #nowBtn { flex-direction: row; align-items: baseline; gap: 10px; }
   #phone .fillbar { flex-flow: row wrap; justify-content: center; } #phone #fillCredit { flex: 0 0 100%; } #nowBtn, #workBtn { max-width: 48%; } #workBtn { min-height: 36px; }

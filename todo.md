@@ -4,7 +4,8 @@ What is open, as of 2026-12-30. How to work here is in [CLAUDE.md](CLAUDE.md).
 
 ## For review
 
-- Try Kaleidoblot with Far afield in the local preview. Listen through a few passes to see the mirrors turn and the two nets cross. The six original patterns and the chord settings are in Art controls.
+- Try Orb2 in the local preview. The entire disc should stay visible with the placards open or hidden and with the phone turned either way.
+- Kaleidoblot opens on Far afield in the preview. When Stray Signals adds support, combine its drifting mirrors with a different print for each chord.
 - [Listening first](design/listening/README.md) and Entropy's melody memory are live. Gradually retracing evolution and changing mode across the whole score remain proposals.
 - [Big Sciota](https://agpedia.org/big-sciota) has an Agpedia source in its placard. When Agpedia has articles for Red Wing and Down Yonder, add the links and use them to write the historical notes in [the placards](web/tune-notes.js).
 - [Full-screen rendering brief for Stray Signals](design/listening/stray-signals.md). Compare fine lines at desktop size with the same studies at their native resolution.
