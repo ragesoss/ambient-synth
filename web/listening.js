@@ -281,7 +281,7 @@ export function startListening(player) {
   function readout(input, value, text) {
     input.value = value;
     input.setAttribute("aria-valuetext", text);
-    input.style.setProperty("--fill", value + "%");
+    input.style.setProperty("--fill", 100 * value / input.max + "%");
     $(input === amount ? "amountText" : "speedText").textContent = text;
   }
   function renderQuick(s) {
@@ -289,10 +289,12 @@ export function startListening(player) {
     const size = dragging === amount ? +amount.value / 100 : ev.size;
     const count = dragging === amount ? countAt(size) : ev.count;
     const n = ev.melody === 1 && s.state.melody.line ? 1 : 1 + Math.round(7 * count);
-    const rate = dragging === speed ? +speed.value / 100 : ev.rate;
+    const {speeds, speed:index} = s.evolving;
+    speed.max = speeds ? speeds.length - 1 : 100;
+    const at = dragging === speed ? +speed.value : index ?? Math.round(100 * ev.rate);
     const percent = Math.round(100 * size);
     readout(amount, percent, (percent ? percent + "%" : "Minimum") + " · " + (n === 1 ? "1 change" : "up to " + n + " changes"));
-    readout(speed, Math.round(100 * rate), rate ? "About every " + Math.round(200 * .025 ** rate) + " s" : "Off");
+    readout(speed, at, speeds ? speeds[at] : at ? "About every " + Math.round(200 * .025 ** (at / 100)) + " s" : "Off");
     $("quickUndo").disabled = !s.evolving.history.length;
   }
   for (const input of [amount, speed]) {
@@ -300,7 +302,7 @@ export function startListening(player) {
     input.onchange = () => {
       dragging = null;
       const value = +input.value / 100;
-      if (input === speed) player.setEvolveRate(value);
+      if (input === speed) player.setEvolveRate(player.current().evolving.speeds ? data.evolveRates[+input.value] : value);
       else player.setEvolveAmount(value, countAt(value));
     };
   }

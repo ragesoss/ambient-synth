@@ -6,6 +6,8 @@ What is open, as of 2026-12-31. How to work here is in [CLAUDE.md](CLAUDE.md).
 
 - [Techno](genres.md#variations-within-a-genre). Try Mode Collapse with Evolve off. Hold the blend just before the bass comes in, then cue another style. Check the change of chart speed when dubstep or future bass comes in at the top. Try the same approach to variations with Irish guitar once the strums are settled.
 
+- **Evolve on the musical form.** Compare Once per pass, Every section and Every phrase on Mode Collapse and on Down Yonder with its shorter middle part. Leave only tempo unlocked to hear the difference between a whole-pass transition and a short one. Try Every bar over Techno's changes of chart speed. Listen for mode changes at section starts and key changes at the top. The previous timer is available by turning off Follow musical form in the full Evolution controls.
+
 - [Seven electronic arrangements](genres.md#electronic-arrangements). Check the hat rolls in trap, the chord swells in future bass and the swing of UK garage. Chart speed starts at 1× in dubstep and future bass and 2× in the other five.
 
 - [Em's Dash](https://modecollapse.ragesoss.com/em-s-dash/) opens with a fiddle and Irish guitar. Check how the new triplets lead into four and back to one, the accent on three and the quick change from F to B7. Try Irish traditional on a reel and a waltz too.

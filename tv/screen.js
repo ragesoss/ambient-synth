@@ -55,7 +55,8 @@ export async function connect(player) {
       tune, genre, picture: picture(), display: resting || listener.display,
       dropouts: player.dropouts,
       key, tempo: Math.round(50 + 100 * shape.tempo), volume, amount: evolve.size,
-      speed: evolve.rate, undo: !!s.evolving.history.length
+      speed: evolve.rate, speeds: s.evolving.speeds && options.evolveRates.map((rate, i) => [rate, s.evolving.speeds[i]]),
+      undo: !!s.evolving.history.length
     };
   }
   async function apply({ action, value }) {

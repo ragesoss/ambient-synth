@@ -301,6 +301,7 @@ def answers() -> dict:
         answers = walk(ask("preset", name), steps)
         for response in answers:  # compare to the exact paths saved before melody edits were available
             assert response["state"]["melody"].pop("line") is None
+            assert response["state"]["evolve"].pop("form") is True
             for k in ("melody", "mix", "arrivals", "linked", "attachment"):
                 response["state"]["evolve"].pop(k)
         out[name] = digest(answers)

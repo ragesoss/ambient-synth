@@ -21,7 +21,7 @@ def attached(name="Red Wing", **controls):
 
 
 def test_rate_changes_the_pending_interval_without_restarting_it(monkeypatch):
-    room = Room(Engine(), attached(rate=0.45))
+    room = Room(Engine(), attached(rate=0.45, form=False))
     room.playing = True
     room._evolve_due(100)
     initial = room.evolve_period

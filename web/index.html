@@ -169,12 +169,12 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 #melodyEvolution .chips, #melodyEvolution .inset { margin-top: 8px; }
 #melodyEvolution .chip { font-size: 13px; padding: 6px 10px; }
 #melodyEvolution .what { margin: 3px 0 0; }
-#melodyEvolution label { display: flex; align-items: center; gap: 6px; cursor: pointer; min-height: 32px; font-size: 13px; }
-#melodyEvolution input[type=checkbox] { accent-color: var(--home); width: 16px; height: 16px; margin: 0; }
+#melodyEvolution label, #ev-form-label { display: flex; align-items: center; gap: 6px; cursor: pointer; min-height: 32px; font-size: 13px; }
+#melodyEvolution input[type=checkbox], #ev-form { accent-color: var(--home); width: 16px; height: 16px; margin: 0; }
 #melodyEvolution .slider { margin-top: 8px; }
 #melodyEvolution .slider h3 { font-size: 13px; }
 #melodyEvolution .slider .value { margin-top: 0; }
-#melodyEvolution #ev-line-title { font-size: 14px; font-weight: 650; }
+#melodyEvolution #ev-line-title, #ev-form-label { font-size: 14px; font-weight: 650; }
 #ev-line-view { border: 0; padding: 0; color: var(--home); font-size: 13px; background: transparent; cursor: pointer; }
 #ev-line-now { border-color: var(--home); }
 #ev-line-now:disabled { border-color: var(--line); }
@@ -789,7 +789,8 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
       under Harmony.) Locked settings (<svg width="11" height="11" viewBox="0 0 24 24" style="vertical-align:-1px"><path fill="currentColor" d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>) only change by hand: not by evolution, a preset or Surprise me. Each part (Harmony, Melody, Beat, Sound) can be locked whole at the top of its tab.</p>
     <div class="sect">
       <h3>Evolution</h3>
-      <p class="what" style="margin:2px 0 0">The music changes its own settings, a few at a time, to wander through what is possible.</p>
+      <label id="ev-form-label"><input type="checkbox" id="ev-form"> Follow musical form</label>
+      <p class="what" style="margin:2px 0 0" id="ev-timing"></p>
       <div id="evolveSliders"></div>
     </div>
     <div class="sect" id="melodyEvolution">

@@ -6,9 +6,13 @@ const lists = { tune: "tunes", genre: "genres", key: "keys", picture: "pictures"
 const label = (id, name) => id === "genre" ? (name ? name[0].toUpperCase() + name.slice(1) : "As written") : name;
 let state, menu, revision = 0, pending = false, dragging = null, error = "";
 
-function output(id) {
+function output(id, speeds = state?.speeds) {
   const n = +$(id).value;
-  const text = id === "tempo" ? n + " bpm" : id === "speed" ? n ? "~" + Math.round(200 * .025 ** (n / 100)) + " s" : "Off" : n + "%";
+  let text = id === "tempo" ? n + " bpm" : n + "%";
+  if (id === "speed") {
+    text = n ? "~" + Math.round(200 * .025 ** (n / 100)) + " s" : "Off";
+    if (n && speeds) text = speeds.slice(1).reduce((a, b) => Math.abs(a[0] * 100 - n) <= Math.abs(b[0] * 100 - n) ? a : b)[1];
+  }
   document.querySelector('output[for="' + id + '"]').textContent = text;
   $(id).setAttribute("aria-valuetext", text);
 }
@@ -42,7 +46,7 @@ function render(s) {
   for (const id of ranges) {
     if (dragging === id) continue;
     $(id).value = id === "tempo" ? s[id] : Math.round(s[id] * 100);
-    output(id);
+    output(id, s.speeds);
   }
   state = s;
 }

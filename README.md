@@ -65,7 +65,7 @@ Tap Follow to go with it again. **Change one thing** works even when stopped. A 
 A dotted outline shows where an original note was. **Next change** finds another affected phrase.
 
 **Wheel → Evolution → Evolve the melody** includes written edits in Evolve. It starts on for the opening waltz. Gentle favours small changes. Full also works
-on whole figures and phrases. Rate sets when Evolve steps. How often sets the chance of one melody edit at each step,
+on whole figures and phrases. Speed sets when Evolve steps. How often sets the chance of one melody edit at each step,
 up to melody alone. Step size affects the move. Protect phrase arrivals and Link matching repeats start on. Keep close
 to the original favours recovering details from the first score. The tune slider in Melody still sets how closely the
 player follows today's score, even down to playing freely over the chords.
@@ -531,7 +531,35 @@ each move arrives on one, and only a melody note on a beat and outside the scale
 controls, gives it the scale and the beat, and has the credit under each picture, which it makes from what the collection says of it; a new picture needs a line in `web/about.html` and one in
 `licences/index.html`, a preview ([Links](#links)) with a small one for the gallery, and a text in `web/placards.js`. The listening view (`web/listening.js`) opens with a random supported picture. The canvas stays at full size
 as the controls and placards appear and disappear. Most prints in `FRAMES` keep their proportions and fit beside the placards or above the controls. Licium Waves uses the full height behind the controls. Its 56 threads stay square as a group on wide screens and stretch vertically on tall ones. Pale Circles has all twelve pitch columns even on a phone. Fields such as Aestus Lagoon and Kaleidoblot fill the screen.
-The arrow beside Evolve opens Amount and Speed before or during playback. Amount sets the step size and the number of settings changed together, up to eight. For a custom combination the slider starts at that pair and moves both towards their limits. Speed sets the rate, keeping the fraction of the current interval already heard. New listeners start with one small change about every 38 seconds. The fastest setting averages five seconds between changes, with each change arriving on a downbeat. The melody probabilities, locks and target stay under the detailed controls.
+The arrow beside Evolve opens Amount and Speed before or during playback. Amount sets the step size and the number of settings changed together, up to eight. For a custom combination the slider starts at that pair and moves both towards their limits.
+
+**Speed follows the musical form by default.** Mode Collapse plays all 32 bars before the first automatic change, about 38 seconds at the opening tempo. Choose Every section and the first change comes at the start of the second part. At Every phrase it comes after four bars. The introduction and first downbeat of a tune are left alone. Changing Speed during play picks up the count where the band is.
+
+| Speed | `evolve` in a link |
+| --- | --- |
+| Off | 0 |
+| Every four passes | 15 |
+| Every two passes | 30 |
+| Once per pass | 45 |
+| Every section | 60 |
+| Every phrase | 75 |
+| Every two bars | 88 |
+| Every bar | 100 |
+
+The count uses the chart as played. At 2×, eight written bars take four backing bars. A section or phrase must start on a backing downbeat to trigger a change. On a plain chord loop the count starts over at the top, with groups of eight and four bars in place of sections and phrases. Without a whole-bar loop the band counts in blocks of sixteen.
+
+Speed gives Evolve opportunities to change something. Even at **Every bar**, bigger changes wait for their place in the tune.
+
+| Earliest opportunity | What can change |
+| --- | --- |
+| Bar | Levels, tone colour, individual notes and pairs of notes |
+| Phrase | Instruments, beat patterns, swing and longer figures |
+| Section | Mode, tuning, tempo, chord substitutions under a kept melody and phrase endings |
+| Top of the form | Key and changes to the length of a loop |
+
+**Tempo** moves evenly in beats. At Every section or faster, the transition takes the section just starting. At Once per pass or slower, it takes one full pass. Halfway through the bars, the band is halfway between the two BPM values. The Wheel shows the current tempo and the history shows the destination. Undo reverses the change in one go. Locking tempo or switching off Evolve holds the tempo you hear. A shared link opens at the destination.
+
+Under **Wheel → Evolution**, turn off **Follow musical form** for the timer (`state.evolve.form = false`). Speed then ranges from about three minutes to about five seconds between changes. When the timer is due the change lands on a downbeat. Moving Speed keeps the fraction of the timed interval already heard. **Evolve once** still takes a step by hand, even with automatic evolution off. The melody probabilities, locks and target apply in either mode.
 
 The music and artwork share the player's clock. A swipe or the
 arrow keys move through the pictures in Gallery order. Tap the picture to show or hide the controls. The artwork placard
@@ -567,7 +595,7 @@ The listening view keeps the picture in the address even when viewing the Wheel.
 | `tuning=just` or `equal` | how the scale is tuned |
 | `wheel=1` | open with the Wheel over the chosen picture |
 | `evolve=0` | keep this version of the music |
-| `evolve=40` | Evolve is on, that far from its slowest, 1, to its fastest, 100 |
+| `evolve=60` | Evolve at each section. Other positive values select the nearest musical speed unless the shared settings use the timer |
 | `without=drum+pluck` | the parts that do not move the picture: `bass`, `chord`, `melody`, `pluck` (the arpeggio), `drum` |
 | `pattern=Halo`, `tonic=Halo`, `pattern=chords` | choose a fixed pattern, `shuffled` for random order, or the pattern the tonic brings back. Older Kaleidoblot links with `pattern=chords` open on the default, one print for each chord |
 | `drift=60` | a picture's own controls, in percent: `breadth`, `drift`, `lens`, `pigment` or `swell`; and in Entropy `response`, how far the music takes it from how it is at rest, and `melodyDepth` |

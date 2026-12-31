@@ -12,8 +12,8 @@ from collections import deque
 from dataclasses import replace
 from itertools import count
 
-from . import arrangement, evolve, explain, genres, link, metres, musicxml, tunes
-from .conductor import Conductor
+from . import arrangement, evolution_timing, evolve, explain, genres, link, metres, musicxml, tunes
+from .conductor import Conductor, bpm
 from .music import FAMILIES, default_tones, slots_of
 from .presets import ASPECTS
 from .state import DEFAULT, MOODS, apply_values, family_of, get_path, merge, set_path, surprise, whole
@@ -54,11 +54,22 @@ class Room:
     # Requests
 
     def sounding(self):
-        return self.conductor.state if self.playing and self.performance.form else self.state
+        c = self.conductor
+        state = c.state if self.playing and self.performance.form else self.state
+        if self.playing and c.tempo_queue:
+            state = {**state, "shape": {**state["shape"], "tempo": c.heard_tempo()}}
+        return state
 
     def status(self) -> dict:
         now = time.monotonic()
         state = self.sounding()
+        timing = evolution_timing.musical(state)
+        left, period = None, None
+        if self.playing:
+            if timing:
+                left, period = timing.countdown(self.conductor)
+            elif self.next_evolve is not None:
+                left, period = max(0, self.next_evolve - now), self.evolve_period
         return {
             "state": state,
             "arrangement": self.performance.form.status() if self.performance.form else None,
@@ -70,8 +81,10 @@ class Room:
             "error": self.error or self.engine.error or (self.conductor.error and f"conductor: {self.conductor.error}"),
             "evolving": {
                 "next_bar": self.playing and self.conductor.next_bar,
-                "next_s": None if self.next_evolve is None else max(0, round(self.next_evolve - now)),
-                "period": None if self.evolve_period is None else round(self.evolve_period, 1),
+                "next_s": None if left is None else round(left),
+                "period": None if period is None else round(period, 1),
+                "speeds": timing.labels if timing else None,
+                "speed": timing.index if timing else None,
                 "history": [{"id": h["id"], "what": h["what"], "items": h["items"], "by": h["by"],
                              "ago": round(now - h["at"])}
                             for h in list(self.history)[-10:]][::-1],
@@ -93,13 +106,21 @@ class Room:
 
     def change(self, change: dict) -> dict:
         new = merge(self.state, change)
+        before = self.state
+        if self.playing and self.conductor.tempo_queue and "tempo" not in change.get("shape", {}):
+            # Hold the heard tempo if the listener switches Evolve off or
+            # locks it partway through. Keep that gesture a single Undo.
+            if not new["evolve"]["rate"] or "shape.tempo" in new["locks"]:
+                held = self.conductor.heard_tempo()
+                new["shape"]["tempo"] = held
+                before = {**before, "shape": {**before["shape"], "tempo": held}}
         if self.playing and self.performance.form and "locks" in change:
             # Locking a voice or pattern on the Wheel chooses the one on
             # stage, even when the band is between two arrangements.
             for path in set(new["locks"]) - set(self.state["locks"]):
                 if path.startswith(("beat.", "layers.", "shape.")) and get_path(new, path) == get_path(self.state, path):
                     set_path(new, path, get_path(self.sounding(), path))
-        self._record(self.state, new, "you")
+        self._record(before, new, "you")
         self._set(new)
         if "family" in change:
             self.tuning = self._chosen()
@@ -287,7 +308,9 @@ class Room:
 
     def _set(self, state: dict) -> None:
         old, rate = self.state["evolve"]["rate"], state["evolve"]["rate"]
-        if rate != old:
+        if state["evolve"]["form"] != self.state["evolve"]["form"]:
+            self.next_evolve = self.evolve_period = None
+        elif rate != old:
             if not rate or not old:
                 self.next_evolve = self.evolve_period = None
             elif self.next_evolve is not None:
@@ -301,12 +324,18 @@ class Room:
         self.performance.apply(state)
         self.version += 1
 
-    def _evolve(self) -> None:
+    def _evolve(self, boundary=None) -> None:
         before = self.state
         ev = before["evolve"]
         new, items = evolve.step_detailed(before, self.rng, ev["size"], evolve.changes_at_once(ev.get("count", 0.0)),
-                                          ev.get("target"), ev.get("pull", 0.5))
+                                          ev.get("target"), ev.get("pull", 0.5),
+                                          boundary=boundary or evolution_timing.Boundary.TOP,
+                                          changing_tempo=boundary is not None and self.conductor.changing_tempo())
         if new is not None:
+            if boundary is not None and before["shape"]["tempo"] != new["shape"]["tempo"]:
+                # Keep the destination in history and links. The conductor
+                # takes the band there over the incoming section or pass.
+                self.conductor.move_tempo(new["shape"]["tempo"])
             self._record(before, new, "evolution", items=items)
             self._set(new)
 
@@ -331,40 +360,59 @@ class Room:
         if hid is None:
             self.history_id += 1
             hid = self.history_id
+        # Show musicians BPM in the player. The composition API keeps its
+        # original, reproducible descriptions of slider positions.
+        tempo = f"Tempo {bpm(before['shape']['tempo']):.0f} → {bpm(new['shape']['tempo']):.0f} BPM"
+        items = [(path, tempo if path == "shape.tempo" else text) for path, text in items]
         self.history.append({"id": hid, "at": now, "before": before, "by": by, "what_given": what,
                              "what": what or "; ".join(text for _, text in items),
                              "items": [{"path": p, "text": text} for p, text in items],
                              "pos": evolve.position(new)})
 
-    def _evolve_due(self, now: float) -> None:
-        """Evolution, while playing: a change when due, on a bar's first beat."""
+    def _evolve_due(self, now: float, downbeat=False) -> None:
+        """Check the optional timer. Only the conductor can start a step."""
         rate = self.state["evolve"]["rate"]
-        if not self.playing or rate <= 0:
-            self.next_evolve = None
+        if not self.playing or rate <= 0 or self.state["evolve"]["form"]:
+            self.next_evolve = self.evolve_period = None
             return
-        if self.next_evolve is None:
-            self.evolve_period = evolve.interval_s(rate) * self.rng.uniform(0.7, 1.3)
-            self.next_evolve = now + self.evolve_period
-        # the conductor's next step to plan is a downbeat: the change lands on it
-        if now >= self.next_evolve and self.conductor.step == 0:
+        if self.next_evolve is not None:
+            if not downbeat or now < self.next_evolve:
+                return
             self._evolve()
-            self.evolve_period = evolve.interval_s(rate) * self.rng.uniform(0.7, 1.3)
-            self.next_evolve = now + self.evolve_period
+        self.evolve_period = evolve.interval_s(rate) * self.rng.uniform(0.7, 1.3)
+        self.next_evolve = now + self.evolve_period
+
+    def _before_bar(self):
+        """The last chance to change this bar before any player plans it.
+        A tick can span a downbeat without ever stopping on step zero."""
+        c = self.conductor
+        if not self.playing or not self.state["evolve"]["rate"]:
+            return
+        try:
+            timing = evolution_timing.musical(c.after_bar or c.state)
+            texture = c.state["layers"]["texture"]["voice"]
+            if timing:
+                boundary = timing.boundary(c.bar + 1)
+                if boundary is not None:
+                    self._evolve(boundary)
+            else:
+                self._evolve_due(time.monotonic(), downbeat=True)
+            if texture != c.state["layers"]["texture"]["voice"]:
+                c.sync_texture(c.next_step)
+        except Exception as e:
+            self.error = f"evolution: {e}"
 
     def tick(self) -> None:
         """What is due: the next notes, a change by itself, the end of a fade or of the sleep timer."""
         now = time.monotonic()
         if self.sleep_at is not None and now >= self.sleep_at:
             self.stop()
+        self._evolve_due(now)
         if self.engine.running:
             try:
-                self.conductor.tick()
+                self.conductor.tick(self._before_bar)
             except Exception as e:  # keep playing what is scheduled
                 self.error = f"conductor: {e}"
-        try:
-            self._evolve_due(now)
-        except Exception as e:
-            self.error = f"evolution: {e}"
         if self.release_at is not None and now >= self.release_at:
             self.conductor.silence_texture()
             self.engine.stop()

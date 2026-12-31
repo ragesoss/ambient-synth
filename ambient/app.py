@@ -15,7 +15,7 @@ import base64
 import json
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from . import compose, dance, evolve, explain, genres, harmony, metres, music, samples, tunes
+from . import compose, dance, evolution_timing, evolve, explain, genres, harmony, metres, music, samples, tunes
 from .engine import Engine
 from .presets import ASPECTS, BANDS, CREDITS, FIRST, WHOLE
 from .room import NOT_KEPT, STOP_FADE_S, Room
@@ -33,6 +33,7 @@ def options() -> dict:
     sits on the compass, which tune it plays, in which genre if not as it was written, and who made that; and the genres and the metres."""
     o, plays = explain.options(), {k: tunes.playing(m) for k, m in MOODS.items()}
     o["techno"] = [s.NAME for s in dance.STYLES]
+    o["evolveRates"] = evolution_timing.RATES
     o["genres"] = [{"id": b.NAME, "name": b.NAME[0].upper() + b.NAME[1:], "about": genres.GENRES[b.NAME].about, "metres": genres.GENRES[b.NAME].metres} for b in BANDS]
     o["metres"] = [{"id": m, "word": word, "name": f"{m}/4", "about": harmony.METRES[m]} for m, word in metres.WORDS.items()]  # a tune can be in any of them
     o["tunes"] = sorted(({"id": t, "beats": metres.by_genre(tunes.TUNES[t]), "eighths": metres.in_eighths(tunes.TUNES[t]), "in": {p.genre or "": k for k, p in plays.items() if p and p.of == t}} for t in tunes.TUNES if t not in tunes.OWN),

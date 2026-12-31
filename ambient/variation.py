@@ -10,6 +10,7 @@ from dataclasses import replace
 from functools import lru_cache
 
 from . import compose, edits, harmony, material, music, tunes
+from .evolution_timing import Boundary
 from .state import Invalid, merge, whole
 
 LIMIT = 128_000
@@ -184,8 +185,9 @@ def scores(state, line):
     return {**current, **both}, {**original, **both}
 
 
-def change(state, rng, size, *, reset=False):
+def change(state, rng, size, *, reset=False, boundary=Boundary.TOP):
     """An explicit action or one step in the mix. No playback or performance dice."""
+    from .figures import CHOICES
     from .mutations import mutate
     if LOCK in state["locks"]:
         raise Invalid("Unlock the written melody first.")
@@ -196,7 +198,14 @@ def change(state, rng, size, *, reset=False):
         raise Invalid("Set the melody style to Tune first.")
     ev = state["evolve"]
     now, original = scores(state, line)
-    result = mutate(now, seed=rng.getrandbits(32), size=size, mix=ev["mix"], original=original,
+    exclude = None
+    if boundary == Boundary.BAR:
+        # Small changes to individual notes and pairs remain available even
+        # when the full mix includes operations on whole figures.
+        exclude = [k for k, choice in CHOICES.items() if not choice.gentle or not 0 < choice.most <= 2]
+    elif boundary == Boundary.PHRASE:
+        exclude = ["boundary", "resemble", "cadence"]
+    result = mutate(now, seed=rng.getrandbits(32), size=size, mix=ev["mix"], original=original, exclude=exclude,
                     attachment=ev["attachment"], arrivals=ev["arrivals"], repeats="linked" if ev["linked"] else "one")
     if not result["edit"]:
         return None, result["reason"]

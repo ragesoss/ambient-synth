@@ -10,6 +10,7 @@ change.
 import random
 
 from . import dance, genres, music, tunes
+from .evolution_timing import Boundary
 from .presets import PARTS
 from .sounds import FOR_BANDS, LABELS, LAYERS, OF_BANDS, OFF, PATTERN_OFF, PATTERNS
 
@@ -200,8 +201,25 @@ def step(state: dict, rng: random.Random, size: float, n: int = 1,
     return (new, "; ".join(text for _, text in items)) if new is not None else (None, None)
 
 
+def earliest(path, state):
+    """The smallest musical boundary where this kind of change can land."""
+    if path in ("key", "harmony.style"):
+        return Boundary.TOP
+    if path == "harmony.loop":
+        # With a written line the allowed substitutions preserve the form.
+        # A free loop can instead be replaced, lengthened or halved.
+        return Boundary.SECTION if state["melody"].get("line") else Boundary.TOP
+    if path == "harmony.rhythm" and state["harmony"]["style"] == "Loop":
+        return Boundary.TOP
+    if path in ("tones", "shape.tempo", "harmony.rhythm", "melody.style", "adaptive"):
+        return Boundary.SECTION
+    if path.startswith("beat.") or path in ("shape.swing", "melody.phrase", "harmony.plain"):
+        return Boundary.PHRASE
+    return Boundary.BAR
+
+
 def step_detailed(state: dict, rng: random.Random, size: float, n: int = 1,
-                  target=None, pull: float = 0.0) -> tuple[dict | None, list[tuple[str, str]]]:
+                  target=None, pull: float = 0.0, *, boundary=Boundary.TOP, changing_tempo=False) -> tuple[dict | None, list[tuple[str, str]]]:
     """As step(), with each change as (setting's path, what changed), for the page.
 
     With a target (energy, brightness), each change is the best of several
@@ -210,7 +228,11 @@ def step_detailed(state: dict, rng: random.Random, size: float, n: int = 1,
     """
     from .state import merge  # state imports this module's lockable()
     locks = set(state.get("locks", []))
-    w = {k: v for k, v in weights().items() if k not in locks}
+    if changing_tempo:  # speeding up Evolve cannot cut a whole-pass ramp short
+        locks.add("shape.tempo")
+    # Filter before drawing candidates. A big step and a strong pull on the
+    # map both choose from exactly the same eligible settings as a nudge.
+    w = {k: v for k, v in weights().items() if k not in locks and earliest(k, state) <= boundary}
     tries = 1 + round(7 * pull) if target is not None else 1
     items = []
     if state["melody"].get("line"):
@@ -221,7 +243,7 @@ def step_detailed(state: dict, rng: random.Random, size: float, n: int = 1,
             w.pop(path, None)
         chance = state["evolve"]["melody"]
         if variation.LOCK not in locks and state["melody"]["style"] == "Tune" and chance and rng.random() < chance:
-            new, text = variation.change(state, rng, size)
+            new, text = variation.change(state, rng, size, boundary=boundary)
             if new is not None:
                 state = new
                 items.append((variation.LOCK, text))
@@ -230,7 +252,7 @@ def step_detailed(state: dict, rng: random.Random, size: float, n: int = 1,
     for _ in range(n - len(items)):
         best = None
         for _ in range(tries):
-            cand = _candidate(state, w, rng, size, merge)
+            cand = _candidate(state, w, rng, size, merge, boundary)
             if cand is None:
                 break
             path, new, text = cand
@@ -247,7 +269,7 @@ def step_detailed(state: dict, rng: random.Random, size: float, n: int = 1,
     return state, items
 
 
-def _candidate(state, w, rng, size, merge):
+def _candidate(state, w, rng, size, merge, boundary):
     """One random change to one setting still free to change: (path, new state, text)."""
     tried = set()
     for _ in range(8):  # a move can find nothing to do (a scale already at its smallest)
@@ -255,7 +277,7 @@ def _candidate(state, w, rng, size, merge):
         if not free:
             return None
         path = rng.choices(list(free), weights=list(free.values()))[0]
-        change, text = _move(path, state, rng, size)
+        change, text = _move(path, state, rng, size, boundary)
         if change:
             new = merge(state, change)
             if not state["melody"].get("line") or new["melody"]["line"]:
@@ -281,7 +303,7 @@ def _tempi(s: dict) -> tuple[float, float]:
     return tuple((bpm - 50) / 100 for bpm in tempo) if tempo else SHAPE_RANGE["tempo"]
 
 
-def _move(path: str, s: dict, rng: random.Random, size: float):
+def _move(path: str, s: dict, rng: random.Random, size: float, boundary=Boundary.TOP):
     if path.startswith("shape."):
         k = path[6:]
         x = s["shape"][k]
@@ -293,7 +315,7 @@ def _move(path: str, s: dict, rng: random.Random, size: float):
         y = _nudge(x, 0.3, 0.9, rng, size, 0.5)
         return {"volume": y}, f"Volume {x:.2f} → {y:.2f}"
     if path.startswith("layers."):
-        return _layer(path[7:], s, rng, size)
+        return _layer(path[7:], s, rng, size, voices_allowed=boundary >= Boundary.PHRASE)
     if path.startswith("beat."):
         part = path[5:]
         now = s["beat"][part]
@@ -444,15 +466,17 @@ def _loop(h: dict, slots, rng: random.Random, size: float, nums, tune=None):
     return {"harmony": {"loop": new}}, f"Loop: {nums(loop)} → {nums(new)}{what}"
 
 
-def _layer(layer: str, s: dict, rng: random.Random, size: float):
+def _layer(layer: str, s: dict, rng: random.Random, size: float, *, voices_allowed=True):
     lc = s["layers"][layer]
     # A preset or a listener can bring in atmosphere. Evolve can vary an
     # audible part, but must never introduce it or undo a manual mute.
     if layer == "texture" and (lc["voice"] == OFF or lc["level"] == 0):
         return None, None
+    if not voices_allowed and lc["voice"] == OFF:
+        return None, None
     name, genre = VOICE_NAMES[layer], genres.of(tunes.playing(s))
     voices = [v for v in LAYERS[layer] if (layer, v) not in FOR_BANDS or genre and genre.name in FOR_BANDS[layer, v]]
-    if lc["voice"] == OFF or rng.random() < 0.35 + 0.3 * size:
+    if voices_allowed and (lc["voice"] == OFF or rng.random() < 0.35 + 0.3 * size):
         # a new voice; the chords never go silent, the melody, bass and atmosphere sometimes do
         # (drums and the rhythm part go quiet by their pattern)
         choices = [v for v in voices + ([OFF] if layer in ("bass", "melody", "texture") else []) if v != lc["voice"]]

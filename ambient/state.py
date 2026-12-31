@@ -39,7 +39,7 @@ DEFAULT = {
     # what the parts in time play (the Beat part, with tempo, swing and pump)
     "beat": {"drums": OFF, "bass": "Held", "chords": "Held", "pulse": OFF},
     # evolution: how often a setting changes by itself (0: never), and how far
-    "evolve": {"rate": 0.0, "size": 0.3, "count": 0.0,
+    "evolve": {"rate": 0.0, "form": True, "size": 0.3, "count": 0.0,
                # a direction: [energy, brightness] to head toward (None: wander), and how strongly
                "target": None, "pull": 0.5,
                # chance of a written edit per step, and how to choose it
@@ -240,7 +240,7 @@ def merge(state: dict, change: dict) -> dict:
                         raise Invalid("target must be [energy, brightness] or null")
                     s["evolve"]["target"] = None if x is None else [_unit(x[0], "energy"), _unit(x[1], "brightness")]
                     continue
-                if name in ("arrivals", "linked", "mix"):
+                if name in ("arrivals", "linked", "mix", "form"):
                     if name == "mix":
                         if x not in ("gentle", "full"):
                             raise Invalid("mix must be gentle or full")

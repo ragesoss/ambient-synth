@@ -14,9 +14,12 @@ orchestra.
 import math
 import random
 from collections import Counter, deque
+from contextlib import nullcontext
+from dataclasses import dataclass
 
 from . import acid, ambient, bossa, breaks, dance, dub, electronic, genres, gypsy, irish, mathrock, music, neworleans, samples, tango, technopunk, tunes
 from .dice import Throw
+from .evolution_timing import musical
 from .harmony import (Harmonist, at_step, bar_steps, chord_bars, chord_scale, item_slot, item_tones, loop_bass, loop_chord, numeral as
                       degree_numeral, played, restarts, timeline)
 from .melody import Melodist
@@ -115,6 +118,32 @@ def bar_seconds(tempo: float, beats: int = 4) -> float:
     return beats * 60 / bpm(tempo)
 
 
+@dataclass
+class TempoRamp:
+    """BPM moves an equal amount per beat, even as the beats change length."""
+    start: float
+    target: float
+    steps: int = 0  # measured after the band chooses the incoming chart speed
+    done: int = 0
+
+    def tempo(self):
+        if not self.steps:
+            return self.start
+        if self.done >= self.steps:
+            return self.target
+        return lerp(self.start, self.target, self.done / self.steps)
+
+    def seconds(self, steps):
+        """Integrate 15 / BPM per sixteenth, including any hold past the end."""
+        if not self.steps:
+            return steps * 15 / bpm(self.start)
+        moving = min(steps, self.steps - self.done)
+        slope = (bpm(self.target) - bpm(self.start)) / self.steps
+        now = bpm(self.tempo())
+        elapsed = 15 * math.log1p(moving * slope / now) / slope if slope else moving * 15 / now
+        return elapsed + (steps - moving) * 15 / bpm(self.target)
+
+
 def melody_gap(notes: float) -> float:
     """The average time between melody notes: 12 s at 0, 0.6 s at 1."""
     return 12 * 0.05 ** notes
@@ -190,6 +219,8 @@ class Conductor:
             self.breaker.first_pass = 0
 
     def reset(self) -> None:
+        self.ramp: TempoRamp | None = None
+        self.tempo_queue = deque(maxlen=64)  # scheduled tempi still ahead of the listener
         if self.after_bar is not None:
             self.state, self.after_bar = self.after_bar, None
             self.sync_band()
@@ -267,8 +298,14 @@ class Conductor:
         e.set("volume", state["volume"])
         for k in ("bright", "motion", "space", "echo", "pump", "drive"):
             e.set(k, sh[k])
-        e.set("beat", self.beat())
-        e.set("echo_s", 0.75 * self.beat())
+        # Reapplying a volume, voice or arrangement must not send a future
+        # tempo to the synth early. A new tempo by hand takes over at once.
+        if self.ramp and (sh["tempo"] != self.ramp.target or (top and self.ramp.steps)):
+            self.ramp = None
+        if not self.ramp:
+            if top or (old and old["shape"]["tempo"] != sh["tempo"]):
+                self.tempo_queue.clear()
+            self.send_tempo()
         for layer, lc in L.items():
             silent = lc["voice"] == OFF or (layer in ("drums", "pulse") and B[layer] == OFF)
             e.set(layer, 0.0 if silent else lc["level"])
@@ -415,8 +452,44 @@ class Conductor:
                 if st in self.melodist.plan}
         self.breaker.plan_bar(max(0, self.bar) // pos[1], pos[0], self.steps, free)
 
+    def tempo(self):
+        return self.ramp.tempo() if self.ramp else self.state["shape"]["tempo"]
+
+    def changing_tempo(self):
+        return self.ramp is not None and self.ramp.done < self.ramp.steps
+
+    def move_tempo(self, target):
+        self.ramp = TempoRamp(self.tempo(), target)
+
+    def heard_tempo(self):
+        """The Wheel follows the listener, a second behind the planner."""
+        heard = self.engine.time() - self.engine.latency()
+        while len(self.tempo_queue) > 1 and self.tempo_queue[1][0] <= heard:
+            self.tempo_queue.popleft()
+        if not self.ramp and self.tempo_queue and self.tempo_queue[-1][0] <= heard:
+            self.tempo_queue.clear()
+        return self.tempo_queue[0][1] if self.tempo_queue else self.tempo()
+
     def beat(self) -> float:
-        return 60.0 / bpm(self.state["shape"]["tempo"])
+        return 60.0 / bpm(self.tempo())
+
+    def send_tempo(self):
+        self.engine.set("beat", self.beat())
+        self.engine.set("echo_s", 0.75 * self.beat())
+
+    def follow_tempo(self):
+        r = self.ramp
+        if not r.steps:
+            span = musical(self.after_bar or self.state).tempo_bars(self.bar + 1)
+            r.steps = span * self.steps_in_bar()
+        self.tempo_queue.append((self.next_step, r.tempo()))
+        with self.engine.controls_at(self.next_step):
+            self.send_tempo()
+        if r.done == r.steps:
+            self.ramp = None
+
+    def seconds_for_steps(self, steps):
+        return self.ramp.seconds(steps) if self.ramp else steps * self.step_s()
 
     def metre(self) -> int:
         """Beats to the bar: three, four, five or seven."""
@@ -478,18 +551,28 @@ class Conductor:
         """The lowest and the highest note that a line of its own may have."""
         return melody_range(self.state["shape"]["height"], wide)
 
-    def tick(self) -> None:
+    def tick(self, on_bar=None) -> None:
         now = self.engine.time()
         if self.next_step < now:  # after a pause: catch up instead of piling notes
             self.next_step = now + 0.05
         while self.next_step <= now + LOOKAHEAD:
             try:
-                if self.step == 0 and self.before_bar:
-                    self.before_bar()
+                if self.step == 0 and (on_bar or self.before_bar):
+                    # Evolve and the band's own variations can both touch a
+                    # control on the same downbeat. Schedule them together.
+                    with self.engine.controls_at(self.next_step) if on_bar else nullcontext():
+                        if on_bar:
+                            on_bar()
+                        if self.before_bar:
+                            self.before_bar()
+                if self.ramp:
+                    self.follow_tempo()
                 self.do_step(self.next_step, self.step)
             except Exception as e:  # skip the step, keep the music going, report it
                 self.error = f"{type(e).__name__}: {e}"
-            self.next_step += self.step_s()
+            self.next_step += self.seconds_for_steps(1)
+            if self.ramp:
+                self.ramp.done += 1
             self.step = (self.step + 1) % self.steps_in_bar()
         self.sync_texture(now)
 
@@ -594,10 +677,11 @@ class Conductor:
         h = self.state["harmony"]
         if h["style"] == "Loop":  # where the loop is: its chords have their own lengths
             slot, _, left = at_step(h, self.loop_step(k))
-            return slot, t + left * self.step_s()
+            return slot, t + self.seconds_for_steps(left)
         # chords fall on bar lines counted from the start, cb bars apart
-        cb, bar = chord_bars(h["rhythm"]), bar_seconds(self.state["shape"]["tempo"], self.metre())
-        return max(0, self.bar) // cb, t - k * self.step_s() + (cb - max(0, self.bar) % cb) * bar
+        cb = chord_bars(h["rhythm"])
+        left = (cb - max(0, self.bar) % cb) * self.steps_in_bar() - k
+        return max(0, self.bar) // cb, t + self.seconds_for_steps(left)
 
     def chord(self, t: float, k: int) -> None:
         s = self.state

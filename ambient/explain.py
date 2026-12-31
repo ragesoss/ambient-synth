@@ -8,7 +8,7 @@ expressions (ambient/orc/ambient.orc), which are noted where copied.
 import math
 import random
 
-from . import harmony, music, samples, tunes
+from . import evolution_timing, harmony, music, samples, tunes
 from .conductor import SWUNG, bar_seconds, bpm, center, melody_gap, melody_range, swing_delay
 from .harmony import chord_bars
 from .evolve import changes_at_once, interval_s, lockable, position
@@ -261,6 +261,7 @@ def _pitch(slot: int, p) -> dict:
 
 
 def describe(state: dict, conductor=None, now_s: float | None = None) -> dict:
+    timing = evolution_timing.musical(state)
     key, sh = state["key"], state["shape"]
     slots = music.slots_of(state["tones"])
     names = music.spell(key, slots)
@@ -306,6 +307,7 @@ def describe(state: dict, conductor=None, now_s: float | None = None) -> dict:
         "tune": _tune(state),
         "evolve": {
             "rate": "off: settings change only by hand" if state["evolve"]["rate"] <= 0 else
+                    timing.labels[timing.index] if timing else
                     f"a change about every {_dur(interval_s(state['evolve']['rate']))}, on a bar's first beat",
             "size": ["small nudges", "small steps", "medium steps", "large steps", "leaps"][
                 min(4, int(state["evolve"]["size"] * 5))],

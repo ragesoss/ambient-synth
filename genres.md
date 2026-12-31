@@ -438,6 +438,17 @@ borrows instruments and rhythms from the styles without writing them back into t
 The link starts a fresh performance. Single phrase exports use the opening arrangement. To repeat a whole performance
 locally, render with a seed using `python3 tools/hear.py "Mode Collapse, techno" 118 out.wav --seed 1`.
 
+Automatic Evolve uses the same part and phrase starts. The schedule in `ambient/evolution_timing.py` counts every
+eligible downbeat, including short sections where Techno would let a groove continue. The conductor checks it before
+planning the new bar and before the band can switch chart speed at the top. The whole step follows that timing,
+including written edits, instrument changes and controls that glide in Csound. Holding the band leaves Evolve free
+to go on changing the tune. Switching Evolve off leaves the band free to play its variations.
+
+The incoming reading sets the length of a tempo change. For instance, when a 32-bar tune goes from 2× to 1×
+at the top, a whole-pass tempo change takes 32 backing bars. The conductor divides the BPM difference equally
+across the sixteenths, integrates the changing beat length to place notes and chord endings on the audio clock,
+and sends the beat and delay times to Csound on that same grid. One entry in Evolve covers the entire transition.
+
 ## Checking it without hearing it
 
 ```

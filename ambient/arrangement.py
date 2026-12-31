@@ -8,13 +8,19 @@ import random
 from . import dance, genres, tunes
 
 
+def landmarks(melody, k):
+    """Section and phrase starts that actually fall on backing downbeats."""
+    parts = {a // k for a, _ in melody.part_bars() if a % k == 0}
+    phrases = {a // k for a, _ in melody.phrases() if a % k == 0}
+    return parts, phrases
+
+
 def sections(melody, k):
     """Backing bars on which a new strain can start. Prefer a part boundary.
     Divide a long part at a phrase, allowing at least four bars to settle.
     A pickup, or an odd written bar in a pair, never makes a new downbeat."""
     end = melody.bars // k
-    parts = {a // k for a, _ in melody.part_bars() if a % k == 0}
-    phrases = {a // k for a, _ in melody.phrases() if a % k == 0}
+    parts, phrases = landmarks(melody, k)
     cuts = [0]
     for bar in sorted(parts | phrases):
         if bar - cuts[-1] < 4 or end - bar < 4:

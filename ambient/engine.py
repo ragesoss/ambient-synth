@@ -5,7 +5,9 @@ gathered here for the page to pass on (`take`), and the page says what time it i
 time from 0, as if Csound had just begun.
 """
 
+import json
 import re
+from contextlib import contextmanager
 from pathlib import Path
 
 from . import samples
@@ -13,6 +15,9 @@ from . import samples
 ORC = Path(__file__).parent / "orc" / "ambient.orc"
 GAIN_DB = 6.0  # the output's, before its limiter
 FRESH = 4  # the instrument that clears everything for a new start
+CONTROL = 5  # a channel change on the same score clock as a note
+TIMED = ("volume", "bright", "motion", "space", "echo", "echo_s", "echo_r", "beat", "pump", "drive",
+         "pad", "bass", "melody", "texture", "pulse", "drums", "gen")
 
 
 class EngineError(Exception):
@@ -22,6 +27,16 @@ class EngineError(Exception):
 def orchestra() -> str:
     """The whole orchestra: the synth's instruments, the recorded ones, and the fresh start that knows them all."""
     code = ORC.read_text() + "\n" + samples.orchestra()
+    code += f"""
+instr {CONTROL} ; a manual edit can supersede a change queued for the downbeat
+  Skeys[] fillarray {", ".join(map(json.dumps, TIMED))}
+  Skey = Skeys[p4]
+  Sserial strcat "serial_", Skey
+  if chnget:i(Sserial) == p6 then
+    chnset p5, Skey
+  endif
+endin
+"""
     numbers = sorted({int(n) for m in re.finditer(r"^\s*instr\s+([\d, ]+)", code, re.M) for n in m[1].split(",")})
     off = "\n".join(f"    turnoff2 {n}, 0, 0" for n in numbers)
     return code + f"""
@@ -52,6 +67,9 @@ class Engine:
         self._now = 0.0  # the score's time, s, as the page last said
         self._begun = 0.0  # that time when this playing began
         self._latency = 0.0
+        self._at = None
+        self._serial = dict.fromkeys(TIMED, 0)
+        self._pending = {}
         self._clear()
 
     def _clear(self) -> None:
@@ -81,8 +99,31 @@ class Engine:
         """How far the score runs ahead of what is heard."""
         return self._latency
 
+    @contextmanager
+    def controls_at(self, at):
+        """Start control glides on a scheduled downbeat, after the lookahead."""
+        self._at = at
+        try:
+            yield
+        finally:
+            self._at = None
+
     def set(self, name: str, value: float) -> None:
-        self.channels[name] = self._set[name] = float(value)
+        value = float(value)
+        old, self.channels[name] = self.channels.get(name), value
+        if self._at is not None and name in self._serial:
+            if value != old:
+                self.note(self._at, CONTROL, .01, TIMED.index(name), value, self._serial[name])
+                self._pending[name] = self._at
+            return
+        if name in self._pending:
+            if self._pending[name] > self.time():
+                if old == value:
+                    return  # applying another setting also sends unchanged controls
+                self._serial[name] += 1
+                self._set["serial_" + name] = self._serial[name]
+            del self._pending[name]
+        self._set[name] = value
 
     def note(self, at: float, instr: float, dur: float, *p: float) -> None:
         """A note at score time `at` (from time()); late notes start now."""
@@ -92,9 +133,11 @@ class Engine:
         self.error = None
         self.running = True
         self._begun = self._now
+        self._pending.clear()
         self._clear()
         self._start = True
         self._set = {k: v for k, v in self.channels.items() if k != "fade"}  # a start fades in from nothing
+        self._set.update({"serial_" + k: v for k, v in self._serial.items() if v})
 
     def stop(self) -> None:
         self.running = False

@@ -46,7 +46,7 @@ def of(state: dict) -> dict | None:
     family = family_of(state["tones"])
     if family != family_of(now["tones"]) and state["tones"] == default_tones(slots_of(state["tones"]), family):
         settings["tuning"] = family
-    if state["evolve"]["rate"] > 0:
+    if state["evolve"]["rate"] > 0 or not state["evolve"]["form"]:
         settings["evolve"] = f"{100 * _close(state['evolve']['rate']):.10g}"
     now, _ = read(name, settings)
     if rest := _differs(_shared(now), _shared(state)):
@@ -127,6 +127,8 @@ def _shared(state: dict) -> dict:
     out["adaptive"] = state["adaptive"]
     if state["evolve"]["rate"] > 0:
         out["evolve"] = state["evolve"]
+    elif not state["evolve"]["form"]:
+        out["evolve"] = {"form": False}
     chart = out["harmony"]["loop"]
     if isinstance(chart[0], dict) and "tune" in chart[0]:
         # A changed chart can outlive the import, including its arrangements.

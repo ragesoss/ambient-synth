@@ -982,8 +982,9 @@ function build() {
     if (!$("moodsPop").contains(ev.target) && ev.target !== $("moodsBtn")) $("moodsPop").classList.remove("show");
   });
   buildMelodyEvolution();
+  $("ev-form").onchange = e => patch({ evolve: { form: e.target.checked } });
   $("evolveSliders").append(
-    slider("ev-rate", "Rate", "how often a setting changes by itself", "never", "often", (x) => patch({ evolve: { rate: x } })),
+    slider("ev-rate", "Speed", "", "off", "often", x => setEvolveRate(status.state.evolve.form ? options.evolveRates[x] : x)),
     slider("ev-size", "Step size", "how far each change goes", "nudges", "leaps", (x) => patch({ evolve: { size: x } })),
     slider("ev-count", "Changes at once", "how many settings each step changes", "one", "eight", (x) => patch({ evolve: { count: x } })));
   $("pullBox").append(slider("ev-pull", "Pull", "how strongly it heads that way", "wander", "straight", (x) => patch({ evolve: { pull: x } })));
@@ -2591,7 +2592,14 @@ function renderMelodyEvolution(s) {
 function renderEvolve(s) {
   renderMelodyEvolution(s);
   const st = s.state, ex = s.explain, ev = s.evolving;
-  setRange("ev-rate", st.evolve.rate, ex.evolve.rate);
+  $("ev-form").checked = st.evolve.form;
+  write($("ev-timing"), ev.speeds ? "Key changes wait for the top. Mode and tempo can change at section starts. Tempo moves gradually over the section, or a full pass at slower speeds."
+    : "When the timer runs out, the change lands on the next bar.");
+  const rate = $("ev-rate");
+  rate.max = ev.speeds ? ev.speeds.length - 1 : 1;
+  rate.step = ev.speeds ? 1 : .01;
+  rate.setAttribute("aria-valuetext", ex.evolve.rate);
+  setRange("ev-rate", ev.speed ?? st.evolve.rate, ex.evolve.rate);
   setRange("ev-size", st.evolve.size, ex.evolve.size);
   setRange("ev-count", st.evolve.count ?? 0, ex.evolve.count);
   setRange("ev-pull", st.evolve.pull ?? 0.5, ex.evolve.pull || "used once a direction is set");
