@@ -1389,7 +1389,7 @@ function glyph(ctx, shape, x, y, s, rot = 0) {
 }
 function polygonPath(ctx, pts, wobble = 0, t = 0) {
   ctx.beginPath();
-  if (!wobble) { pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); return; }
+  if (!wobble || pts.length < 2) { pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); return; }
   // edges that ripple (Choir): points along each edge, pushed out and in
   pts.forEach((p, i) => {
     const q = pts[(i + 1) % pts.length], len = Math.hypot(q.x - p.x, q.y - p.y), nx = -(q.y - p.y) / len, ny = (q.x - p.x) / len;
@@ -1474,7 +1474,9 @@ function drawSteady(now, L) {
 
 function drawChord(ctx, now, L) {
   const pts = chordPoints();
-  if (!pts || !status.playing) return;
+  // A small chord size can leave the chord part silent for a bar.
+  // A later stab must not light the polygon from an earlier chord.
+  if (!pts?.length || !status.playing) { wheelGeo.chordPts = null; return; }
   const g = wheelGeo, c = g.c, t = now;
   const rootP = pts.find((p) => p.root) || pts[0];
   const rc = rootP.cents;
@@ -2113,6 +2115,8 @@ function lightMix(given) {  // a part's chip lights when it moves the picture
 /* ---------- each frame ---------- */
 let lastFrame = performance.now();
 function frame() {
+  // Art and Wheel share this clock. A missed paint must not end the loop.
+  requestAnimationFrame(frame);
   const tnow = performance.now(), dt = Math.min(0.1, (tnow - lastFrame) / 1000);
   lastFrame = tnow;
   const now = heardNow();
@@ -2154,7 +2158,6 @@ function frame() {
       drawField(now, L, dt);
     }
   }
-  requestAnimationFrame(frame);
 }
 
 /* ---------- the legend ---------- */

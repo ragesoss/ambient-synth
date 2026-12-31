@@ -180,6 +180,30 @@ const made = require("./made.cjs");
         assert.equal(await q.textContent("#status"), "playing");
       } finally { await q.close(); }
     },
+    "a silent chord part leaves the Wheel and the next picture moving": async () => {
+      const q = await b.newPage();
+      q.on("pageerror", e => errors.push(e.message));
+      try {
+        await q.route("**/page.js*", async route => {
+          const response = await route.fetch();
+          await route.fulfill({response, body:await response.text() + `
+            window.noChords = () => patch({harmony:{size:0}, evolve:{rate:0}});
+            window.heard = () => [lastStep.t, heardChord?.notes.length, wheelGeo?.chordPts];
+          `});
+        });
+        await q.goto(ours.url + "?study=Kaleidoblot&wheel=1");
+        await q.waitForFunction(() => window.noChords && document.getElementById("status").textContent === "stopped");
+        await q.evaluate(() => noChords());
+        await q.click("#playBtn");
+        await q.waitForFunction(() => heard()[0] > 0 && heard()[1] === 0 && !heard()[2]);
+        const then = await q.evaluate(() => heard()[0]);
+        await q.waitForFunction(t => heard()[0] > t + .3, then);
+        await q.click("#artView");
+        await q.waitForFunction(t => heard()[0] > t + .8, then);
+        await q.waitForSelector("#art canvas[data-ready]");
+        await q.click("#silence");
+      } finally { await q.close(); }
+    },
     "Kaleidoblot follows chords and a changed note leaves a mark until Stop": async () => {
       const q = await b.newPage();
       q.on("pageerror", e => errors.push(e.message));
