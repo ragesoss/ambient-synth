@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import pytest  # noqa: E402
 
-from ambient import calls, perform as performing, samples, score, tunes  # noqa: E402
+from ambient import breaks, calls, perform as performing, samples, score, tunes  # noqa: E402
 from ambient.perform import compare, perform, trace, vary  # noqa: E402
 from ambient.samples import RING_S  # noqa: E402
 from ambient.score import VOICES  # noqa: E402
@@ -498,11 +498,14 @@ def test_what_performances_md_says():
 def test_a_phrase_can_land_elsewhere_or_be_led_to_otherwise(name):
     p = perform(MOODS[name], seed=6)
     notes = named(p["notes"])
+    voice = MOODS[name]["layers"]["melody"]["voice"]
+    low = breaks.IDIOMS.get(voice, breaks.ANY).lo
     assert all(phrase["arrival"] in notes for phrase in p["composition"]["phrases"])
     for phrase in p["composition"]["phrases"][1:3]:
         for note in [phrase["arrival"], *phrase["approach"]]:
             if note in notes:
-                q = edited(p, {"change": note, "midi": notes[note]["midi"] - 1})
+                pitch = notes[note]["midi"]
+                q = edited(p, {"change": note, "midi": pitch + (1 if pitch == low else -1)})
                 assert changed(p, q) == {note} and q["composition"] == p["composition"]
 
 

@@ -373,6 +373,7 @@ ABOUT = {
     "Down Yonder": "A song of 1921 on a dobro, quick, with a string band",
     "Big Sciota": "An old-time reel on a dobro, with a string band",
     "Em's Dash": "A jig in E minor for fiddle and guitar",
+    "Shitposter's Hornpipe": "A swung hornpipe in G with a four-note pickup",
 }
 
 # Who made what a preset plays, for the page: words, and the terms it is under (with a link) or where it was published

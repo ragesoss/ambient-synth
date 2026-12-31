@@ -205,7 +205,8 @@ def test_a_melody_alone_is_given_chords():
         at = lambda chords, b: set(next(c for c in reversed(chords) if c["beat"] <= b)["pitches"])
         matches[name] = sum(at(found, b) <= at(t["chords"], b) for b in range(t["beats"]))
     assert matches == {"Big Sciota": 104, "Cedar Point Reel": 70, "Chatbot Psychosis": 60, "Cognitive Surrender": 90,
-                       "Down Yonder": 120, "Em's Dash": 27, "Mode Collapse": 66, "Perplexity Waltz": 137, "Red Wing": 92, "Solventless Hop": 36}
+                       "Down Yonder": 120, "Em's Dash": 27, "Mode Collapse": 66, "Perplexity Waltz": 137, "Red Wing": 92,
+                       "Shitposter's Hornpipe": 72, "Solventless Hop": 36}
 
 
 def test_a_chord_is_the_notes_that_its_name_says():

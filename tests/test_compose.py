@@ -158,6 +158,7 @@ FORMS = {
     "Mode Collapse": ("AB", 3, 150, [(0, 4, None), (0, 4, None), (0, 4, 0), (0, 4, None), (1, 4, None), (1, 4, 0), (1, 4, 4), (1, 4, None)]),
     "Perplexity Waltz": ("ABABC", 3, 75, [(0, 4, None), (0, 4, None), (0, 4, 0), (0, 4, 1), (1, 4, None), (1, 4, None), (2, 4, 0), (2, 4, 1),
                                           (2, 4, 0), (2, 4, 1), (3, 4, 4), (3, 4, 5), (4, 4, 0), (4, 4, None)]),
+    "Shitposter's Hornpipe": ("AB", 4, 160, [(0, 4, None), (0, 4, 0), (0, 4, None), (0, 4, 0), (1, 4, None), (1, 4, None)]),
     "Solventless Hop": ("AB", 4, 160, [(0, 4, None), (0, 4, 0), (1, 4, None), (1, 6, None)]),
 }
 
@@ -185,6 +186,19 @@ def test_a_tune_is_told_as_it_is_written(name):
     assert [c["name"].replace("♯", "#").replace("♭", "b") for c in t["chords"]] == written
     assert sum(c["beats"] for c in t["chords"]) == t["beats"] and all(c["pitches"][0] == material.named(w.split("/")[0])[0] for c, w in zip(t["chords"], written))
     assert len(t["notes"]) == len(file["melody"]) + len(file["pickup"])
+
+
+def test_shitposters_hornpipe_keeps_the_barnburner_turnaround():
+    s = ask("preset", "Shitposter's Hornpipe")
+    t = ask("tune", s)
+    assert t["in_two"] and t["swing"] == 0.6 and t["key"] == "G" and t["scale"] == "major"
+    assert s["layers"]["melody"]["voice"] == "Fiddle"
+    assert len(t["notes"]) == 140 and len(t["chords"]) == 28
+    assert [(c["beat"], c["beats"], c["name"], c["bass"]) for c in t["chords"] if "bass" in c] == [
+        (8, 2, "D/A", 9), (24, 2, "D/A", 9), (56, 2, "D/A", 9), (88, 4, "D/A", 9)]
+    # B4's grace note leads into the third of B7. B8 already ends with the pickup.
+    assert next(n for n in t["notes"] if n["beat"] == 76) == {"beat": 76, "beats": 2, "midi": 75, "how": "slide-in", "bend": 1}
+    assert [(n["beat"], n["midi"]) for n in t["notes"][-5:]] == [(92, 67), (94, 62), (94.5, 64), (95, 67), (95.5, 69)]
 
 
 def test_chatbot_psychosis_keeps_the_anticipations_and_both_bass_walks():

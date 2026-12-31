@@ -80,8 +80,10 @@ imported scores stay in the browser.
 [Musicianship of Theseus](research/melody-walks.md) has the experiments, the local listening comparison and the
 [forty musical choices](research/melody-evolution.md#musical-vocabulary).
 
-- **[Chatbot Psychosis](https://modecollapse.ragesoss.com/chatbot-psychosis/)**, **Cognitive Surrender**, **[Em's Dash](https://modecollapse.ragesoss.com/em-s-dash/)**, **Mode Collapse**, **Perplexity Waltz** and **Solventless Hop**: composed by Sage Ross,
-  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **[Chatbot Psychosis](https://modecollapse.ragesoss.com/chatbot-psychosis/)**, **Cognitive Surrender**,
+  **[Em's Dash](https://modecollapse.ragesoss.com/em-s-dash/)**, **Mode Collapse**, **Perplexity Waltz**,
+  **[Shitposter's Hornpipe](https://modecollapse.ragesoss.com/shitposter-s-hornpipe/)** and **Solventless Hop**
+  were composed by Sage Ross and are available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - **Red Wing**: composed by Kerry Mills, 1907; transcribed from Sage Ross's dobro playing. The tune is in the public domain.
 - **Down Yonder**: composed by L. Wolfe Gilbert, 1921; transcribed from Sage Ross's dobro playing. The tune is in the public
   domain in the United States. Where copyright lasts for 70 years after somebody's death, it is not until 2041.
@@ -257,7 +259,7 @@ step.changes;   // [{ path: "shape.notes", from: 0.83, to: 0.9, text: "Notes 0.8
 
 | `compose.` | is |
 | --- | --- |
-| `presets` | the 221 presets, each with `{ name, about, energy, brightness, tune, genre, credit }`. `tune` identifies the tune and `genre` is `null` for the original setting |
+| `presets` | the 240 presets, each with `{ name, about, energy, brightness, tune, genre, credit }`. `tune` identifies the tune and `genre` is `null` for the original setting |
 | `settings` | the 43 settings of a state that can be locked: `{ path, name, evolves }` each. `evolves`: Evolve can change it |
 | `version` | the version of the composer that answers |
 | `preset(name)` | a preset's state |

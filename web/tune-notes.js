@@ -44,6 +44,10 @@ export const notes = {
     story: "A string band plays the song with a dobro out front. In the second half the melody stretches out, holding many of its notes for half a bar or more.",
     pairing: ["Harmonium", "In Harmonium, the chords between bass notes draw spokes across the curves."],
   },
+  "Shitposter's Hornpipe": {
+    short: "A swung hornpipe in G",
+    story: "The first strain takes sixteen bars. The second takes just eight. Listen for the fiddle to slip up a half step into D sharp over the B7 chord. Four quick notes at the end lead back to the top.",
+  },
   "Solventless Hop": {
     short: "A swinging banjo tune",
     story: "The banjo skips along over guitar and bass. The first part lasts eight bars. The second goes on for two more before the band comes round again.",
