@@ -9,7 +9,11 @@ the sound a little at a time. The two most recent changes appear in the Music pl
 setting on the Wheel. Switching Evolve off holds that version and the players still improvise.
 
 **Music** lets you choose a tune, then a genre. While a tune is playing, tap **Genre** to change the band.
-In the seven electronic arrangements, **Chart speed** sets how many bars of the tune fit over one bar of the beat.
+Try [Techno](https://modecollapse.ragesoss.com/mode-collapse-techno/kaleidoblot/?evolve=0) with Evolve off.
+The band moves between seven styles as the tune turns from one part to the next. In **Genre**, choose a style
+for the next section or **Hold here** to keep a blend. The melody and chords can go from one to two written
+bars per bar of the beat, or back again, when the tune starts over.
+In **Fixed electronic styles**, **Chart speed** lets you choose that speed yourself.
 Dubstep and future bass start at 1×. Brostep, electro house, trap, UK garage and bass house start at 2×.
 The cover of each tune is [drawn from its written melody](design/listening/README.md#one-sleeve-per-melody).
 **Gallery** lets you choose the picture. **Wheel** shows the music alongside the controls. On a wide screen
@@ -93,7 +97,7 @@ copyright, that does not change it.
 
 Each is one file in `tunes/`. Without it, and its preset in `ambient/presets.py`, the tune is gone.
 
-Each can be played in another genre: choose a tune and a genre under "Tune & genre". There are seventeen, each with a band
+Each can be played in another genre: choose a tune and a genre under "Tune & genre". There are eighteen, each with a band
 that knows the tune: who has the lead, when to answer, when to stop. Here is Mode Collapse as
 [gypsy jazz](https://modecollapse.ragesoss.com/#mode-collapse-gypsy-jazz), as a
 [tango](https://modecollapse.ragesoss.com/#mode-collapse-tango), as [dub](https://modecollapse.ragesoss.com/#mode-collapse-dub),
@@ -254,7 +258,7 @@ step.changes;   // [{ path: "shape.notes", from: 0.83, to: 0.9, text: "Notes 0.8
 
 | `compose.` | is |
 | --- | --- |
-| `presets` | the 211 presets, each with `{ name, about, energy, brightness, tune, genre, credit }`. `tune` identifies the tune and `genre` is `null` for the original setting |
+| `presets` | the 221 presets, each with `{ name, about, energy, brightness, tune, genre, credit }`. `tune` identifies the tune and `genre` is `null` for the original setting |
 | `settings` | the 43 settings of a state that can be locked: `{ path, name, evolves }` each. `evolves`: Evolve can change it |
 | `version` | the version of the composer that answers |
 | `preset(name)` | a preset's state |

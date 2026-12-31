@@ -6,7 +6,7 @@ have listened to the Hot Club of France. Every tune can be had in every genre: a
 whoever wants to make another genre: a person, or an agent that a person has asked to.
 
 The synth's patterns go over any chords, a bar at a time. A genre's band knows the tune: which time through it is, who has the lead, where a
-note is long enough for someone to answer it, and where everyone stops. All seventeen bands share `ambient/genres.py`.
+note is long enough for someone to answer it, and where everyone stops. All eighteen bands share `ambient/genres.py`.
 `ambient/gypsy.py`, which this page goes through, `ambient/tango.py`, which does some things [otherwise](#another-one-tango),
 `ambient/dub.py`, where someone plays [the mixing desk](#a-third-dub), `ambient/bossa.py`, which is mostly about
 [what to leave out](#a-fourth-bossa-nova), `ambient/acid.py`, which does [without the chords](#a-fifth-acid-techno),
@@ -14,7 +14,7 @@ note is long enough for someone to answer it, and where everyone stops. All seve
 [three horns play at once](#a-seventh-new-orleans-jazz), `ambient/mathrock.py`, which has every tune
 [in bars that it was never counted in](#an-eighth-math-rock), `ambient/ambient.py`, where
 [nobody keeps time](#a-ninth-ambient), and `ambient/irish.py`, where [one guitar backs a fiddle](#irish-traditional).
-Seven [electronic arrangements](#electronic-arrangements) share the players in `ambient/electronic.py`.
+Seven [electronic arrangements](#electronic-arrangements) and [Techno](#variations-within-a-genre) share the players in `ambient/electronic.py`.
 
 ## What to decide
 
@@ -419,6 +419,24 @@ Each row in `ambient/dance.py` gives a band two bars each of kit, chords and bas
 `Genre.chart_speed` gives a band this choice and sets its default. The player stores chord lengths in backing beats and marks the first chord of a double-speed reading with `double`. The melody editor always works in written beats, so the same edits survive both readings. A chart can only double if it still fits the sixteenth-note grid.
 
 The two new bass voices are in `ambient/orc/ambient.orc`. Wobble runs saw waves through a moving filter over a steady sine. Growl uses frequency modulation with two moving resonances. Each counts its sweeps within the length of a note, so changing the tempo changes the articulation too.
+
+## Variations within a genre
+
+**Techno** opens in UK garage at 136 BPM. The kit keeps time while the band moves between the seven styles above.
+Each style has neighbours with a rhythm or a sound in common. Left to itself the band visits all seven before
+coming back to one it already played. In **Genre** you can choose a destination or **Hold here**, even during a transition.
+
+Listen for the new hats two bars before a change. One bar later the chords join them. The bass and the rest of the
+kit switch together on the downbeat of the new section. The outgoing lead plays one more bar. The swing, brightness,
+drive, motion, pumping, space and echo move a quarter of the way across, then halfway, then four fifths, then all the way.
+Only at the top of the whole form does the chart take up the incoming style's speed, if the score allows both readings.
+
+`Genre.variations` gives a band a way to make these choices. In `ambient/arrangement.py`, `Form` counts backing bars,
+uses written part and phrase boundaries and keeps the two counts together across a speed change. `Techno` supplies
+the musical choices. Each bar starts from the listener's settings, including any changes from Evolve. The performance
+borrows instruments and rhythms from the styles without writing them back into the score, Undo history or shared link.
+The link starts a fresh performance. Single phrase exports use the opening arrangement. To repeat a whole performance
+locally, render with a seed using `python3 tools/hear.py "Mode Collapse, techno" 118 out.wav --seed 1`.
 
 ## Checking it without hearing it
 

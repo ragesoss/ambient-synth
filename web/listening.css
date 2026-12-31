@@ -183,6 +183,17 @@ h2 { font:400 clamp(32px,3vw,50px)/1 var(--serif); letter-spacing:-.05em }
 #chartSpeed button[aria-pressed=true] { color:var(--sun); border-color:currentColor }
 @media (max-width:400px) { #chartSpeed small { display:block; margin:0 } }
 #genres { display:grid; grid-template-columns:1fr 1fr; gap:0 30px }
+#fixedStyles { grid-column:1/-1; border-top:1px solid var(--line); padding:10px 0 0 }
+#fixedStyles summary { color:var(--mist); cursor:pointer; font-size:14px; padding:8px 0 }
+#fixedStyles>div { display:grid; grid-template-columns:1fr 1fr; gap:0 20px }
+#techno { display:grid; grid-template-columns:1fr auto; gap:12px; align-items:center; padding:18px 0; border-bottom:1px solid var(--line) }
+#techno strong,.placard .blend { color:var(--sun); font-weight:550 }
+.placard .blend { font-size:14px; margin-top:12px }
+#techno small { display:block; color:var(--mist); margin-top:4px; font-variant-numeric:tabular-nums }
+#techno label { display:flex; grid-column:1/-1; align-items:center; gap:16px; font-size:14px }
+#holdStyle,#cueStyle { border-radius:22px; padding:0 15px; height:42px; border:1px solid var(--line); background:#1d2528; font:inherit; color:var(--paper) }
+#holdStyle[aria-pressed=true] { color:var(--sun); border-color:currentColor }
+#cueStyle { flex:1; min-width:0; cursor:pointer; pointer-events:auto }
 #genres b { font-weight:560 }
 #genreTitle { font-size:32px; margin-top:4px }
 #genres button { display:flex; text-align:left; width:100%; justify-content:space-between; padding:11px 0; border-bottom:1px solid var(--line) }

@@ -8,7 +8,7 @@ one of them to a different pattern. No additional clock or backing track.
 from dataclasses import replace
 from functools import partial
 
-from . import dance
+from . import dance, arrangement
 from .genres import EPS, Band, Desk, Genre, Play, add, play
 
 
@@ -100,6 +100,8 @@ def kit(c, t, k):
             c.strike(t, k, "clap", 0.67)
     if s is dance.DUBSTEP and i in (3, 8, 15) or s is dance.GARAGE and i in (3, 8, 11):
         c.strike(t, k, "rim", 0.73 if i == 8 else 0.42)
+    # The hats can pick up the incoming groove before the kick changes.
+    s = c.hats or s
     roll = s is dance.TRAP and (6 <= i < 8 or bar % 2 and i >= 12)
     if roll:
         c.strike(t, k, "hat", 0.52 + 0.13 * (i % 2))
@@ -177,3 +179,12 @@ def register(s):
 
 for style in dance.STYLES:
     register(style)
+
+
+class Techno(ElectronicBand):
+    style = dance.GARAGE
+
+
+add(Genre(dance.TECHNO.NAME, dance.TECHNO.about, partial(arrange, style=dance.TECHNO), Techno,
+          ("The tune in two", dance.GARAGE.pattern, dance.GARAGE.pattern, {}),
+          tempo=(128, 146), chart_speed=2, variations=arrangement.Techno))

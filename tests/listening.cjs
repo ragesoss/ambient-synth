@@ -130,6 +130,34 @@ const made = require("./made.cjs");
         assert.equal(await art.evaluate(c => getComputedStyle(c).padding), "0px");
       } finally { await q.close(); }
     },
+    "Techno can hold a blend, cue a destination and give way to a fixed style": async () => {
+      const q = await b.newPage({viewport:{width:390,height:844}, reducedMotion:"reduce"});
+      q.on("pageerror", e => errors.push(e.message));
+      const ui = q.locator("#listening"), click = sel => ui.locator(sel).click();
+      try {
+        await q.goto(ours.url+"mode-collapse-techno/kaleidoblot/?evolve=0");
+        await q.waitForFunction(() => document.getElementById("status")?.textContent === "stopped");
+        await click("#play");
+        await q.waitForSelector('#silence[aria-label="Stop"]');
+        await click("#liveGenre");
+        await ui.locator("#techno").waitFor();
+        assert.equal(await ui.locator("#blend").textContent(), "UK garage");
+        assert.match(await ui.locator("#formPosition").textContent(), /2× chart · Pass 1/);
+        assert.equal(await ui.locator("#cueStyle option[value]:not([value=''])").count(), 7);
+        await click("#holdStyle");
+        await ui.locator('#holdStyle[aria-pressed="true"]').waitFor();
+        await ui.locator("#cueStyle").selectOption("future bass");
+        await ui.locator('#holdStyle[aria-pressed="false"]').waitFor();
+        assert.equal(await ui.locator("#cueStyle").inputValue(), "future bass");
+        await click("#fixedStyles summary");
+        await click('#genres [aria-label="Dubstep"]');
+        await q.waitForFunction(() => JSON.parse(localStorage.getItem("ambient.seen")).status.state.melody.line?.source === "Mode Collapse, dubstep");
+        await click("#liveGenre");
+        assert(await ui.locator("#techno").isHidden());
+        assert(await ui.locator("#chartSpeed").isVisible());
+        assert.equal(await q.textContent("#status"), "playing");
+      } finally { await q.close(); }
+    },
     "Tune and genre changes leave the same performance running, including the phone shortcut": async () => {
       const q = await b.newPage({reducedMotion:"reduce"});
       q.on("pageerror", e => errors.push(e.message));
@@ -153,7 +181,8 @@ const made = require("./made.cjs");
         await q.waitForSelector('#silence[aria-label="Stop"]');
         await click("#dock [data-action=music]");
         await click('[data-tune="Red Wing"]');
-        assert.equal(await shell.locator("#styles button").count(), 18);
+        assert.equal(await shell.locator("#styles button").count(), 12);
+        assert.equal(await shell.locator('#styles [data-genre="techno"]').count(), 1);
         await click('[data-genre="dub"]');
         assert.equal(await shell.locator("#apply").textContent(), "Switch");
         await click("#apply");
@@ -184,6 +213,7 @@ const made = require("./made.cjs");
         // The new band and the old standalone Trap beat have different patterns.
         for (const [label, genre, pattern] of [["Trap", "trap", "Trap rolls"], ["UK garage", "UK garage", "UK garage"]]) {
           await click("#liveGenre");
+          if (!await shell.locator("#fixedStyles").evaluate(el => el.open)) await click("#fixedStyles summary");
           await click('#genres [aria-label="' + label + '"]');
           await selected("Red Wing, " + genre);
           const beat = await q.evaluate(() => JSON.parse(localStorage.getItem("ambient.seen")).status.state.beat);

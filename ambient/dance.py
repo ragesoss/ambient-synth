@@ -6,7 +6,7 @@ A chord hit only needs the first two. The levels of the four instruments
 are independent of how often they play.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True)
@@ -105,3 +105,5 @@ BASS_HOUSE = Style(
 
 STYLES = DUBSTEP, BROSTEP, ELECTRO, TRAP, FUTURE, GARAGE, BASS_HOUSE
 PATTERNS = {s.pattern: s for s in STYLES}
+# One clock through the transitions. The first strain starts with two-step.
+TECHNO = replace(GARAGE, NAME="techno", bpm=136, about="seven electronic styles, changing with the phrases of the tune")

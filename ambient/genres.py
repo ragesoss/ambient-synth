@@ -375,6 +375,7 @@ class Genre:
     tempo: tuple = ()  # from how many beats a minute to how many it is still this music: Evolve keeps to that. None: as far as Evolve goes with any
     sparse: float = 1.0  # how many notes it has beside the other genres: what the tests ask of a band goes by that
     chart_speed: int | None = None  # default written bars to a backing bar if the listener can choose
+    variations: type | None = None  # live arrangement over the repeated form
 
 
 GENRES: dict[str, Genre] = {}

@@ -91,7 +91,30 @@ export function startListening(player) {
     const now = transition?.until > performance.now() ? transition.text : label;
     for (const el of ui.querySelectorAll(".mode")) if (el.textContent !== now) el.textContent = now;
   }
-  const genres = [{ id:"" }, ...data.genres];
+  const fixed = new Set(data.techno);
+  const genres = [{ id:"" }, ...data.genres.filter(g => !fixed.has(g.id))];
+  const variants = data.genres.filter(g => fixed.has(g.id));
+  $("cueStyle").add(new Option("Automatic", ""));
+  $("cueStyle").options[0].disabled = true;
+  for (const g of variants) $("cueStyle").add(new Option(genreName(g.id), g.id));
+  $("cueStyle").onchange = () => player.arrange({next:$("cueStyle").value});
+  $("holdStyle").onclick = () => player.arrange({held:!player.current().arrangement.held});
+  function showArrangement(s) {
+    const f = s.arrangement;
+    const name = f && (f.start === f.end ? genreName(f.style) : genreName(f.start) + " → " + genreName(f.end));
+    for (const el of ui.querySelectorAll(".tune .blend")) {
+      el.hidden = !f;
+      if (f) el.textContent = name + " · " + f.speed + "× chart" + (f.held ? " · held" : "");
+    }
+    if (!f || $("techno").hidden) return;
+    if ($("blend").textContent !== name) $("blend").textContent = name;
+    $("formPosition").textContent = f.speed + "× chart · Pass " + f.turn + " · Bar " + f.bar + " / " + f.bars;
+    $("holdStyle").textContent = f.held ? "Resume" : "Hold here";
+    $("holdStyle").setAttribute("aria-pressed", f.held);
+    $("cueLabel").textContent = f.pickup ? "After " + genreName(f.end) : "Next section";
+    $("cueStyle").options[0].hidden = !f.pickup;
+    if ($("cueStyle").value !== f.next) $("cueStyle").value = f.next;
+  }
   // Keep the same buttons when the placards move into the phone dialog.
   const log = $("changes");
   function placeChanges() {
@@ -154,6 +177,12 @@ export function startListening(player) {
       '<article class="placard"><span class="eyebrow">' + icon("grid") + 'Artwork</span><h3>' + picture +
       '</h3><p class="credit">' + origin + rights + '</p><p>' + note + '</p>' + button("story","Read more") + button("voices","Art controls") + '</article>';
     $("notes").innerHTML = $("pair").innerHTML = pair;
+    if (currentGenre === "techno") for (const mode of ui.querySelectorAll(".tune .mode")) {
+      const p = document.createElement("p");
+      p.className = "blend";
+      mode.before(p);
+    }
+    showArrangement(player.current());
     if (external) for (const heading of ui.querySelectorAll(":is(#notes,#pair) .tune h3")) heading.textContent = external;
     placeChanges();
     const author = credit.terms ? shortBy(credit.text).replace(/^Traditional,.*/, "Traditional") :
@@ -301,6 +330,7 @@ export function startListening(player) {
     body.classList.toggle("playing", on);
     if (refreshNeeded) { refresh(); wake(); }
     if (quick.open) renderQuick(s);
+    if (s.arrangement) showArrangement(s);
     if ($("genrePanel").open && !$("chartSpeed").hidden) showSpeed(s);
     if (wheel) desk.update(s);
     showScale();
@@ -388,7 +418,10 @@ export function startListening(player) {
   function confirmSelection() {
     const next = selection();
     $("selectedTune").textContent = draft;
-    for (const b of $("styles").children) b.setAttribute("aria-pressed", b.dataset.genre === genre);
+    for (const b of $("styles").children) {
+      b.setAttribute("aria-pressed", b.dataset.genre === (fixed.has(genre) ? "techno" : genre));
+      if (b.dataset.genre === "techno") b.textContent = fixed.has(genre) ? "Techno · " + genreName(genre) : "Techno";
+    }
     $("apply").textContent = playing() && (next !== song || external) ? "Switch" : "Done";
     $("terms").textContent = credits(next.credit).join(" · ") + " · " + (next.credit.terms || "No licence was given.");
     for (const b of $("tunes").children) {
@@ -455,9 +488,12 @@ export function startListening(player) {
     const [title, style] = live ? player.picked() : [draft, genre];
     if (!title) return;
     $("genreTitle").textContent = title;
-    if (live) showSpeed(player.current());
+    const s = player.current();
+    $("techno").hidden = !live || !s.arrangement;
+    if (!$("techno").hidden) showArrangement(s);
+    if (live && !s.arrangement) showSpeed(s);
     else $("chartSpeed").hidden = true;
-    $("genres").replaceChildren(...genres.map(g => {
+    const option = g => {
       const b = document.createElement("button");
       const band = g.about || data.songs[title]?.about || "The score as written";
       b.innerHTML = '<span><b>' + genreName(g.id) + '</b><small>' +
@@ -473,9 +509,16 @@ export function startListening(player) {
         }
       };
       return b;
-    }));
+    };
+    const more = document.createElement("details");
+    more.id = "fixedStyles";
+    more.open = fixed.has(style);
+    more.innerHTML = "<summary>Fixed electronic styles</summary><div></div>";
+    more.lastChild.append(...variants.map(option));
+    $("genres").replaceChildren(...genres.map(option), more);
     $("genrePanel").showModal();
-    $("genres").querySelector('[aria-pressed="true"]').scrollIntoView({block:"nearest"});
+    if (!$("techno").hidden) $("genrePanel").scrollTop = 0;
+    else $("genres").querySelector('[aria-pressed="true"]').scrollIntoView({block:"nearest"});
   }
   $("genre").onclick = () => showGenres(false);
   $("apply").onclick = () => {

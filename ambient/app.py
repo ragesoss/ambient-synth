@@ -15,7 +15,7 @@ import base64
 import json
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from . import compose, evolve, explain, genres, harmony, metres, music, samples, tunes
+from . import compose, dance, evolve, explain, genres, harmony, metres, music, samples, tunes
 from .engine import Engine
 from .presets import ASPECTS, BANDS, CREDITS, FIRST, WHOLE
 from .room import NOT_KEPT, STOP_FADE_S, Room
@@ -32,6 +32,7 @@ def options() -> dict:
     """Everything the page builds itself from: the controls, and the presets, calm to energetic, each with where it
     sits on the compass, which tune it plays, in which genre if not as it was written, and who made that; and the genres and the metres."""
     o, plays = explain.options(), {k: tunes.playing(m) for k, m in MOODS.items()}
+    o["techno"] = [s.NAME for s in dance.STYLES]
     o["genres"] = [{"id": b.NAME, "name": b.NAME[0].upper() + b.NAME[1:], "about": genres.GENRES[b.NAME].about, "metres": genres.GENRES[b.NAME].metres} for b in BANDS]
     o["metres"] = [{"id": m, "word": word, "name": f"{m}/4", "about": harmony.METRES[m]} for m, word in metres.WORDS.items()]  # a tune can be in any of them
     o["tunes"] = sorted(({"id": t, "beats": metres.by_genre(tunes.TUNES[t]), "eighths": metres.in_eighths(tunes.TUNES[t]), "in": {p.genre or "": k for k, p in plays.items() if p and p.of == t}} for t in tunes.TUNES if t not in tunes.OWN),
@@ -83,7 +84,7 @@ class App:
         """A recording is in Csound's tables: its voices play it from their next note."""
         self.engine.clock(now, latency)
         samples.LOADED.add(name)
-        self.room.conductor.apply(self.room.state)
+        self.room.performance.apply(self.room.state)
         return self._reply({})
 
     def fresh_audio(self, now: float, latency: float) -> str:
@@ -102,7 +103,8 @@ class App:
         batch = self.engine.take()
         if batch:
             out["batch"] = batch
-        wanted = [n for n in samples.wanted(self.room.state["layers"], genres.besides(self.room.state)) if n not in self.asked]
+        state = self.room.sounding()
+        wanted = [n for n in samples.wanted(state["layers"], genres.besides(state)) if n not in self.asked]
         if wanted:
             self.asked.update(wanted)
             out["wanted"] = {n: samples.parts(n) for n in wanted}
@@ -120,18 +122,19 @@ class App:
             case ("GET", "status"):
                 return room.status()
             case ("GET", "melody"):
-                m = room.state["melody"]
-                current = compose.tune(room.state) if m["style"] == "Tune" else None
+                state = room.sounding()
+                m = state["melody"]
+                current = compose.tune(state) if m["style"] == "Tune" else None
                 if not current:
                     return None
                 generation = m["line"]["generation"] if m["line"] else 0
                 original = None
                 if generation:
-                    source = tunes.reading(tunes.named(m["line"]["source"]), room.state["harmony"]["loop"])
-                    original = compose._written(room.state, source, source.melody)
+                    source = tunes.reading(tunes.named(m["line"]["source"]), state["harmony"]["loop"])
+                    original = compose._written(state, source, source.melody)
                     # Fit both lines by the same amount. A single new low note
                     # can move the whole performance up an octave.
-                    shift = current["notes"][0]["midi"] - tunes.playing(room.state).melody.notes[0].midi
+                    shift = current["notes"][0]["midi"] - tunes.playing(state).melody.notes[0].midi
                     for note in original["notes"]:
                         note["midi"] += shift
                 return {"current": current, "original": original, "generation": generation}
@@ -139,6 +142,17 @@ class App:
                 return room.events(int(parse_qs(url.query).get("since", ["0"])[0]))
             case ("PATCH", "state"):
                 return room.change(body)
+            case ("POST", "arrangement"):
+                form = room.performance.form
+                if not form:
+                    raise Invalid("Choose a varying arrangement first.")
+                if "next" in body:
+                    form.cue(body["next"])
+                elif type(body.get("held")) is bool:
+                    form.held = body["held"]
+                else:
+                    raise Invalid("Choose a style or hold the current arrangement.")
+                return room.status()
             case ("POST", "preset", name):  # all of it, or only these aspects (key, harmony, melody, beat, sound)
                 if whole(name) is None:
                     raise Refused(404, f"no preset {name!r}")

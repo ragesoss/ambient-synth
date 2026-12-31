@@ -34,7 +34,7 @@ import notes as single  # noqa: E402
 from level_notes import csound  # noqa: E402
 from level_parts import loudness  # noqa: E402
 
-from ambient import samples  # noqa: E402
+from ambient import arrangement, samples  # noqa: E402
 from ambient.conductor import Conductor  # noqa: E402
 from ambient.engine import Engine, orchestra  # noqa: E402
 from ambient.genres import AMPED, JOINT, OWN, TOLD, WIRED, Amp, Breath, Desk  # noqa: E402
@@ -79,10 +79,11 @@ def played(state: dict, seconds: float, seed: int = 1) -> dict:
         parts.append("third" if third and int(p[0]) % 100 == samples.INDEX.get(samples.sampled("pulse", third), -1) else its)
         plain(at, *p)
     engine.note = note
-    c.apply(state)
+    live = arrangement.Playback(c, seed)
+    live.apply(state)
     engine.start()
     c.reset()
-    c.apply(state)
+    live.apply(state)
     engine.set("fade_s", 0.5)
     engine.set("fade", 1.0)
     t = 0.0

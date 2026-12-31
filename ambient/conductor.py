@@ -148,6 +148,8 @@ class Conductor:
         self.rng = rng or random.Random()
         self.state: dict | None = None
         self.after_bar: dict | None = None  # chart speed changes with the next bar's melody
+        self.before_bar = None  # the live arrangement, if this band has one
+        self.hats = None
         self.melodist = Melodist(melody_rng or self.rng)
         self.harmonist = Harmonist(self.rng)
         # the Tune line (ambient/breaks.py): its break, the seed of the break's own dice (None: the system's), and
@@ -482,6 +484,8 @@ class Conductor:
             self.next_step = now + 0.05
         while self.next_step <= now + LOOKAHEAD:
             try:
+                if self.step == 0 and self.before_bar:
+                    self.before_bar()
                 self.do_step(self.next_step, self.step)
             except Exception as e:  # skip the step, keep the music going, report it
                 self.error = f"{type(e).__name__}: {e}"

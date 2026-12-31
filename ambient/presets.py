@@ -21,7 +21,7 @@ from .sounds import OFF
 from .tunes import ARRANGED, TUNES
 
 # Keep earlier presets in place for seeded choices.
-BANDS = gypsy, tango, dub, bossa, acid, technopunk, neworleans, mathrock, ambient, irish, *dance.STYLES
+BANDS = gypsy, tango, dub, bossa, acid, technopunk, neworleans, mathrock, ambient, irish, *dance.STYLES, dance.TECHNO
 FIRST = "Mode Collapse"  # the tune that comes first on the page: every genre was made with it
 IN_GENRES = {t.name: t for band in BANDS for t in ARRANGED.values() if t.genre == band.NAME}
 

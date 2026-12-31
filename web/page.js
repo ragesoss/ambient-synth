@@ -553,7 +553,7 @@ function renderPick(s) {
   for (const e of document.querySelectorAll(".picknow")) write(e, record ? record.name : tune ? [tune, put && now.name, (genre || !put) && its.name].filter(Boolean).join(" · ") : "");
   sayNow(s, now);
   const speed = s.explain.harmony.chart_speed;
-  $("chartSpeedBox").hidden = !tune || !speed;
+  $("chartSpeedBox").hidden = !tune || !speed || !!s.arrangement;
   if (speed) select($("pickSpeed"), String(speed));
   if (!changed("pick", [tune, genre, now.id])) return;
   select($("pickMetre"), String(now.id));
@@ -2761,6 +2761,7 @@ buildArt().then(() => {
     current: () => status, picked: () => PICKED[status.explain.harmony.tune] || [],
     address: () => renderAddress(status), playOrStop, bringMicrophone, leaveRecord,
     choose: (tune, genre) => pick(tune, genre, pickedNow()[2]), chartSpeed,
+    arrange: change => send("POST", "/api/arrangement", change),
     toast
   });
   listener.update(status, record, starting);

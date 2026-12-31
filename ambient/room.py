@@ -12,11 +12,11 @@ from collections import deque
 from dataclasses import replace
 from itertools import count
 
-from . import evolve, explain, genres, link, metres, musicxml, tunes
+from . import arrangement, evolve, explain, genres, link, metres, musicxml, tunes
 from .conductor import Conductor
 from .music import FAMILIES, default_tones, slots_of
 from .presets import ASPECTS
-from .state import DEFAULT, MOODS, apply_values, family_of, get_path, merge, surprise, whole
+from .state import DEFAULT, MOODS, apply_values, family_of, get_path, merge, set_path, surprise, whole
 
 FADE_S = 10.0  # Play fades in, the sleep timer fades out
 TUNE_FADE_S = 0.5  # a tune is heard from its first note
@@ -48,14 +48,20 @@ class Room:
         self.saved = _checked_saved(saved)  # your own presets: name -> {parts, values}
         self._link: tuple = (None, 0, None)  # of which state, with how many scores of your own, and what it is
         self.conductor = Conductor(engine, self.rng)
-        self.conductor.apply(self.state)
+        self.performance = arrangement.Playback(self.conductor)
+        self.performance.apply(self.state)
 
     # Requests
 
+    def sounding(self):
+        return self.conductor.state if self.playing and self.performance.form else self.state
+
     def status(self) -> dict:
         now = time.monotonic()
+        state = self.sounding()
         return {
-            "state": self.state,
+            "state": state,
+            "arrangement": self.performance.form.status() if self.performance.form else None,
             "playing": self.playing,
             "fading": not self.playing and self.release_at is not None,
             "sleep_s": None if self.sleep_at is None else max(0, round(self.sleep_at - now)),
@@ -74,7 +80,7 @@ class Room:
             "own": [{"id": name, "beats": metres.by_genre(tunes.TUNES[name]), "eighths": metres.in_eighths(tunes.TUNES[name]), "in": {"": name, **{g: f"{name}, {g}" for g in genres.GENRES}}, **t["says"]} for name, t in tunes.OWN.items()],
             "link": self.link(),
             "saved": [{"name": k, "parts": v["parts"]} for k, v in self.saved.items()],
-            "explain": explain.describe(self.state, self.conductor if self.engine.running else None,
+            "explain": explain.describe(state, self.conductor if self.engine.running else None,
                                         self.engine.time()),
         }
 
@@ -87,6 +93,12 @@ class Room:
 
     def change(self, change: dict) -> dict:
         new = merge(self.state, change)
+        if self.playing and self.performance.form and "locks" in change:
+            # Locking a voice or pattern on the Wheel chooses the one on
+            # stage, even when the band is between two arrangements.
+            for path in set(new["locks"]) - set(self.state["locks"]):
+                if path.startswith(("beat.", "layers.", "shape.")) and get_path(new, path) == get_path(self.state, path):
+                    set_path(new, path, get_path(self.sounding(), path))
         self._record(self.state, new, "you")
         self._set(new)
         if "family" in change:
@@ -241,7 +253,7 @@ class Room:
         if not self.engine.running:
             self.engine.start()
             self.conductor.reset()
-            self.conductor.apply(self.state)
+            self.performance.apply(self.state, restart=True)
         self.engine.set("fade_s", TUNE_FADE_S if tunes.playing(self.state) else FADE_S)
         self.engine.set("fade", 1.0)
         self.playing, self.release_at = True, None
@@ -286,7 +298,7 @@ class Room:
                 self.next_evolve = now + max(0, self.next_evolve - now) * ratio
                 self.evolve_period *= ratio
         self.state = state
-        self.conductor.apply(state)
+        self.performance.apply(state)
         self.version += 1
 
     def _evolve(self) -> None:
