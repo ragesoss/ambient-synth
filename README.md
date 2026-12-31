@@ -8,6 +8,10 @@ Press **Play**. On a first visit a fiddle starts Mode Collapse in A minor. Evolv
 the sound a little at a time. The two most recent changes appear in the Music placard and fade. Tap one to see its
 setting on the Wheel. Switching Evolve off holds that version and the players still improvise.
 
+Choose **Reset to home** in **Music** or **About** to stop playback and open the site as on a first visit.
+You get Mode Collapse with slow evolution and a random picture. The current edits and undo history go away.
+Saved presets and imported scores stay in your browser.
+
 **Music** lets you choose a tune, then a genre. While a tune is playing, tap **Genre** to change the band.
 Try [Techno](https://modecollapse.ragesoss.com/mode-collapse-techno/kaleidoblot/?evolve=0) with Evolve off.
 The band moves between seven styles as the tune turns from one part to the next. In **Genre**, choose a style
@@ -570,7 +574,9 @@ Use `?classic=0` to return to the listening view.
 
 **[Light & Ink](https://modecollapse.ragesoss.com/mode-collapse/light-ink/)** by Sage Ross draws both logos from the opening of Mode Collapse. Three voices converge on the tonic, drawing an M. Read the intervals between them in reverse to get the S of Stray Signals. The dot joins the marks. A bass note travels along the low line, a melody note or a pluck along the high one. The notes of a chord can light all three.
 
-The small M in the listening view follows the same clock and receives the complete voicing before the artwork filters its inputs. It also follows recordings through the existing audio adapter. During playback the tab icon samples that M up to five times a second while the page is visible. Stop, reduced motion, still and sound-only displays keep the static icon. The installed app icon stays fixed. Both use the small RGB M from the [vector kit](https://github.com/ragesoss/stray-signals/releases/download/v0.17.0/light-and-ink.zip), centred on a dark square in `web/icon.svg`.
+The small M in the listening view follows the same clock and receives the complete voicing before the artwork filters its inputs. It also follows recordings through the existing audio adapter. About mirrors that M during playback. When silent, the About heading shows a slow wave of colour, including on the [standalone page](https://modecollapse.ragesoss.com/about.html). Reduced motion keeps the heading still.
+
+During playback the tab icon samples the M up to five times a second while the page is visible. Stop, reduced motion, still and sound-only displays keep the static icon. The installed app icon stays fixed. Both use the small RGB M from the [vector kit](https://github.com/ragesoss/stray-signals/releases/download/v0.17.0/light-and-ink.zip), centred on a dark square in `web/icon.svg`.
 
 **Harmonium** remembers the shape of the opening melody and the rhythm of the accompaniment. Its first forty melody notes and sixty-four beats of backing influence how the curves and colours develop across many passes. The same drawing receives the bass notes with their durations, each chord attack, the melody, backbeats and quarter-beat ticks. Stop leaves the ink on the page until the next Play.
 

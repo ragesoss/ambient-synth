@@ -13,7 +13,8 @@ export class Synth {
     const url = (path) => new URL(path, document.baseURI).href;
     this.onFault = onFault;
     this.calls = new Map();
-    this.fresh = kept() === undefined;  // nothing was played in this browser before
+    const last = kept();
+    this.fresh = !last?.state;  // a first visit, or just the library after Reset
     this.last = 0;
     const urls = { csound: url(paths.csound), guard: here("guard.js"), orchestra: here("synth.orc"),
                    recordings: url(paths.recordings) };
@@ -30,7 +31,8 @@ export class Synth {
       this.calls.clear();
       onFault(this.failure.message);
     };
-    const begun = this.post("begin", { pyodide: url(paths.pyodide), code: here("ambient.zip"), kept: kept() ?? (initial && JSON.stringify({ state: initial, tuning: null })) });
+    const opening = this.fresh && initial ? { ...last, state: initial, tuning: null } : last;
+    const begun = this.post("begin", { pyodide: url(paths.pyodide), code: here("ambient.zip"), kept: JSON.stringify(opening) });
     this.loaded = Promise.all([this.engine?.load(), begun]);
     begun.then(() => { this.begun = true; }, () => {});
   }
@@ -62,6 +64,15 @@ export class Synth {
   // The page is looked at again: a phone may have stopped the sound meanwhile
   wake() {
     if (this.playing) this.engine?.resume().catch(() => {});
+  }
+
+  // Keep the listener's library. A final tick while the home page loads
+  // must not put the old performance back.
+  forgetSettings() {
+    this.resetting = true;
+    const { saved, tunes } = kept() ?? {};
+    if (tunes?.length || Object.keys(saved ?? {}).length) keep(JSON.stringify({ saved, tunes }));
+    else try { localStorage.removeItem(KEPT); } catch {}
   }
 
   get dropouts() {
@@ -106,7 +117,7 @@ export class Synth {
     const a = JSON.parse(answer);
     if (a.data && "playing" in a.data) this.playing = a.data.playing;
     if (a.batch) this.engine?.send(a.batch);
-    if (a.keep) keep(JSON.stringify(a.keep));
+    if (a.keep && !this.resetting) keep(JSON.stringify(a.keep));
     if (this.engine) for (const [name, parts] of Object.entries(a.wanted || {})) this.fetch(name, parts);
     resolve(a);
   }
@@ -128,7 +139,7 @@ export class Synth {
 }
 
 function kept() {
-  try { return localStorage.getItem(KEPT) ?? undefined; } catch (e) { return undefined; }
+  try { return JSON.parse(localStorage.getItem(KEPT)) ?? undefined; } catch { return undefined; }
 }
 function keep(what) {
   try { localStorage.setItem(KEPT, what); } catch (e) {}

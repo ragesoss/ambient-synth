@@ -1,6 +1,6 @@
 // The page: its controls, and the picture of what sounds. Its requests go to synth.js, which answers in the browser.
 
-import { address as addressOf, opened, seenAs, setAsOpened, setTonic, settings as openedWith, slug } from "./link.js";  // first: it keeps where the page was opened
+import { HOME, address as addressOf, opened, seenAs, setAsOpened, setTonic, settings as openedWith, slug } from "./link.js";  // first: it keeps where the page was opened
 import { startListening } from "./listening.js";
 import { playerAPI } from "./player.js";
 import { Synth } from "./synth.js";
@@ -17,11 +17,12 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 const KEY_PC = { C: 0, "C#": 1, D: 2, Eb: 3, E: 4, F: 5, "F#": 6, G: 7, Ab: 8, A: 9, Bb: 10, B: 11 };
 
 // Preserve the original layout for the rest of this tab when explicitly requested.
+const CLASSIC_KEY = "ambient.classic";
 function useClassic() {
   const choice = opened.get("classic");
   try {
-    if (choice != null) sessionStorage.setItem("ambient.classic", choice);
-    return sessionStorage.getItem("ambient.classic") === "1";
+    if (choice != null) sessionStorage.setItem(CLASSIC_KEY, choice);
+    return sessionStorage.getItem(CLASSIC_KEY) === "1";
   } catch { return choice === "1"; }
 }
 // A host can start on a static image or black, even on a browser that
@@ -163,6 +164,7 @@ window.addEventListener("resize", reshaped); SIDEWAYS.addEventListener("change",
 
 /* ---------- about.html, over the page: to open it in the page's place would stop the music ---------- */
 let goingBack = false;  // a step back takes a moment, and it can be opened again in that
+let stopAboutMark;
 document.querySelector("a.about").onclick = async (e) => {
   if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;  // to have it in a tab or a window of its own
   e.preventDefault(); const to = e.currentTarget.href, box = $("aboutBox"), text = $("aboutText"); if (box.open) return;
@@ -172,13 +174,23 @@ document.querySelector("a.about").onclick = async (e) => {
     for (const a of its.querySelectorAll("a")) { const [music, study] = here(a) ?? []; if (music) a.onclick = (e) => { e.preventDefault(); box.close(); see(study); history.replaceState(null, "", music); follow(); }; else if (a.matches(".play")) a.onclick = (e) => { e.preventDefault(); box.close(); if (!sounds()) $("playBtn").click(); }; else { a.target = "_blank"; a.rel = "noopener"; } }
   } catch { toast("That page could not be loaded. See whether you are online."); return; }
   box.showModal(); text.scrollTop = 0; if (!goingBack && !history.state?.about) history.pushState({ about: true }, "");  // so that a phone's way back closes it, and does not leave the page
+  const mark = text.shadowRoot.getElementById("aboutMark");
+  if (mark) try {
+    const { aboutMark } = await import("./about.js");
+    if (box.open && !stopAboutMark) stopAboutMark = aboutMark(mark, () => sounds() && art?.liveMark);
+  } catch { /* The static M still works without the artwork. */ }
 };
 function here(a) {  // a link to a tune and a picture, if both are known here: they are set without opening the page again
   const at = new URL(a.getAttribute("href"), document.baseURI), root = new URL("./", document.baseURI).href; if (!at.href.startsWith(root)) return null;
   const [music, picture, more] = at.href.slice(root.length).split("/"), study = gallery?.studies.find((name) => slug(name) === picture); return music && study && more === "" && [...options.presets.map((p) => p.id), ...Object.keys(PICKED)].some((name) => slug(name) === music) ? [`#${music}`, study] : null;
 }
 $("aboutClose").onclick = () => $("aboutBox").close(); $("aboutBox").onclick = (e) => { if (e.target === $("aboutBox")) { const r = $("aboutBox").getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) $("aboutBox").close(); } };  // or a tap beside it
-$("aboutBox").onclose = () => { if ($("aboutBox").open) return; stir(); if (history.state?.about && !goingBack) { goingBack = true; history.back(); } };
+$("aboutBox").onclose = () => {
+  if ($("aboutBox").open) return;
+  stopAboutMark?.(); stopAboutMark = null;
+  stir();
+  if (history.state?.about && !goingBack) { goingBack = true; history.back(); }
+};
 window.addEventListener("popstate", () => { if (goingBack) { goingBack = false; if ($("aboutBox").open) history.pushState({ about: true }, ""); } else if ($("aboutBox").open) $("aboutBox").close(); if (status) renderAddress(status); });  // (it may be another by now)
 
 /* ---------- the synth ---------- */
@@ -241,7 +253,7 @@ function linkTo(s) {  // null: there is none to a score of your own, or to a rec
   return s.link && addressOf(s.link.preset, s.link.settings, picture, view);
 }
 function renderAddress(s) {
-  if (presenting || resting || loading || following != null || !looked || location.hash !== address) return;
+  if (synth.resetting || presenting || resting || loading || following != null || !looked || location.hash !== address) return;
   const to = linkTo(s) ?? addressOf(null, {}, picture), t = performance.now();
   while (wrote[0] < t - 30000) wrote.shift();
   const wait = wrote.length < 60 ? 0 : wrote.at(-1) + 1000 - t;  // at once, as the page may be opened again the next moment; but Safari refuses more than 100 in 30 s, and a slider has as many
@@ -2601,14 +2613,15 @@ function bindCompass() {
   box.addEventListener("pointerup", () => { setTimeout(() => { compassDrag = null; }, 400); });
 }
 
+const RATE_KEY = "ambient.rate";
 function lastRate() {
-  try { return parseFloat(localStorage.getItem("ambient.rate")) || baked.first.state.evolve.rate; }
+  try { return parseFloat(localStorage.getItem(RATE_KEY)) || baked.first.state.evolve.rate; }
   catch { return baked.first.state.evolve.rate; }
 }
 function setEvolveRate(rate) {
   const { evolve, melody, locks } = status.state;
   if (!rate && evolve.rate) {
-    try { localStorage.setItem("ambient.rate", evolve.rate); } catch (e) {}
+    try { localStorage.setItem(RATE_KEY, evolve.rate); } catch (e) {}
   }
   const attach = listening && rate && !evolve.rate && status.explain.harmony.tune &&
     melody.style === "Tune" && !melody.line && !locks.includes("melody.line");
@@ -2814,6 +2827,7 @@ async function poll() {
 // What the page showed last, for the next visit to open on
 const SEEN_KEY = "ambient.seen";
 function remember(s) {
+  if (synth.resetting) return;
   const quiet = { ...s, playing: false, fading: false, sleep_s: null, error: null, explain: { ...s.explain, now: null } };
   try { localStorage.setItem(SEEN_KEY, JSON.stringify({ app: baked.paths.app, status: quiet })); } catch (e) {}
 }
@@ -2823,6 +2837,18 @@ function seen() {
     return last && last.app === baked.paths.app ? last.status : null;
   } catch (e) { return null; }
 }
+
+function resetHome() {
+  synth.forgetSettings();
+  try { sessionStorage.removeItem(CLASSIC_KEY); } catch {}
+  try {
+    for (const key of [SEEN_KEY, RATE_KEY, ASPECT_KEY, LEGEND_KEY, LAST_KEY]) localStorage.removeItem(key);
+  } catch {}
+  // Reload even when only a fragment separates this address from home.
+  history.replaceState(null, "", HOME);
+  location.reload();
+}
+$("aboutReset").onclick = resetHome;
 
 if (listening) {
   $("wheelStyle").media = "all";
@@ -2853,7 +2879,7 @@ const uiLoaded = buildArt().then(() => {
     setEvolveRate, setEvolveAmount: (size, count) => patch({ evolve:{size, count} }),
     openChange, changeColor: path => CAT[homeOf(path)],
     current: () => status, picked: () => PICKED[status.explain.harmony.tune] || [],
-    address: () => renderAddress(status), playOrStop, bringMicrophone, leaveRecord,
+    address: () => renderAddress(status), playOrStop, bringMicrophone, leaveRecord, resetHome,
     choose: (tune, genre) => pick(tune, genre, pickedNow()[2]), chartSpeed,
     arrange: change => send("POST", "/api/arrangement", change),
     toast

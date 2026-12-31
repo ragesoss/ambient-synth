@@ -4,7 +4,8 @@ What is open, as of 2026-12-31. How to work here is in [CLAUDE.md](CLAUDE.md).
 
 ## For review
 
-- **[Light & Ink](https://modecollapse.ragesoss.com/mode-collapse/light-ink/)** from Stray Signals 0.17.0. Open the pair from Gallery or its own link. Try the live M in the tab during playback, then Stop or enable reduced motion. Check the still app icon on a phone.
+- **Reset to home** in Music and About. Try it from a shared link during playback and check that your saved presets and imported scores are still there. Compare the About logo during playback with the silent animation on the standalone About page.
+- **[Light & Ink](https://modecollapse.ragesoss.com/mode-collapse/light-ink/)** from Stray Signals 0.17.0. Check the still app icon on a phone.
 
 - [Techno](genres.md#variations-within-a-genre). Try Mode Collapse with Evolve off. Hold the blend just before the bass comes in, then cue another style. Check the change of chart speed when dubstep or future bass comes in at the top. Try the same approach to variations with Irish guitar once the strums are settled.
 

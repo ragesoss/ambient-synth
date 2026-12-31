@@ -608,6 +608,7 @@ export function startListening(player) {
     body.classList.toggle("immersive", !!document.fullscreenElement || beforeFullScreen);
     fullLabel(); screen(); wake();
   });
+  $("resetHome").onclick = player.resetHome;
   ui.querySelector(".brand").onclick = e => {
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     e.preventDefault();

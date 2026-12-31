@@ -238,7 +238,9 @@ def main(commit: str | None = None) -> None:
     wheel = baked["views"]["Wheel"]
     about = re.search(r'<meta name="description" content="([^"]*)">', page)[1]
     (SITE / "index.html").write_text(page.replace("@SCRIPTS@", scripts).replace("@CARD@", card("Mode Collapse", about, "Wheel", wheel["seen"], "")), encoding="utf-8")
-    for name in ("about.html", "text.css", "icon.svg", "manifest.webmanifest"):
+    about_page = (web / "about.html").read_text(encoding="utf-8")
+    (SITE / "about.html").write_text(about_page.replace("@app@", folder), encoding="utf-8")
+    for name in ("text.css", "icon.svg", "manifest.webmanifest"):
         shutil.copy(web / name, SITE / name)
     pages = shared(baked["options"]["presets"])
     size = sum(p.stat().st_size for p in SITE.rglob("*") if p.is_file())

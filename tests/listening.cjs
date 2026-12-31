@@ -337,6 +337,95 @@ const made = require("./made.cjs");
         await q.click("#silence");
       } finally { await q.close(); }
     },
+    "Reset to home stops a shared performance and opens the unconfigured site on a phone": async () => {
+      const fresh = await b.newContext({viewport:{width:390,height:844}});
+      const q = await fresh.newPage();
+      q.on("pageerror", e => errors.push(e.message));
+      try {
+        await q.goto(ours.url + "red-wing-dub/light-ink/?key=D&tempo=119&evolve=100&palette=quarter");
+        const before = await q.evaluate(() => modeCollapse.ready);
+        assert.equal(before.tune, "Red Wing");
+        assert.equal(before.speed, 1);
+        await q.evaluate(async () => {
+          await modeCollapse.command("volume", .15);
+          localStorage.setItem("ambient.rate", "1");
+          localStorage.setItem("unrelated", "stay");
+        });
+        await q.click("#play");
+        await q.click("#dock [data-action=music]");
+        const [request] = await Promise.all([
+          q.waitForRequest(r => r.isNavigationRequest()), q.waitForEvent("load"), q.click("#resetHome")
+        ]);
+        assert.equal(request.url(), ours.url);
+        const after = await q.evaluate(() => modeCollapse.ready);
+        assert(!after.playing && !after.fading && !after.fault && !after.undo);
+        assert.deepEqual([after.tune, after.genre, after.key, after.speed, after.display], ["Mode Collapse", "", "A", .45, "notes"]);
+        assert.equal(after.volume, await q.evaluate(() => JSON.parse(document.getElementById("baked").textContent).first.state.volume));
+        assert(after.picture && after.picture !== "Light & Ink");
+        assert(await q.isVisible("#play") && await q.isChecked("#ev-line-on"));
+        assert.deepEqual(await q.evaluate(() => ["ambient.rate","ambient.kept","unrelated"].map(k => localStorage.getItem(k))), [null,null,"stay"]);
+      } finally { await fresh.close(); }
+    },
+    "Reset from About leaves an imported score and saved preset usable": async () => {
+      const fresh = await b.newContext();
+      const q = await fresh.newPage();
+      q.on("pageerror", e => errors.push(e.message));
+      try {
+        await q.goto(ours.url + "?classic=1&study=Light+%26+Ink");
+        await q.waitForFunction(() => document.getElementById("status").textContent === "stopped");
+        await q.setInputFiles("#bringFile", made.file("a.musicxml",made.score));
+        const own = '#pickTune .own.sel';
+        await q.waitForSelector(own, {state:"attached"});
+        await q.click("#moodsBtn");
+        await q.fill("#saveName", "Keep this");
+        await q.click("#saveBtn");
+        await q.waitForSelector('#yours [data-value="Keep this"]');
+        await q.click("#moodsClose");
+        await q.click("a.about");
+        await Promise.all([q.waitForEvent("load"), q.click("#aboutReset")]);
+        assert.equal((await q.evaluate(() => modeCollapse.ready)).tune, "Mode Collapse");
+        await q.click("#wheelView");
+        await q.click("#moodsBtn");
+        await q.click('#yours [data-value="Keep this"]');
+        assert.equal(await q.textContent(own), "Brought & Played");
+      } finally { await fresh.close(); }
+    },
+    "About animates silently on its own and mirrors the playing M until closed": async () => {
+      const fresh = await b.newContext();
+      const q = await fresh.newPage();
+      q.on("pageerror", e => errors.push(e.message));
+      const moving = async () => {
+        const before = await q.locator("#aboutMark canvas").evaluate(c => c.toDataURL());
+        await q.waitForFunction(first => {
+          const root = document.getElementById("aboutText")?.shadowRoot ?? document;
+          return root.querySelector("#aboutMark canvas").toDataURL() !== first;
+        }, before);
+      };
+      try {
+        await q.goto(ours.url + "about.html");
+        await moving();
+        await q.goto(ours.url + "mode-collapse/light-ink/");
+        await q.evaluate(() => modeCollapse.ready);
+        await q.click(".brand");
+        await moving();
+        assert(!(await q.evaluate(() => modeCollapse.status().playing)));
+        await q.emulateMedia({reducedMotion:"reduce"});
+        await q.waitForSelector("#aboutMark:empty");
+        await q.click("#aboutClose");
+        await q.emulateMedia({reducedMotion:"no-preference"});
+        await q.click("#play");
+        await q.waitForFunction(() => modeCollapse.status().playing);
+        await q.click(".brand");
+        await moving();
+        await q.waitForFunction(() => {
+          const source = document.getElementById("listening").shadowRoot.querySelector("#mark canvas");
+          const copy = document.getElementById("aboutText").shadowRoot.querySelector("#aboutMark canvas");
+          return source.toDataURL() === copy.toDataURL();
+        });
+        await q.click("#aboutClose");
+        await q.waitForSelector("#aboutMark canvas", { state:"detached" });
+      } finally { await fresh.close(); }
+    },
     "Light & Ink stays out of random openings, and the tab follows the M during play": async () => {
       const q = await context.newPage();
       q.on("pageerror", e => errors.push(e.message));
