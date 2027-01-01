@@ -38,6 +38,10 @@ export const notes = {
     short: "A crooked fiddle tune in C",
     story: "Each strain grows by a bar. The first takes twelve bars, the second thirteen and the third fourteen. Listen for the B7 at the end of the second strain that tips the tune into E minor. Back home in C, the fiddle holds one note for six beats before three quick notes lead back to the top.",
   },
+  "Lando's Wager": {
+    short: "A fiddle tune in B minor",
+    story: "Every four bars the fiddle holds a note for two beats, then leaves two beats to the band. Listen to the last four bars. The fiddle plays bars one and two again, then jumps straight to bars seven and eight.",
+  },
   "Perplexity Waltz": {
     short: "A slow harmonica waltz",
     story: "The harmonica sings over a fingerpicked guitar. Two sections go by twice, then the waltz takes a different path for its last eight bars.",

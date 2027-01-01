@@ -44,6 +44,13 @@ def test_a_move_by_itself(name, move):
     assert changed(lead(name, {move: 0}), written) == set()
 
 
+def test_a_major_lick_cannot_displace_an_approach_to_a_minor_chord():
+    off, on = (lead("Lando's Wager", {"lick": x, "approach": 1}, phrases=2) for x in (0, 1))
+    assert "melody:28:approach" in made(on, "approach")
+    assert "melody:28:lick" not in named(on["decisions"])
+    assert not changed(off, on)
+
+
 def test_what_is_not_named_is_as_it_was():
     usual = lead("Slides", None, fidelity=0.5)
     no_fills = lead("Slides", {"fill": 0}, fidelity=0.5)

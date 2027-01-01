@@ -375,6 +375,7 @@ ABOUT = {
     "Em's Dash": "A jig in E minor for fiddle and guitar",
     "Shitposter's Hornpipe": "A swung hornpipe in G with a four-note pickup",
     "Golden Land o' Dreams": "A swinging fiddle tune in C with three strains of increasing length",
+    "Lando's Wager": "A fiddle tune in B minor with a half-bar rest at the end of each phrase",
 }
 
 # Who made what a preset plays, for the page: words, and the terms it is under (with a link) or where it was published

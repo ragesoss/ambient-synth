@@ -16,7 +16,7 @@ from playing import play
 from test_material import SLIDES
 from turns import a_few
 
-OWN = ["Chatbot Psychosis", "Cognitive Surrender", "Em's Dash", "Golden Land o' Dreams", "Mode Collapse", "Perplexity Waltz", "Shitposter's Hornpipe", "Solventless Hop"]
+OWN = ["Chatbot Psychosis", "Cognitive Surrender", "Em's Dash", "Golden Land o' Dreams", "Lando's Wager", "Mode Collapse", "Perplexity Waltz", "Shitposter's Hornpipe", "Solventless Hop"]
 FROM_A_DOBRO = {"Big Sciota": ("Traditional, from West Virginia", "tune traditional"), "Down Yonder": ("Composed by L. Wolfe Gilbert, 1921", "tune public domain in the US"),
                 "Red Wing": ("Composed by Kerry Mills, 1907", "tune public domain in the US")}
 NAMES = sorted(["Cedar Point Reel", *OWN, *FROM_A_DOBRO])

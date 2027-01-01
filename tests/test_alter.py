@@ -191,7 +191,8 @@ def test_an_altered_tune_is_as_like_when_it_is_played(name):
     """As it is written, in another key and on another instrument: though not one of its notes says any more how much higher that is."""
     for options in ({"contour": 0.5, "intervals": 1, "strong": 1, "arrivals": 1, "keep": ["rhythm"]}, {"rhythm": 1, "intervals": 1, "strong": 1, "arrivals": 1, "keep": ["contour"]}):
         o = alter(SUNG[name], seed=1, **options)
-        p = perform(BAND, seed=1, tune=o, key="Ab", musicians={"melody": "Mandolin"}, fidelity=1, moves={}, parts=["melody"])
+        # Keep the whole line in range. Folding a low note up an octave would change its contour.
+        p = perform(BAND, seed=1, tune=o, key="A", musicians={"melody": "Mandolin"}, fidelity=1, moves={}, parts=["melody"])
         assert likeness(SUNG[name], p) == likeness(SUNG[name], o)
 
 

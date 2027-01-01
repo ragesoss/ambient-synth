@@ -1886,7 +1886,7 @@ def test_a_tune_gets_bars_that_it_was_never_counted_in():
     assert {name: mathrock.bars(t) for name, t in tunes.TUNES.items()} == {
         "Mode Collapse": a_waltz, "Perplexity Waltz": a_waltz, "Red Wing": a_song, "Down Yonder": a_song, "Big Sciota": a_reel, "Cedar Point Reel": a_reel,
         "Chatbot Psychosis": a_reel, "Cognitive Surrender": a_reel, "Em's Dash": a_reel, "Golden Land o' Dreams": a_reel,
-        "Shitposter's Hornpipe": a_reel, "Solventless Hop": a_reel}
+        "Lando's Wager": a_reel, "Shitposter's Hornpipe": a_reel, "Solventless Hop": a_reel}
     for t in tunes.TUNES.values():
         assert [sum(mathrock.bars(t, metre)) for metre in (3, 4, 5, 7)] == [3, 4, 5, 7]
         assert mathrock.bars(genres.replace(t, tempo=0.2, k=1)) == ((7,) if t.metre == 4 else (5,))  # a slow one has time for all seven

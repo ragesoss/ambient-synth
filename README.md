@@ -86,7 +86,8 @@ imported scores stay in the browser.
 
 - **[Chatbot Psychosis](https://modecollapse.ragesoss.com/chatbot-psychosis/)**, **Cognitive Surrender**,
   **[Em's Dash](https://modecollapse.ragesoss.com/em-s-dash/)**,
-  **[Golden Land o' Dreams](https://modecollapse.ragesoss.com/golden-land-o-dreams/)**, **Mode Collapse**, **Perplexity Waltz**,
+  **[Golden Land o' Dreams](https://modecollapse.ragesoss.com/golden-land-o-dreams/)**,
+  **[Lando's Wager](https://modecollapse.ragesoss.com/lando-s-wager/)**, **Mode Collapse**, **Perplexity Waltz**,
   **[Shitposter's Hornpipe](https://modecollapse.ragesoss.com/shitposter-s-hornpipe/)** and **Solventless Hop**
   were composed by Sage Ross and are available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - **Red Wing**: composed by Kerry Mills, 1907; transcribed from Sage Ross's dobro playing. The tune is in the public domain.
@@ -267,7 +268,7 @@ step.changes;   // [{ path: "shape.notes", from: 0.83, to: 0.9, text: "Notes 0.8
 
 | `compose.` | is |
 | --- | --- |
-| `presets` | the 259 presets, each with `{ name, about, energy, brightness, tune, genre, credit }`. `tune` identifies the tune and `genre` is `null` for the original setting |
+| `presets` | the 278 presets, each with `{ name, about, energy, brightness, tune, genre, credit }`. `tune` identifies the tune and `genre` is `null` for the original setting |
 | `settings` | the 43 settings of a state that can be locked: `{ path, name, evolves }` each. `evolves`: Evolve can change it |
 | `version` | the version of the composer that answers |
 | `preset(name)` | a preset's state |

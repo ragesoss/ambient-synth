@@ -4,6 +4,7 @@ What is open, as of 2026-12-31. How to work here is in [CLAUDE.md](CLAUDE.md).
 
 ## For review
 
+- **[Lando’s Wager](https://modecollapse.ragesoss.com/lando-s-wager/)**. The score gives no tempo. Start at 60 in two (120 quarter notes a minute), with straight eighths. Listen for the half-bar rests and compare the return to B minor with another band.
 - **Stray Signals 0.18.2 on a physical iPad.** Play [Golden Land o’ Dreams in techno with The painted scroll](https://modecollapse.ragesoss.com/golden-land-o-dreams-techno/the-painted-scroll/) for several passes. Check the paper moves smoothly through rests and the brush follows the melody. Switch to [Kaleidoblot](https://modecollapse.ragesoss.com/golden-land-o-dreams-techno/kaleidoblot/) and back during playback.
 - **[The painted scroll](https://modecollapse.ragesoss.com/mode-collapse/the-painted-scroll/)** on a phone. Compare By phrase and By chord. Hold a colour, watch the paint reach the peaks and try a new seed.
 - **[Golden Land o' Dreams](https://modecollapse.ragesoss.com/golden-land-o-dreams/)** in C with a fiddle and string band. Listen for the B7 going into the third strain, the long C and the three pickup notes. Compare the two 39-bar passes with other bands.

@@ -572,8 +572,11 @@ class Break:
         chord = self.chord_at(arr.t)
         home = arr.midi % 12 == tune.key and chord[0] == tune.key
         major = (tune.key + 3) % 12 not in chord  # the run hammers the minor third to the major
-        if home and room >= 2 - EPS and bar == 4 and (throw := self.throw("lick", arr)).chance(p.lick * b):
-            run = self._run(arr, room) if major and not self.told(arr, "beats") else []
+        cadence = home and room >= 2 - EPS and bar == 4
+        run = self._run(arr, room) if cadence and major and not self.told(arr, "beats") else []
+        # Keep the synth's sequence of throws. Offer only playable licks in an editable performance.
+        # Otherwise saying "no" again can bring in an approach that the first throw ruled out.
+        if cadence and (not self.own or run) and (throw := self.throw("lick", arr)).chance(p.lick * b):
             if run:
                 gone = [n for n in mel if arr.t - EPS <= n.t < arr.t + room - EPS]  # the arrival itself
                 mel = [n for n in mel if not (arr.t - EPS <= n.t < arr.t + room - EPS)] + run

@@ -158,6 +158,7 @@ FORMS = {
     "Golden Land o' Dreams": ("ABCABC", 4, 180, [(0, 4, None), (0, 4, None), (0, 4, None), (1, 4, None), (1, 4, None), (1, 5, None),
                                               (2, 4, None), (2, 4, None), (2, 6, None), (3, 4, 0), (3, 4, 1), (3, 4, 2),
                                               (4, 4, 3), (4, 4, 4), (4, 5, 5), (5, 4, 6), (5, 4, 7), (5, 6, 8)]),
+    "Lando's Wager": ("AB", 4, 120, [(0, 4, None), (0, 4, None), (1, 4, None), (1, 4, None)]),
     "Mode Collapse": ("AB", 3, 150, [(0, 4, None), (0, 4, None), (0, 4, 0), (0, 4, None), (1, 4, None), (1, 4, 0), (1, 4, 4), (1, 4, None)]),
     "Perplexity Waltz": ("ABABC", 3, 75, [(0, 4, None), (0, 4, None), (0, 4, 0), (0, 4, 1), (1, 4, None), (1, 4, None), (2, 4, 0), (2, 4, 1),
                                           (2, 4, 0), (2, 4, 1), (3, 4, 4), (3, 4, 5), (4, 4, 0), (4, 4, None)]),
@@ -191,6 +192,24 @@ def test_a_tune_is_told_as_it_is_written(name):
     assert sum(c["beats"] for c in t["chords"]) == t["beats"]
     assert all(c["pitches"][0] == material.named(w.split("/")[0])[0] for c, w in zip(t["chords"], written * passes))
     assert len(t["notes"]) == (len(file["melody"]) + len(file["pickup"])) * passes
+
+
+def test_landos_wager_leaves_half_a_bar_at_each_arrival_and_rejoins_two_earlier_phrases():
+    s = ask("preset", "Lando's Wager")
+    t = ask("tune", s)
+    assert s["layers"]["melody"]["voice"] == "Fiddle"
+    assert t["in_two"] and t["swing"] == 0 and t["key"] == "B" and t["scale"] == "minor"
+    assert len(t["notes"]) == 82 and len(t["chords"]) == 19
+    assert [(c["beat"], c["name"]) for c in t["chords"] if 40 <= c["beat"] <= 48] == [(40, "C♯"), (44, "F♯"), (48, "Bm")]
+
+    def pair(start):
+        return [(n["beat"] - start, n["beats"], n["midi"]) for n in t["notes"] if start <= n["beat"] < start + 8]
+
+    assert pair(48) == pair(0) and pair(56) == pair(24)
+    # The low B on the guitar puts the entire tune up one octave on the fiddle.
+    written = tunes.TUNES["Lando's Wager"].melody.notes
+    assert [(n["beat"], n["beats"], n["midi"]) for n in t["notes"]] == [(n.t, n.dur, n.midi + 12) for n in written]
+    assert [pair(b)[-1] for b in (8, 24, 40, 56)] == [(4, 2, 73), (4, 2, 59), (4, 2, 85), (4, 2, 59)]
 
 
 def test_golden_land_keeps_the_odd_bar_and_pickup_across_the_two_passes():
