@@ -2107,6 +2107,7 @@ function buildPlacard(name) {
     <h4>How it is made</h4><p>${esc(p.description)}</p><p class="pattern" hidden></p><p>${esc(p.response)}</p>
     <h4>How the music draws it here</h4>${record ? `<p>${gallery.HEARD(name, record.live)}</p>` : ""}${gallery.OURS[name].map((x) => `<p>${x}</p>`).join("")}
     ${of ? `<h4>${esc(p.collection)}</h4><p>${esc(of.description)}</p>` : ""}
+    ${p.sources?.length ? `<h4>Sources</h4>${p.sources.map(s => `<p class="small">${esc(s.role)} · ${link(s.href, s.name)}</p>`).join("")}` : ""}
     <h4>Code</h4><p class="small">${code}</p>`;
   $("placard").scrollTop = $("artPane").scrollTop = 0; patternSaid = null;
 }
@@ -2121,6 +2122,7 @@ function sayPattern() {
   if (its) { p.hidden = false; p.innerHTML = chosen ? `<b>${esc(now)}:</b> ${esc(its.description)}` : all.length > 1 ? `The patterns now: ${all.map(([name, some]) => `<b>${esc(name)}</b> ${some}%`).join(", ")}` : `The pattern now: <b>${esc(now)}</b>`; }
 }
 // Which parts of the music move it, and its own settings. The sound stays as it is
+let showInk = null;
 function buildMix(name) {
   const { inputs, controls, patterns, choices = [], switches = [] } = gallery.studyInfo(name), voices = el("div", "chips"), heard = !inputs.length;  // heard: it is drawn from the sound, all of it, and no part can be kept from it
   $("artTabs").lastElementChild.textContent = heard ? "View" : "Voices"; Object.assign($("mixBtn"), { textContent: heard ? "View" : "Voices", title: `${heard ? "How the sound is drawn" : "Which parts of the music move the picture"}; the sound stays as it is` });
@@ -2158,6 +2160,10 @@ function buildMix(name) {
     range.oninput = () => { art.values[key] = range.value / 100; says.textContent = `${range.value}%`; };
     range.oninput(); $("mix").append(row);
   }
+  showInk = name === gallery.scroll.title ? gallery.scroll.controls($("mix"), art.values, () => {
+    art.previewScroll();
+    renderAddress(status);
+  }) : null;
   if (switches.length) {
     const row = el("div", "chips");
     for (const { key, label, initial } of switches) {
@@ -2177,6 +2183,7 @@ function sayTonic() {  // the pattern belongs to the chord, as it sounds: so eac
   home.firstChild.textContent = `Tonic, ${tonicKey.replace("b", "♭").replace("#", "♯")}`; home.lastChild.value = art.values.tonics?.[KEY_PC[tonicKey]] ?? "";
 }
 function lightMix(given) {  // a part's chip lights when it moves the picture
+  if (showInk && $("mix").offsetParent) showInk($("art").querySelector("canvas")?.dataset.scrollInk);
   if ($("mix").offsetParent) for (const v of new Set(given.map((s) => s.name))) $("mix").querySelector(`[data-value="${v}"]`)?.animate([{ boxShadow: "0 0 0 3px var(--home)" }, { boxShadow: "0 0 0 3px transparent" }], 350);
 }
 

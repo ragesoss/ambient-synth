@@ -21,6 +21,7 @@ const TAKES = {
   Constraints: ["mode-collapse", 14, , "pattern=p7"], Kaleidoblot: ["mode-collapse", 49],
   Fractals: ["red-wing", 9, "#00231f", "pattern=Candle+flame"], Systems: ["mode-collapse-dub", 9, , "pattern=Electronics"],
   "Light & Ink": ["mode-collapse", 8.7, FITS], Spectrogram: ["red-wing", 10.5, FITS],
+  "The painted scroll": ["mode-collapse", 9, FITS, "colorBy=chord"],
 };
 (async () => {
   const args = process.argv.slice(2), only = args.filter((x) => x !== "--small"), ours = await site(), b = await browser("chromium"), all = Object.entries(TAKES).filter(([name]) => !only.length || only.includes(name));

@@ -426,8 +426,93 @@ const made = require("./made.cjs");
         await q.waitForSelector("#aboutMark canvas", { state:"detached" });
       } finally { await fresh.close(); }
     },
+    "The painted scroll remembers the chord through a new voicing and hears the recording's estimated root": async () => {
+      const fresh = await b.newContext();
+      const q = await fresh.newPage();
+      q.on("pageerror", e => errors.push(e.message));
+      try {
+        await q.goto(ours.url + "?study=Light+%26+Ink");
+        const result = await q.evaluate(async () => {
+          const app = JSON.parse(document.getElementById("baked").textContent).paths.app;
+          const { Art, scroll } = await import(new URL(app + "/art.js", document.baseURI));
+          const root = document.createElement("div");
+          root.style.cssText = "position:fixed;width:480px;height:210px";
+          document.body.append(root);
+          const fail = [], art = new Art(root, name => fail.push(name));
+          art.settings[scroll.title] = {colorBy:"chord"};
+          art.show(scroll.title);
+          const canvas = root.querySelector("canvas");
+          const ink = async expected => {
+            for (const until = performance.now() + 5000; performance.now() < until; ) {
+              if (!canvas.dataset.scrollLoading && canvas.dataset.scrollInk === String(expected)) return true;
+              await new Promise(r => setTimeout(r, 25));
+            }
+            return false;
+          };
+          const chord = {kind:"chord", key:9, root:0, pos:1, tones:[[2,5,9],[0,3,7]]};
+          const first = art.frame(0, [{...chord,t:0}]);
+          const seen = [await ink(0)];
+          art.frame(1, [{...chord,t:1,tones:[[],[0,4,7]]}]);
+          seen.push(await ink(1));
+          const back = art.frame(2, [{...chord,t:2,notes:[{at:700},{at:1200},{at:1500}]}]);
+          seen.push(await ink(0));
+          const hits = art.frame(3, [{kind:"stab",t:3}]);
+          const recorded = art.frame(4, [{kind:"chord",key:2,root:3,t:4}]);
+          art.muted.add("chord");
+          const muted = art.frame(5, [{...chord, t:5}]);
+          art.show(null);
+          return {first, back, hits, seen, recorded, muted, fail,
+            invalid:scroll.link.read(new URLSearchParams("seed=1e5&inks=VanGogh,Klein,Bay,unknown&colorBy=4"))};
+        });
+        assert.deepEqual(result.fail, []);
+        assert.deepEqual(result.seen, [true,true,true]);
+        for (const sent of [result.first, result.back, result.hits]) assert.deepEqual(sent[0].tones, [900,0,400]);
+        assert.equal(result.recorded[0].pitch, 500);
+        assert(!("tones" in result.recorded[0]));
+        assert.deepEqual(result.muted, []);
+        assert.deepEqual(result.invalid, {});
+      } finally { await fresh.close(); }
+    },
+    "The painted scroll opens a shared landscape and changes the paint without stopping the music": async () => {
+      const fresh = await b.newContext();
+      const q = await fresh.newPage();
+      q.on("pageerror", e => errors.push(e.message));
+      try {
+        await q.goto(ours.url + "mode-collapse/the-painted-scroll/?seed=61&inks=Hokusai2,Hokusai3,Hokusai1,Hiroshige&colorBy=chord");
+        const s = await q.evaluate(() => modeCollapse.ready);
+        assert.equal(s.picture, "The painted scroll");
+        const drawn = () => q.waitForSelector("#art.framed canvas[data-scroll-ink]:not([data-scroll-loading=true])");
+        await drawn();
+        assert.equal(await q.locator('#mix [data-by="chord"]').getAttribute("aria-pressed"), "true");
+        assert.equal(await q.locator('#mix [aria-label="Palette 1"] option').count(), 105);
+        assert.equal(await q.locator("#placard a[href='https://protonk.github.io/redsky/']").count(), 1);
+        await q.click("#play");
+        await q.click("#notes [data-action=voices]");
+        await q.click('button[aria-label="Hold Lake Suwa"]');
+        await q.waitForFunction(() => new URL(location.href).searchParams.get("colorBy") === "0");
+        await q.click(".scrollTools summary");
+        await q.waitForFunction(() => document.querySelector(".scrollTools input").value === "61");
+        await q.fill(".scrollTools input", "221");
+        await q.selectOption(".scrollTools select[name=set]", "pnw");
+        assert.equal(new URL(q.url()).searchParams.get("seed"), "61");
+        await q.click('.scrollTools button[type="submit"]');
+        await drawn();
+        await q.waitForSelector('#mix [aria-label="Hold Shuksan"][aria-current=true]');
+        const link = new URL(q.url());
+        assert.equal(link.searchParams.get("seed"), "221");
+        assert.equal(link.searchParams.get("inks"), "Shuksan,Cascades,Sunset,Bay");
+        assert.equal(link.searchParams.get("colorBy"), "0");
+        await q.click('#mix [data-by="phrase"]');
+        assert(!new URL(q.url()).searchParams.has("colorBy"));
+        assert(await q.evaluate(() => modeCollapse.status().playing && !modeCollapse.status().fault));
+        await q.goto(link.href);
+        await drawn();
+        assert.equal(await q.locator('[aria-label="Hold Shuksan"]').getAttribute("aria-pressed"), "true");
+      } finally { await fresh.close(); }
+    },
     "Light & Ink stays out of random openings, and the tab follows the M during play": async () => {
-      const q = await context.newPage();
+      const fresh = await b.newContext();
+      const q = await fresh.newPage();
       q.on("pageerror", e => errors.push(e.message));
       try {
         await q.goto(ours.url);
@@ -462,7 +547,7 @@ const made = require("./made.cjs");
         await q.evaluate(() => modeCollapse.command("stop"));
         await restored();
         assert.equal(await icon.count(), 1);
-      } finally { await q.close(); }
+      } finally { await fresh.close(); }
     },
     "Light & Ink shares the clock and key with the header M, which keeps its own voices": async () => {
       const q = await b.newPage();

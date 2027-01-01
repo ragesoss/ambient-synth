@@ -8,6 +8,10 @@ const WAYS = "The tonic's is another each time the music begins, by chance, or t
 export const HEARD = (name, live = false) => (name === "Spectrogram" ? `<b>Now it is ${live ? "what your microphone hears" : "a recording of yours"}.</b> It is drawn from the sound, as ever. But nobody has told this page who plays what in it, and so it is coloured by how loud it is, and where the bars lie is a guess.`
   : `<b>Now ${live ? "what your microphone hears" : "a recording of yours"} draws it.</b> Nobody has told this page its notes. So they are guessed from the sound: where one begins in the bass, in the middle, or as a drum or a plucked string does, and how high it is; which chord there is, which key, and where the beat may be. It is not known where a bar or a phrase begins. What follows is how it goes with our own music, where all of that is known.`);
 export const OURS = {
+  "The painted scroll": [
+    "Follow a ridge from the bare paper on the right. The melody picks out details in ink, and a bass note can pull wet colour across a slope.",
+    "By phrase listens to all five voices for a turn in the music. By chord gives each new chord one of four palettes in turn. The same chord brings its colours back, even when the band rearranges the notes.",
+    "Tap a palette in Art controls to hold it for new paint. The hills already painted keep their colours. Open New scroll to choose a landscape seed and four palettes."],
   "Light & Ink": [
     "Three voices trace the opening chords of Mode Collapse and meet on a single A, the dot at the end of the M. Follow the same music backwards through the intervals between the voices and it draws the S of Stray Signals.",
     "Bass notes travel along the low line. Melody and plucked notes take the high line. A chord can light all three at once. Colour crosses the dot and runs out along the S. When the key changes, the dot takes the new home note’s colour.",

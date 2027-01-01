@@ -1019,12 +1019,12 @@ const HOOK = () => {
       }, [x0, y0, x1, y1]);
       await is("SF12", false); await tablet.tap("#art canvas"); await is("SF12", true); assert((await tablet.innerText("#fillCredit")).includes("Igor")); assert.equal(await tablet.evaluate(() => [...document.querySelectorAll(".phoneonly")].some((e) => e.offsetParent)), false);
       // Only the leaf texture turns. Keep the lettering and the horizon level.
-      for (const name of ["Spectrogram", "Light & Ink", "Soundings", "Autumn leaves composite", "Harmonium", "Systems"]) {
+      for (const name of ["Spectrogram", "The painted scroll", "Light & Ink", "Soundings", "Autumn leaves composite", "Harmonium", "Systems"]) {
         const turned = await swipe(100, 400, 300, 410);
         if (name === "Spectrogram") assert(!turned, "Spectrogram must be upright from the first frame");
         await is(name, true, name === "Autumn leaves composite");
       }
-      for (const name of ["Harmonium", "Autumn leaves composite", "Soundings", "Light & Ink"]) {
+      for (const name of ["Harmonium", "Autumn leaves composite", "Soundings", "Light & Ink", "The painted scroll"]) {
         await swipe(300, 400, 100, 410); await is(name, true, name === "Autumn leaves composite");
       }
       await tablet.tap('#art [data-step="1"]'); await is("Spectrogram", true); await tablet.tap('#art [data-step="1"]'); await is("SF12", true); await swipe(200, 200, 205, 500); await is("SF12", false);  // down: back to the page
@@ -1067,8 +1067,17 @@ const HOOK = () => {
     "a page that is open when there is a newer version, and its files are gone, still has its art": async () => {
       const its = watch(await (await classicContext({ viewport: { width: 1280, height: 800 } })).newPage()), kept = its.waitForResponse(/stray-signals-worker/);
       await its.goto(ours.url + "#disco"); await its.waitForFunction(() => document.getElementById("status").textContent === "stopped"); await (await kept).finished(); await its.waitForTimeout(200);
-      ours.cut = /\/app-/; for (const name of ["SF12", "Entropy"]) { await (name === "SF12" ? its.click("#viewChips >> text=Art") : pick(its, name)); await its.waitForSelector("#art canvas[data-ready]"); assert.equal((await seen(its)).art, name); }
-      ours.cut = null; await its.context().close();
+      ours.cut = /\/app-/;
+      try {
+        for (const name of ["SF12", "Entropy", "The painted scroll"]) {
+          await (name === "SF12" ? its.click("#viewChips >> text=Art") : pick(its, name));
+          await its.waitForSelector("#art canvas[data-ready]");
+          assert.equal((await seen(its)).art, name);
+        }
+        // A second worker can start after the picture is already on screen.
+        await its.locator("#mix .inkPots button").nth(1).evaluate(b => b.click());
+        await its.waitForSelector('#art canvas[data-scroll-ink="1"]:not([data-scroll-loading=true])');
+      } finally { ours.cut = null; await its.context().close(); }
     },
     ...Object.fromEntries([["about the page is read over it, and the music goes on", 1280, async (its, { about, box, plays, home }) => {
       await its.keyboard.press("ArrowRight"); await its.keyboard.press("Escape"); await box(false); await home(); await plays();  // the picture is the one that it was

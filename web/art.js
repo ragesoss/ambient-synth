@@ -4,6 +4,8 @@
 import { mountStudy, studies as theirs, studyInfo as theirInfo, placardFor as theirPlacard, collectionInfo } from "./stray-signals.js";
 import { position, noteLength } from "./melody.js";
 import * as spectrogram from "./spectrogram.js";
+import * as scroll from "./scroll.js";
+export { scroll };
 export { collectionInfo };
 // Pictures of our own, that are not in the collection. Each has its INFO, as studyInfo() of the collection says it, and a mount(). They are given the sound, and what the notes are in
 const OWN = new Map([spectrogram].map((its) => [its.INFO.name, its])), all = [...theirs, ...OWN.keys()];
@@ -22,6 +24,7 @@ const FRAMING = [
 const LEAVES = "Autumn leaves composite", PHOTOS = { key: "photos", label: "Photographs", min: 0, max: 1, initial: 0.5 };
 export const studyInfo = (name) => {
   const its = OWN.get(name)?.INFO ?? theirInfo(name);
+  if (name === scroll.title) return { ...its, link: scroll.link };
   if (name === INK) return { ...its, choices: INKS, switches: [{ key: "holdVoices", label: "Hold voice colours", initial: true }] };
   if (name === BLOT) return { ...its, switches: FRAMING, controls: its.controls.map(c => c.key === "drift" ? { ...c, initial: AFIELD_DRIFT } : c) };
   return name === LEAVES ? { ...its, controls: [PHOTOS, ...its.controls] } : its;
@@ -64,12 +67,28 @@ const LEAF = new URL("./autumn-leaves/", import.meta.url).href;
 // They are laid over each other with WebGL, which not every browser lets a worker have: Safari before 17 does not, and another WebKit crashed at the question. So there it is drawn by the
 // page, without a worker, and anywhere else if it fails with one
 let onPage = /Apple/.test(navigator.vendor);
+// The scroll can start another worker on a seek, a restart or a change of paper.
+// Reuse the same worker script even if a new site has replaced the old files.
+const SavedWorker = globalThis.Worker && class extends Worker {
+  constructor(url, how) { super(kept && String(url) === FILE ? kept : url, how); }
+};
+function withWorker(worker, draw) {
+  const previous = globalThis.Worker;
+  globalThis.Worker = worker;
+  try { return draw(); } finally { globalThis.Worker = previous; }
+}
 function mount(...given) {
-  const { Worker, fetch } = globalThis;
-  if (onPage && given[1] === LEAVES) globalThis.Worker = undefined;
-  else if (kept && Worker) globalThis.Worker = class extends Worker { constructor(url, how) { super(String(url) === FILE ? kept : url, how); } };
+  const { fetch } = globalThis;
+  const worker = onPage && given[1] === LEAVES ? undefined : SavedWorker;
   globalThis.fetch = (url, how) => fetch(String(url).startsWith(LEAF) ? new URL(`../autumn-leaves/${String(url).slice(LEAF.length)}`, import.meta.url) : url, how);
-  try { return mountStudy(...given); } finally { Object.assign(globalThis, { Worker, fetch }); }
+  try {
+    const view = withWorker(worker, () => mountStudy(...given));
+    if (given[1] === scroll.title) {
+      const draw = view.frame;
+      view.frame = (...args) => withWorker(worker, () => draw(...args));
+    }
+    return view;
+  } finally { globalThis.fetch = fetch; }
 }
 
 // The signals that are parts of the music, as listeners know them. There is one more, "clock": the beat goes on through a rest
@@ -91,7 +110,7 @@ const lineOf = (score, key) => ({
   beats: score.beats,
   notes: score.notes.filter(n => n.how !== "double").map(n => [n.beat, n.beats, pitchOf(n.midi, key)]),
 });
-export function signals(events, chord = null, each = false, score = null) {
+export function signals(events, chord = null, each = false, score = null, painting = false) {
   const out = [];
   for (const e of events) {
     const { kind, t, v, dur, part, ghost } = e;
@@ -106,6 +125,15 @@ export function signals(events, chord = null, each = false, score = null) {
     const [name, strong] = KINDS[kind];
     if (kind === "chord") chord = e;
     const its = { name, t, amount: v ?? strong, pitch: name !== "chord" ? centsOf(e) : chord ? 100 * chord.root : undefined, duration: dur, source: part ?? kind };
+    if (painting && chord) {
+      const key = chord.key ?? 0;
+      if (its.pitch != null) its.pitch += 100 * key;
+      // Score symbols keep their identity through inversions and restrikes. A recording has only an estimated root.
+      if (name === "chord" && chord.tones) {
+        const slots = new Set([chord.root, ...(chord.tones[chord.pos] ?? [])]);
+        its.tones = [...slots].map(slot => 100 * ((key + slot) % 12));
+      }
+    }
     if (score && name === "melody" && e.line?.bar >= 0 && !e.line.double) {
       its.position = position(score, e.line);
       its.length = noteLength(score, e.line);
@@ -122,6 +150,7 @@ const STAYS = new Set(["Substrate", "Harmonium"]);
 // pitches matters. Extend its paper into the margins. A changing or divided
 // background gets a dark surround. Fields of marks can run to the screen edge.
 export const FRAMES = new Map([
+  [scroll.title, "#101617"],
   ["SF12", "#cac4a2"], ["Overtone", "#cac4a2"], ["Harmongraph", "#101617"],
   ["Licium Waves", "#1b2a2e"], ["Pale Circles", "#1a1a1a"], ["Rects Over", "#2a2727"],
   ["Rugae", "#33332d"], ["Awaking", "#33332d"], ["Orb2", "#33332d"],
@@ -611,7 +640,7 @@ export class Art {
     } catch (e) {}
   }
   get #named() {
-    if (this.#remembers) return this.values;  // a pinned print is there before Play
+    if (this.#remembers || this.study === scroll.title) return this.values;  // a pinned print is there before Play
     return this.study === ISLANDS && this.#tune ? { seed: this.#tune } : {};
   }
   get island() { const { seed, phase, loading } = (this.study === ISLANDS && this.#root.querySelector("canvas")?.dataset) || {}; return seed && !loading ? { name: seed, phase } : null; }  // the one that is seen, and what is being done to it
@@ -619,6 +648,9 @@ export class Art {
   get pattern() { return this.#root.querySelector("canvas")?.dataset.pattern; }  // the one that is seen, or most of it, in a picture that has patterns
   get blend() { return this.#view?.blend ?? []; }  // all that are, and how much of it each is
   get values() { return this.settings[this.study] ??= {}; }
+  previewScroll() {
+    if (this.study === scroll.title && !this.#running) this.#view?.frame(0, [], this.values);
+  }
   // Once a frame: the time, or null if there is no music, the events that have come due since the last, and of the music: its scale, in cents above
   // the home note, how long a beat is, and how many a bar has; its key, from C, and the root of the chord, from the home note. Of a recording also whether it is held, and then the picture stands
   // still, and `take`: with another it begins again. Returns the signals it was given
@@ -654,7 +686,8 @@ export class Art {
     const passed = this.#last == null ? 0 : now - this.#last; this.#last = now; this.#keepUp(); if (!this.#view) return [];
     const lead = LEADS[this.study];
     this.#k = events.findLast((e) => e.kind === "step")?.k ?? this.#k;
-    let given = signals(events, this.#chord, EACH_NOTE.has(this.study), this.#bound).filter(({ name }) => !this.muted.has(name) && (!lead || lead.includes(name)));
+    let given = signals(events, this.#chord, EACH_NOTE.has(this.study), this.#bound, this.study === scroll.title)
+      .filter(({ name }) => !this.muted.has(name) && (!lead || lead.includes(name)));
     this.#chord = events.findLast((e) => e.kind === "chord") ?? this.#chord;
     if (AS_IT_SOUNDS.has(this.study)) given = given.map((s) => asItSounds(s, this.#chord?.key));
     if (this.#voyage && this.#root.clientWidth < 0.75 * this.#root.clientHeight) {

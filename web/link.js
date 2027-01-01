@@ -26,6 +26,7 @@ export function seenAs(art, info, key) {
   for (const { key: name, initial } of controls) if (Math.round(100 * (its[name] ?? initial)) !== Math.round(100 * initial)) out[name] = `${Math.round(100 * its[name])}`;
   for (const { key: name, initial } of info.switches ?? []) if ((its[name] ?? initial) !== initial) out[name] = its[name] ? "1" : "0";
   for (const { key: name, options } of choices) if (its[name] && its[name] !== Object.keys(options)[0]) out[name] = its[name];
+  if (info.link) Object.assign(out, info.link.write(its));
   return out;
 }
 export function setAsOpened(art, info, ways) {
@@ -35,6 +36,7 @@ export function setAsOpened(art, info, ways) {
   for (const { key, min, max } of controls) { const percent = opened.has(key) ? +opened.get(key) / 100 : NaN; if (percent >= min && percent <= max) its[key] = percent; }
   for (const { key } of info.switches ?? []) if (["0", "1"].includes(opened.get(key))) its[key] = opened.get(key) === "1";
   for (const { key, options } of choices) if (Object.hasOwn(options, opened.get(key) ?? "")) its[key] = opened.get(key);
+  if (info.link) Object.assign(its, info.link.read(opened));
 }
 // and this once the key is known
 export const setTonic = (art, { name, patterns }, key) => { if (patterns?.includes(opened.get("tonic"))) (art.settings[name] ??= {}).tonics = { [key]: opened.get("tonic") }; };

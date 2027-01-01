@@ -1,4 +1,4 @@
-Stray Signals 0.17.0
+Stray Signals 0.18.0
 Original project code · BSD-2-Clause
 
 SF12 · Igor Spasić · Gȧrt
@@ -175,6 +175,25 @@ Dependencies · ISC AND Unlicense · upstream/ruby-trader/docs/js/vendor/LICENSE
 
 Light & Ink · Sage Ross
 Stray Signals code · BSD-2-Clause
+
+The painted scroll · Lingdong Huang and Adam Hyland
+Stray Signals code · BSD-2-Clause
+Upstream · MIT
+https://github.com/LingDong-/shan-shui-inf/blob/9f754d2b2e73495db7883d4d4055a7b0903b0454/index.html
+Adaptation · Stray Signals
+Huang’s landscape draws into moving strips with a new implementation of the Processing / p5.js noise method. Far afield listens for phrases. Four palettes supply washes, melody brushes and bass pickup in Hyland’s oil film.
+Dependencies · MIT · upstream/redsky/LICENSE
+Adam Hyland (Protonk) · Red Sky
+https://github.com/Protonk/redsky/tree/1efeb9fb424dbafb30f9ac2f6fbf5c54f2197cf6
+Dependencies · MIT · upstream/palettes/MoMAColors-LICENSE.md
+Blake Robert Mills · MoMAColors
+https://github.com/BlakeRMills/MoMAColors/blob/0cc37c9231d18c99063c14974c3f5ddecb8fb8c2/R/Colors.R
+Dependencies · CC0-1.0 · upstream/palettes/CC0.txt
+Blake Robert Mills · MetBrewer
+https://github.com/BlakeRMills/MetBrewer/blob/36eef961106cfe1ae86115df1f5c829989b8d04a/R/PaletteCode.R
+Dependencies · CC0-1.0 · upstream/palettes/CC0.txt
+Jake Lawlor · PNWColors
+https://github.com/jakelawlor/PNWColors/blob/f16a14fcb0a1f93741e1acec221ce6391d93f0fa/R/PNWColors.R
 
 LICENSE
 BSD 2-Clause License
@@ -623,3 +642,84 @@ ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 
 For more information, please refer to <http://unlicense.org>
+
+upstream/shan-shui/LICENSE
+MIT License
+
+Copyright (c) 2018 Lingdong Huang
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+upstream/redsky/LICENSE
+MIT License
+
+Copyright (c) 2026 Adam Hyland
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+upstream/palettes/MoMAColors-LICENSE.md
+# MIT License
+
+Copyright (c) 2023 MoMAColors authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+upstream/palettes/CC0.txt
+MetBrewer by Blake Robert Mills
+https://github.com/BlakeRMills/MetBrewer/blob/36eef961106cfe1ae86115df1f5c829989b8d04a/LICENSE.md
+
+PNWColors by Jake Lawlor
+https://github.com/jakelawlor/PNWColors/blob/f16a14fcb0a1f93741e1acec221ce6391d93f0fa/DESCRIPTION
+
+The two packages dedicate their palettes to the public domain under CC0.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Stray Signals converted the swatches and their selection order to JavaScript.

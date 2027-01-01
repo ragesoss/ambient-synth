@@ -183,6 +183,10 @@ def main(commit: str | None = None) -> None:
 
     web = ROOT / "web"
     app = {p.name: p.read_bytes() for p in web.glob("*.js")}
+    # The scroll's swatches and the two painters must use the same palette definitions.
+    with zipfile.ZipFile(ROOT / "licences" / "stray-signals-source.zip") as source:
+        for name in ("redsky/palettes.js", "upstream/palettes/colors.js"):
+            app[name] = source.read(name)
     # One cover per written tune, including the pickup. Only Music needs these.
     prints = {}
     for path in sorted((ROOT / "tunes").glob("*.json")):
