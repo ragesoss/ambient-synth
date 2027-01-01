@@ -2,7 +2,43 @@
 // entire run, even overnight, without adding a second animation loop.
 import { opened } from "./link.js";
 
+// The art and preview modules load independently. The same controls move
+// from the template into the listening view when the artwork is ready.
+function statsButton() {
+  const ui = document.getElementById("listening")?.shadowRoot ?? document.getElementById("listeningTemplate")?.content;
+  const button = document.createElement("button");
+  button.id = "stats";
+  button.type = "button";
+  button.className = "glass";
+  button.setAttribute("aria-label", "Performance stats");
+  button.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 13h5l3-9 4 16 3-10 2 3h3"/></svg>Stats`;
+  if (!ui) return button;
+  const style = document.createElement("style");
+  style.textContent = `
+    #stats { gap:7px; padding:0 14px; min-height:44px }
+    #stats[aria-pressed=true] { background:var(--sun); border-color:var(--sun); color:var(--ink) }
+    @media (max-width:519px) {
+      .brand span + span { width:min-content; font-size:13px; line-height:1.2 }
+      #mast { top:calc(20px + env(safe-area-inset-top)) }
+    }
+    @media (max-width:519px), (min-width:1000px) and (min-height:620px) {
+      :is(.wheel,.playing) #views { gap:6px }
+      :is(.wheel,.playing) #stats { padding:0 8px; font-size:13px }
+      :is(.wheel,.playing) #viewSwitch button { padding:0 9px; font-size:13px }
+      :is(.wheel,.playing) #views :is(#stats,#viewSwitch) svg { display:none }
+    }
+    @media (max-width:519px) {
+      #views { gap:6px }
+      #stats { padding:0 8px; font-size:13px }
+      #viewSwitch button { padding:0 9px }
+      #views :is(#stats,#viewSwitch) svg { display:none }
+    }`;
+  ui.getElementById("views").prepend(style, button);
+  return button;
+}
+
 export function performanceMonitor(revision, synth, watch, dialog, showReport) {
+  const stats = statsButton();
   const panel = document.createElement("button");
   panel.id = "performanceOverlay";
   panel.type = "button";
@@ -186,6 +222,8 @@ export function performanceMonitor(revision, synth, watch, dialog, showReport) {
 
   function set(on) {
     enabled = on;
+    stats.setAttribute("aria-pressed", String(on));
+    stats.title = on ? "Hide performance overlay" : "Show performance overlay";
     toggle.textContent = on ? "Hide performance" : "Show performance";
     toggle.setAttribute("aria-pressed", String(on));
     panel.hidden = !on;
@@ -201,6 +239,7 @@ export function performanceMonitor(revision, synth, watch, dialog, showReport) {
   }
   clear();
   set(opened.has("perf") ? opened.get("perf") === "1" : enabled);
+  stats.onclick = () => set(!enabled);
   toggle.onclick = () => {
     set(!enabled);
     dialog.close();

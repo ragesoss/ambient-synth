@@ -675,7 +675,9 @@ clock readings the player discarded before scheduling.
 If the player detects a stall, a **Playback report** button appears. The report stays
 in the tab across reloads. It contains timing and activity counters. Nothing is sent.
 
-Choose **Show performance** in that report, or open
+Tap **Stats** in the top row with Art and Wheel to show or hide the performance
+overlay. During playback, tap the picture to bring the controls back. You can
+also choose **Show performance** in the report or open
 [Golden Land in techno with Harmonium and the overlay](https://ragesoss.github.io/mode-collapse-preview/golden-land-o-dreams-techno/harmonium/?evolve=100&perf=1).
 The overlay is off by default. The tab remembers the switch. Tap the overlay for a
 snapshot, **Copy report**, **Clear stats** or **Hide performance**.
