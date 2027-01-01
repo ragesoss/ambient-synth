@@ -43,9 +43,9 @@ def phrase(state: dict, seed: str, index: int, parts, recordings: bool = True) -
         t, again, j, bars = tunes.playing(state), None, None, None
         if t is not None:
             again, j = divmod(index, len(t.melody.phrases()))
-            b0, b1 = (b // t.k for b in t.melody.phrases()[j])
+            b0, b1 = t.melody.phrases()[j]
             band, bars = Band(state, f"{seed} {again}", again * t.melody.bars // t.k), b1 - b0
-            band.pass_by(b0)
+            band.pass_by(b0 // t.k)
         else:
             band = Band(state, seed)
             if state["melody"]["style"] == "Scattered":
@@ -122,7 +122,7 @@ class Band(Conductor):
         super().plan_bass(k0)
 
     def plan_break(self):
-        if self.playing:
+        if self.tune is not None:  # also plan a bar in which the requested phrase begins halfway through
             super().plan_break()
 
     def drums(self, t, k):
@@ -191,9 +191,12 @@ class Band(Conductor):
             self.melodist.plan.clear()
 
     def play(self, own: str, bars: int | None, parts, tune: tunes.Tune | None, again: int | None, j: int | None) -> dict:
-        """The bars that come next (None: as many as the line's own phrase has). `own`: the seed of the phrase's own dice.
+        """The written bars that come next (None: as many as the line's own phrase has). `own`: the seed of the phrase's own dice.
         `again`, `j`: which time through the tune, and which of its phrases."""
-        self.playing, self.tune, self.first, n = True, tune, self.steps, self.steps_in_bar()
+        self.tune, n = tune, self.steps_in_bar()
+        per = n // tune.k if tune else n
+        into = tune.melody.phrases()[j][0] * per % n if tune else 0
+        self.first = self.steps + into
         self.dice |= {part: random.Random(f"{part} {own}") for part in ("melody", "pad", "pulse", "drums")}
         self.hand = random.Random(f"hand {own}")
         self.next_melody = START + self.dice["melody"].expovariate(1 / melody_gap(self.state["shape"]["notes"]))
@@ -201,18 +204,23 @@ class Band(Conductor):
         if self.breaker is not None:
             self.breaker.alone(again, j, f"tune {own}")
             departure = round(self.breaker.departure(again, j), 4)
+        # In two, the backing bar can start a written bar before the phrase. Plan it in silence up to the phrase.
+        for k in range(into):
+            self.do_step(START + (k - into) * self.step_s(), k)
+        self.playing = True
         if self.pcs is not None:  # a chord that goes on is struck again: a phrase is whole by itself
-            self.bar += 1
-            self.change_now = self.retune = not self.chord_due(0)
-            self.bar -= 1
-        first, bar = self.bar + 1, 0
-        while bar < (bars or 1):
-            for k in range(n):
-                self.do_step(START + (bar * n + k) * self.step_s(), k)
-            bar += 1
+            here = self.bar
+            if not into:
+                self.bar += 1
+            self.change_now = self.retune = not self.chord_due(into)
+            self.bar = here
+        first, step = self.bar + 1, 0
+        while bars is None or step < bars * per:
+            self.do_step(START + step * self.step_s(), (into + step) % n)
+            step += 1
             if bars is None:
                 bars = self.melodist.phrase["end"] - first
-        seconds, texture = bars * n * self.step_s(), self.voice("texture")
+        seconds, texture = bars * per * self.step_s(), self.voice("texture")
         if texture != OFF:
             self.turn_of("texture")
             self.steps = self.first
@@ -220,8 +228,7 @@ class Band(Conductor):
                       attack=MELT, release=MELT)
         # a grace note before the phrase's first would be in the phrase before
         events = [finished(e, seconds) for e in self.score if e["why"]["part"] in parts and e["start"] > -1e-9 and e["gain"] > 0]
-        k = tune.k if tune else 1
-        return {"bars": bars * k, "beats": bars * k * self.metre(), "duration": round(seconds, 6), "departure": departure,
+        return {"bars": bars, "beats": bars * self.metre(), "duration": round(seconds, 6), "departure": departure,
                 "events": sorted(events, key=lambda e: e["start"])}
 
     # What is sent

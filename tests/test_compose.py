@@ -155,6 +155,9 @@ FORMS = {
     "Cedar Point Reel": ("AABB", 4, 180, [(0, 4, None), (0, 4, None), (1, 4, 0), (1, 4, 1), (2, 4, None), (2, 4, None), (3, 4, 4), (3, 4, 5)]),
     "Chatbot Psychosis": ("ABC", 4, 170, [(0, 4, None), (0, 4, 0), (1, 4, None), (1, 4, None), (2, 4, None), (2, 4, 3)]),
     "Cognitive Surrender": ("AB", 4, 180, [(0, 4, None), (0, 4, None), (0, 4, 0), (0, 4, None), (1, 4, None), (1, 4, None), (1, 4, None), (1, 4, 3)]),
+    "Golden Land o' Dreams": ("ABCABC", 4, 180, [(0, 4, None), (0, 4, None), (0, 4, None), (1, 4, None), (1, 4, None), (1, 5, None),
+                                              (2, 4, None), (2, 4, None), (2, 6, None), (3, 4, 0), (3, 4, 1), (3, 4, 2),
+                                              (4, 4, 3), (4, 4, 4), (4, 5, 5), (5, 4, 6), (5, 4, 7), (5, 6, 8)]),
     "Mode Collapse": ("AB", 3, 150, [(0, 4, None), (0, 4, None), (0, 4, 0), (0, 4, None), (1, 4, None), (1, 4, 0), (1, 4, 4), (1, 4, None)]),
     "Perplexity Waltz": ("ABABC", 3, 75, [(0, 4, None), (0, 4, None), (0, 4, 0), (0, 4, 1), (1, 4, None), (1, 4, None), (2, 4, 0), (2, 4, 1),
                                           (2, 4, 0), (2, 4, 1), (3, 4, 4), (3, 4, 5), (4, 4, 0), (4, 4, None)]),
@@ -170,7 +173,8 @@ def test_a_tune_is_told_as_it_is_written(name):
     letters, metre, tempo, phrases = FORMS[name]
     assert ("".join(p["name"] for p in t["parts"]), t["metre"], t["tempo"]) == (letters, metre, tempo)
     assert [(p["part"], p["bars"], p["repeats"]) for p in t["phrases"]] == phrases
-    assert (t["name"], t["key"], t["swing"], [p["bars"] for p in t["parts"]]) == (name, file["key"], file["swing"], file["parts"])
+    passes = 2 if file["in_two"] and sum(file["parts"]) % 2 else 1
+    assert (t["name"], t["key"], t["swing"], [p["bars"] for p in t["parts"]]) == (name, file["key"], file["swing"], file["parts"] * passes)
     assert t["credit"]["text"] == file["credit"] and t["credit"]["terms"] == file.get("terms")
     for some in (t["parts"], t["phrases"]):  # one after another, without a gap, from the beginning to the end
         for at, by in (("bar", "bars"), ("beat", "beats"), ("start", "duration")):
@@ -183,9 +187,29 @@ def test_a_tune_is_told_as_it_is_written(name):
         lands = next(n for n in t["notes"] if n["beat"] == p["arrival"])
         assert p["beat"] <= p["arrival"] < p["beat"] + p["beats"] < p["arrival"] + lands["beats"] + metre
     written = re.findall(r"[A-G][b#]?m?7?(?:/[A-G][b#]?)?", " ".join(file["chart"]))
-    assert [c["name"].replace("♯", "#").replace("♭", "b") for c in t["chords"]] == written
-    assert sum(c["beats"] for c in t["chords"]) == t["beats"] and all(c["pitches"][0] == material.named(w.split("/")[0])[0] for c, w in zip(t["chords"], written))
-    assert len(t["notes"]) == len(file["melody"]) + len(file["pickup"])
+    assert [c["name"].replace("♯", "#").replace("♭", "b") for c in t["chords"]] == written * passes
+    assert sum(c["beats"] for c in t["chords"]) == t["beats"]
+    assert all(c["pitches"][0] == material.named(w.split("/")[0])[0] for c, w in zip(t["chords"], written * passes))
+    assert len(t["notes"]) == (len(file["melody"]) + len(file["pickup"])) * passes
+
+
+def test_golden_land_keeps_the_odd_bar_and_pickup_across_the_two_passes():
+    s = ask("preset", "Golden Land o' Dreams")
+    t = ask("tune", s)
+    assert s["layers"]["melody"]["voice"] == "Fiddle"
+    assert t["in_two"] and t["swing"] == .75 and t["key"] == "C" and t["scale"] == "major"
+    assert len(t["notes"]) == 346 and len(t["chords"]) == 60
+    for offset in (0, 156):
+        assert [(p["name"], p["bars"]) for p in t["parts"] if offset <= p["beat"] < offset + 156] == [("A", 12), ("B", 13), ("C", 14)]
+        notes = {n["beat"] - offset: (n["midi"], n["beats"]) for n in t["notes"]}
+        assert [notes[b] for b in (98, 100)] == [(78, 2), (76, 1)]  # top of the double stop into E minor
+        assert [notes[b] for b in (148, 154.5, 155, 155.5)] == [(72, 6), (67, .5), (69, .5), (71, .5)]
+    # The last phrase of B ends halfway through a backing bar. C starts on the very next beat.
+    for i in (5, 6, 14, 15):
+        phrase = ask("phrase", s, seed=1, index=i, fidelity=1)
+        p = t["phrases"][i]
+        assert (phrase["bars"], phrase["duration"]) == (p["bars"], p["duration"])
+        assert [n["why"]["beat"] for n in phrase["events"]] == [n["beat"] for n in t["notes"] if p["beat"] <= n["beat"] < p["beat"] + p["beats"]]
 
 
 def test_shitposters_hornpipe_keeps_the_barnburner_turnaround():

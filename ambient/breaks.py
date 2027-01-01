@@ -447,7 +447,11 @@ class Break:
             pf = (max(0.0, d - p.free_from) / (1 - p.free_from)) ** 1.5
             land = {self._bar_of(n.t) for n in [arr, *approach]}
             for a in range(self._bar_of(top), self._bar_of(t1 - EPS) + 1):
-                if a not in land and (throw := self.throw("free", self.bar_span(a)[0])).chance(pf):
+                start, end = self.bar_span(a)
+                if a not in land and (throw := self.throw("free", start)).chance(pf):
+                    # Keep the same draws for seeded breaks, but only take a bar wholly inside the phrase.
+                    if start < t0 - EPS or end > t1 + EPS:
+                        continue
                     if not any(self._bar_of(n.t) == a and self.asked_for(n) for n in mel):
                         free[a] = throw
         if free:  # the tune's notes there left out, and none ringing into them
@@ -478,7 +482,7 @@ class Break:
         out = []
         for n in mel:
             if (strong(place(n.t), bar) and out and n.t - 0.5 >= t0 - EPS and (n != arr or d >= 0.4) and not self.told(n, "beat")
-                    and not (self.own and self._bar_of(n.t - 0.5) in free)  # (there it would not be played)
+                    and self._bar_of(n.t - 0.5) not in free  # there it would not be played
                     and (throw := self.throw("anticipate", n)).chance(p.anticipate * d)):
                 prev, at, gone = out[-1], n.t - 0.5, []
                 if self.told(prev, "beats"):
@@ -1033,8 +1037,12 @@ class Break:
             for st, items in free.items():
                 self.plan.setdefault(st, []).extend(items)
             return
-        plan = [] if self.pull <= EPS else self.phrase(pass_i, self.tune.phrase_of(t0))
         whole = self.pull <= EPS
+        plan = []
+        if not whole:
+            # In two, a phrase can begin halfway through the backing bar.
+            for j in range(self.tune.phrase_of(t0), self.tune.phrase_of(t1 - 2 * EPS) + 1):
+                plan.extend(self.phrase(pass_i, j))
         if whole or any(isinstance(x, FreeSpan) and x.t0 - EPS <= t0 < x.t1 - EPS for x in plan):
             notes = [[st + frac, m, length, vel] for st in sorted(free) for m, length, vel, frac in free[st]]
             notes = [[*x, self.free_name(t0, i)] for i, x in enumerate(notes)]

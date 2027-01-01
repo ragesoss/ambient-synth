@@ -25,7 +25,7 @@ const path = require("path"), { serve, site, browser, here, few, together, examp
   const failed = await run({
     "the presets and the settings are there at once, and nothing more is fetched for them": async () => {
       const { presets, settings, version } = await page.evaluate(() => ({ ...compose }));
-      assert(presets.length === 240 && settings.length === 43 && /^[0-9a-f]{12}$/.test(version), version);
+      assert(presets.length === 259 && settings.length === 43 && /^[0-9a-f]{12}$/.test(version), version);
       assert.deepEqual(presets.find((p) => p.name === "Mode Collapse").credit.text, "Composed by Sage Ross");
       assert.deepEqual(asked.filter((u) => u.startsWith(ours.origin)).map((u) => path.basename(u)), ["compose-1.js", "compose.js", "composer.js", "presets.js"]);
     },

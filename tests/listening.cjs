@@ -875,7 +875,12 @@ const made = require("./made.cjs");
     "a draft can be discarded, and the sleeve and credits stay with the composition": async () => {
       await click("#choices [data-action=music]");
       await wait("#pick[open]");
-      assert.equal(await root.locator(".cover").count(), 11);
+      assert.equal(await root.locator(".cover").count(), 12);
+      await click('[data-tune="Golden Land o\' Dreams"]');
+      await click("#readTune");
+      assert.match(await text("#liner"), /Sage Ross.*CC BY 4\.0/s);
+      assert.match(await text("#liner"), /twelve bars, the second thirteen and the third fourteen/);
+      await p.keyboard.press("Escape");
       await click('[data-tune="Shitposter\'s Hornpipe"]');
       await click("#readTune");
       assert.match(await text("#liner"), /Sage Ross.*CC BY 4\.0/s);

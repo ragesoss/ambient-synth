@@ -73,6 +73,14 @@ def test_the_synths_own_tunes_can_be_brought(name, options):
         assert but(p, "provenance") == but(own, "provenance")
 
 
+def test_in_two_the_band_keeps_counting_across_an_odd_length_part():
+    state = MOODS["Golden Land o' Dreams"]
+    own = perform(state, seed=3, phrases=7)
+    brought = perform(state, seed=3, phrases=7, tune=compose.tune(state))
+    assert form.Bars(brought["composition"]).in_band(100) == 4  # C begins in the middle of the band's bar
+    assert brought["notes"] == own["notes"]
+
+
 @pytest.mark.parametrize("name", ALL)
 def test_what_is_found_is_found_again(name):
     t = material.inspect(ALL[name])
@@ -205,7 +213,7 @@ def test_a_melody_alone_is_given_chords():
         at = lambda chords, b: set(next(c for c in reversed(chords) if c["beat"] <= b)["pitches"])
         matches[name] = sum(at(found, b) <= at(t["chords"], b) for b in range(t["beats"]))
     assert matches == {"Big Sciota": 104, "Cedar Point Reel": 70, "Chatbot Psychosis": 60, "Cognitive Surrender": 90,
-                       "Down Yonder": 120, "Em's Dash": 27, "Mode Collapse": 66, "Perplexity Waltz": 137, "Red Wing": 92,
+                       "Down Yonder": 120, "Em's Dash": 27, "Golden Land o' Dreams": 208, "Mode Collapse": 66, "Perplexity Waltz": 137, "Red Wing": 92,
                        "Shitposter's Hornpipe": 72, "Solventless Hop": 36}
 
 

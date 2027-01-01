@@ -34,6 +34,10 @@ export const notes = {
     story: "In this string band version of the song, the dobro takes the part of the singer. An eight-bar passage sits between two stretches twice as long.",
     pairing: ["Entropy", "In Entropy, a note outside the chord pulls a second pattern into the picture."],
   },
+  "Golden Land o' Dreams": {
+    short: "A crooked fiddle tune in C",
+    story: "Each strain grows by a bar. The first takes twelve bars, the second thirteen and the third fourteen. Listen for the B7 at the end of the second strain that tips the tune into E minor. Back home in C, the fiddle holds one note for six beats before three quick notes lead back to the top.",
+  },
   "Perplexity Waltz": {
     short: "A slow harmonica waltz",
     story: "The harmonica sings over a fingerpicked guitar. Two sections go by twice, then the waltz takes a different path for its last eight bars.",

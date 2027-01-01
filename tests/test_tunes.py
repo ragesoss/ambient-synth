@@ -16,7 +16,7 @@ from playing import play
 from test_material import SLIDES
 from turns import a_few
 
-OWN = ["Chatbot Psychosis", "Cognitive Surrender", "Em's Dash", "Mode Collapse", "Perplexity Waltz", "Shitposter's Hornpipe", "Solventless Hop"]
+OWN = ["Chatbot Psychosis", "Cognitive Surrender", "Em's Dash", "Golden Land o' Dreams", "Mode Collapse", "Perplexity Waltz", "Shitposter's Hornpipe", "Solventless Hop"]
 FROM_A_DOBRO = {"Big Sciota": ("Traditional, from West Virginia", "tune traditional"), "Down Yonder": ("Composed by L. Wolfe Gilbert, 1921", "tune public domain in the US"),
                 "Red Wing": ("Composed by Kerry Mills, 1907", "tune public domain in the US")}
 NAMES = sorted(["Cedar Point Reel", *OWN, *FROM_A_DOBRO])
@@ -184,6 +184,20 @@ def test_the_conductor_plays_it_as_written_the_first_time_through(name):
         assert g[0] == pytest.approx(0.1 + w.t * beat, abs=0.03), (name, w)
         pitches = music.resolve_pitches(s["key"], s["tones"], list(chords[int(w.t * 2)]), s["adaptive"])
         assert g[3] == pytest.approx(music.freq(w.midi, s["key"], pitches))
+
+
+@pytest.mark.parametrize("pull", [1.0, 0.15])
+def test_a_backing_bar_can_have_the_end_of_one_phrase_and_the_start_of_another(pull):
+    br = a_break("Golden Land o' Dreams", pull)
+    want = line(br)
+    for j in range(len(br.tune.phrases())):
+        start, end = br.tune.span(j)
+        for span in br.phrase(0, j):
+            if isinstance(span, FreeSpan):
+                assert start <= span.t0 < span.t1 <= end
+    for bar in range(br.tune.bars // br.k):
+        br.plan_bar(0, bar, bar * 16, {})
+    assert [n[-1] for step in sorted(br.plan) for n in br.plan[step]] == want
 
 
 @every_tune

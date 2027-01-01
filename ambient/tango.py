@@ -140,11 +140,14 @@ class Quartet(Band):
         whole = stretches(self.tune.melody, self.tune.bar)
         self.pieces = [(own, runs) for s, runs in whole for a, b in self.parts if (own := [n for n in s if 4 * a - EPS <= n.t < 4 * b - EPS])]
         self.runs = {int(n.t // 4) for s, runs in self.pieces if runs for n in s}  # the bars that run
-        # Where the tune is sung and never rests, so that there is no note to say something under: two bars at a time, from which beat, in which part,
-        # and from which of its bars
-        rests = lambda t: any(n.dur >= 5 and n.t < t + 8 - EPS and n.end > t + EPS for n in self.tune.melody)
-        self.restless = [(4 * bar, p, bar - a) for p, (a, b) in enumerate(self.parts) for bar in range(a, b - 1, 2)
-                         if not {bar, bar + 1} & self.runs and not rests(4 * bar)]
+        # Where the tune is sung without a rest, two bars at a time. An odd last bar belongs to this part alone.
+        self.restless = []
+        for p, (a, b) in enumerate(self.parts):
+            for bar in range(a, b, 2):
+                stop = min(bar + 2, b)
+                if self.runs.isdisjoint(range(bar, stop)) and not any(
+                        n.dur >= 5 and n.t < 4 * stop - EPS and n.end > 4 * bar + EPS for n in self.tune.melody):
+                    self.restless.append((4 * bar, 4 * stop, p, bar - a))
         self.hand: list[int] = [60, 64]  # what the bandoneon held last
         self.deep = min(n.midi for n in self.tune.melody) - 12 >= LOWEST  # whether this key has room for the tune an octave lower
         root, last = self.tune.key % 12, self.tune.beats - 4
@@ -260,11 +263,11 @@ class Quartet(Band):
                     second += self.fill(n.t + 2, n.midi, had, rng, 0.85)
                 else:
                     second += self.held(n.t, n.end, rng)
-        for t, p, at in self.restless:
+        for t, end, p, at in self.restless:
             if at % 8 == 6:
-                second += self.along(lead, t, 0.8, (-12,))
+                second += self.along(lead, t, end, 0.8, (-12,))
             elif p > 0 or at % 8 == 4:
-                second += self.held(t, t + 8, rng)
+                second += self.held(t, end, rng)
         return lead, second
 
     def then(self, pass_i: int, rng: random.Random) -> tuple[list[Play], list[Play]]:
@@ -291,9 +294,9 @@ class Quartet(Band):
                     second += self.held(n.t, n.t + 4, rng, 12) + self.said(INTO["everyone"], self.end() + 4, rng, 1.0, (0, 12))
                 elif n.dur >= 5 and self.where(n.t)[1] >= join:
                     second += self.held(n.t, n.end, rng, 12)
-        for t, p, at in self.restless:
+        for t, end, p, at in self.restless:
             if p == len(self.parts) - 1 and at >= join:
-                second += self.held(t, t + 8, rng, 12)
+                second += self.held(t, end, rng, 12)
         return lead, second
 
     def last(self, pass_i: int, rng: random.Random) -> tuple[list[Play], list[Play]]:
@@ -316,9 +319,9 @@ class Quartet(Band):
                         second += self.fill(n.t + 2, n.midi, had, rng, 0.95)
                     else:
                         second += self.marked(n.t, n.end, rng)
-        for t, p, at in self.restless:
+        for t, end, p, at in self.restless:
             if p < len(self.parts) - 1:
-                second += self.marked(t, t + 8, rng) if at % 8 < 4 else self.along(lead, t, 0.85, (0, -12))
+                second += self.marked(t, end, rng) if at % 8 < 4 else self.along(lead, t, end, 0.85, (0, -12))
         ends = self.strokes()
         return lead + ends[0], second + self.variation(turn, self.end(), rng) + ends[1]
 
@@ -383,10 +386,10 @@ class Quartet(Band):
 
     # The others meanwhile
 
-    def along(self, line: list[Play], t: float, loud: float, octaves) -> list[Play]:
-        """The bandoneon with the fiddle, as that has the tune in the two bars from this beat, in these octaves of it."""
+    def along(self, line: list[Play], t: float, end: float, loud: float, octaves) -> list[Play]:
+        """The bandoneon with the fiddle for this stretch of the tune, in these octaves of it."""
         return [replace(n, midi=n.midi + o, vel=loud * n.vel * (1.0 if j == 0 else 0.8), bend=0, late=n.late + 0.008)
-                for n in line if t - EPS <= n.t < t + 8 - EPS for j, o in enumerate(self.room(octaves))]
+                for n in line if t - EPS <= n.t < end - EPS for j, o in enumerate(self.room(octaves))]
 
     def one_chord(self, a: float, b: float) -> bool:
         return len({self.chord_at(a + x / 2) for x in range(int(2 * (b - a)))}) == 1

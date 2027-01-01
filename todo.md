@@ -4,8 +4,8 @@ What is open, as of 2026-12-31. How to work here is in [CLAUDE.md](CLAUDE.md).
 
 ## For review
 
+- **[Golden Land o' Dreams](https://modecollapse.ragesoss.com/golden-land-o-dreams/)** in C with a fiddle and string band. Listen for the B7 going into the third strain, the long C and the three pickup notes. Compare the two 39-bar passes with other bands.
 - **Classic tablet view.** In portrait, open SF12 full screen and swipe right to Spectrogram. It should stay upright from its first frame. Autumn leaves composite should still turn.
-- **Reset to home** in Music and About. Try it from a shared link during playback and check that your saved presets and imported scores are still there. Compare the About logo during playback with the silent animation on the standalone About page.
 - **[Light & Ink](https://modecollapse.ragesoss.com/mode-collapse/light-ink/)** from Stray Signals 0.17.0. Check the still app icon on a phone.
 
 - [Techno](genres.md#variations-within-a-genre). Try Mode Collapse with Evolve off. Hold the blend just before the bass comes in, then cue another style. Check the change of chart speed when dubstep or future bass comes in at the top. Try the same approach to variations with Irish guitar once the strums are settled.

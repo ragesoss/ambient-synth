@@ -543,8 +543,8 @@ def test_the_bandoneon_is_there_whatever_the_tune_has(name):
         there = {bar for n in second for bar in range(int(n.t // 4), math.ceil(n.end / 4 - EPS))}
         away = "".join(" " if bar in there or band.silent(pass_i, 4 * bar) else "x" for bar in range(band.tune.bars)).split()
         assert max(map(len, away), default=0) <= most, (pass_i, away)
-        for t, *_ in band.restless if pass_i != 1 else ():
-            for n in [n for n in second if t - EPS <= n.t < t + 8 - EPS and n.t < band.end() - EPS and (pass_i == 0 or t < turn)]:
+        for t, end, *_ in band.restless if pass_i != 1 else ():
+            for n in [n for n in second if t - EPS <= n.t < end - EPS and n.t < band.end() - EPS and (pass_i == 0 or t < turn)]:
                 assert n.midi % 12 in band.chord_at(n.t) or any(abs(m.t - n.t) < EPS and (m.midi - n.midi) % 12 == 0 for m in lead), (pass_i, n)
 
 
@@ -1885,7 +1885,8 @@ def test_a_tune_gets_bars_that_it_was_never_counted_in():
     a_waltz, a_reel, a_song = (5,), (3.5, 3.5), (4, 3)
     assert {name: mathrock.bars(t) for name, t in tunes.TUNES.items()} == {
         "Mode Collapse": a_waltz, "Perplexity Waltz": a_waltz, "Red Wing": a_song, "Down Yonder": a_song, "Big Sciota": a_reel, "Cedar Point Reel": a_reel,
-        "Chatbot Psychosis": a_reel, "Cognitive Surrender": a_reel, "Em's Dash": a_reel, "Shitposter's Hornpipe": a_reel, "Solventless Hop": a_reel}
+        "Chatbot Psychosis": a_reel, "Cognitive Surrender": a_reel, "Em's Dash": a_reel, "Golden Land o' Dreams": a_reel,
+        "Shitposter's Hornpipe": a_reel, "Solventless Hop": a_reel}
     for t in tunes.TUNES.values():
         assert [sum(mathrock.bars(t, metre)) for metre in (3, 4, 5, 7)] == [3, 4, 5, 7]
         assert mathrock.bars(genres.replace(t, tempo=0.2, k=1)) == ((7,) if t.metre == 4 else (5,))  # a slow one has time for all seven

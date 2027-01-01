@@ -85,7 +85,8 @@ imported scores stay in the browser.
 [forty musical choices](research/melody-evolution.md#musical-vocabulary).
 
 - **[Chatbot Psychosis](https://modecollapse.ragesoss.com/chatbot-psychosis/)**, **Cognitive Surrender**,
-  **[Em's Dash](https://modecollapse.ragesoss.com/em-s-dash/)**, **Mode Collapse**, **Perplexity Waltz**,
+  **[Em's Dash](https://modecollapse.ragesoss.com/em-s-dash/)**,
+  **[Golden Land o' Dreams](https://modecollapse.ragesoss.com/golden-land-o-dreams/)**, **Mode Collapse**, **Perplexity Waltz**,
   **[Shitposter's Hornpipe](https://modecollapse.ragesoss.com/shitposter-s-hornpipe/)** and **Solventless Hop**
   were composed by Sage Ross and are available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - **Red Wing**: composed by Kerry Mills, 1907; transcribed from Sage Ross's dobro playing. The tune is in the public domain.
@@ -142,6 +143,9 @@ the band plays the same notes. A score can specify its original lead instrument.
   Without symbols the player finds chords from what all the parts play.
 - The first written swing ratio sets the feel, from straight to triplets. Each genre sets its own swing.
 - The player loops the whole score, so a simple repeat of the entire piece counts as one pass.
+  If the pickup appears before the repeat and again at the end, the loop uses the last copy.
+  When the band counts in two, two written bars fit in one backing bar. An odd number of written bars
+  takes two passes to line up again, as in the 12, 13 and 14 bars of Golden Land o' Dreams.
   It plays internal repeats, endings, da capo and dal segno. For scores over 128 bars it first omits repeats, then keeps up to 128 bars.
 - It can be in 2, 3 or 4, in 5/4 or 7/4, or in 6/8, 9/8 or 12/8, whose beats are in three. A tune in 5/8 or 7/8 is refused. So is a score with no notes.
 - A bar that is shorter than the others is filled up with silence. A change of key changes the notes, not the key that the page shows.
@@ -263,7 +267,7 @@ step.changes;   // [{ path: "shape.notes", from: 0.83, to: 0.9, text: "Notes 0.8
 
 | `compose.` | is |
 | --- | --- |
-| `presets` | the 240 presets, each with `{ name, about, energy, brightness, tune, genre, credit }`. `tune` identifies the tune and `genre` is `null` for the original setting |
+| `presets` | the 259 presets, each with `{ name, about, energy, brightness, tune, genre, credit }`. `tune` identifies the tune and `genre` is `null` for the original setting |
 | `settings` | the 43 settings of a state that can be locked: `{ path, name, evolves }` each. `evolves`: Evolve can change it |
 | `version` | the version of the composer that answers |
 | `preset(name)` | a preset's state |

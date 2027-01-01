@@ -98,6 +98,12 @@ def read(data: bytes, file: str = "", part: int | None = None) -> Brought:
     whose = pitched[part] if part is not None else max(pitched, key=lambda i: _leads(names[i], i in lyrics, bars, i))
     left_out = []
     order = _order(bars)
+    if _pickup_before_repeat(bars, order, whose):
+        # The loop already ends with these notes. Keep the opening directions.
+        bars[1].tempo = bars[0].tempo or bars[1].tempo
+        if bars[0].swing is not None:
+            bars[1].swing = bars[0].swing
+        order = order[1:len(bars)]
     tune = _Tune(bars, order, whose)
     # The player already repeats the entire score. Keep internal repeats, alternate endings and written-out returns.
     if tune.bars <= MOST_BARS and bars[-1].backward and order == list(range(len(bars))) * 2:
@@ -372,6 +378,19 @@ def _order(bars: list[Bar]) -> list[int]:
             continue
         i += 1
     return out
+
+
+def _pickup_before_repeat(bars: list[Bar], order: list[int], part: int) -> bool:
+    """A pickup padded with rests before a single repeated body, also written at its end."""
+    if len(bars) < 3 or not bars[1].forward or not bars[-1].backward or order != [0] + list(range(1, len(bars))) * 2:
+        return False
+    first, last = bars[0], bars[-1]
+    if first.chords or set(first.notes) != {part} or first.time != last.time or first.long != last.long:
+        return False
+    pickup = first.notes[part]
+    start = min(n.t for n in pickup)
+    return (start > 0 and max(n.t + n.dur for n in pickup) == first.long
+            and pickup == [n for n in last.notes.get(part, []) if n.t >= start])
 
 
 def _once(bars: list[Bar]) -> list[int]:

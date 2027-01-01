@@ -89,7 +89,11 @@ def idiom(c: dict, voice: str) -> Idiom:
 def _brought(c: dict, t) -> None:
     """What only a tune has that was brought: whose it is, its own tempo, and where its bars are."""
     c |= {"credit": t.credit, "tempo": t.bpm or c["tempo"], "once": t.melody.beats}
-    lines, at, bars = [], 0, t.melody.lines
+    bars = t.melody.lines
+    # With regular bars the backing keeps counting in two across phrase boundaries, just as in the player.
+    if all(end - beat == t.metre for beat, end in zip(bars, bars[1:])):
+        return
+    lines = []
     for b, (beat, end) in enumerate(zip(bars, bars[1:])):
         before = lines[-1][1] if lines and bars[b - 1] + t.metre == beat else None  # laid in two, a bar goes on from the one before
         begins = any(b == b0 for b0, _ in t.melody.phrases())

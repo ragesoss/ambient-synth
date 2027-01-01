@@ -213,6 +213,21 @@ def test_a_pickup_leads_into_the_next_time():
     assert said(musicxml.read(score(bars)))[-2:] == [(12, 3, 72), (15, 1, 67)]
 
 
+def test_padded_pickup_already_at_the_end_of_the_repeat():
+    marks = '<sound tempo="180"><swing><first>5</first><second>3</second></swing></sound>'
+    lead = line("G4 A4 B4", 1)
+    first = head() + marks + note("r", 5) + lead
+    body = [BEGIN + chord("C") + line(FOUR[0], 2), chord("F") + line(FOUR[1], 2),
+            chord("G") + line(FOUR[2], 2), chord("C") + note("C5", 4) + note("r", 1) + lead + AGAIN]
+    b = musicxml.read(score([first, *body]))
+    assert b.says["bars"] == 4 and b.tune.melody.parts == (4,)
+    assert (b.tune.k, b.tune.tempo, b.tune.swing) == (2, .4, .75)
+    assert said(b)[0] == (0, 1, 60) and said(b)[-3:] == [(14.5, .5, 67), (15, .5, 69), (15.5, .5, 71)]
+    # A different lead-in or an opening chord is material outside the repeat.
+    for intro in (first.replace(lead, line("F4 A4 B4", 1)), head() + marks + chord("G") + note("r", 5) + lead):
+        assert musicxml.read(score([intro, *body])).says["bars"] == 9
+
+
 def test_a_bar_that_a_repeat_has_cut_in_two_is_one():
     bars = [(' implicit="yes"', head() + note("G4", 2)), line(FOUR[0], 2), line("C5 G4 E4", 2) + AGAIN, (' implicit="yes"', BEGIN + note("A4", 2)), line(FOUR[1], 2), line("C5 G4 E4", 2) + AGAIN]
     b = musicxml.read(score(bars))
