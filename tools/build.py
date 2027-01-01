@@ -225,6 +225,8 @@ def main(commit: str | None = None, preview: tuple[str, str] | None = None) -> N
 
     web = ROOT / "web"
     app = {p.name: p.read_bytes() for p in web.glob("*.js")}
+    if preview:
+        app["preview.js"] = (web / "preview" / "report.js").read_bytes()
     # The scroll's swatches and the two painters must use the same palette definitions.
     with zipfile.ZipFile(ROOT / "licences" / "stray-signals-source.zip") as source:
         for name in ("redsky/palettes.js", "upstream/palettes/colors.js"):
@@ -273,6 +275,8 @@ def main(commit: str | None = None, preview: tuple[str, str] | None = None) -> N
     first = merge(whole("Mode Collapse"), {"melody": {"line": True}, "evolve": {"rate": .45, "melody": .35}})
     baked["first"] = App(json.dumps({"state": first, "tuning": None})).room.status()
     baked["views"] = json.loads((web / "share" / "views.json").read_text())
+    if preview:
+        baked["preview"] = preview[0][:7]
     text = json.dumps(baked, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     page = (web / "index.html").read_text(encoding="utf-8")
     for name in ("listening.html", "listening.css", "wheel.html", "wheel.css"):

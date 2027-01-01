@@ -21,7 +21,7 @@ if (!answer.ok) console.warn(answer.error)
 
 The API controls the page’s own synthesizer. Commands are unavailable while a local recording or microphone is selected. A Play during the fade or quiet tail continues on the running clock. After a complete Stop, the next Play opens a new clock and keeps the music settings and Undo history.
 
-If the visible page is playing and its audio context reports `running` but the clock stays still for at least three seconds across status polls, the player stops, closes that context and reports a clock fault. Play starts a fresh context with the current settings. A quiet passage still advances the clock.
+While playing, the page uses the later of the time it reads from the audio context and the time already rendered by the audio thread. If both stand still across foreground status polls for three seconds while running, or six seconds during an interruption, the player stops, closes the context and reports a fault. A failed audio processor also triggers a stop. Play starts a fresh context with the current settings. A quiet passage still advances the clock.
 
 ## Status
 

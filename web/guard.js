@@ -8,6 +8,7 @@ class Guard extends AudioWorkletProcessor {
     super();
     this.blocks = 0;
     this.bad = false;
+    this.signal = false;
     this.tap = null;
     this.heard = new Float32Array(MANY);
     this.parts = null;
@@ -23,6 +24,8 @@ class Guard extends AudioWorkletProcessor {
         if (x - x === 0) to[i] = x;  // false for NaN and the infinities
         else { to[i] = 0; this.bad = true; }
       }
+      // A level check once per block, without copying samples off this thread.
+      if (Math.abs(to[0]) > .0001) this.signal = true;
     }
     if (this.tap) {
       const [left, right] = output;
@@ -35,8 +38,8 @@ class Guard extends AudioWorkletProcessor {
       if (this.many === MANY) { this.tap.postMessage({ at: (currentFrame + left.length - MANY) / sampleRate, sound: this.heard, parts: this.parts }); this.many = 0; }
     }
     if (this.blocks++ % 75 === 0) {
-      this.port.postMessage({ time: currentTime, bad: this.bad });
-      this.bad = false;
+      this.port.postMessage({ time: currentTime, bad: this.bad, signal: this.signal });
+      this.bad = this.signal = false;
     }
     return true;
   }

@@ -39,7 +39,11 @@ export class Engine {
     this.cs = cs;
     this.guard = new AudioWorkletNode(this.context, "guard", {
       channelCount: CHANNELS, channelCountMode: "explicit", channelInterpretation: "discrete", outputChannelCount: [2] });
+    node.addEventListener("processorerror", () => { this.failed = "The synthesizer stopped."; });
+    this.guard.addEventListener("processorerror", () => { this.failed = "Audio output stopped."; });
     this.guard.port.onmessage = ({ data }) => {
+      this.rendered = data.time;
+      if (data.signal) this.lastSignal = data.time;
       if (data.bad) this.onFault("the sound went wrong and was silenced: Stop and Play start it again");
       if (this.offset != null) this.onTime(data.time - this.offset);
     };
@@ -68,14 +72,19 @@ export class Engine {
   async measure() {
     let low = -Infinity, high = Infinity;
     for (let i = 0; i < 6; i++) {
-      const before = this.context.currentTime, score = await this.cs.getScoreTime(), after = this.context.currentTime;
+      const before = this.clock(), score = await this.cs.getScoreTime(), after = this.clock();
       low = Math.max(low, before - score);
       high = Math.min(high, after - score);
     }
     this.behind = this.offset = (low + high) / 2;
   }
 
-  time() { return this.offset == null ? 0 : this.context.currentTime - this.offset; }
+  // The page and the guard see the same AudioContext at different times.
+  // A render already delivered is a lower bound even if the page's reading
+  // has stalled. Never advance either clock by guessing from wall time.
+  clock() { return Math.max(this.context.currentTime, this.rendered ?? 0); }
+
+  time() { return this.offset == null ? 0 : this.clock() - this.offset; }
 
   // Seconds from computing a sound to hearing it
   latency() { return this.offset == null ? 0 : this.context.outputLatency || this.context.baseLatency || 0; }

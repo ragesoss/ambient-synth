@@ -11,13 +11,18 @@ const { site, browser, run, assert } = require("./site.cjs");
       window.clocks = [];
       window.AudioContext = class extends AudioContext {
         constructor(...args) { super(...args); clocks.push(this); }
-        get state() { return this.stuck && super.state === "suspended" ? "running" : super.state; }
+        get state() { return this.stuck && super.state === "suspended" ? this.stuck : super.state; }
+        get currentTime() { return this.frozenAt ?? super.currentTime; }
         resume() { return window.refuse ? Promise.reject(Error("Activation required")) : super.resume(); }
       };
       window.AudioWorkletNode = class extends AudioWorkletNode {
         constructor(context, name, options) {
           super(context, name, options);
-          if (name === "guard") this.connect(context.meter = context.createAnalyser());
+          if (name === "guard") {
+            context.guard = this;
+            this.connect(context.meter = context.createAnalyser());
+            this.port.addEventListener("message", e => { context.rendered = e.data.time; });
+          }
         }
       };
       window.drewArt = false;
@@ -154,6 +159,61 @@ const { site, browser, run, assert } = require("./site.cjs");
         assert.deepEqual(errors,[]);
         assert.deepEqual(host.missing,[]);
       },
+      "A stale page clock cannot strand the music and picture while audio is still rendering": async () => {
+        await open("golden-land-o-dreams-techno/harmonium/?evolve=100");
+        await command("play");
+        await p.waitForFunction(() => clocks.at(-1).rendered > .5);
+        await p.evaluate(() => { const clock = clocks.at(-1); clock.frozenAt = clock.currentTime; });
+        await p.waitForFunction(() => {
+          const clock = clocks.at(-1);
+          return clock.rendered > clock.frozenAt + 5 || !modeCollapse.status().playing;
+        });
+        const s = await status();
+        assert(s.playing && !s.fault, JSON.stringify(s));
+        await p.waitForFunction(() => {
+          const clock = clocks.at(-1), samples = new Float32Array(clock.meter.fftSize);
+          clock.meter.getFloatTimeDomainData(samples);
+          return samples.some(x => Math.abs(x) > .001);
+        });
+        await command("display","wheel");
+        await p.waitForSelector("#takeRoll g.kept, #takeRoll g.varied");
+        await command("stop");
+        await stopped();
+      },
+      "A brief interruption recovers in place and a persistent one can be restarted with Play": async () => {
+        await open("mode-collapse/harmonium/");
+        await command("play");
+        await p.waitForFunction(() => clocks.at(-1).currentTime > .5);
+        await p.evaluate(() => clocks[0].suspend());
+        await p.waitForTimeout(1800);
+        await p.evaluate(() => clocks[0].resume());
+        await p.waitForFunction(() => clocks[0].rendered > 1);
+        assert((await status()).playing);
+        await p.evaluate(async () => {
+          const clock = clocks.at(-1);
+          clock.stuck = "interrupted";
+          await clock.suspend();
+        });
+        await stopped();
+        assert.match((await status()).fault, /interrupted/i);
+        await command("play");
+        await p.waitForFunction(() => clocks.length === 2 && clocks.at(-1).rendered > 1);
+        await command("stop");
+        await stopped();
+      },
+      "An audio processor error releases the broken engine even if the clock advances": async () => {
+        await open("mode-collapse/harmonium/");
+        await command("play");
+        await p.waitForFunction(() => clocks[0].rendered > .5);
+        await p.evaluate(() => clocks[0].guard.dispatchEvent(new Event("processorerror")));
+        await stopped();
+        assert.match((await status()).fault, /output stopped/i);
+        const next = await command("play");
+        assert(next.playing && !next.fault);
+        await p.waitForFunction(() => clocks.length === 2 && clocks.at(-1).rendered > 1);
+        await command("stop");
+        await stopped();
+      },
       "A frozen audio clock releases the player for a new Play without losing the tune or art": async () => {
         await open("golden-land-o-dreams-techno/harmonium/");
         await command("evolve",false);
@@ -163,7 +223,7 @@ const { site, browser, run, assert } = require("./site.cjs");
         // Suspend real rendering but keep reporting a running context.
         await p.evaluate(async () => {
           const clock = clocks.at(-1);
-          clock.stuck = true;
+          clock.stuck = "running";
           await clock.suspend();
         });
         assert.equal((await status()).audio,"running");

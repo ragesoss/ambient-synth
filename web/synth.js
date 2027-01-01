@@ -72,17 +72,22 @@ export class Synth {
   // No signal from a worklet can tell us that the audio thread itself stopped.
   async poll() {
     const engine = this.engine, clock = engine?.context;
-    if (!this.playing || document.hidden || clock?.state !== "running") {
+    if (!this.playing || document.hidden || !clock) {
       this.checkpoint = null;
     } else {
-      const at = clock.currentTime, now = performance.now();
-      if (this.checkpoint?.engine !== engine || this.checkpoint.at !== at) {
-        this.checkpoint = { engine, at, since: now };
-      } else if (now - this.checkpoint.since >= 3000) {
+      const at = engine.clock(), now = performance.now(), state = clock.state;
+      if (this.checkpoint?.engine !== engine || this.checkpoint.at !== at || this.checkpoint.state !== state) {
+        this.checkpoint = { engine, at, state, since: now };
+      }
+      // Let a short system interruption resolve on its own. A persistent
+      // one needs a new gesture, just like a frozen "running" context.
+      if (engine.failed || now - this.checkpoint.since >= (state === "running" ? 3000 : 6000)) {
         this.checkpoint = null;
+        const why = engine.failed || (state === "running" ? "The audio clock stopped." : "Audio was interrupted.");
+        this.onStall?.(why);
         const stopped = await this.request("POST", "/api/stop", { stalled: true });
         this.retire(engine);
-        this.onFault("The audio clock stopped. Press Play to restart with the same settings.");
+        this.onFault(why + " Press Play to restart with the same settings.");
         return stopped;
       }
     }
@@ -134,10 +139,13 @@ export class Synth {
 
   answered({ id, answer, error }) {
     if (!this.calls.has(id)) return;
+    this.lastReply = id;
     const { resolve, reject } = this.calls.get(id);
     this.calls.delete(id);
     if (error) { reject(new Error(error)); return; }
-    const a = JSON.parse(answer);
+    let a;
+    try { a = JSON.parse(answer); }
+    catch { reject(new Error("The conductor returned an unreadable reply.")); return; }
     if (a.data && "playing" in a.data) this.playing = a.data.playing;
     if (a.batch) this.engine?.send(a.batch);
     if (a.keep && !this.resetting) keep(JSON.stringify(a.keep));

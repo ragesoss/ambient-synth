@@ -2920,6 +2920,8 @@ function showDisplay(mode) {
   listener.show(mode);
 }
 requestAnimationFrame(frame);
+if (baked.preview) import("./preview.js").then(({ playbackReport }) => playbackReport(baked.preview, synth,
+  () => ({ picture, resting, evSeq, lastFrame, error: audioFault || status?.error })));
 document.addEventListener("visibilitychange", () => { if (!document.hidden) synth.wake(); });
 $("shareBtn").onclick = share;
 const loaded = synth.loaded.then(async () => {

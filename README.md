@@ -667,6 +667,11 @@ build. The opening screen and About show the first seven characters of the commi
 `python3 tools/build.py --preview "$(git rev-parse HEAD)" http://localhost:8000/`
 and serve `_site/` as above.
 
+In a preview, tap the logo and choose **Report** to see the last few seconds of playback.
+If the player detects a stall, a **Playback report** button appears. The report stays
+in the tab across reloads. It contains timing and activity counters. Nothing is sent.
+Run `node tests/preview.cjs webkit _site` against a preview build to simulate a stall.
+
 `tools/see.py` prints what a preset's players play, bar by bar, and `tools/hear.py` makes it a sound file without a browser and says how
 loud each part is (needs NumPy, `flac` and Csound's Python module).
 
