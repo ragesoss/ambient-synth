@@ -3,6 +3,7 @@
 
     python3 tools/build.py
     python3 tools/build.py --release COMMIT     also make the offline ZIP and version.json
+    python3 tools/build.py --preview COMMIT URL     mark a test build at this address
     python3 -m http.server -d _site 8000     to try it, at http://localhost:8000
 
 Python 3.10 or later is all it needs. Csound and Python for the browser come from npm's registry, pinned by checksum
@@ -27,6 +28,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SITE, CACHE = ROOT / "_site", ROOT / ".cache"
 PUBLIC = "https://modecollapse.ragesoss.com/"  # where it is published: a preview has to have whole addresses
+NOINDEX = '<meta name="robots" content="noindex">'
 
 # name -> its archive, the archive's checksum, and the files the page uses
 VENDOR = {
@@ -84,14 +86,16 @@ def slug(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", name.lower())
 
 
-def card(title: str, about: str, view: str, seen: str, address: str) -> str:
+def card(title: str, about: str, view: str, seen: str, address: str, base: str = PUBLIC) -> str:
     """What the preview of a link shows: a title, a few words and a picture."""
-    tags = {"og:site_name": "Mode Collapse", "og:type": "website", "og:title": title, "og:description": about, "og:url": PUBLIC + address,
-            "og:image": f"{PUBLIC}share/{slug(view)}.jpg", "og:image:width": "1200", "og:image:height": "630", "og:image:alt": seen}
-    return "\n".join([*(f'<meta property="{k}" content="{html.escape(v)}">' for k, v in tags.items()), '<meta name="twitter:card" content="summary_large_image">'])
+    tags = {"og:site_name": "Mode Collapse", "og:type": "website", "og:title": title, "og:description": about, "og:url": base + address,
+            "og:image": f"{base}share/{slug(view)}.jpg", "og:image:width": "1200", "og:image:height": "630", "og:image:alt": seen}
+    lines = [] if base == PUBLIC else [NOINDEX]
+    lines.extend(f'<meta property="{k}" content="{html.escape(v)}">' for k, v in tags.items())
+    return "\n".join([*lines, '<meta name="twitter:card" content="summary_large_image">'])
 
 
-def shared(presets: list[dict]) -> int:
+def shared(presets: list[dict], base: str = PUBLIC) -> int:
     """A page for each preset and each picture, and for each of the two alone: what is shared of it is its preview, as those who make one do not run the page
     or see what is after a #. Whoever opens it is led to the page, with whatever else the link says."""
     views = json.loads((ROOT / "web" / "share" / "views.json").read_text(encoding="utf-8"))
@@ -124,7 +128,7 @@ def shared(presets: list[dict]) -> int:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)} · Mode Collapse</title>
 <meta name="description" content="{html.escape(about)}">
-{card(title, about, view, its["seen"], path)}
+{card(title, about, view, its["seen"], path, base)}
 <style>html {{ background: #0b0d12; color: #e8eaf0; font: 16px system-ui, sans-serif; }} a {{ color: inherit; }}</style>
 <script>
 const q = new URLSearchParams(location.search), view = {asks};
@@ -162,7 +166,45 @@ def release(site: Path, commit: str) -> None:
     print(manifest.read_text(encoding="utf-8"))
 
 
-def main(commit: str | None = None) -> None:
+def preview_site(site: Path, commit: str) -> None:
+    """A stable entry page can stay cached. Each visit asks for the current player."""
+    label = f"Preview {commit[:7]}"
+    index = site / "index.html"
+    player = index.read_text(encoding="utf-8").replace("<title>Mode Collapse</title>", f"<title>Mode Collapse · {label}</title>")
+    player = player.replace("<span>Mode Collapse</span>", f"<span>{label}</span>")
+    player = player.replace('href="about.html"', f'href="about.html?rev={commit}"')
+    (site / "player.html").write_text(player, encoding="utf-8")
+    index.write_text("""<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Mode Collapse Preview</title>
+<style>html { background:#0b0d12 }</style>
+<script>
+const to = new URL("player.html", location.href);
+to.search = location.search;
+to.hash = location.hash;
+to.searchParams.set("_preview", Date.now());
+location.replace(to);
+</script>
+</html>
+""", encoding="utf-8")
+    about = site / "about.html"
+    page = about.read_text(encoding="utf-8").replace("</h1>", f"</h1>\n<p><strong>{label}</strong></p>", 1)
+    about.write_text(page.replace("<head>", f"<head>\n{NOINDEX}"), encoding="utf-8")
+    manifest = site / "manifest.webmanifest"
+    info = json.loads(manifest.read_text())
+    info.update(name="Mode Collapse Preview", short_name="MC Preview")
+    manifest.write_text(json.dumps(info, indent=2) + "\n")
+    (site / "preview.json").write_text(json.dumps({"commit": commit}) + "\n")
+
+
+def main(commit: str | None = None, preview: tuple[str, str] | None = None) -> None:
+    base = PUBLIC
+    if preview:
+        if commit or not re.fullmatch("[0-9a-f]{40}", preview[0]):
+            raise ValueError("Expected a full Git commit ID for a preview only")
+        base = preview[1].rstrip("/") + "/"
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(ROOT))
     sys.path.insert(0, str(ROOT / "tools"))
@@ -241,12 +283,14 @@ def main(commit: str | None = None) -> None:
     scripts = f'<script type="application/json" id="baked">{text}</script>\n<script type="module" src="{folder}/page.js"></script>'
     wheel = baked["views"]["Wheel"]
     about = re.search(r'<meta name="description" content="([^"]*)">', page)[1]
-    (SITE / "index.html").write_text(page.replace("@SCRIPTS@", scripts).replace("@CARD@", card("Mode Collapse", about, "Wheel", wheel["seen"], "")), encoding="utf-8")
+    (SITE / "index.html").write_text(page.replace("@SCRIPTS@", scripts).replace("@CARD@", card("Mode Collapse", about, "Wheel", wheel["seen"], "", base)), encoding="utf-8")
     about_page = (web / "about.html").read_text(encoding="utf-8")
     (SITE / "about.html").write_text(about_page.replace("@app@", folder), encoding="utf-8")
     for name in ("text.css", "icon.svg", "manifest.webmanifest"):
         shutil.copy(web / name, SITE / name)
-    pages = shared(baked["options"]["presets"])
+    if preview:
+        preview_site(SITE, preview[0])
+    pages = shared(baked["options"]["presets"], base)
     size = sum(p.stat().st_size for p in SITE.rglob("*") if p.is_file())
     print(f"_site: {size / 1e6:.1f} MB, {pages} pages to share, {folder}")
     if commit:
@@ -255,5 +299,8 @@ def main(commit: str | None = None) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--release", metavar="COMMIT", help="full Git commit ID for the offline release")
-    main(parser.parse_args().release)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--release", metavar="COMMIT", help="full Git commit ID for the offline release")
+    mode.add_argument("--preview", nargs=2, metavar=("COMMIT", "URL"), help="full Git commit ID and base URL for testing")
+    args = parser.parse_args()
+    main(args.release, args.preview)

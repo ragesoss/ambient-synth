@@ -652,6 +652,20 @@ each rule is tried on every tune, genre and key, and not on a few; for its sound
 [Playwright](https://playwright.dev/)). A push to `main` runs them, builds the site and publishes it
 (`.github/workflows/pages.yml`).
 
+### Testing on other devices
+
+The preview workflow runs only on the `preview` branch of `ragesoss/mode-collapse-preview`.
+To update that site from a commit ready for public testing, run
+`git push git@github.com:ragesoss/mode-collapse-preview.git HEAD:refs/heads/preview`.
+This leaves the release on `main` alone. The preview skips the release test suite and makes
+neither a download nor a `version.json` for offline players.
+
+Bookmark the preview home page or a particular tune and picture. Reload to pick up a new
+build. The opening screen and About show the first seven characters of the commit, and
+`preview.json` gives the full ID. To try the same build locally, run
+`python3 tools/build.py --preview "$(git rev-parse HEAD)" http://localhost:8000/`
+and serve `_site/` as above.
+
 `tools/see.py` prints what a preset's players play, bar by bar, and `tools/hear.py` makes it a sound file without a browser and says how
 loud each part is (needs NumPy, `flac` and Csound's Python module).
 

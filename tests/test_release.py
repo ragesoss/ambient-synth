@@ -2,10 +2,12 @@
 
 import hashlib
 import json
+import sys
 from zipfile import ZipFile
 
 import pytest
 
+from tools import build
 from tools.build import PLAYER_API, release
 
 
@@ -37,3 +39,35 @@ def test_release_requires_full_commit(tmp_path):
     with pytest.raises(ValueError):
         release(tmp_path, "latest")
     assert not list(tmp_path.iterdir())
+
+
+def test_preview_identifies_itself_and_keeps_links_in_the_test_site(tmp_path, monkeypatch):
+    commit = "ab123456" * 5
+    base = "https://example.org/preview/"
+    monkeypatch.setattr(sys, "path", sys.path.copy())
+    monkeypatch.setattr(sys, "dont_write_bytecode", True)
+    monkeypatch.setattr(build, "SITE", tmp_path / "site")
+    monkeypatch.setattr(build, "vendor", lambda name: None)  # no downloads
+    build.main(preview=(commit, base))
+    site = build.SITE
+    assert json.loads((site / "preview.json").read_text()) == {"commit": commit}
+    assert not (site / "version.json").exists() and not list(site.glob("*.zip"))
+    entry = (site / "index.html").read_text()
+    assert "player.html" in entry and commit not in entry
+    player = (site / "player.html").read_text()
+    assert f"<span>Preview {commit[:7]}</span>" in player
+    assert player.count(f'href="about.html?rev={commit}"') == 2
+    assert f"Preview {commit[:7]}" in (site / "about.html").read_text()
+    assert json.loads((site / "manifest.webmanifest").read_text())["short_name"] == "MC Preview"
+    link = (site / "mode-collapse" / "harmonium" / "index.html").read_text()
+    assert base + "mode-collapse/harmonium/" in link and base + "share/harmonium.jpg" in link
+    assert build.NOINDEX in player and build.NOINDEX in link
+
+
+def test_preview_cannot_be_a_release_or_use_an_invalid_id(tmp_path, monkeypatch):
+    monkeypatch.setattr(build, "SITE", tmp_path / "site")
+    with pytest.raises(ValueError):
+        build.main("a" * 40, ("b" * 40, "https://example.org/"))
+    with pytest.raises(ValueError):
+        build.main(preview=("latest", "https://example.org/"))
+    assert not build.SITE.exists()
