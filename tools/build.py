@@ -227,6 +227,7 @@ def main(commit: str | None = None, preview: tuple[str, str] | None = None) -> N
     app = {p.name: p.read_bytes() for p in web.glob("*.js")}
     if preview:
         app["preview.js"] = (web / "preview" / "report.js").read_bytes()
+        app["monitor.js"] = (web / "preview" / "monitor.js").read_bytes()
     # The scroll's swatches and the two painters must use the same palette definitions.
     with zipfile.ZipFile(ROOT / "licences" / "stray-signals-source.zip") as source:
         for name in ("redsky/palettes.js", "upstream/palettes/colors.js"):

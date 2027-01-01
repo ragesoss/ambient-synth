@@ -55,6 +55,7 @@ def test_preview_identifies_itself_and_keeps_links_in_the_test_site(tmp_path, mo
     entry = (site / "index.html").read_text()
     assert "player.html" in entry and commit not in entry
     player = (site / "player.html").read_text()
+    assert len(list(site.glob("app-*/monitor.js"))) == 1
     assert f"<span>Preview {commit[:7]}</span>" in player
     assert player.count(f'href="about.html?rev={commit}"') == 2
     assert f"Preview {commit[:7]}" in (site / "about.html").read_text()
@@ -62,6 +63,9 @@ def test_preview_identifies_itself_and_keeps_links_in_the_test_site(tmp_path, mo
     link = (site / "mode-collapse" / "harmonium" / "index.html").read_text()
     assert base + "mode-collapse/harmonium/" in link and base + "share/harmonium.jpg" in link
     assert build.NOINDEX in player and build.NOINDEX in link
+    build.main()
+    assert not list(site.glob("app-*/monitor.js"))
+    assert not list(site.glob("app-*/preview.js"))
 
 
 def test_preview_cannot_be_a_release_or_use_an_invalid_id(tmp_path, monkeypatch):

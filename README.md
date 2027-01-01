@@ -674,7 +674,25 @@ to Python as decimal strings to keep their precision on iPad. The report counts 
 clock readings the player discarded before scheduling.
 If the player detects a stall, a **Playback report** button appears. The report stays
 in the tab across reloads. It contains timing and activity counters. Nothing is sent.
-Run `node tests/preview.cjs webkit _site` against a preview build to simulate a stall.
+
+Choose **Show performance** in that report, or open
+[Golden Land in techno with Harmonium and the overlay](https://ragesoss.github.io/mode-collapse-preview/golden-land-o-dreams-techno/harmonium/?evolve=100&perf=1).
+The overlay is off by default. The tab remembers the switch. Tap the overlay for a
+snapshot, **Copy report**, **Clear stats** or **Hide performance**.
+
+- The clock counts playback with the page visible. FPS counts the player's Art and
+  Wheel frames. The report includes the average and the longest frame gap.
+- Music heap measures how much memory the score worker's allocator has reserved inside
+  WebAssembly. It can stay high when the allocator reuses memory. Where available,
+  JS heap is the browser's estimate. Neither covers the whole tab or graphics hardware.
+- Once a second the overlay updates its readings. The graphs span the run, keeping
+  up to 60 checkpoints by doubling the spacing as they fill. The report counts issues
+  and keeps the latest 12 with times, including frame gaps of half a second or more,
+  stalls, rejected clock readings and audio dropouts where supported. After reloading,
+  tap the overlay before Play to see the last snapshot the tab saved.
+
+Run `node tests/preview.cjs webkit _site` against a preview build to simulate a stall
+and check the overlay.
 
 `tools/see.py` prints what a preset's players play, bar by bar, and `tools/hear.py` makes it a sound file without a browser and says how
 loud each part is (needs NumPy, `flac` and Csound's Python module).

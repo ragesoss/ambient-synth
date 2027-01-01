@@ -2225,7 +2225,7 @@ function favicon(time) {
     nextIcon = Infinity;
   }
 }
-let lastFrame = performance.now();
+let lastFrame = performance.now(), monitorFrame;
 function frame() {
   if (resting) {
     // No animation or Wheel painting. Keep the point in the score for when
@@ -2244,6 +2244,7 @@ function frame() {
   requestAnimationFrame(frame);
   const tnow = performance.now(), dt = Math.min(0.1, (tnow - lastFrame) / 1000);
   lastFrame = tnow;
+  monitorFrame?.(tnow);
   const now = heardNow();
   if (status && options) {
     const heard = [];
@@ -2921,7 +2922,8 @@ function showDisplay(mode) {
 }
 requestAnimationFrame(frame);
 if (baked.preview) import("./preview.js").then(({ playbackReport }) => playbackReport(baked.preview, synth,
-  () => ({ picture, resting, evSeq, lastFrame, error: audioFault || status?.error })));
+  () => ({ picture: listener?.wheel ? null : picture, resting, evSeq, lastFrame, error: audioFault || artFault || status?.error }),
+  callback => { monitorFrame = callback; }));
 document.addEventListener("visibilitychange", () => { if (!document.hidden) synth.wake(); });
 $("shareBtn").onclick = share;
 const loaded = synth.loaded.then(async () => {

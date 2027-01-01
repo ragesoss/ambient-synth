@@ -6,6 +6,7 @@ const { site, browser, assert } = require("./site.cjs");
   try {
     const c = await b.newContext({ viewport: { width: 1024, height: 768 }, hasTouch: true });
     await c.addInitScript(() => {
+      window.memoryReads = 0;
       window.Worker = class extends Worker {
         constructor(url, options) {
           super(url, options);
@@ -17,6 +18,7 @@ const { site, browser, assert } = require("./site.cjs");
           });
         }
         postMessage(message, ...more) {
+          if (message.name === "memory") window.memoryReads++;
           if (message.name === "request" && message.args[3] === "/api/realign") {
             window.recoveries = (window.recoveries || 0) + 1;
             window.recovery = { seq: score.seq, at: clock.currentTime };
@@ -51,6 +53,7 @@ const { site, browser, assert } = require("./site.cjs");
     await p.click("#play");
     await p.waitForFunction(() => modeCollapse.status().playing && clock.signal);
     assert(await p.isHidden("#reportAlert"));
+    assert(await p.isHidden("#performanceOverlay"));
     await p.evaluate(async () => { clock.frozen = true; await clock.suspend(); });
     await p.click("#reportAlert");
     const report = await p.innerText("#playbackReport pre");
@@ -89,8 +92,81 @@ const { site, browser, assert } = require("./site.cjs");
     await p.click("#openReport");
     assert.equal(await p.innerText("#playbackReport pre"), stalled);
     assert(await p.locator("#playbackReport").evaluate(el => el.scrollWidth <= el.clientWidth));
+    assert.equal(await p.evaluate(() => memoryReads), 0);
+    console.log("ok    A preview captures a stalled clock and keeps the report across Play and reload");
+    await p.click("#togglePerformance");
+    const panel = p.locator("#performanceOverlay");
+    assert(await panel.isVisible() && await p.isHidden("#aboutBox"));
+    await panel.click();
+    await p.click("#togglePerformance");
+    assert(await panel.isHidden());
+    await p.goto(url + "&perf=1");
+    await panel.waitFor();
+    await p.click("#play");
+    await p.waitForFunction(() => {
+      const panel = document.getElementById("performanceOverlay");
+      return /[1-9]\d* FPS/.test(panel.innerText) && /[1-9]\d*\.\d MiB/.test(panel.innerText);
+    });
+    assert(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
+    const js = await p.evaluate(() => !!performance.memory);
+    assert.equal((await panel.innerText()).includes("JS heap"), js);
+    await p.waitForFunction(() => memoryReads >= 3);
+    // A short-lived failure must stay in the log, without the error's contents.
+    await p.evaluate(() => dispatchEvent(new ErrorEvent("error", { lineno: 123, message: "private" })));
+    await p.waitForFunction(() => memoryReads >= 5);
+    assert.match(await panel.innerText(), /Page error on line 123/);
+    assert(await p.isHidden("#reportAlert"));
+    await panel.click();
+    const stats = await p.innerText("#playbackReport pre");
+    assert.match(stats, /Music heap peak [1-9]\d*\.\d MiB/);
+    assert.match(stats, /Time\s+FPS Music\s+JS Flags/);
+    assert.match(stats, /\d\d:\d\d:\d\d\s+Page error on line 123/);
+    assert(!stats.includes("private"));
+    await p.reload();
+    await panel.waitFor();
+    await panel.click();
+    assert.match(await p.innerText("#playbackReport pre"), /Last measurement[\s\S]+Page error on line 123/);
+    await p.click("#resetPerformance");
+    assert(!(await p.innerText("#playbackReport pre")).includes("Last measurement"));
+    await p.click("#togglePerformance");
+    assert(await panel.isHidden());
+    console.log("ok    Optional performance overlay records frame rate, music memory and transient faults");
+
+    // Exercise the real monitor on a blank page with simulated seconds.
+    const app = await p.evaluate(() => JSON.parse(document.getElementById("baked").textContent).paths.app);
+    const test = host.url + "test?perf=1";
+    await p.route(test, r => r.fulfill({ contentType:"text/html",
+      body:'<dialog><button id="togglePerformance"></button><button id="resetPerformance"></button></dialog>' }));
+    await p.goto(test);
+    const overnight = await p.evaluate(async url => {
+      const { performanceMonitor } = await import(url);
+      let now = 1000, frame;
+      Object.defineProperty(performance, "now", { value: () => now });
+      const worker = new EventTarget(), synth = { worker, dropouts:0 };
+      worker.postMessage = () => worker.dispatchEvent(new MessageEvent("message", { data:{ memory:{ heap:20971520 } } }));
+      const monitor = performanceMonitor("1234567", synth, f => frame = f, document.querySelector("dialog"));
+      const row = { frame:0, score:{ rejected:0 } };
+      monitor.sample(row);
+      for (let i = 0; i < 8*3600; i++) {
+        if (i === 60) {
+          document.dispatchEvent(new Event("visibilitychange"));
+          now += 600000;
+          monitor.sample(row);
+        }
+        if (i === 120) { synth.dropouts++; row.score.rejected++; }
+        for (let f = 0; f < 10; f++) frame(now += 100);
+        monitor.sample(row);
+      }
+      monitor.sample(null);
+      return monitor.report();
+    }, host.url + app + "/monitor.js");
+    assert.match(overnight, /08:00:00 in view · 10.0 FPS avg/);
+    assert.match(overnight, /Longest frame gap 100 ms/);
+    assert.match(overnight, /2 issues[\s\S]+Audio dropouts \+1[\s\S]+Clock readings rejected \+1/);
+    const times = overnight.split("\n").filter(line => /^\d\d:\d\d:\d\d +10 +20\.0/.test(line));
+    assert(times.length >= 30 && times.length <= 61);
     assert.deepEqual(errors, []);
     assert.deepEqual(host.missing, []);
-    console.log("ok    A preview captures a stalled clock and keeps the report across Play and reload");
+    console.log("ok    Eight hours of measurements stay bounded and a hidden tab adds no time or frame gap");
   } finally { await b.close(); host.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
