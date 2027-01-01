@@ -272,6 +272,51 @@ const { site, browser, run, assert } = require("./site.cjs");
         assert(retry.playing && !retry.fault);
         await command("stop");
       },
+      "The worker keeps fractional clock readings intact beyond the iPad failure": async () => {
+        await open("?display=sound");
+        const readings = await p.evaluate(async () => {
+          const { paths } = JSON.parse(document.getElementById("baked").textContent);
+          const { Synth } = await import(new URL(paths.app + "/synth.js", document.baseURI));
+          // Exercise the real Pyodide worker with an accelerated clock and no audio device.
+          const synth = new Synth(paths, () => {}, null, { deferAudio: true });
+          let at = .2;
+          synth.resetting = true;
+          synth.fetch = () => {};
+          synth.engine = { time: () => at, latency: () => .003125, send() {} };
+          const post = synth.post.bind(synth);
+          synth.post = (name, now, latency, ...args) => {
+            if (typeof now !== "string" || typeof latency !== "string") throw Error("Numeric clock crossed the bridge");
+            return post(name, now, latency, ...args);
+          };
+          try {
+            await synth.loaded;
+            await synth.call("request", "POST", "/api/preset/Golden Land o' Dreams, techno");
+            await synth.call("request", "POST", "/api/play");
+            const check = async t => {
+              at = t;
+              const { score } = await synth.call("tick");
+              if (score.now !== t - .2 || score.rejected || !(score.next > score.now && score.next < score.now + 1.31))
+                throw Error(JSON.stringify({ t, score }));
+            };
+            for (let i = 3; i <= 2260; i++) await check(i / 10);
+            // These time samples, if their low words were read as signed ints,
+            // give all six score times in the b34f59f iPad report.
+            const bits = new DataView(new ArrayBuffer(8)), words = [];
+            for (const n of [127,217,223,227,233,239]) {
+              const t = (226 * 375 + n - 42) / 375 + 42 / 375;
+              bits.setFloat64(0, t);
+              words.push(bits.getInt32(4) - .2);
+              await check(t);
+            }
+            const before = synth.score.seq;
+            for (let i = 2267; i <= 2700; i++) await check(i / 10);
+            const { data } = await synth.call("request", "GET", "/api/events?since=" + before);
+            if (data.audible !== at - .2 - .003125 || data.seq <= before) throw Error("Event timing stopped");
+            return words;
+          } finally { synth.worker.terminate(); }
+        });
+        assert.deepEqual(readings, [1534734979.8,1878332363.8,-2107397287.2,-469583091.2,-160345446.2,148892198.8]);
+      },
       "Ordinary page presents the same API, and a worker failure answers with a fault": async () => {
         const s = await open("?study=Kaleidoblot");
         assert.equal(s.picture,"Kaleidoblot");

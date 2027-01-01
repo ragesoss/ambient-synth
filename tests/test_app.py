@@ -100,8 +100,8 @@ def test_a_future_step_cannot_strand_the_score_or_reset_the_form(page):
     page.ok("POST", "/api/play")
     page.listen(12)
     c = page.app.room.conductor
-    # A clock sample jumped forward, then returned to the real audio time.
-    page.app.tick(999, .05)
+    # An out-of-range step left on the grid, even with a healthy clock.
+    c.next_step = 1000
     seq, bar, step = c.seq, c.bar, c.step
     assert c.next_step > 999
     page.batches.clear()
@@ -111,6 +111,42 @@ def test_a_future_step_cannot_strand_the_score_or_reset_the_form(page):
     assert first["k"] == step and first["bar"] == bar + (step == 0)
     assert page.notes() and all(12 <= n[0] < 15 for n in page.notes())
     assert c.next_step < 15 and not page.app.room.error and not c.error
+
+
+def test_ipad_clock_words_cannot_schedule_notes_or_move_the_grid(page):
+    page.ok("POST", "/api/preset/Golden Land o' Dreams, techno")
+    page.now = .2
+    page.ok("POST", "/api/play")
+    page.listen(226)
+    engine, c = page.app.engine, page.app.room.conductor
+    before = engine.time(), c.next_step, c.seq, engine.latency()
+    # The six score readings from the iPad, before subtracting the Play time.
+    for word in (1534734980, 1878332364, -2107397287, -469583091, -160345446, 148892199):
+        out = json.loads(page.app.tick(word, .05))
+        assert (engine.time(), c.next_step, c.seq, engine.latency()) == before
+        assert not out.get("batch", {}).get("notes")
+    page.batches.clear()
+    page.listen(1)
+    assert engine.rejected == 6 and c.seq > before[2] and page.notes()
+    assert all(226 <= n[0] < 229 for n in page.notes())
+
+
+def test_browser_clock_as_text_is_precise_and_a_real_pause_can_be_long(page, monkeypatch):
+    monkeypatch.setattr("ambient.engine.time.monotonic", lambda: page.now)
+    app = App()
+    app.request("0.2", "0.03", "POST", "/api/play")
+    page.now = 226.5
+    for n in (127, 217, 223, 227, 233, 239):
+        at = (226 * 375 + n - 42) / 375 + 42 / 375
+        reply = json.loads(app.tick(str(at), "0.003125"))
+        assert reply["score"]["now"] == at - .2
+        assert app.engine.latency() == .003125
+    assert app.engine.rejected == 0
+    for bad in ("nan", "inf", "undefined", "-123456789"):
+        app.tick(bad, "0.02")
+        assert app.engine.time() == at - .2
+    app.tick("227.5", "1878332364")
+    assert app.engine.time() == 227.5 - .2 and app.engine.latency() == .003125
 
 
 def test_a_missed_clock_read_cannot_poison_the_next_step(page):

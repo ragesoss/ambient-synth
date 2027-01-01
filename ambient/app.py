@@ -1,6 +1,7 @@
 """The page's requests, answered in the page: what a web service would say, as calls (web/worker.js).
 
-Each call says the time first: the score's seconds, and how far they run ahead of what is heard. Each answer is JSON,
+Each call says the time first: the score's seconds, and how far they run ahead of what is heard. The browser sends
+both as decimal strings to avoid passing floats across the language boundary. Each answer is JSON,
 with whichever of these there are:
 
 - status, data: a request's answer (400 and up: data's `detail` says what was wrong).
@@ -68,7 +69,7 @@ class App:
 
     # From the page
 
-    def request(self, now: float, latency: float, method: str, path: str, body: str | None = None) -> str:
+    def request(self, now: float | str, latency: float | str, method: str, path: str, body: str | None = None) -> str:
         self.engine.clock(now, latency)
         try:
             out = {"status": 200, "data": self._answer(method, path, json.loads(body) if body else {})}
@@ -78,18 +79,18 @@ class App:
             out = {"status": 400, "data": {"detail": str(e)}}
         return self._reply(out)
 
-    def tick(self, now: float, latency: float) -> str:
+    def tick(self, now: float | str, latency: float | str) -> str:
         self.engine.clock(now, latency)
         return self._reply({})
 
-    def arrived(self, now: float, latency: float, name: str) -> str:
+    def arrived(self, now: float | str, latency: float | str, name: str) -> str:
         """A recording is in Csound's tables: its voices play it from their next note."""
         self.engine.clock(now, latency)
         samples.LOADED.add(name)
         self.room.performance.apply(self.room.state)
         return self._reply({})
 
-    def fresh_audio(self, now: float, latency: float) -> str:
+    def fresh_audio(self, now: float | str, latency: float | str) -> str:
         """Same room, new Csound instance. Its recording tables are empty."""
         if self.engine.running:
             raise RuntimeError("cannot replace the sound during a performance")
@@ -105,7 +106,7 @@ class App:
         if self.room.playing:
             c = self.room.conductor
             out["score"] = {"seq": c.seq, "now": self.engine.time(), "next": c.next_step,
-                            "bar": c.bar, "step": c.step}
+                            "bar": c.bar, "step": c.step, "rejected": self.engine.rejected}
         batch = self.engine.take()
         if batch:
             out["batch"] = batch

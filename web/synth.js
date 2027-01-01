@@ -150,7 +150,10 @@ export class Synth {
   call(name, ...args) {
     const engine = this.engine;
     this.lastSent = engine?.useRenderTime ? engine.rendered - engine.offset : engine?.time() ?? 0;
-    return this.post(name, this.lastSent, this.engine?.latency() ?? 0, ...args);
+    // Keep doubles out of the JS → worker → Python argument conversion.
+    // On iPad we saw the low 32 bits of a timestamp arrive as a signed
+    // integer. Decimal strings round-trip the seconds without losing precision.
+    return this.post(name, String(this.lastSent), String(engine?.latency() ?? 0), ...args);
   }
 
   post(name, ...args) {

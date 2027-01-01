@@ -6,8 +6,8 @@ time from 0, as if Csound had just begun.
 """
 
 import json
-import math
 import re
+import time
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -68,6 +68,8 @@ class Engine:
         self._now = 0.0  # the score's time, s, as the page last said
         self._begun = 0.0  # that time when this playing began
         self._latency = 0.0
+        self._read_at = time.monotonic()
+        self.rejected = 0
         self._at = None
         self._serial = dict.fromkeys(TIMED, 0)
         self._pending = {}
@@ -80,12 +82,30 @@ class Engine:
 
     # From the page
 
-    def clock(self, now: float, latency: float = 0.0) -> None:
-        # A bad reading must not enter the grid or its JSON event stream.
-        if math.isfinite(now):
-            self._now = now
-        if math.isfinite(latency):
+    def clock(self, now: float | str, latency: float | str = 0.0) -> None:
+        # Decode the browser's decimal strings here. Local callers can still
+        # supply numbers. Check BEFORE scheduling, even for finite readings.
+        try:
+            now, latency = float(now), float(latency)
+        except (TypeError, ValueError, OverflowError):
+            self.rejected += 1
+            return
+        read_at = time.monotonic()
+        # A background tab may legitimately go minutes between updates.
+        # Wall time only bounds a jump, it never drives the score. Allow
+        # slack for queued replies and the first notes' clock calibration.
+        elapsed = max(0.0, read_at - self._read_at)
+        earliest = max(-1, self._now - 1) if self.running else -1
+        if not earliest <= now <= self._now + elapsed * 1.1 + 5:
+            self.rejected += 1
+            return
+        if now != self._now:
+            self._read_at = read_at
+        self._now = now
+        if 0 <= latency <= 5:
             self._latency = latency
+        else:
+            self.rejected += 1  # keep scheduling with the last good latency
 
     def take(self) -> dict | None:
         """What to pass to Csound since the last time, in this order: start, set, notes, stop."""

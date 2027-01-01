@@ -48,6 +48,7 @@ export function playbackReport(revision, synth, page) {
       `Page ${seconds(row.t)} s · frame age ${seconds(row.frame)} s`,
       `Reply ${row.reply} · pending ${row.pending} · read ${row.event}`,
       `Bar ${row.score?.bar ?? "–"} · step ${row.score?.step ?? "–"} · sent ${seconds(row.sent)} s`,
+      `Rejected clock readings ${row.score?.rejected ?? 0}`,
       ...lines.map(line => line.map(n => String(n).padStart(6)).join(" "))].join("\n");
   }
   function capture(reason) {

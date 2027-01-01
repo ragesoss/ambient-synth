@@ -668,6 +668,10 @@ build. The opening screen and About show the first seven characters of the commi
 and serve `_site/` as above.
 
 In a preview, tap the logo and choose **Report** to see the last few seconds of playback.
+Clock and Audio are the times read by the page and audio thread. Score starts at Play
+and Next is usually about a second ahead of it. The player passes both time and latency
+to Python as decimal strings to keep their precision on iPad. The report counts any
+clock readings the player discarded before scheduling.
 If the player detects a stall, a **Playback report** button appears. The report stays
 in the tab across reloads. It contains timing and activity counters. Nothing is sent.
 Run `node tests/preview.cjs webkit _site` against a preview build to simulate a stall.
