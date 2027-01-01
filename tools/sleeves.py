@@ -1,6 +1,25 @@
 """One turn through a written melody, printed as a record sleeve."""
 
+import hashlib
+import json
 from math import cos, sin, tau
+from pathlib import Path
+
+
+def edition(tune):
+    """The written line before a band moves the pickup or changes chart speed."""
+    return {"beats": tune["metre"] * sum(tune["parts"]),
+            "notes": [[start, duration, (pitch - 60) * 100]
+                      for start, duration, pitch, *_ in tune["pickup"] + tune["melody"]]}
+
+
+def catalogue(root):
+    for path in sorted((root / "tunes").glob("*.json")):
+        tune = json.loads(path.read_text(encoding="utf-8"))
+        score = edition(tune)
+        digest = hashlib.sha256(json.dumps(score, separators=(",", ":")).encode()).hexdigest()[:12]
+        yield tune, score, f"{path.stem}-{digest}.webp"
+
 
 # Paper and three inks. The melody chooses among them.
 PALETTES = (
@@ -20,8 +39,14 @@ PALETTES = (
 )
 
 
+def palette(notes):
+    # Total pitch weighted by time, in quarter-beats. Keep the same record label.
+    weight = round(sum(4 * p * d for _, d, p, *_ in notes))
+    return PALETTES[weight % len(PALETTES)].split()
+
+
 def sleeve(notes):
-    """Use only the written attacks, lengths and pitches, including the pickup."""
+    """The original ring drawing for a new tune awaiting a print."""
     line = sorted((start, length, pitch) for start, length, pitch, *_ in notes)
     first = line[0][0]
     span = max(t + d for t, d, _ in line) - first
@@ -30,9 +55,7 @@ def sleeve(notes):
     low = min(p for _, _, p in line)
     height = max(p for _, _, p in line) - low
 
-    # The total pitch weighted by time, in quarter-beats. No name, index or random seed.
-    weight = round(sum(4 * p * d for _, d, p in line))
-    paper, *inks = PALETTES[weight % len(PALETTES)].split()
+    paper, *inks = palette(line)
     turn = tau * (line[0][2] % 12) / 12
     rings = []
     for start, length, pitch in line:
@@ -51,3 +74,8 @@ def sleeve(notes):
                      f'<circle r="{r * .59 * length / longest:.3f}" fill="#{centre}"/></g>')
     return {"paper": "#" + paper, "label": "#" + inks[1], "rings": "".join(rings),
             "count": len(line), "lobes": len(lengths)}
+
+
+if __name__ == "__main__":  # input for covers.cjs
+    print(json.dumps([{"file": file, "score": score}
+                      for _, score, file in catalogue(Path(__file__).resolve().parents[1])]))

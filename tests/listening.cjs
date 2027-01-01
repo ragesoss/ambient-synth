@@ -966,9 +966,18 @@ const made = require("./made.cjs");
       await p.evaluate(() => { window.original = document.querySelector("#art canvas"); });
     },
     "a draft can be discarded, and the sleeve and credits stay with the composition": async () => {
+      assert.equal(await p.evaluate(() => performance.getEntriesByType("resource").filter(r => r.name.includes("/covers/")).length), 0);
       await click("#choices [data-action=music]");
       await wait("#pick[open]");
-      assert.equal(await root.locator(".cover").count(), 13);
+      const prints = root.locator("#tunes img.cover");
+      assert.equal(await prints.count(), 13);
+      const covers = await prints.evaluateAll(images => Promise.all(images.map(async image => {
+        image.loading = "eager";
+        await image.decode();
+        return [image.src, image.naturalWidth, image.naturalHeight];
+      })));
+      assert(covers.every(([src, w, h]) => src.endsWith(".webp") && w === 256 && h === 256));
+      assert.equal(new Set(covers.map(([src]) => src)).size, 13);
       await click('[data-tune="Lando\'s Wager"]');
       await click("#readTune");
       assert.match(await text("#liner"), /Sage Ross.*CC BY 4\.0/s);
@@ -999,9 +1008,12 @@ const made = require("./made.cjs");
       assert.equal(await root.locator("#liner a[href*='agpedia']").getAttribute("href"), "https://agpedia.org/big-sciota");
       await p.keyboard.press("Escape");
       await click('[data-tune="Cedar Point Reel"]');
+      const selected = await root.locator('#tunes [aria-pressed="true"] img.cover').getAttribute("src");
       await click("#genre");
       await click('#genres [aria-label="Dub"]');
       await click("#readTune");
+      assert.equal(await root.locator("#liner img.cover").getAttribute("src"), selected);
+      assert.match(await text("#liner"), /Unravel · Stray Signals/);
       assert.match(await text("#liner"), /Marcel Ardans.*No licence was given/);
       await click("#tuneInfo .close");
       await click("#pick .close");

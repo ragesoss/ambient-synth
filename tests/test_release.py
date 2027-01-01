@@ -66,6 +66,8 @@ def test_preview_identifies_itself_and_keeps_links_in_the_test_site(tmp_path, mo
     build.main()
     assert not list(site.glob("app-*/monitor.js"))
     assert not list(site.glob("app-*/preview.js"))
+    assert {p.name for p in (site / "covers").iterdir()} == {p.name for p in (build.ROOT / "web/covers").glob("*.webp")}
+    assert not any(p.suffix == ".onnx" or "unravel" in p.name or p.name.startswith("ort-wasm") for p in site.rglob("*"))
 
 
 def test_preview_cannot_be_a_release_or_use_an_invalid_id(tmp_path, monkeypatch):

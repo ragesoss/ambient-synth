@@ -451,9 +451,10 @@ export function startListening(player) {
   }
   $("readTune").onclick = () => {
     const print = prints[draft];
-    $("liner").innerHTML = '<figure>' + jacket(print) +
-      '<figcaption><b>' + print.count + ' notes · ' + print.lobes + ' note lengths</b>' +
-      'The tune goes around once. Each note draws a ring. Higher notes make bigger rings. Longer notes fill more of the center.</figcaption></figure>' +
+    const caption = print.image ?
+      '<b>Unravel · Stray Signals</b>The rhythm and contour of the tune’s ' + print.count + ' written notes shape this cover.' :
+      '<b>' + print.count + ' notes · ' + print.lobes + ' note lengths</b>Each note draws a ring. Higher notes make bigger rings. Longer notes fill more of the center.';
+    $("liner").innerHTML = '<figure>' + jacket(print) + '<figcaption>' + caption + '</figcaption></figure>' +
       tunePlacard(selection(), false);
     $("tuneInfo").showModal();
     $("tuneInfo").scrollTop = 0;

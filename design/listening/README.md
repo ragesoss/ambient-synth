@@ -41,17 +41,17 @@ The default matches turning on Evolve and melody evolution in the classic player
 
 The Wheel doubles as a map of the controls. Selecting a chord goes to that position in the loop editor, even for repeated chords. The scale, tuning, tempo, instruments, key centre, drum ring and melody labels lead to the corresponding controls. Show a hover or focus cue and highlight the destination. Preserve direct pitch editing, the scale lock, note inspection and phrase navigation. Moving between views and panels keeps the performance running.
 
-On wide screens the tunes sit in two rows of four. On phones the same sleeves appear in a compact list. Each print stays with its tune across arrangements. The selected record slides out a little, with an outline and a check mark to keep the selection clear without motion. The artwork playing behind the music is an independent choice in Gallery.
+On wide screens the tunes sit in a grid. On phones the same sleeves appear in a compact list. Each print stays with its tune across arrangements. The selected record slides out a little, with an outline and a check mark to keep the selection clear without motion. The artwork playing behind the music is an independent choice in Gallery.
 
 [The listening controls](../../web/listening.js) share one document and one performance with [the Wheel](../../web/wheel.js). A shadow root keeps the listening styles and buttons separate from the original panels. The Art canvas keeps its full size behind the placards and Wheel. The melody roll keeps following the lead under Art. The address carries the music, the artwork and its settings, plus `wheel=1` when looking at Wheel. `?classic=1` selects the previous layout for this browser tab and `?classic=0` switches back.
 
 ## One sleeve per melody
 
-[The drawing routine](../../tools/sleeves.py) takes the original notes, including the pickup, from the tune files at build time. It never sees the title, genre, chords, tempo, artist or position in the catalogue. Playback and Evolve leave the print alone.
+[Unravel by Stray Signals](https://github.com/ragesoss/stray-signals/blob/v0.19.0/covers/README.md) gives each written melody a print. The tune's contour, timing and intervals shape the image. [The score input](../../tools/sleeves.py) keeps pickups before beat zero and pitches in cents. The band, key chosen for playback and Evolve leave the print alone.
 
-Time goes around once, starting at the angle of the first pitch on a twelve-note circle. A smaller circle turns inside that movement. Each distinct note length adds a lobe to the path. One ring lands on this path at each onset. Its size follows pitch within the tune’s range, and the fraction filled at its center follows duration relative to the longest note. Later rings overlap earlier ones. The duration-weighted sum of pitches selects a palette. Pitch selects the ink for each ring. A fixed grain gives each sleeve the same paper texture.
+Music and Tune notes share the same 256 × 256 WebP. The site and offline archive contain only [finished covers](../../web/covers/). The filenames identify the written edition. A new or changed score gets the original ring drawing until its print is ready.
 
-Run `python3 -m pytest tests/test_sleeves.py` to check repeatability and the effect of changing a note. The build writes the SVG rings to a module that loads when Music first opens.
+To evaluate new prints locally, read the [terms for the separate generator](https://github.com/ragesoss/stray-signals/blob/v0.19.0/covers/README.md#credits-and-terms). Its use is limited to noncommercial research or evaluation. With Playwright and Chrome as for the browser tests, run `node tools/covers.cjs path/to/stray-signals-unravel-0.19.0.zip` using the [release add-on](https://github.com/ragesoss/stray-signals/releases/tag/v0.19.0). The tool verifies the ZIP and renders only missing prints, one at a time. Review the images, remove superseded editions and run `python3 -m pytest tests/test_sleeves.py`. Ordinary site builds use the checked-in images directly.
 
 ### Pictures that remember the last pass
 

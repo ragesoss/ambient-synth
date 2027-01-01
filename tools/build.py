@@ -232,11 +232,18 @@ def main(commit: str | None = None, preview: tuple[str, str] | None = None) -> N
     with zipfile.ZipFile(ROOT / "licences" / "stray-signals-source.zip") as source:
         for name in ("redsky/palettes.js", "upstream/palettes/colors.js"):
             app[name] = source.read(name)
-    # One cover per written tune, including the pickup. Only Music needs these.
+    # Copy only the stills for these editions. No cover renderer in the player or build.
     prints = {}
-    for path in sorted((ROOT / "tunes").glob("*.json")):
-        score = json.loads(path.read_text())
-        prints[score["name"]] = sleeves.sleeve(score["pickup"] + score["melody"])
+    (SITE / "covers").mkdir()
+    for tune, _, file in sleeves.catalogue(ROOT):
+        notes_in_tune = tune["pickup"] + tune["melody"]
+        cover = web / "covers" / file
+        if cover.is_file():
+            shutil.copy(cover, SITE / "covers" / file)
+            prints[tune["name"]] = {"image": f"covers/{file}", "count": len(notes_in_tune),
+                                     "label": "#" + sleeves.palette(notes_in_tune)[2]}
+        else:
+            prints[tune["name"]] = sleeves.sleeve(notes_in_tune)
     app["prints.js"] = module(prints=prints)
     # single notes, for other pages (web/notes.js): their orchestra, and their voices with where everything is
     levels = json.loads((ROOT / "tools" / "levels.json").read_text())
