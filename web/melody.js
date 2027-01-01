@@ -245,13 +245,13 @@ export function melodyView($, sv) {
 
 // Keep only this pass of the lead, including a band's own line. The wheel
 // also draws echoes, which have no place in the score.
-export function performanceView($, sv) {
+export function performanceView($, sv, wheelVisible) {
   const box = $("wheelMelody"), roll = $("takeRoll"), follow = $("takeFollow");
   const { label, playhead, grid } = drawing(sv);
   let score, pending, head, x, width, height, running = false, following = true;
   let index = 0, pass = 0, played = [], dirty = false;
-  const detail = $("takeDetail"), stage = $("stagebody");
-  const visible = () => !box.hidden && !stage.classList.contains("show-art");
+  const detail = $("takeDetail");
+  const visible = () => !box.hidden && wheelVisible();
   let timer;
   roll.onclick = (event) => {
     const note = event.target.closest("g")?.querySelector("title");
@@ -349,6 +349,7 @@ export function performanceView($, sv) {
     following = true;
     if (on) { index = pass = 0; played = []; }
     else if (pending) use(pending);
+    dirty = true;
     draw();
   }
   function move(step, fraction, events) {
@@ -366,6 +367,8 @@ export function performanceView($, sv) {
       played.push(n);
       if (crosses(score.phrases[index], n)) dirty = true;
     }
+    // Keep the current phrase while Art is up, without rebuilding its SVG
+    // for every note or moving a hidden playhead on every frame.
     if (!visible()) return;
     if (dirty) draw();
     if (!head || dirty) return;
@@ -384,5 +387,7 @@ export function performanceView($, sv) {
   new ResizeObserver(() => {
     if (roll.clientWidth && (width !== roll.clientWidth || height !== roll.clientHeight || dirty)) draw();
   }).observe(roll);
-  return { show, clear, playing, move, get index() { return index; } };
+  // Opening the Wheel needn't resize it, and the music may already be stopped.
+  function refresh() { if (dirty) draw(); }
+  return { show, clear, playing, move, refresh, get index() { return index; } };
 }

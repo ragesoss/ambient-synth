@@ -282,7 +282,11 @@ class Room:
         return self.status()
 
     def stop(self, fade_s: float = FADE_S) -> dict:
-        if self.playing or self.release_at:
+        if not fade_s:
+            # A stopped audio clock cannot play out a fade or a tail.
+            self.playing = False
+            self._release()
+        elif self.playing or self.release_at:
             self.engine.set("fade_s", fade_s)
             self.engine.set("fade", 0.0)
             self.playing = False
@@ -414,10 +418,13 @@ class Room:
             except Exception as e:  # keep playing what is scheduled
                 self.error = f"conductor: {e}"
         if self.release_at is not None and now >= self.release_at:
-            self.conductor.silence_texture()
-            self.engine.stop()
-            self.release_at = None
+            self._release()
             self.version += 1
+
+    def _release(self) -> None:
+        self.conductor.silence_texture()
+        self.engine.stop()
+        self.release_at = None
 
 
 def _checked(state: dict | None) -> dict:

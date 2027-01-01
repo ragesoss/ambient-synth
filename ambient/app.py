@@ -197,7 +197,7 @@ class App:
             case ("POST", "play"):
                 return room.play()
             case ("POST", "stop"):
-                return room.stop(STOP_FADE_S)
+                return room.stop(0 if body.get("stalled") else STOP_FADE_S)
             case ("POST", "sleep"):
                 minutes = body.get("minutes")
                 if isinstance(minutes, bool) or not isinstance(minutes, (int, float)) or not 0 <= minutes <= 240:

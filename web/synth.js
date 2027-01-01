@@ -42,6 +42,7 @@ export class Synth {
     // Resume in the tap, but timestamp Play only once the conductor is
     // ready too. Otherwise its next tick can skip the time spent loading.
     if (path === "/api/play") {
+      this.checkpoint = null;
       if (!this.engine) {
         // WebKit can report "running" with a stopped clock after a
         // suspend. Open fresh audio in the gesture, keeping the worker (and
@@ -63,7 +64,29 @@ export class Synth {
 
   // The page is looked at again: a phone may have stopped the sound meanwhile
   wake() {
+    this.checkpoint = null;
     if (this.playing) this.engine?.resume().catch(() => {});
+  }
+
+  // Check the actual audio clock on the page's existing once-a-second poll.
+  // No signal from a worklet can tell us that the audio thread itself stopped.
+  async poll() {
+    const engine = this.engine, clock = engine?.context;
+    if (!this.playing || document.hidden || clock?.state !== "running") {
+      this.checkpoint = null;
+    } else {
+      const at = clock.currentTime, now = performance.now();
+      if (this.checkpoint?.engine !== engine || this.checkpoint.at !== at) {
+        this.checkpoint = { engine, at, since: now };
+      } else if (now - this.checkpoint.since >= 3000) {
+        this.checkpoint = null;
+        const stopped = await this.request("POST", "/api/stop", { stalled: true });
+        this.retire(engine);
+        this.onFault("The audio clock stopped. Press Play to restart with the same settings.");
+        return stopped;
+      }
+    }
+    return this.request("GET", "/api/status");
   }
 
   // Keep the listener's library. A final tick while the home page loads

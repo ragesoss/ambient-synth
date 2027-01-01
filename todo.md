@@ -1,6 +1,6 @@
 # To do
 
-What is open, as of 2026-12-31. How to work here is in [CLAUDE.md](CLAUDE.md).
+What is open, as of 2027-01-01. How to work here is in [CLAUDE.md](CLAUDE.md).
 
 ## For review
 
@@ -43,6 +43,7 @@ Only tried in Chrome on a computer, at a phone's size and with a made-up microph
 
 ## Faults
 
+- **Playback stopped on iPad during Harmonium.** After several minutes the sound and art stopped together. The controls still worked and changing pictures showed a still. A restart played briefly before stalling again. The cause is open. Try [Golden Land in techno with Harmonium](https://modecollapse.ragesoss.com/golden-land-o-dreams-techno/harmonium/?evolve=100) for several passes, then check the Wheel for the current phrase. The hidden Wheel now tracks attacks without repainting. A stalled clock that still reports running will offer a fresh Play. If it happens again, keep the link and any error text.
 - **Audio under load.** In Chromium with a simulated touch screen, Golden Land in techno had intermittent audio underruns with The painted scroll and in sound-only mode on a busy machine. A later run with one to three painters had none. Compare both displays over a long session on the target device. Where supported, `modeCollapse.status().dropouts` counts underruns since the page opened.
 - **Listening preview, unconfirmed.** The fiddle and accompaniment can sound uneven in pitch and rhythm across multiple bars of the first pass of Mode Collapse. The listener heard it only in the preview. The fixed gap on an early Play was a separate problem. With instruments loaded, Aestus Lagoon and the same random choices, the preview and the published player (b2855ab) scheduled the same 451 notes over 32 bars in Chromium. Check on the affected device with the artwork running and paused. Note the bar, audio underruns and whether the recorded instruments have loaded.
 - **Dawn:** Stop in its first 10 seconds makes it louder for about 2.5 s before it fades. Probably `lineto` in Csound.

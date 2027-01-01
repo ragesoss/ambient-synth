@@ -139,6 +139,22 @@ def test_fresh_audio_reloads_recordings_and_starts_at_the_new_clock(page, monkey
     assert not any(n[1] >= 200 for n in page.notes())
 
 
+def test_a_stalled_clock_needs_no_more_ticks_to_release_the_engine(page):
+    page.ok("POST", "/api/preset/Golden Land o' Dreams, techno")
+    page.ok("PATCH", "/api/state", key="Bb", evolve={"rate": 0})
+    page.ok("POST", "/api/play")
+    page.listen(4)
+    before = page.ok("GET", "/api/status")
+    stopped = page.ok("POST", "/api/stop", stalled=True)
+    assert page.batches[-1]["stop"] and not stopped["playing"] and not stopped["fading"]
+    page.now = 0
+    page.app.fresh_audio(0, 0)
+    page.batches.clear()
+    again = page.ok("POST", "/api/play")
+    assert again["state"] == before["state"]
+    assert page.batches[0]["start"] and min(n[0] for n in page.notes()) < 1
+
+
 def test_settings_are_kept_for_the_next_visit(page):
     page.ok("PATCH", "/api/state", key="Bb")
     page.ok("POST", "/api/saved", name="Mine")

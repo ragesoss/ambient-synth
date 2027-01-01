@@ -367,7 +367,10 @@ function renderMelodyShape(s) {
 
 // The Wheel and pictures with melody memory share this score. Settings such as
 // how closely a player follows the melody do not change a single written note.
-const written = melodyView($, sv), take = performanceView($, sv);
+// Art leaves the Wheel laid out behind it in the listening view. Its size
+// alone can't tell us when there's a reason to paint it.
+const wheelVisible = () => !resting && (listening ? !$("app").inert : !$("stagebody").classList.contains("show-art"));
+const written = melodyView($, sv), take = performanceView($, sv, wheelVisible);
 const reading = () => !panels.melody.hidden && !record && (listening ? listener?.panelName === "melody" : onPhone() ? sheet === "music" : !art?.study || side === "controls");
 let scoreRequest = 0, scoreSource = null;
 async function renderScore(s) {
@@ -868,7 +871,8 @@ function renderProgStrips() {
   const s = status, hc = heardChord;
   if (!s) return;
   const ok = !!(s.playing && hc && hc.degs && hc.degs.length);
-  const sig = JSON.stringify([ok, ok && [hc.degs, hc.pos, hc.style, hc.prog], s.state.tones, !!$("cornerProg")]);
+  const cp = wheelVisible() && $("cornerProg");
+  const sig = JSON.stringify([ok, ok && [hc.degs, hc.pos, hc.style, hc.prog], s.state.tones, !!cp]);
   if (sig === progSig) return;
   progSig = sig;
   const label = !ok ? "" : hc.style === "Loop" ? "Loop" : hc.style === "Functional" ? "Cycle" : "So far";
@@ -877,8 +881,7 @@ function renderProgStrips() {
     return `<span data-chord="${i}" class="c${now ? " now" : ""}" style="${now ? `background:${col}` : `color:${col}`}">${esc(hc.prog[i])}</span>`;
   }).join("");
   $("progPanelStrip").innerHTML = ok && hc.style === "Loop" ? "" : html;
-  if ($("cornerProg")) {
-    const cp = $("cornerProg");
+  if (cp) {
     cp.innerHTML = html;
     const now = cp.querySelector(".c.now");
     if (now && cp.scrollWidth > cp.clientWidth) cp.scrollLeft = now.offsetLeft - cp.offsetLeft - cp.clientWidth / 2 + now.offsetWidth / 2;
@@ -1336,6 +1339,7 @@ function posOf(e) {
 
 function voiceOf(layer) { return status ? status.state.layers[layer].voice : ""; }
 function renderLines() {
+  if (!wheelVisible()) return;
   const line = (id, label, layer, e) => {
     const box = $(id);
     if (!box) return;
@@ -1356,7 +1360,7 @@ function noteName(e) {
 function spawn(e, ghost = 0) {
   const t0 = e.t, L = look();
   if (e.kind === "step") { lastStep = e; return; }
-  if (e.kind === "chord") { heardChord = { ...e }; renderProgStrips(); if (status) renderCorners(status); return; }
+  if (e.kind === "chord") { heardChord = { ...e }; renderProgStrips(); if (status && wheelVisible()) renderCorners(status); return; }
   if (e.kind === "bassheld") { heldBass = { ...e }; return; }
   if (e.kind === "drum") { drumHit(e, L); return; }
   if (e.kind === "stab") { fx.push({ type: "stab", t0, dur: 0.35, v: e.v }); return; }
@@ -2413,11 +2417,6 @@ function renderCorners(s) {
       `<div class="what" style="margin:0">${s.fading ? "" : "Press Play; the music fades in."}</div>`;
   }
   progSig = null; renderProgStrips();
-  // Keep these controls in place while the chord changes under the pointer.
-  write($("scaleName"), sc.notes.split(" ")[0] + " " + sc.name);
-  write($("tuningName"), sc.tuning);
-  $("scaleNotes").innerHTML = colouredNotes(st, sc);
-  write($("scaleFormula"), sc.formula);
   // bottom left: the chord's notes; the melody and bass lines below are filled as they play
   $("cBL").hidden = !n;
   if (n) {
@@ -2434,6 +2433,8 @@ function renderCorners(s) {
 }
 
 function renderStage(s) {
+  if (listening && !wheelVisible()) { renderChord(s); return; }
+  take.refresh();
   const body = $("stagebody");
   const W = body.clientWidth, H = body.clientHeight;
   if (!W || !H) return;
@@ -2542,7 +2543,13 @@ function render(s) {
   write($("scaleTuning"), `· ${ex.scale.name} · ${ex.scale.tuning}`);
   select($("families"), ex.scale.family || "");
   $("adaptive").classList.toggle("sel", !!st.adaptive);
-  if (changed("scaleInfo", ex.scale)) {
+  if (changed("scaleInfo", [ex.scale, st.tones])) {
+    // The Music placard reads the current mode even when the Wheel is hidden.
+    const sc = ex.scale;
+    write($("scaleName"), sc.notes.split(" ")[0] + " " + sc.name);
+    write($("tuningName"), sc.tuning);
+    $("scaleNotes").innerHTML = colouredNotes(st, sc);
+    write($("scaleFormula"), sc.formula);
     $("scaleInfo").innerHTML =
       `<span class="k">Notes</span><span class="mono">${esc(ex.scale.notes)}</span>` +
       `<span class="k">Degrees</span><span class="mono">${esc(ex.scale.formula)}</span>` +
@@ -2827,7 +2834,7 @@ function buildEvoLog(chips) {
 }
 
 async function poll() {
-  try { render(await api("GET", "/api/status")); }
+  try { render(await synth.poll()); }
   catch (e) { $("status").textContent = "not working"; toast(e.message); }
   setTimeout(poll, document.hidden ? 5000 : 1000);
 }

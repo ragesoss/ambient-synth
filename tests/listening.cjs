@@ -1013,10 +1013,26 @@ const made = require("./made.cjs");
       await click("#play");
       await wait("#notes .tune");
       assert.match(await text("#notes"), /Sage Ross.*Aestus Lagoon/s);
-      await p.waitForSelector("#takeRoll g.kept,#takeRoll g.varied", {state:"attached"});
+      // Hear the first phrase without painting it behind the art. The notes
+      // must be there immediately on opening the Wheel, even before a new attack.
+      await p.evaluate(async () => {
+        const app = JSON.parse(document.getElementById("baked").textContent).paths.app;
+        const { Art } = await import(new URL(app + "/art.js", document.baseURI));
+        const original = Art.prototype.frame;
+        window.heardNotes = 0;
+        Art.prototype.frame = function(now, events, how) {
+          heardNotes += events.filter(e => e.line && !e.ghost).length;
+          if (heardNotes >= 2) Art.prototype.frame = original;
+          return original.call(this, now, events, how);
+        };
+      });
+      await p.waitForFunction(() => heardNotes >= 2);
+      const played = p.locator("#takeRoll g.kept,#takeRoll g.varied");
+      assert.equal(await played.count(), 0);
       await click("#notesToggle");
       await click("#wheelView");
       await p.waitForSelector("#wheelMelody");
+      assert(await played.count() >= 2);
       assert(await p.evaluate(() => original === document.querySelector("#art canvas") && original.clientWidth === innerWidth));
       assert.equal(await p.textContent("#status"), "playing");
       await click("#artView");
@@ -1030,6 +1046,12 @@ const made = require("./made.cjs");
       await click("#silence");
       await ready();
       assert(await p.evaluate(() => original === document.querySelector("#art canvas")));
+      await click("#wheelView");
+      // A new phrase may have just started. Earlier attacks remain available.
+      if (!await played.count()) await p.click("#takePrev");
+      assert(await played.count() > 0);
+      assert.equal(await p.getAttribute("#takeRoll .playhead", "visibility"), "hidden");
+      await click("#artView");
     },
     "The Music placard keeps two evolutions, follows Undo and opens their settings on a phone": async () => {
       await click("#play");

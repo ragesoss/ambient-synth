@@ -11,6 +11,7 @@ const { site, browser, run, assert } = require("./site.cjs");
       window.clocks = [];
       window.AudioContext = class extends AudioContext {
         constructor(...args) { super(...args); clocks.push(this); }
+        get state() { return this.stuck && super.state === "suspended" ? "running" : super.state; }
         resume() { return window.refuse ? Promise.reject(Error("Activation required")) : super.resume(); }
       };
       window.AudioWorkletNode = class extends AudioWorkletNode {
@@ -152,6 +153,33 @@ const { site, browser, run, assert } = require("./site.cjs");
         await stopped();
         assert.deepEqual(errors,[]);
         assert.deepEqual(host.missing,[]);
+      },
+      "A frozen audio clock releases the player for a new Play without losing the tune or art": async () => {
+        await open("golden-land-o-dreams-techno/harmonium/");
+        await command("evolve",false);
+        await command("once");
+        const was = await command("play");
+        await p.waitForFunction(() => clocks.at(-1).currentTime > .5);
+        // Suspend real rendering but keep reporting a running context.
+        await p.evaluate(async () => {
+          const clock = clocks.at(-1);
+          clock.stuck = true;
+          await clock.suspend();
+        });
+        assert.equal((await status()).audio,"running");
+        await stopped();
+        assert.match((await status()).fault, /clock/i);
+        const next = await command("play");
+        assert(next.playing && !next.fault);
+        for (const k of ["tune","genre","key","tempo","picture","undo"]) assert.equal(next[k],was[k],k);
+        await p.waitForFunction(() => {
+          const clock = clocks.at(-1), samples = new Float32Array(clock.meter.fftSize);
+          clock.meter.getFloatTimeDomainData(samples);
+          return clocks.length === 2 && clock.currentTime > .5 && samples.some(x => Math.abs(x) > .001);
+        });
+        await command("stop");
+        await stopped();
+        assert.deepEqual(errors,[]);
       },
       "Sound-only opening and denied activation leave no open audio context": async () => {
         const s = await open("?display=sound");
