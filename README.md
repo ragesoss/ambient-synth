@@ -682,6 +682,12 @@ snapshot, **Copy report**, **Clear stats** or **Hide performance**.
 
 - The clock counts playback with the page visible. FPS counts the player's Art and
   Wheel frames. The report includes the average and the longest frame gap.
+- **Volume** is the player's own setting. Preview and production remember it separately.
+  In Wheel, use the volume slider at the top or open More → Playback on smaller screens.
+  **Signal present** means the synth sent sound to the browser in the last three seconds.
+  **No recent signal** can also mean a rest. The page cannot tell whether the device's
+  speakers are audible. Tap the overlay for the live reading and, where available,
+  the browser's audio session state.
 - Music heap measures how much memory the score worker's allocator has reserved inside
   WebAssembly. It can stay high when the allocator reuses memory. Where available,
   JS heap is the browser's estimate. Neither covers the whole tab or graphics hardware.

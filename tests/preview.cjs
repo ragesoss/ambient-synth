@@ -35,6 +35,7 @@ const { site, browser, assert } = require("./site.cjs");
         constructor(context, name, options) {
           super(context, name, options);
           if (name === "guard") this.port.addEventListener("message", e => {
+            if (context.withholdSignal) e.data.signal = false;
             if (e.data.signal) context.signal = e.data.time;
           });
         }
@@ -102,12 +103,29 @@ const { site, browser, assert } = require("./site.cjs");
     assert(await panel.isHidden());
     await p.goto(url + "&perf=1");
     await panel.waitFor();
+    await p.evaluate(() => modeCollapse.ready);
+    const setVolume = async value => assert((await p.evaluate(v => modeCollapse.command("volume", v), value)).ok);
+    await setVolume(0);
     await p.click("#play");
     await p.waitForFunction(() => {
       const panel = document.getElementById("performanceOverlay");
       return /[1-9]\d* FPS/.test(panel.innerText) && /[1-9]\d*\.\d MiB/.test(panel.innerText);
     });
+    assert.match(await panel.innerText(), /Volume 0%\s+Muted/);
+    assert(!(await panel.innerText()).includes("No issues"));
+    assert(!(await p.evaluate(() => clock.signal)));
+    await panel.click();
+    assert.match(await p.innerText("#liveAudio"), /Player volume 0% · Muted.*Wheel/);
+    await setVolume(0.6);
+    await p.waitForFunction(() => document.getElementById("liveAudio").textContent.includes("60% · Signal present"));
+    await p.click("#closeReport");
+    await p.evaluate(() => { clock.withholdSignal = true; });
+    await p.waitForFunction(() => document.getElementById("performanceOverlay").innerText.includes("No recent signal"));
     assert(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
+    await p.evaluate(() => { clock.withholdSignal = false; });
+    await p.waitForFunction(() => document.getElementById("performanceOverlay").innerText.includes("Signal present"));
+    assert(await p.evaluate(() => modeCollapse.status().playing && clock.signal));
+    console.log("ok    Silent playback distinguishes a muted player from missing synth output and follows recovery");
     const js = await p.evaluate(() => !!performance.memory);
     assert.equal((await panel.innerText()).includes("JS heap"), js);
     await p.waitForFunction(() => memoryReads >= 3);

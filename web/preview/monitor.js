@@ -31,12 +31,14 @@ export function performanceMonitor(revision, synth, watch, dialog, showReport) {
       }
     </style>
     <span class="run"><strong></strong><b></b></span>
+    <span class="audio"><span></span><b></b></span>
     <span>Music heap <b></b><svg viewBox="0 0 48 18" aria-hidden="true"><path fill="none" stroke="#ffd076" stroke-width="1.6"/></svg></span>
     <span>JS heap <b></b><svg viewBox="0 0 48 18" aria-hidden="true"><path fill="none" stroke="#a8c8ff" stroke-width="1.6"/></svg></span>
     <span class="issues"></span>`;
   document.body.append(panel);
   panel.onclick = showReport;
-  const time = panel.querySelector("strong"), [rate, heap, js] = panel.querySelectorAll("b");
+  const time = panel.querySelector("strong"), [rate, signal, heap, js] = panel.querySelectorAll("b");
+  const volume = panel.querySelector(".audio span");
   const [heapLine, jsLine] = panel.querySelectorAll("path"), issues = panel.querySelector(".issues");
   const toggle = dialog.querySelector("#togglePerformance"), reset = dialog.querySelector("#resetPerformance");
   const key = "mode-collapse.preview.performance";
@@ -59,10 +61,10 @@ export function performanceMonitor(revision, synth, watch, dialog, showReport) {
   }
 
   let elapsed, frames, last, gap, longest, since, ticks, drawn, total, events, memory, pending = false;
-  let points, period, current, peakHeap, peakJS, drops, rejected, drawing, savedAt;
+  let points, period, current, peakHeap, peakJS, drops, rejected, drawing, savedAt, audio;
   function clear() {
     elapsed = frames = last = gap = longest = since = ticks = drawn = total = 0;
-    peakHeap = peakJS = drops = rejected = drawing = current = null;
+    peakHeap = peakJS = drops = rejected = drawing = current = audio = null;
     events = []; points = []; period = 10000;
     savedAt = -Infinity;
     memory = {};
@@ -107,6 +109,12 @@ export function performanceMonitor(revision, synth, watch, dialog, showReport) {
   function paint() {
     time.textContent = clock(elapsed);
     rate.textContent = !since ? (elapsed ? "Stopped" : "Ready") : `${current?.fps ?? "–"} FPS`;
+    signal.parentNode.style.display = audio ? "" : "none";
+    if (audio) {
+      volume.textContent = `Volume ${audio.volume}%`;
+      signal.textContent = audio.signal;
+      signal.classList.toggle("warn", audio.warn);
+    }
     heap.textContent = `${mib(current?.heap)} MiB`;
     js.parentNode.style.display = current?.js == null ? "none" : "";
     js.textContent = `~${mib(current?.js)} MiB`;
@@ -114,12 +122,12 @@ export function performanceMonitor(revision, synth, watch, dialog, showReport) {
     else { heapLine.removeAttribute("d"); jsLine.removeAttribute("d"); }
     issues.classList.toggle("warn", !!total);
     issues.textContent = total ? `${total} · ${events.at(-1)}`
-      : !current && lastReport ? "Last run saved" : "No issues";
+      : !current && lastReport ? "Last run saved" : audio?.warn ? "Playback report" : "No issues";
   }
   function pause() {
     if (since) {
       watch(null);
-      drawing = null;
+      drawing = audio = null;
       since = last = frames = gap = 0;
       paint();
       save();
@@ -130,9 +138,10 @@ export function performanceMonitor(revision, synth, watch, dialog, showReport) {
     pending = false;
     memory = data.memory;
   }
-  function sample(row) {
+  function sample(row, output) {
     if (!enabled) return;
     if (!row) return pause();
+    audio = output;
     const now = performance.now();
     // Never queue more probes behind a worker that stopped answering.
     if (!pending) {
