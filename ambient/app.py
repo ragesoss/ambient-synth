@@ -5,6 +5,7 @@ with whichever of these there are:
 
 - status, data: a request's answer (400 and up: data's `detail` says what was wrong).
 - batch: what to pass to Csound (ambient/engine.py).
+- score: the conductor's position after scheduling, independent of the picture's event reader.
 - wanted: recordings to fetch, {name: where its sound goes} (ambient/samples.py). `arrived` says one is in.
 - keep: the settings and your own presets, to be given back at the next visit.
 
@@ -101,6 +102,10 @@ class App:
 
     def _reply(self, out: dict) -> str:
         self.room.tick()
+        if self.room.playing:
+            c = self.room.conductor
+            out["score"] = {"seq": c.seq, "now": self.engine.time(), "next": c.next_step,
+                            "bar": c.bar, "step": c.step}
         batch = self.engine.take()
         if batch:
             out["batch"] = batch
@@ -196,6 +201,12 @@ class App:
                 return room.undo()
             case ("POST", "play"):
                 return room.play()
+            case ("POST", "realign"):
+                # Another request might already have advanced the music, or
+                # the listener might have stopped it while this was in flight.
+                if room.playing and self.engine.running and body.get("seq") == room.conductor.seq:
+                    room.conductor.realign(self.engine.time())
+                return room.status()
             case ("POST", "stop"):
                 return room.stop(0 if body.get("stalled") else STOP_FADE_S)
             case ("POST", "sleep"):

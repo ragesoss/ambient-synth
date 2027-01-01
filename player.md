@@ -23,6 +23,8 @@ The API controls the page’s own synthesizer. Commands are unavailable while a 
 
 While playing, the page uses the later of the time it reads from the audio context and the time already rendered by the audio thread. If both stand still across foreground status polls for three seconds while running, or six seconds during an interruption, the player stops, closes the context and reports a fault. A failed audio processor also triggers a stop. Play starts a fresh context with the current settings. A quiet passage still advances the clock.
 
+If the audio clock advances for two seconds without a new score event, the player asks the conductor to resume at the next sixteenth. If score time also stopped, the player uses timestamps from the audio thread for the rest of that audio context. This preserves the tune, Evolve history and place in the form.
+
 ## Status
 
 | Field | Meaning |

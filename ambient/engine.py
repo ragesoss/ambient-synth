@@ -6,6 +6,7 @@ time from 0, as if Csound had just begun.
 """
 
 import json
+import math
 import re
 from contextlib import contextmanager
 from pathlib import Path
@@ -80,7 +81,11 @@ class Engine:
     # From the page
 
     def clock(self, now: float, latency: float = 0.0) -> None:
-        self._now, self._latency = now, latency
+        # A bad reading must not enter the grid or its JSON event stream.
+        if math.isfinite(now):
+            self._now = now
+        if math.isfinite(latency):
+            self._latency = latency
 
     def take(self) -> dict | None:
         """What to pass to Csound since the last time, in this order: start, set, notes, stop."""

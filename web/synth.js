@@ -42,7 +42,7 @@ export class Synth {
     // Resume in the tap, but timestamp Play only once the conductor is
     // ready too. Otherwise its next tick can skip the time spent loading.
     if (path === "/api/play") {
-      this.checkpoint = null;
+      this.checkpoint = this.progress = null;
       if (!this.engine) {
         // WebKit can report "running" with a stopped clock after a
         // suspend. Open fresh audio in the gesture, keeping the worker (and
@@ -64,7 +64,7 @@ export class Synth {
 
   // The page is looked at again: a phone may have stopped the sound meanwhile
   wake() {
-    this.checkpoint = null;
+    this.checkpoint = this.progress = null;
     if (this.playing) this.engine?.resume().catch(() => {});
   }
 
@@ -73,7 +73,7 @@ export class Synth {
   async poll() {
     const engine = this.engine, clock = engine?.context;
     if (!this.playing || document.hidden || !clock) {
-      this.checkpoint = null;
+      this.checkpoint = this.progress = null;
     } else {
       const at = engine.clock(), now = performance.now(), state = clock.state;
       if (this.checkpoint?.engine !== engine || this.checkpoint.at !== at || this.checkpoint.state !== state) {
@@ -91,7 +91,28 @@ export class Synth {
         return stopped;
       }
     }
-    return this.request("GET", "/api/status");
+    // Status itself runs a scheduling pass. Check its result, not the
+    // picture's last poll, which may be paused or still in flight.
+    const status = await this.request("GET", "/api/status");
+    if (!status.playing || !this.playing || !this.score || !clock || this.engine !== engine || document.hidden) {
+      this.progress = null;
+      return status;
+    }
+    const { seq, now } = this.score, at = engine.clock();
+    if (this.progress?.seq !== seq) {
+      this.progress = { seq, at, now, rendered: engine.rendered };
+    } else if (at - this.progress.at >= 2) {
+      // Even a completely silent bar has a step event every sixteenth.
+      // Let the worker resume at the missing step with the same players.
+      this.onStall?.("Score stopped advancing");
+      // If even the time the worker received stood still, use the audio
+      // thread's timestamps directly for the rest of this context. They
+      // share the original calibration and arrive five times a second.
+      if (now <= this.progress.now && engine.rendered > this.progress.rendered) engine.useRenderTime = true;
+      this.progress = null;
+      return this.request("POST", "/api/realign", { seq });
+    }
+    return status;
   }
 
   // Keep the listener's library. A final tick while the home page loads
@@ -126,7 +147,11 @@ export class Synth {
     this.ticking = false;
   }
 
-  call(name, ...args) { return this.post(name, this.engine?.time() ?? 0, this.engine?.latency() ?? 0, ...args); }
+  call(name, ...args) {
+    const engine = this.engine;
+    this.lastSent = engine?.useRenderTime ? engine.rendered - engine.offset : engine?.time() ?? 0;
+    return this.post(name, this.lastSent, this.engine?.latency() ?? 0, ...args);
+  }
 
   post(name, ...args) {
     if (this.failure) return Promise.reject(this.failure);
@@ -147,6 +172,7 @@ export class Synth {
     try { a = JSON.parse(answer); }
     catch { reject(new Error("The conductor returned an unreadable reply.")); return; }
     if (a.data && "playing" in a.data) this.playing = a.data.playing;
+    this.score = a.score;
     if (a.batch) this.engine?.send(a.batch);
     if (a.keep && !this.resetting) keep(JSON.stringify(a.keep));
     if (this.engine) for (const [name, parts] of Object.entries(a.wanted || {})) this.fetch(name, parts);

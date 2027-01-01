@@ -41,11 +41,13 @@ export function playbackReport(revision, synth, page) {
   function describe(reason) {
     const row = rows.at(-1);
     if (!row) return "";
-    const lines = [["Page", "Clock", "Audio", "Reply", "Event"],
-      ...rows.map(r => [seconds(r.t), seconds(r.clock), seconds(r.audio), r.reply, r.event])];
+    const lines = [["Clock", "Audio", "Score", "Next", "Event"],
+      ...rows.map(r => [seconds(r.clock), seconds(r.audio), seconds(r.score?.now), seconds(r.score?.next), r.score?.seq ?? "–"])];
     return [`Preview ${revision} · ${row.picture || "Wheel"}`, reason,
       `Audio ${row.state} · last signal ${seconds(row.signal)} s`,
-      `Frame age ${seconds(row.frame)} s · pending ${row.pending}`,
+      `Page ${seconds(row.t)} s · frame age ${seconds(row.frame)} s`,
+      `Reply ${row.reply} · pending ${row.pending} · read ${row.event}`,
+      `Bar ${row.score?.bar ?? "–"} · step ${row.score?.step ?? "–"} · sent ${seconds(row.sent)} s`,
       ...lines.map(line => line.map(n => String(n).padStart(6)).join(" "))].join("\n");
   }
   function capture(reason) {
@@ -62,7 +64,7 @@ export function playbackReport(revision, synth, page) {
     const now = performance.now(), p = page(), c = engine.context;
     const row = { t: now / 1000, picture: p.picture, state: c.state, clock: c.currentTime,
       audio: engine.rendered, signal: engine.lastSignal, reply: synth.lastReply, pending: synth.calls.size,
-      event: p.evSeq, frame: p.resting ? null : (now - p.lastFrame) / 1000 };
+      score: synth.score, sent: synth.lastSent, event: p.evSeq, frame: p.resting ? null : (now - p.lastFrame) / 1000 };
     rows.push(row);
     if (rows.length > 6) rows.shift();
     if (engine.failed) capture(engine.failed);
@@ -72,7 +74,8 @@ export function playbackReport(revision, synth, page) {
     else if (rows.length >= 5) {
       const before = rows.at(-5);
       if (row.reply === before.reply) capture("No reply from the conductor");
-      else if (row.event === before.event) capture("No new score events");
+      else if (row.event === before.event) capture(row.score?.seq === before.score?.seq
+        ? "No new score events" : "Picture stopped receiving events");
       else if (row.audio === before.audio) capture("No audio thread updates");
       else if (row.frame > 4) capture("Animation paused");
     }

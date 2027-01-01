@@ -6,6 +6,25 @@ const { site, browser, assert } = require("./site.cjs");
   try {
     const c = await b.newContext({ viewport: { width: 1024, height: 768 }, hasTouch: true });
     await c.addInitScript(() => {
+      window.Worker = class extends Worker {
+        constructor(url, options) {
+          super(url, options);
+          if (String(url).endsWith("/worker.js")) this.addEventListener("message", ({ data }) => {
+            if (!data.answer) return;
+            const result = JSON.parse(data.answer);
+            if (result.data?.seq != null) window.read = result.data.seq;
+            if (result.score) window.score = result.score;
+          });
+        }
+        postMessage(message, ...more) {
+          if (message.name === "request" && message.args[3] === "/api/realign") {
+            window.recoveries = (window.recoveries || 0) + 1;
+            window.recovery = { seq: score.seq, at: clock.currentTime };
+            clock.signal = false;
+          }
+          return super.postMessage(message, ...more);
+        }
+      };
       window.AudioContext = class extends AudioContext {
         constructor(...args) { super(...args); window.clock = this; }
         get state() { return super.state === "suspended" && this.frozen ? "running" : super.state; }
@@ -14,7 +33,7 @@ const { site, browser, assert } = require("./site.cjs");
         constructor(context, name, options) {
           super(context, name, options);
           if (name === "guard") this.port.addEventListener("message", e => {
-            if (e.data.signal) context.signal = true;
+            if (e.data.signal) context.signal = e.data.time;
           });
         }
       };
@@ -43,13 +62,32 @@ const { site, browser, assert } = require("./site.cjs");
     await p.waitForFunction(() => modeCollapse.status().audio === "closed");
     await p.click("#play");
     await p.waitForFunction(() => modeCollapse.status().playing && clock.signal);
+    await p.evaluate(async () => {
+      // Keep the page's scheduling timestamp stuck, including after recovery.
+      // Both audio clocks, the worker and event polling still run.
+      const folder = JSON.parse(document.getElementById("baked").textContent).paths.app;
+      const { Engine } = await import(new URL(folder + "/engine.js", document.baseURI));
+      const time = Engine.prototype.time;
+      Engine.prototype.time = function () { return this.heldAt ??= time.call(this); };
+    });
+    await p.waitForFunction(() => window.recovery && clock.signal > recovery.at + 5 &&
+      score.seq > recovery.seq + 30 && window.read > recovery.seq + 30);
+    assert.equal(await p.evaluate(() => window.recoveries), 1);
+    const recovered = await p.evaluate(() => modeCollapse.status());
+    assert(recovered.playing && !recovered.fault && recovered.picture === s.picture);
+    await p.click("#reportAlert");
+    const stalled = await p.innerText("#playbackReport pre");
+    assert.match(stalled, /Score stopped advancing|No new score events/);
+    assert.match(stalled, /Score\s+Next\s+Event/);
+    await p.click("#closeReport");
+    console.log("ok    Stalled score, live audio clock and replies. Music and picture events resume without a tap");
     await p.reload();
     await p.waitForFunction(() => window.modeCollapse);
     await p.evaluate(() => modeCollapse.ready);
     await p.setViewportSize({ width: 320, height: 640 });
     await p.click(".brand");
     await p.click("#openReport");
-    assert.equal(await p.innerText("#playbackReport pre"), report);
+    assert.equal(await p.innerText("#playbackReport pre"), stalled);
     assert(await p.locator("#playbackReport").evaluate(el => el.scrollWidth <= el.clientWidth));
     assert.deepEqual(errors, []);
     assert.deepEqual(host.missing, []);

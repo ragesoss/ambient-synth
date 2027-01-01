@@ -553,9 +553,22 @@ class Conductor:
         """The lowest and the highest note that a line of its own may have."""
         return melody_range(self.state["shape"]["height"], wide)
 
+    def realign(self, now: float) -> None:
+        """Resume at the next unplayed sixteenth without restarting the band."""
+        self.next_step = now + 0.05
+        self.chord_end = self.next_melody = self.next_step
+        self.change_now = True
+        self.tempo_queue.clear()
+        self.events.clear()  # old timestamps are no longer in this clock's range
+
     def tick(self, on_bar=None) -> None:
         now = self.engine.time()
-        if self.next_step < now:  # after a pause: catch up instead of piling notes
+        # We plan at most LOOKAHEAD plus one sixteenth (at most .3 s).
+        # Leave room for small clock corrections, but never wait indefinitely
+        # for a step left far in the future by a transient clock jump.
+        if not self.next_step <= now + LOOKAHEAD + 1:
+            self.realign(now)
+        elif self.next_step < now:  # after a pause: catch up instead of piling notes
             self.next_step = now + 0.05
         while self.next_step <= now + LOOKAHEAD:
             try:

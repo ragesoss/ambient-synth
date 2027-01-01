@@ -95,6 +95,56 @@ def test_the_notes_keep_coming_a_little_ahead_of_the_clock(page):
     assert len(at) > 50 and max(at) > 10 and max(at) < 13
 
 
+def test_a_future_step_cannot_strand_the_score_or_reset_the_form(page):
+    page.ok("POST", "/api/preset/Golden Land o' Dreams, techno")
+    page.ok("POST", "/api/play")
+    page.listen(12)
+    c = page.app.room.conductor
+    # A clock sample jumped forward, then returned to the real audio time.
+    page.app.tick(999, .05)
+    seq, bar, step = c.seq, c.bar, c.step
+    assert c.next_step > 999
+    page.batches.clear()
+    page.listen(1)
+    events = page.ok("GET", f"/api/events?since={seq}")["events"]
+    first = next(e for e in events if e["kind"] == "step")
+    assert first["k"] == step and first["bar"] == bar + (step == 0)
+    assert page.notes() and all(12 <= n[0] < 15 for n in page.notes())
+    assert c.next_step < 15 and not page.app.room.error and not c.error
+
+
+def test_a_missed_clock_read_cannot_poison_the_next_step(page):
+    page.ok("POST", "/api/play")
+    page.listen(2)
+    c = page.app.room.conductor
+    c.next_step = float("nan")
+    seq = c.seq
+    page.listen(1)
+    assert c.seq > seq and 3 < c.next_step < 5
+
+
+def test_realign_checks_the_live_sequence_and_keeps_the_music(page):
+    page.ok("POST", "/api/preset/Golden Land o' Dreams, techno")
+    page.ok("POST", "/api/play")
+    page.listen(3)
+    r = page.app.room
+    c = r.conductor
+    seq, step, history, state = c.seq, c.step, r.history_id, r.state
+    # Simulate a responsive worker receiving the same time repeatedly.
+    for _ in range(10):
+        assert json.loads(page.app.tick(page.now, .05))["score"]["seq"] == seq
+    out = page.ask("POST", "/api/realign", seq=seq)
+    assert out["score"]["seq"] > seq and out["batch"]["notes"]
+    assert c.events[0]["seq"] > seq and next(e["k"] for e in c.events if e["kind"] == "step") == step
+    assert r.history_id == history and r.state is state and r.playing
+    # A delayed retry cannot duplicate notes or start a stopped performance.
+    after = c.seq
+    assert "batch" not in page.ask("POST", "/api/realign", seq=seq)
+    page.ok("POST", "/api/stop", stalled=True)
+    assert not page.ok("POST", "/api/realign", seq=after)["playing"]
+    assert c.seq == after
+
+
 def test_nothing_sounds_until_play(page):
     page.ok("POST", "/api/preset/Cedar Point Reel")
     page.listen(2)
