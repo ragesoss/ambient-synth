@@ -654,6 +654,7 @@ each rule is tried on every tune, genre and key, and not on a few; for its sound
 
 ### Testing on other devices
 
+Open [Mode Collapse Preview](https://ragesoss.github.io/mode-collapse-preview/) on any device.
 The preview workflow runs only on the `preview` branch of `ragesoss/mode-collapse-preview`.
 To update that site from a commit ready for public testing, run
 `git push git@github.com:ragesoss/mode-collapse-preview.git HEAD:refs/heads/preview`.
