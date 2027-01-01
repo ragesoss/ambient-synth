@@ -427,11 +427,12 @@ const made = require("./made.cjs");
       } finally { await fresh.close(); }
     },
     "The painted scroll remembers the chord through a new voicing and hears the recording's estimated root": async () => {
-      const fresh = await b.newContext();
+      const fresh = await b.newContext({ hasTouch:true, viewport:{width:1024,height:768}, deviceScaleFactor:2 });
       const q = await fresh.newPage();
       q.on("pageerror", e => errors.push(e.message));
       try {
         await q.goto(ours.url + "?study=Light+%26+Ink");
+        await q.evaluate(() => modeCollapse.ready);
         const result = await q.evaluate(async () => {
           const app = JSON.parse(document.getElementById("baked").textContent).paths.app;
           const { Art, scroll } = await import(new URL(app + "/art.js", document.baseURI));
@@ -452,6 +453,11 @@ const made = require("./made.cjs");
           const chord = {kind:"chord", key:9, root:0, pos:1, tones:[[2,5,9],[0,3,7]]};
           const first = art.frame(0, [{...chord,t:0}]);
           const seen = [await ink(0)];
+          // On a touch screen the paper moves between brush passes, even during a rest.
+          art.frame(1/64, []);
+          const rest = Number(canvas.dataset.at);
+          art.frame(2/64, [], {held:true});
+          const held = Number(canvas.dataset.at);
           art.frame(1, [{...chord,t:1,tones:[[],[0,4,7]]}]);
           seen.push(await ink(1));
           const back = art.frame(2, [{...chord,t:2,notes:[{at:700},{at:1200},{at:1500}]}]);
@@ -461,11 +467,13 @@ const made = require("./made.cjs");
           art.muted.add("chord");
           const muted = art.frame(5, [{...chord, t:5}]);
           art.show(null);
-          return {first, back, hits, seen, recorded, muted, fail,
+          return {first, back, hits, seen, recorded, muted, fail, rest, held,
             invalid:scroll.link.read(new URLSearchParams("seed=1e5&inks=VanGogh,Klein,Bay,unknown&colorBy=4"))};
         });
         assert.deepEqual(result.fail, []);
         assert.deepEqual(result.seen, [true,true,true]);
+        assert.equal(result.rest, 0.5);
+        assert.equal(result.held, result.rest);
         for (const sent of [result.first, result.back, result.hits]) assert.deepEqual(sent[0].tones, [900,0,400]);
         assert.equal(result.recorded[0].pitch, 500);
         assert(!("tones" in result.recorded[0]));

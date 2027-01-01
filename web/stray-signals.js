@@ -1,5 +1,5 @@
 /*!
-Stray Signals 0.18.0
+Stray Signals 0.18.2
 Original project code · BSD-2-Clause
 
 SF12 · Igor Spasić · Gȧrt
@@ -727,7 +727,7 @@ Stray Signals converted the swatches and their selection order to JavaScript.
 */
 
 // package.json
-var version = "0.18.0";
+var version = "0.18.2";
 
 // design/unison/palette.js
 var pc = (n2) => (n2 % 12 + 12) % 12;
@@ -5817,8 +5817,8 @@ function fold(xy2, w, h2, across, { angle, centre: c, tilt, scale: scale5, offse
   }
   return down;
 }
-function cell(id) {
-  const density2 = densities[id], stride8 = density2 + 2;
+function cell(id, scale5) {
+  const density2 = Math.round(densities[id] * scale5), stride8 = density2 + 2;
   const ink4 = new Uint32Array(stride8 * stride8);
   const motif = motifs[id]({ id, size: ink4.length, stride: stride8, density: density2 });
   const light2 = packed("#ffce8d");
@@ -5919,12 +5919,13 @@ function mirrorsFor(state, w, h2, details) {
 }
 function renderKaleidoblot(w = width, h2 = height) {
   const cells = [];
+  const scale5 = Math.max(0.5, Math.min(1, h2 / height));
   const xy2 = new Float32Array(2 * w * h2);
   let down, across, previous, lastFolds;
   return (state, pixels, reduced, details) => {
     const { inks: inks10, shape: shape2, folds, title } = mirrorsFor(state, w, h2, details);
     for (const ink4 of inks10) {
-      const draw3 = cells[ink4.id] ??= cell(ink4.id);
+      const draw3 = cells[ink4.id] ??= cell(ink4.id, scale5);
       ink4.colour = draw3(state, reduced, ink4.ink);
     }
     const columns2 = !state.variation && inks10.length === 1 && inks10[0].id !== 5 ? Math.ceil(w / 2) : w;
@@ -14881,9 +14882,9 @@ var source_files_default = {
       ["p6.glsl", "GLSL", 54, "https://git.ediblemonad.dev/art-playground-love/tree/art/kaleidoscope/p6.glsl?id=0b30f1d0e66e3019f94b929cf1a2f54d788e108f"]
     ],
     adaptation: [
-      ["studies/kaleidoblot/gl.js", "JavaScript", 170],
-      ["studies/kaleidoblot/shaders.js", "JavaScript", 269],
-      ["studies/kaleidoblot/index.js", "JavaScript", 272],
+      ["studies/kaleidoblot/gl.js", "JavaScript", 209],
+      ["studies/kaleidoblot/shaders.js", "JavaScript", 298],
+      ["studies/kaleidoblot/index.js", "JavaScript", 273],
       ["studies/kaleidoblot/motifs.js", "JavaScript", 426],
       ["studies/kaleidoblot/mirrors.js", "JavaScript", 144],
       ["studies/kaleidoblot/turns.js", "JavaScript", 68],
@@ -15036,13 +15037,15 @@ var source_files_default = {
       ["PNWColors.R", "R", 121, "https://github.com/jakelawlor/PNWColors/blob/f16a14fcb0a1f93741e1acec221ce6391d93f0fa/R/PNWColors.R"]
     ],
     adaptation: [
-      ["redsky/mount.js", "JavaScript", 169],
+      ["redsky/mount.js", "JavaScript", 196],
+      ["redsky/display.js", "JavaScript", 153],
+      ["redsky/strokes.js", "JavaScript", 86],
       ["redsky/current.js", "JavaScript", 51],
-      ["redsky/landscape.js", "JavaScript", 227],
+      ["redsky/landscape.js", "JavaScript", 229],
       ["redsky/field.js", "JavaScript", 27],
       ["redsky/palettes.js", "JavaScript", 118],
       ["redsky/wash.js", "JavaScript", 148],
-      ["redsky/river.js", "JavaScript", 250],
+      ["redsky/river.js", "JavaScript", 383],
       ["redsky/studio.js", "JavaScript", 3],
       ["walk/chord-names.js", "JavaScript", 21],
       ["walk/listen.js", "JavaScript", 161]
@@ -15274,7 +15277,7 @@ var pieces = {
   "The painted scroll": [
     source2("2018-12-11", "https://github.com/LingDong-/shan-shui-inf/commit/9f754d2b2e73495db7883d4d4055a7b0903b0454"),
     "Follow one ridge from the bare paper on the right. Lingdong Huang’s {Shan, Shui}* draws the mountains, trees and tiny boats from a seed. Colour reaches them a little later. In Adam Hyland’s Red Sky, a brush can lift wet oil and carry it to a neighbouring slope.",
-    "Stray Signals listens for phrases with Far afield, or brings back a palette when the harmony returns. Melody revisits the ink using each stretch’s own colours. Bass pulls wet paint sideways. Once the oil sets, the marks travel with the paper."
+    "Follow the broad brush down the paper and back up. Far afield listens for a new phrase to change the palette, or you can follow the harmony. Melody adds finer strokes in each stretch’s own colours. Bass pulls wet paint sideways."
   ],
   SF12: [
     gartDate("2026-08-25", "73f777650a6930bb323d18dab44033744c76d272"),
@@ -15897,7 +15900,7 @@ var Sheets = (() => {
   const circle = (a) => [cos33(a), sin38(a), 0];
   const unit2 = (v) => mul(v, 1 / Math.hypot(...v));
   const cross2 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  const divisions = 6, lanes = 2, fill2 = 3;
+  const divisions2 = 6, lanes = 2, fill2 = 3;
   function net(map) {
     const { n: n2, faces } = map;
     const angle = (i) => tau18 * i / n2;
@@ -15918,13 +15921,13 @@ var Sheets = (() => {
         p2[2] = height8 * 16 * t * t * u2 * u2;
         return p2;
       };
-      const line = range(divisions + 1, (k) => {
-        const t = k / divisions;
+      const line = range(divisions2 + 1, (k) => {
+        const t = k / divisions2;
         const D2 = unit2(add(path2(t + 1e-4), mul(path2(t - 1e-4), -1)));
         const side7 = unit2(cross2([0, 0, 1], D2));
         const above = cross2(D2, side7);
         const offset = add(mul(side7, cos33(PI27 * t)), mul(above, sin38(PI27 * t)));
-        const id = k === 0 ? i : k === divisions ? j : vertex5(path2(t));
+        const id = k === 0 ? i : k === divisions2 ? j : vertex5(path2(t));
         return { id, offset };
       });
       seams.set(i * n2 + j, line);
@@ -15932,7 +15935,7 @@ var Sheets = (() => {
     }
     const rings = faces.map((face) => range(lanes + 1, (row) => face.flatMap(([i, j, s]) => {
       const corner6 = mul(circle(direction3(i, j) + s * PI27 / (n2 - 1)), 1 / sin38(PI27 / (n2 - 1)));
-      return range(divisions, (k) => {
+      return range(divisions2, (k) => {
         const { id, offset } = seams.get(i * n2 + j)[k];
         if (!row) return id;
         return vertex5(add(points[id], mul(k === 0 ? corner6 : mul(offset, s), width10 * row / lanes)));
@@ -16035,7 +16038,7 @@ var Sheets = (() => {
     }
     let index3 = 0;
     const strips = map.faces.map((f2) => {
-      const columns2 = f2.length * divisions;
+      const columns2 = f2.length * divisions2;
       const grid3 = range((lanes + fill2) * size7 + 1, () => []);
       for (let r = 0; r < lanes + fill2; r++) for (let j = 0; j < columns2; j++) {
         square(index3, size7, (x, y, id) => {
@@ -16045,7 +16048,7 @@ var Sheets = (() => {
       }
       return grid3;
     });
-    const caps = map.faces.map((f2) => range(f2.length * divisions, () => {
+    const caps = map.faces.map((f2) => range(f2.length * divisions2, () => {
       const patch = range(size7 / 2 + 1, () => []);
       square(index3, size7 / 2, (x, y, id) => {
         patch[y][x] = id;
@@ -16055,7 +16058,7 @@ var Sheets = (() => {
     }));
     if (index3 !== polygons.length) throw Error("Unvisited face");
     function place(face, t, r) {
-      const grid3 = strips[face], u2 = mod(t, map.faces[face].length) * divisions * size7;
+      const grid3 = strips[face], u2 = mod(t, map.faces[face].length) * divisions2 * size7;
       const v = r * lanes * size7, x = Math.min(grid3[0].length - 2, floor34(u2));
       const y = Math.min(grid3.length - 2, floor34(v));
       const row = (j) => mix7(points[grid3[j][x]], points[grid3[j][x + 1]], u2 - x);
@@ -16073,7 +16076,7 @@ var Sheets = (() => {
     const phase = mod(time, 2 * length3);
     return { distance: mod(phase, length3), rubbing: phase >= length3 };
   }
-  return { model, state, divisions };
+  return { model, state, divisions: divisions2 };
 })();
 var Impression = (() => {
   "use strict";
@@ -16742,6 +16745,9 @@ function createCanvasWorker(url, Painter = Worker) {
   const bundled = typeof url === "string" && url.startsWith("blob:");
   return new Painter(url, { type: bundled ? "classic" : "module" });
 }
+function touchDisplay() {
+  return globalThis.matchMedia?.("(any-pointer: coarse)").matches === true;
+}
 function publish(canvas, fields2) {
   if (!fields2) return;
   for (const [key2, value] of Object.entries(fields2)) {
@@ -16784,7 +16790,7 @@ function paperSize(root2, name, width10, height8) {
     Math.min(root2.clientWidth || 0, root2.clientHeight || 0),
     Math.min(screen2?.width || 0, screen2?.height || 0)
   );
-  const pixels = Math.ceil(side7 * (globalThis.devicePixelRatio || 1));
+  const pixels = Math.ceil(side7 * (touchDisplay() ? 1 : globalThis.devicePixelRatio || 1));
   const size7 = Math.max(width10, Math.min(2160, pixels));
   return [size7, size7];
 }
@@ -16930,11 +16936,12 @@ function mountCollectionGL(root2, reduced, fail, width10, height8, score4, print
     return null;
   }
   if (!gl) return null;
+  const compact = fit && touchDisplay();
   const display2 = patternDisplay(canvas);
   const release = () => gl.getExtension("WEBGL_lose_context")?.loseContext();
   let paint13, last, observer;
   try {
-    paint13 = printer6(gl);
+    paint13 = printer6(gl, compact);
     if (gl.getError() !== gl.NO_ERROR) throw Error("Could not create the drawing buffers");
   } catch (error) {
     release();
@@ -16956,7 +16963,7 @@ function mountCollectionGL(root2, reduced, fail, width10, height8, score4, print
       height8,
       root2.clientWidth,
       root2.clientHeight,
-      globalThis.devicePixelRatio || 1
+      compact ? 1 : globalThis.devicePixelRatio || 1
     );
     if (canvas.width === w && canvas.height === h2) return;
     canvas.width = w;
@@ -16970,7 +16977,7 @@ function mountCollectionGL(root2, reduced, fail, width10, height8, score4, print
   }
   function restore() {
     try {
-      paint13 = printer6(gl);
+      paint13 = printer6(gl, compact);
       show();
     } catch (error) {
       fail(error);
@@ -17116,16 +17123,8 @@ void main() {
   }
   colour=vec4(key/255.,0.,0.,1.);
 }`;
-var cell3 = header + `
-uniform int id;
-uniform bool changed;
-uniform float density, time, accent;
-uniform vec4 voice; // melody curl in quadrature, kick, chord tilt
-uniform vec4 detail; // harmonic, curl, weft, crossed
-uniform vec4 print; // spread, phase, lean, lift
-uniform float twist;
-uniform vec3 palette[6];
-uniform highp sampler2D randomTable, currents, lights, escape;
+var grainField = `
+uniform highp sampler2D randomTable;
 const float pi=3.14159265359;
 float grain(ivec2 at){
   return texelFetch(randomTable,at % textureSize(randomTable,0),0).r;
@@ -17143,6 +17142,35 @@ float fbm(vec2 p){
   return sum;
 }
 float crease(vec2 p,float scale) {return fbm(p*fbm(p/scale));}
+// These coordinates belong to the paper. All musical displacement
+// happens after sampling them, even when a chord moves the mirrors.
+vec3 field(int id, vec2 at) {
+  if(id==1) return vec3(crease(at*60.+100.,5.),crease(at*40.+11.,5.),crease(at*20.,5.));
+  if(id==2) return vec3(crease(at*68.,202.),fbm((at*40.+pi)/100.),0.);
+  return vec3(1./max(.05,fbm(16.*at)),0.,0.);
+}`;
+var prepareGrain = header + grainField + `
+uniform int id;
+uniform float density;
+void main() {
+  colour=vec4(field(id,floor(gl_FragCoord.xy)/density),1.);
+}`;
+var storedField = `
+uniform highp sampler2D randomTable;
+const float pi=3.14159265359;
+vec3 field(int id, vec2 at) {
+  return texelFetch(randomTable,ivec2(gl_FragCoord.xy),0).rgb;
+}`;
+var cell3 = (stored) => header + (stored ? storedField : grainField) + `
+uniform int id;
+uniform bool changed;
+uniform float density, time, accent;
+uniform vec4 voice; // melody curl in quadrature, kick, chord tilt
+uniform vec4 detail; // harmonic, curl, weft, crossed
+uniform vec4 print; // spread, phase, lean, lift
+uniform float twist;
+uniform vec3 palette[6];
+uniform highp sampler2D currents, lights, escape;
 ivec4 perm(ivec4 i) { i=(i+289)%289; return ((34*i+1)*i)%289; }
 float noise3(vec2 p,float t) {
   ivec2 q=ivec2(floor(p));
@@ -17161,9 +17189,10 @@ vec3 dye(vec3 a, vec3 b, float t) {
   return floor(mix(a,b,floor(t*256.+.5)/256.));
 }
 vec3 stains(vec2 p,vec2 at){
+  vec3 fixedInk=field(id,at);
   if(id==1){
     float t=time/2.2;
-    float b=crease(at*40.+11.,5.), c=crease(at*20.,5.);
+    float b=fixedInk.y, c=fixedInk.z;
     p.x+=.09*print.x*sin(17.*p.y+print.y+detail.y*c);
     p.y+=.06*detail.z*cos(27.*p.x+3.*b);
     float red=cloud(p*20.+c,t);
@@ -17174,17 +17203,17 @@ vec3 stains(vec2 p,vec2 at){
     vec2 q=(p-.2)*20.;
     float spread=2.5-abs(mod(time,20.)-10.)*.25;
     if(sin(q.x*q.x)-sin(q.y*q.y)<cos(spread*q.x*q.y)*sin(q.y)) return palette[1];
-    return cloud(p*60.+100.+crease(at*60.+100.,5.),t)<.3?palette[1]:palette[0];
+    return cloud(p*60.+100.+fixedInk.x,t)<.3?palette[1]:palette[0];
   }
-  float cool=cloud(p*(40.-30.*print.x)+pi+fbm((at*40.+pi)/100.),time*.5);
-  float warm=cloud(p*68.+crease(at*68.,202.),time*.5);
+  float cool=cloud(p*(40.-30.*print.x)+pi+fixedInk.y,time*.5);
+  float warm=cloud(p*68.+fixedInk.x,time*.5);
   vec3 ochre=dye(dye(palette[2],palette[1],smoothstep(.29,.35,warm)),palette[0],smoothstep(.59,.65,warm));
   vec3 blue=dye(palette[4],palette[3],smoothstep(.23,.27,cool));
   float band=.26*print.x*sin(38.*cool+print.y+12.*dot(p,detail.yz));
   return dye(blue,ochre,smoothstep(.38,.42,cool+band));
 }
 vec3 lace(vec2 p,vec2 at){
-  float rough=1./max(.05,fbm(16.*at));
+  float rough=field(id,at).x;
   float t=time*.5;
   float u=p.x*16., v=p.y*16.;
   u+=detail.y*sin(v+t*.35);
@@ -17390,30 +17419,60 @@ function illuminations(gl) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 }
-function printer3(gl, reduced) {
+function storeGrain(gl, table) {
+  const pass = program(gl, triangle, prepareGrain, { randomTable: 0 });
+  const fields2 = [];
+  for (const [id, format] of [
+    [1, gl.RGBA32F],
+    [2, gl.RG32F],
+    [3, gl.R32F]
+  ]) {
+    const size7 = densities[id] + 2;
+    const field8 = texture2(gl, 6, format, size7, size7);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, field8, 0);
+    gl.viewport(0, 0, size7, size7);
+    gl.uniform1i(pass.id, id);
+    gl.uniform1f(pass.density, densities[id]);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    fields2[id] = field8;
+  }
+  gl.deleteProgram(pass.handle);
+  gl.deleteTexture(table);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, fields2[1]);
+  return fields2;
+}
+function printer3(gl, reduced, compact) {
+  const stored = compact && gl.getExtension("EXT_color_buffer_float");
   const escape = program(gl, triangle, orbit2, {});
-  const print5 = program(gl, triangle, cell3, { randomTable: 0, currents: 1, lights: 2, escape: 3 });
+  const print5 = program(gl, triangle, cell3(stored), {
+    randomTable: 0,
+    currents: 1,
+    lights: 2,
+    escape: 3
+  });
   const fold2 = program(gl, triangle, reflect, { cells: 4 });
   const target = gl.createFramebuffer();
   gl.disable(gl.DITHER);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   const limit2 = Math.min(2496, gl.getParameter(gl.MAX_TEXTURE_SIZE));
-  texture2(gl, 0, gl.R32F, limit2, limit2);
+  const table = texture2(gl, 0, gl.R32F, limit2, limit2);
   const rows4 = new Float32Array(limit2 * 32);
   const fill2 = grainRows(limit2);
   for (let y = 0; y < limit2; y += 32) {
     fill2(rows4, y);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, limit2, Math.min(limit2 - y, 32), gl.RED, gl.FLOAT, rows4);
   }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+  const fields2 = stored && storeGrain(gl, table);
   texture2(gl, 1, gl.R32F, 1024, 2);
   const light2 = illuminations(gl);
   const classes2 = texture2(gl, 3, gl.R8, 1600, 800);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, target);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, classes2, 0);
   gl.useProgram(escape.handle);
   gl.viewport(0, 0, 1600, 800);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
-  const side7 = 1442;
+  const side7 = Math.max(...densities) * (compact ? 1 : 1.5) + 2;
   gl.activeTexture(gl.TEXTURE4);
   const sheets2 = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D_ARRAY, sheets2);
@@ -17436,7 +17495,7 @@ function printer3(gl, reduced) {
     gl.uniform1f(print5.accent, reduced ? Math.round(180 * state.accent) / 256 : 0);
     for (let k = 0; k < inks10.length; k++) {
       const { id, ink: ink4, alpha } = inks10[k];
-      const density2 = Math.round(densities[id] * Math.min(1.5, h2 / 720));
+      const density2 = compact ? densities[id] : Math.round(densities[id] * Math.min(1.5, h2 / 720));
       layers[k * 2] = density2;
       layers[k * 2 + 1] = alpha / 256;
       gl.viewport(0, 0, density2 + 2, density2 + 2);
@@ -17454,6 +17513,10 @@ function printer3(gl, reduced) {
       const { bass, plucks, a, b, kick, tilt, twist } = gestures2(state, id);
       gl.uniform4f(print5.voice, a, b, kick, tilt);
       gl.uniform1f(print5.twist, twist);
+      if (fields2 && id <= 3) {
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, fields2[id]);
+      }
       gl.activeTexture(gl.TEXTURE1);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1024, 1, gl.RED, gl.FLOAT, bass);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 1, 1024, 1, gl.RED, gl.FLOAT, plucks);
@@ -17487,7 +17550,7 @@ function mountKaleidoblotGL(root2, reduced, fail, fit = false, advance = kaleido
     960,
     720,
     advance,
-    (gl) => printer3(gl, reduced),
+    (gl, compact) => printer3(gl, reduced, compact),
     fit
   );
 }
@@ -24316,6 +24379,76 @@ function wash2(paper11, layers, width10, palette11, offset = 0) {
   return result;
 }
 
+// redsky/strokes.js
+var passWidth = 52;
+var divisions = 4;
+var maxDelay = 196;
+function washPath(height8, width10, grain3) {
+  return function row(y, start, end, paintAt2, load, layers, blank3, ink4, index3) {
+    const v = (y + 0.5) / height8;
+    const bow = 13 * Math.sin(5 * v + 0.4) + 6 * Math.sin(12 * v);
+    const phase = v + 0.034 * Math.sin(2 * Math.PI * v);
+    const weight = 204 + 14 * Math.sin(v * Math.PI);
+    function edge(pass2) {
+      return pass2 * passWidth - 44 + bow + 15 * grain3(pass2 * 0.7, y / 170) + 3 * grain3(pass2, y / 12);
+    }
+    const first = start - width10 + 1;
+    let pass = Math.floor((first + 44) / passWidth) - 1;
+    let left = edge(pass - 1), right = edge(pass);
+    for (let x = start, p2 = index3; x < end; x++, p2++) {
+      const entry2 = x - width10 + 1;
+      while (entry2 >= right) {
+        left = right;
+        right = edge(++pass);
+      }
+      const across = (entry2 - left) / (right - left);
+      const u2 = 2 * across - 1;
+      const along2 = pass & 1 ? 1 - phase : phase;
+      const hair = grain3(pass * 63 + across * 38, y / 95);
+      const ridge = layers[p2 * 4] / 255;
+      const dark3 = Math.max(0, blank3[4 * p2] - ink4[4 * p2]) / 255;
+      const tip = u2 * u2 * 3.7 + u2 * 1.7 - 1.9 * hair - 1.8 * ridge - dark3;
+      const contact = (pass + along2) * passWidth + tip - 1;
+      paintAt2[p2] = Math.max(1, Math.min(maxDelay, contact - entry2));
+      load[p2] = Math.round(weight + 36 * hair - 66 * u2 ** 6);
+    }
+  };
+}
+function gestures3(height8, width10, random9) {
+  let last;
+  return function start(p2, distance3) {
+    const amount = Math.min(1, Math.max(0, p2.amount ?? 1));
+    const note4 = Number.isFinite(p2.pitch) ? (Math.round(p2.pitch / 100) % 12 + 12) % 12 : Math.floor(random9() * 12);
+    const melody = p2.name === "melody";
+    const direction3 = note4 < 6 ? 1 : -1;
+    const length3 = Math.round(melody ? 98 + 124 * amount : 54 + 54 * amount);
+    const sign2 = random9() < 0.5 ? -1 : 1;
+    const nearby = !melody && last && p2.t - last.onset < 1.4;
+    const cx2 = melody ? distance3 + (note4 + 0.5) * (width10 - 98) / 12 : nearby ? last.cx : distance3 + width10 - 136;
+    const cy2 = nearby ? last.cy : height8 * (0.26 + 0.48 * random9());
+    const stroke5 = {
+      onset: p2.t,
+      next: p2.t,
+      pass: 0,
+      amount,
+      melody,
+      duration: melody ? 0.38 + 0.34 * amount : 0.5 + 0.38 * amount,
+      length: length3,
+      cx: cx2,
+      cy: cy2,
+      y: Math.round(Math.max(0, Math.min(height8 - length3, cy2 - length3 / 2))),
+      sign: sign2,
+      direction: direction3,
+      dx: melody ? 142 * (random9() - 0.5) : direction3 * (100 + 95 * amount),
+      bow: (random9() - 0.5) * 58,
+      phase: random9() * 6.28,
+      reach: melody ? 10 + 17 * amount : 20 + 33 * amount
+    };
+    if (melody) last = stroke5;
+    return stroke5;
+  };
+}
+
 // redsky/landscape.js
 var strip = 320;
 var height7 = 420;
@@ -24323,6 +24456,7 @@ var span3 = 3 * strip;
 var scale4 = 1.142 * height7 / 800;
 var margin4 = 12;
 var stride6 = strip + 2 * margin4;
+var unmarked = 30;
 function surface(w, h2) {
   const canvas = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(w, h2) : document.createElement("canvas");
   canvas.width = w;
@@ -24411,10 +24545,11 @@ function illustrator(seed2) {
   extend(MEM.windx);
   const paper11 = stock(artist);
   const grain3 = noise4(2018);
+  const brush7 = washPath(height7, span3 - strip, grain3);
   const ink4 = surface(stride6, height7);
   const mask = surface(stride6, height7);
   const timing = surface(stride6, height7);
-  const texture3 = surface(stride6, height7);
+  const texture3 = surface(stride6 + unmarked, height7);
   const pattern = texture3.createPattern(paper11, "repeat");
   function draw3(offset, keys2) {
     const start = offset - margin4;
@@ -24424,7 +24559,7 @@ function illustrator(seed2) {
     for (const k of Object.keys(MEM.planmtx)) if (+k * 5 < left - 800) delete MEM.planmtx[k];
     texture3.setTransform(height7 / 800, 0, 0, height7 / 800, -start, 0);
     texture3.fillStyle = pattern;
-    texture3.fillRect(start * 800 / height7, 0, stride6 * 800 / height7, 800);
+    texture3.fillRect(start * 800 / height7, 0, (stride6 + unmarked) * 800 / height7, 800);
     for (const ctx of [ink4, mask, timing]) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1;
@@ -24482,6 +24617,7 @@ function illustrator(seed2) {
     }
     const order2 = timing.getImageData(0, 0, stride6, height7).data;
     const blank3 = texture3.getImageData(0, 0, stride6, height7).data;
+    const ahead = texture3.getImageData(margin4 + strip, 0, unmarked + margin4, height7).data;
     ink4.setTransform(1, 0, 0, 1, 0, 0);
     ink4.globalCompositeOperation = "multiply";
     ink4.drawImage(texture3.canvas, 0, 0);
@@ -24490,20 +24626,17 @@ function illustrator(seed2) {
     const layers = mask.getImageData(0, 0, stride6, height7).data;
     const washes = keys2.map((key2) => wash2(opening6, layers, stride6, key2, start));
     const lineAt = new Uint8Array(stride6 * height7);
-    const paintAt2 = new Uint8Array(stride6 * height7);
+    const paintAt2 = new Float32Array(stride6 * height7);
+    const load = new Uint8Array(stride6 * height7);
     for (let i = 0; i < lineAt.length; i++) {
       const x = start + i % stride6, y = Math.floor(i / stride6);
       const rough = grain3(x / 45, y / 42), bristle = grain3(x / 22, y / 4);
       const density2 = clamp17((blank3[4 * i] - opening6[4 * i]) / 75);
-      const ridge = layers[4 * i] / 255;
-      lineAt[i] = clamp17(order2[4 * i] + 25 - density2 * 30 + rough * 16 + bristle * 4, 30, 187);
-      paintAt2[i] = clamp17(
-        98 - 48 * ridge - 24 * density2 + 43 * grain3(x / 85, y / 67) + 9 * bristle,
-        1,
-        156
-      );
+      lineAt[i] = clamp17(order2[4 * i] + 25 - density2 * 30 + rough * 16 + bristle * 4, unmarked, 187);
     }
-    return { blank: blank3, opening: opening6, layers, washes, lineAt, paintAt: paintAt2 };
+    for (let y = 0; y < height7; y++)
+      brush7(y, start, start + stride6, paintAt2, load, layers, blank3, opening6, y * stride6);
+    return { blank: blank3, ahead, opening: opening6, layers, washes, lineAt, paintAt: paintAt2, load };
   }
   return draw3;
 }
@@ -24581,7 +24714,7 @@ function scrollScore(reduced) {
     }
     choose();
     if (pace !== speed) {
-      send("speed");
+      send("speed", { stationary: !speed });
       pace = speed;
     }
     for (const p2 of pulses) {
@@ -24589,19 +24722,30 @@ function scrollScore(reduced) {
       advance(p2.t ?? t);
       music.hear(p2);
       choose();
-      if (p2.name === "melody" || p2.name === "bass")
+      if ((p2.name === "melody" || p2.name === "bass") && p2.amount !== 0)
         send(p2.name, { pitch: p2.pitch, amount: p2.amount });
     }
     advance(t);
     return { t: last - origin3, x, pulses: due, stationary: !speed, reset, color: color3 };
   };
 }
+function splitTile({ washes, ...layers }, count6) {
+  return Array.from({ length: count6 }, (_, band) => {
+    const part = (a) => a.slice(a.length * band / count6, a.length * (band + 1) / count6);
+    const tile = { washes: washes.map(part) };
+    for (const [key2, array] of Object.entries(layers)) tile[key2] = part(array);
+    return tile;
+  });
+}
 function stripPainter(post) {
   let make;
-  return ({ seed: seed2, offset, keys: keys2 }) => {
+  return ({ seed: seed2, offset, keys: keys2, bands }) => {
     if (seed2 != null) make = illustrator(seed2);
     const tile = make(offset, keys2);
-    post(tile, tileBuffers(tile));
+    if (bands > 1) {
+      const pieces2 = splitTile(tile, bands);
+      post(pieces2, pieces2.flatMap(tileBuffers));
+    } else post(tile, tileBuffers(tile));
   };
 }
 function tileBuffers({ washes, ...rest }) {
@@ -24631,16 +24775,21 @@ function generator(url, receive, fail) {
 }
 function mountScroll(surface2, url, reduced, fail) {
   const score4 = scrollScore(reduced);
-  let source3, identity, offset, keys2, pending, ink4, lastColumn, lastTime, dirty;
+  let source3, identity, offset, keys2, pending, ink4, lastPosition, lastTime, dirty;
   let take = 0, available = 0, requested = 0, column2 = 0, disposed = false;
   function flush() {
-    if (pending && available >= column2 + span3) {
+    if (pending && available + unmarked >= column2 + span3) {
       surface2.draw(pending);
       pending = void 0;
     }
     if (available === requested && available < column2 + span3 + strip) {
       requested += strip;
-      source3.next({ seed: available ? null : identity.seed, offset: offset + available, keys: keys2 });
+      source3.next({
+        seed: available ? null : identity.seed,
+        offset: offset + available,
+        keys: keys2,
+        bands: surface2.bands
+      });
     }
   }
   function start(seed2, colors4) {
@@ -24650,7 +24799,7 @@ function mountScroll(surface2, url, reduced, fail) {
     keys2 = colors4;
     offset = { 2018: 845, 61: 365, 221: 172 }[seed2] ?? 0;
     available = requested = column2 = 0;
-    lastColumn = pending = void 0;
+    lastPosition = pending = void 0;
     dirty = false;
     surface2.canvas.dataset.scrollLoading = "true";
     surface2.prepare({ keys: keys2, take });
@@ -24658,7 +24807,10 @@ function mountScroll(surface2, url, reduced, fail) {
       url,
       (tile) => {
         if (disposed || take !== id) return;
-        surface2.prepare({ tile, start: available }, tileBuffers(tile));
+        const pieces2 = Array.isArray(tile) ? tile : [tile];
+        pieces2.forEach(
+          (piece, band) => surface2.prepare({ tile: piece, start: available }, tileBuffers(piece), band)
+        );
         available += strip;
         flush();
       },
@@ -24674,9 +24826,11 @@ function mountScroll(surface2, url, reduced, fail) {
     if (changed || reset && dirty) start(seed2, scrollPalettes);
     const next = score4({ ...frame, reset });
     lastTime = frame.t;
+    surface2.move(next.x);
     column2 = Math.floor(next.x);
-    if (!reset && column2 === lastColumn && !next.pulses.length) return;
-    lastColumn = column2;
+    const position = surface2.paintRate ? Math.floor(next.t * surface2.paintRate) : next.x;
+    if (!reset && !next.pulses.length && (next.stationary || position === lastPosition)) return;
+    lastPosition = position;
     dirty ||= next.x > 0 || next.pulses.some((p2) => p2.name === "melody" || p2.name === "bass");
     next.take = take;
     next.ink = ink4 = next.color;
@@ -25251,19 +25405,31 @@ var dryingSpeed = 220;
 
 // redsky/river.js
 var width8 = span3 - strip;
+var opaque = new Uint32Array(Uint8Array.of(0, 0, 0, 255).buffer)[0];
 var linear = Float64Array.from({ length: 256 }, (_, v) => (v / 255) ** 2.1);
 var index2 = (x, y) => y * stride6 + x % strip + margin4;
-var pitchClass3 = (p2) => (Math.round(p2 / 100) % 12 + 12) % 12;
-var lag = 160;
-function river(keys2, film = new Oil(width8, height7)) {
+var lag = (maxDelay + 1) * divisions;
+var bristles = noise4(15383);
+function river(keys2, film = new Oil(width8, height7), top2 = 0) {
+  const rows4 = film.h;
+  if (top2) {
+    const tooth = random8(513);
+    for (let i = 0; i < top2 * width8; i++) tooth();
+    for (let i = 0; i < film.n; i++) film.tooth[i] = 0.83 + 0.34 * tooth();
+  }
   const tiles3 = /* @__PURE__ */ new Map();
   const accents = keys2.map((key2) => brushColors[key2].map((color3) => recipe(...color3)));
   const incoming = Array.from({ length: lag }, () => []);
   const painted = new Uint8Array(film.n);
   const pigment3 = new Uint8Array(film.n);
+  const sheen = new Uint8Array(film.n);
+  const checked = new Float64Array(film.n);
+  const startTime = film.time;
   const nextMix = new Float64Array(8);
   const retired = new Float64Array(9);
-  const rng = random8(15383);
+  const strike5 = gestures3(height7, width8, random8(15383));
+  const strokes = [];
+  let tick2 = 0, still2 = false;
   let distance3 = 0, travel = 0, time = 0, first = true, well2 = 0, previous = 0, change = -Infinity;
   function append({ tile, start }) {
     tiles3.set(Math.floor(start / strip), tile);
@@ -25271,9 +25437,17 @@ function river(keys2, film = new Oil(width8, height7)) {
   function get(x) {
     return tiles3.get(Math.floor(x / strip));
   }
+  function settle2(site) {
+    if (film.mobile[site] && film.time > checked[site])
+      film.bindSite(site, film.time - checked[site]);
+    checked[site] = film.time;
+  }
   function uncover(x, y, tile) {
     const site = y * width8 + x % width8, p2 = index2(x, y);
-    if (film.mobile[site]) film.setFilm(site);
+    if (film.mobile[site]) {
+      if (!film.dry[site]) film.drySpots++;
+      film.setFilm(site);
+    }
     if (film.dry[site]) {
       for (let j = 9 * site; j < 9 * site + 9; j++) {
         retired[j % 9] += film.setMass[j];
@@ -25290,7 +25464,7 @@ function river(keys2, film = new Oil(width8, height7)) {
       film.base[3 * site + c] = film.linear[3 * site + c] = linear[v];
     }
     film.color[4 * site + 3] = painted[site] = 0;
-    const due = x - width8 + 1 + tile.paintAt[p2];
+    const due = (x - width8 + 1) * divisions + Math.round(tile.paintAt[p2] * divisions);
     if (due <= 0) coat(site, tile, p2, 1);
     else incoming[due % lag].push(site);
   }
@@ -25303,12 +25477,16 @@ function river(keys2, film = new Oil(width8, height7)) {
       for (let i = 0; i < mix7.length; i++) mix7[i] = nextMix[i] * (1 - share) + mix7[i] * share;
     }
     film.dip(mix7, 1.3);
-    film.contact(site, 128, 0.72, 0.85 * film.tooth[site]);
+    checked[site] = film.time;
+    const load = tile.load[p2];
+    film.contact(site, 128, 0.72, load / 204 * 0.85 * film.tooth[site]);
     film.lift();
+    sheen[site] = load;
     if (first) {
       film.setFilm(site);
       film.drySpots++;
       film.lastSet[site] = film.time;
+      film.lastMove[site] = -Infinity;
     }
     pigment3[site] = share < 0.5 ? previous : well2;
     painted[site] = 1;
@@ -25316,129 +25494,214 @@ function river(keys2, film = new Oil(width8, height7)) {
   function roll() {
     const x = width8 + distance3, tile = get(x);
     distance3++;
-    for (let y = 0; y < height7; y++) uncover(x, y, tile);
-    const row = incoming[distance3 % lag];
-    const fraction = clamp17((distance3 - change) / 32);
+    for (let y = 0; y < rows4; y++) uncover(x, y, tile);
+    if (distance3 % strip === 0) tiles3.delete(distance3 / strip - 1);
+  }
+  function layWash() {
+    const x = width8 + distance3 - 1;
+    const row = incoming[tick2 % lag];
+    const fraction = clamp17((tick2 / divisions - change) / 32);
     const share = fraction * fraction * (3 - 2 * fraction);
     for (const site of row) {
       const wx = x - (x - site % width8 + width8) % width8;
       coat(site, get(wx), index2(wx, Math.floor(site / width8)), share);
     }
     row.length = 0;
-    if (distance3 % strip === 0) tiles3.delete(distance3 / strip - 1);
   }
-  function mark(p2, stationary) {
-    const strength = clamp17(p2.amount ?? 1);
-    const note4 = Number.isFinite(p2.pitch) ? pitchClass3(p2.pitch) : Math.floor(rng() * 12);
-    const center2 = (note4 + 0.5) * (width8 - 70) / 12 + distance3;
-    const reach = 34 + 38 * strength;
-    const start = Math.max(distance3, Math.floor(center2 - reach));
-    const end = Math.min(distance3 + width8, Math.ceil(center2 + reach));
-    for (let y = 0; y < height7; y++) {
-      let left = 0, last;
-      for (let x = start; x < end; x++) {
+  function touch(s) {
+    const u2 = s.pass / (s.length - 1);
+    const y = s.y + (s.sign > 0 ? s.pass : s.length - 1 - s.pass) - top2;
+    if (y < 0 || y >= rows4) return;
+    const arch = Math.sin(Math.PI * u2);
+    const center2 = s.cx + s.dx * (u2 - 0.5) + arch * s.bow + Math.sin(s.phase + 10 * u2) * 2;
+    const reach = Math.max(1, s.reach * (0.13 + 0.87 * Math.sqrt(arch)) * (1.03 - 0.23 * u2));
+    const left = Math.max(distance3, Math.ceil(center2 - reach));
+    const right = Math.min(distance3 + width8, Math.floor(center2 + reach) + 1);
+    let remaining = 0, last;
+    const pressure3 = (0.44 + 0.36 * s.amount) * (0.32 + 0.68 * arch);
+    const skip = s.melody ? 1 : 2 + Math.floor(5 * (0.5 + 0.5 * Math.sin(s.pass * 43.7)));
+    for (let j = 0; j < skip; j++) {
+      for (let col = j; col < right - left; col += skip) {
+        const x = s.direction > 0 ? left + col : right - 1 - col;
         const site = y * width8 + x % width8;
         if (!painted[site]) continue;
+        const across = (x - center2) / reach;
+        const hair = bristles(s.phase * 18 + across * 13, u2 * 2);
+        const edge = clamp17((1 - across * across) * (0.75 + 0.55 * hair));
+        const weight = edge * (0.32 + 0.68 * arch);
+        if (!s.melody) {
+          settle2(site);
+          if (film.mobile[site] || film.loaded) {
+            if (film.contact(site, 128, pressure3 * edge, film.loaded * 0.44, skip))
+              sheen[site] = 200 * weight;
+          }
+          continue;
+        }
         const tile = get(x), k = index2(x, y);
-        const depth3 = clamp17((tile.blank[4 * k] - tile.opening[4 * k] - 15) / 90);
-        if (!depth3) continue;
-        const color3 = accents[stationary ? well2 : pigment3[site]][brushAt(tile.layers, k)];
-        if (!left || last !== color3) {
+        const depth3 = clamp17((tile.blank[4 * k] - tile.opening[4 * k] - 9) / 94);
+        const layer4 = brushAt(tile.layers, k);
+        if (!depth3 && !layer4) continue;
+        const load = ((layer4 ? 0.014 : 0) + 0.25 * depth3) * s.amount * weight;
+        const color3 = accents[still2 ? well2 : pigment3[site]][layer4];
+        if (!remaining || last !== color3) {
           film.dip(color3, 5);
           last = color3;
-          left = 7;
+          remaining = 7;
         }
-        film.contact(
-          site,
-          128,
-          0.82,
-          0.19 * strength * depth3 * clamp17(1 - Math.abs(x - center2) / reach)
-        );
-        left--;
+        settle2(site);
+        if (film.contact(site, 128, 0.82 * weight, load)) sheen[site] = 245 * weight;
+        remaining--;
       }
       film.lift();
     }
   }
-  function sweep(p2) {
-    const forward = pitchClass3(p2.pitch ?? 0) < 6;
-    const pressure3 = 0.36 + 0.27 * clamp17(p2.amount ?? 1);
-    for (let y = 0; y < height7; y++) {
-      if (rng() < 0.14) continue;
-      const skip = 1 + Math.floor((0.3 + rng()) * (4 + 15 * y / height7));
-      for (let j = 0; j < skip; j++) {
-        for (let x = j; x < width8; x += skip) {
-          const site = y * width8 + (distance3 + (forward ? x : width8 - 1 - x)) % width8;
-          if (painted[site] && (film.mobile[site] || film.loaded))
-            film.contact(site, 128, pressure3, film.loaded * 0.48, skip);
-        }
-        film.lift();
-      }
+  function step6(s) {
+    touch(s);
+    s.pass++;
+    const u2 = s.pass / s.length;
+    s.next = s.onset + s.duration * (u2 + 0.04 * Math.sin(2 * Math.PI * u2));
+    return s.pass === s.length;
+  }
+  function finish2(s) {
+    while (s.pass < s.length) {
+      touch(s);
+      s.pass++;
     }
+  }
+  function hold(stationary) {
+    if (stationary && !still2) {
+      for (const stroke5 of strokes) finish2(stroke5);
+      strokes.length = 0;
+    }
+    still2 = stationary;
   }
   function advance({ t, x, pulses = [], stationary = false }) {
     if (first) {
       well2 = previous = pulses.find((p2) => p2.name === "well" && p2.x === 0)?.id ?? 0;
       for (let wx = 0; wx < width8; wx++) {
         const tile = get(wx);
-        for (let y = 0; y < height7; y++) uncover(wx, y, tile);
+        for (let y = 0; y < rows4; y++) uncover(wx, y, tile);
       }
       first = false;
     }
     function go(at2, dx2) {
       const period3 = dx2 > travel ? (at2 - time) / (dx2 - travel) : 0;
-      let last = time;
-      while (distance3 + 1 <= dx2) {
-        const contact = time + (distance3 + 1 - travel) * period3;
-        if (contact > last) film.rest((contact - last) * dryingSpeed);
-        roll();
-        last = contact;
+      const until = Math.floor(dx2 * divisions);
+      while (tick2 < until || strokes.length) {
+        const crossing = tick2 < until ? time + ((tick2 + 1) / divisions - travel) * period3 : Infinity;
+        let first2 = 0;
+        for (let i = 1; i < strokes.length; i++)
+          if (strokes[i].next < strokes[first2].next) first2 = i;
+        const stroke5 = strokes[first2];
+        if (stroke5 && stroke5.next <= at2 && stroke5.next < crossing) {
+          film.time = startTime + stroke5.next * dryingSpeed;
+          if (step6(stroke5)) strokes.splice(first2, 1);
+        } else if (tick2 < until) {
+          film.time = startTime + crossing * dryingSpeed;
+          tick2++;
+          if (tick2 % divisions === 0) roll();
+          layWash();
+        } else break;
       }
-      if (at2 > last) film.rest((at2 - last) * dryingSpeed);
+      film.time = startTime + at2 * dryingSpeed;
       time = at2;
       travel = dx2;
     }
+    if (!pulses.some((p2) => p2.name === "speed")) hold(stationary);
     for (const p2 of pulses) {
       go(p2.t, p2.x);
-      if (p2.name === "well" && p2.id !== well2) {
+      if (p2.name === "speed") hold(p2.stationary ?? stationary);
+      else if (p2.name === "well" && p2.id !== well2) {
         previous = well2;
         well2 = p2.id;
-        change = distance3;
-      } else if (p2.name === "melody") mark(p2, stationary);
-      else if (p2.name === "bass") sweep(p2);
+        change = tick2 / divisions;
+      } else if (p2.name === "melody" || p2.name === "bass") {
+        const s = strike5(p2, distance3);
+        if (still2) finish2(s);
+        else strokes.push(s);
+      }
     }
     go(t, x);
   }
+  const colors4 = new Uint32Array(film.color.buffer);
   function show(data, original3) {
-    for (let sx = 0; sx < span3; sx++) {
-      const x = distance3 + sx, tile = get(x);
-      const { blank: blank3, opening: opening6, lineAt } = tile;
-      let p2 = index2(x, 0), site = x % width8;
-      for (let j = 4 * sx; j < data.length; j += 4 * span3, p2 += stride6, site += width8) {
-        if (!original3 && sx < width8) {
-          for (let c = 0; c < 3; c++) data[j + c] = film.color[4 * site + c];
-        } else {
-          const blend7 = clamp17((span3 - sx - lineAt[p2]) / 18);
-          for (let c = 0; c < 3; c++)
-            data[j + c] = blank3[4 * p2 + c] + (opening6[4 * p2 + c] - blank3[4 * p2 + c]) * blend7;
-        }
-        data[j + 3] = 255;
+    const pitch = data.length / (4 * rows4);
+    const out = new Uint32Array(data.buffer, data.byteOffset, data.length / 4);
+    if (!original3) {
+      const offset = distance3 % width8;
+      for (let y = 0; y < rows4; y++) {
+        const row = y * width8;
+        let j = y * pitch;
+        for (let i = row + offset; i < row + width8; i++) out[j++] = colors4[i] | opaque;
+        for (let i = row; i < row + offset; i++) out[j++] = colors4[i] | opaque;
       }
+    }
+    if (!original3 && !still2) {
+      const life2 = 0.21 * dryingSpeed;
+      for (let y = 0; y < rows4; y++) {
+        let col = width8 - distance3 % width8;
+        for (let i = y * width8; i < (y + 1) * width8; i++, col++) {
+          if (col === width8) col = 0;
+          const age = film.time - film.lastMove[i];
+          if (age >= life2) continue;
+          const crest = 1 - age / life2;
+          const glint = crest * crest * (sheen[i] / 204) * (0.2 + (film.tooth[i] - 1) * 0.64);
+          const j = 4 * (y * pitch + col);
+          for (let c = 0; c < 3; c++) data[j + c] += (255 - data[j + c]) * glint;
+        }
+      }
+    }
+    for (let sx = original3 ? 0 : width8; sx < span3; ) {
+      const x = distance3 + sx;
+      const tile = get(x);
+      if (!tile) {
+        const paper12 = new Uint32Array(get(x - strip).ahead.buffer);
+        const cols4 = paper12.length / rows4;
+        for (let y = 0; y < rows4; y++)
+          out.set(paper12.subarray(y * cols4, y * cols4 + pitch - sx), y * pitch + sx);
+        break;
+      }
+      const { blank: blank3, opening: opening6, lineAt } = tile;
+      const paper11 = new Uint32Array(blank3.buffer);
+      const ink4 = new Uint32Array(opening6.buffer);
+      const end = sx + strip - x % strip;
+      const stop = end >= span3 ? pitch : end;
+      for (let y = 0; y < rows4; y++) {
+        let p2 = index2(x, y);
+        for (let col = sx, j = y * pitch + sx; col < stop; col++, j++, p2++) {
+          const age = span3 - col - lineAt[p2];
+          if (age <= 0) out[j] = paper11[p2] | opaque;
+          else if (age >= 18) out[j] = ink4[p2] | opaque;
+          else {
+            const blend7 = age / 18;
+            for (let c = 0; c < 3; c++) {
+              const k = 4 * p2 + c;
+              data[4 * j + c] = blank3[k] + (opening6[k] - blank3[k]) * blend7;
+            }
+            data[4 * j + 3] = 255;
+          }
+        }
+      }
+      sx = end;
     }
   }
   return {
     append,
     advance,
     show,
-    film,
+    get film() {
+      for (let i = 0; i < film.n; i++) settle2(i);
+      return film;
+    },
     retired,
     get distance() {
       return distance3;
     }
   };
 }
-function movingPaint(ctx) {
-  let studio, take;
-  const pixels = ctx.createImageData(span3, height7);
+function movingPaint(ctx, { top: top2 = 0 } = {}) {
+  let studio, take, film;
+  const pixels = ctx.createImageData(ctx.canvas.width, ctx.canvas.height);
   function render2(frame, details) {
     if (frame.take !== take) return;
     studio.advance(frame);
@@ -25454,12 +25717,136 @@ function movingPaint(ctx) {
   render2.prepare = (data) => {
     if (data.keys) {
       take = data.take;
-      studio?.film.clear();
-      if (studio) studio.film.time = 0;
-      studio = river(data.keys, studio?.film);
+      if (film) {
+        film.clear();
+        film.time = 0;
+      } else film = new Oil(width8, ctx.canvas.height);
+      studio = river(data.keys, film, top2);
     } else studio.append(data);
   };
   return render2;
+}
+
+// redsky/display.js
+function close(images) {
+  for (const image of images) image?.close?.();
+}
+function paperSurface(root2, url, fail, playback) {
+  const canvas = document.createElement("canvas");
+  canvas.width = span3;
+  canvas.height = height7;
+  const cores = playback ? globalThis.navigator?.hardwareConcurrency ?? 1 : 1;
+  const threaded = typeof Worker !== "undefined" && typeof globalThis.OffscreenCanvas?.prototype.transferToImageBitmap === "function";
+  const bands = !threaded || cores < 4 ? 1 : cores >= 8 ? 3 : 2;
+  const rows4 = height7 / bands;
+  const workers = [];
+  let images = [], incoming = [], waiting = 0;
+  let paper11, paint13, pending, context, take, left, target, shown;
+  function present() {
+    if (!images.length) return;
+    const x = Math.min(target, left + margin4);
+    if (x === shown) return;
+    context ??= canvas.getContext("2d", { alpha: false });
+    for (let i = 0; i < images.length; i++) context.drawImage(images[i], left - x, i * rows4);
+    shown = x;
+    canvas.dataset.at = String(x);
+  }
+  function accept(next, dataset) {
+    if (dataset?.take !== take) {
+      close(next);
+      return;
+    }
+    close(images);
+    images = next;
+    left = Number(dataset.at);
+    shown = void 0;
+    present();
+    if (canvas.dataset.scrollInk !== dataset.scrollInk) canvas.dataset.scrollInk = dataset.scrollInk;
+    if (canvas.dataset.scrollLoading) canvas.dataset.scrollLoading = "";
+    if (!canvas.dataset.ready) canvas.dataset.ready = "true";
+  }
+  function draw3(frame) {
+    if (!workers.length) {
+      const details = {};
+      paint13(frame, details);
+      accept([paper11], details.dataset);
+    } else if (waiting) {
+      pending = combinePictures(pending, frame);
+    } else {
+      waiting = bands;
+      for (const worker of workers) worker.postMessage(frame);
+    }
+  }
+  function dispose() {
+    for (const worker of workers) {
+      worker.onmessage = worker.onerror = worker.onmessageerror = null;
+      worker.terminate();
+    }
+    close(images);
+    close(incoming);
+    images = incoming = [];
+    pending = void 0;
+    canvas.remove();
+  }
+  function start(i) {
+    const worker = createCanvasWorker(url);
+    workers.push(worker);
+    worker.onerror = worker.onmessageerror = fail;
+    worker.onmessage = ({ data }) => {
+      try {
+        incoming[i] = data.bitmap;
+        if (--waiting) return;
+        accept(incoming, data.dataset);
+        incoming = [];
+        if (pending) {
+          const next = pending;
+          pending = void 0;
+          draw3(next);
+        }
+      } catch (error) {
+        fail(error);
+      }
+    };
+    worker.postMessage({ paper: { top: i * rows4, rows: rows4 } });
+  }
+  if (threaded) {
+    try {
+      for (let i = 0; i < bands; i++) start(i);
+    } catch (error) {
+      dispose();
+      throw error;
+    }
+  } else {
+    paper11 = document.createElement("canvas");
+    paper11.width = span3 + margin4;
+    paper11.height = height7;
+    paint13 = movingPaint(paper11.getContext("2d"));
+  }
+  root2.append(canvas);
+  return {
+    canvas,
+    bands,
+    // Moving the view costs a blit. Rendering a new wash also has to
+    // transfer a complete set of bitmaps from the painting workers.
+    paintRate: playback && touchDisplay() ? 30 : void 0,
+    draw: draw3,
+    move(x) {
+      target = x;
+      present();
+    },
+    prepare(data, transfer, band) {
+      if (data.keys) {
+        close(images);
+        images = [];
+        pending = void 0;
+        take = String(data.take);
+      }
+      if (paint13) paint13.prepare(data);
+      else if (data.keys) for (const worker of workers) worker.postMessage({ prepare: data });
+      else workers[band].postMessage({ prepare: data }, transfer);
+    },
+    dispose
+  };
 }
 
 // upstream/ruby-trader/docs/js/utilities/random.js
@@ -27989,7 +28376,7 @@ var paintings = {
   Harmonium: { paint: harmonium, width: side5, height: side5 },
   Substrate: { paint: substrate2, width: paperWidth },
   Soundings: { paint: print3 },
-  "The painted scroll": { paint: movingPaint, width: span3, height: height7 },
+  "The painted scroll": { paint: movingPaint },
   "Aestus Lagoon": { paint: lagoon, width: 1656 }
 };
 function isDynamic(name) {
@@ -28006,8 +28393,16 @@ function mountDynamic(root2, name, reducedMotion, fail, quality, renderer2) {
     if (gpu) return gpu;
   }
   const url = new URL("./stray-signals-worker.js", import.meta.url);
-  if (quality === "playback" && paintings[name].score && !reducedMotion && typeof Worker !== "undefined" && typeof ImageData !== "undefined" && typeof requestAnimationFrame === "function" && globalThis.navigator?.hardwareConcurrency >= 4) {
-    const work = parallel(root2, paintings[name], name, url, fail);
+  if (name === "The painted scroll")
+    return mountScroll(
+      paperSurface(root2, url, fail, quality === "playback"),
+      url,
+      reducedMotion,
+      fail
+    );
+  const painting = name === "Kaleidoblot" && quality === "playback" && !reducedMotion && touchDisplay() ? { ...paintings[name], width: 480, height: 360 } : paintings[name];
+  if (quality === "playback" && painting.score && !reducedMotion && typeof Worker !== "undefined" && typeof ImageData !== "undefined" && typeof requestAnimationFrame === "function" && globalThis.navigator?.hardwareConcurrency >= 4) {
+    const work = parallel(root2, painting, name, url, fail);
     if (work) return work;
   }
   const surface2 = mountSurface(
@@ -28017,13 +28412,12 @@ function mountDynamic(root2, name, reducedMotion, fail, quality, renderer2) {
     fail,
     renderDynamic,
     url,
-    paintings[name].width,
-    paintings[name].height,
-    paintings[name].combine,
+    painting.width,
+    painting.height,
+    painting.combine,
     quality === "playback"
   );
-  if (name === "The painted scroll") return mountScroll(surface2, url, reducedMotion, fail);
-  if (paintings[name].photos) return withPhotos(surface2, paintings[name].photos, fail);
+  if (painting.photos) return withPhotos(surface2, painting.photos, fail);
   return name === "Soundings" ? soundings(surface2, root2, url, reducedMotion, fail) : surface2;
 }
 

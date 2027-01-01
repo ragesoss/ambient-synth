@@ -4,7 +4,8 @@ What is open, as of 2026-12-31. How to work here is in [CLAUDE.md](CLAUDE.md).
 
 ## For review
 
-- **[The painted scroll](https://modecollapse.ragesoss.com/mode-collapse/the-painted-scroll/)** from Stray Signals 0.18.0. Compare By phrase and By chord. Hold a colour, watch the paint reach the peaks and try a new seed on a phone.
+- **Stray Signals 0.18.2 on a physical iPad.** Play [Golden Land o’ Dreams in techno with The painted scroll](https://modecollapse.ragesoss.com/golden-land-o-dreams-techno/the-painted-scroll/) for several passes. Check the paper moves smoothly through rests and the brush follows the melody. Switch to [Kaleidoblot](https://modecollapse.ragesoss.com/golden-land-o-dreams-techno/kaleidoblot/) and back during playback.
+- **[The painted scroll](https://modecollapse.ragesoss.com/mode-collapse/the-painted-scroll/)** on a phone. Compare By phrase and By chord. Hold a colour, watch the paint reach the peaks and try a new seed.
 - **[Golden Land o' Dreams](https://modecollapse.ragesoss.com/golden-land-o-dreams/)** in C with a fiddle and string band. Listen for the B7 going into the third strain, the long C and the three pickup notes. Compare the two 39-bar passes with other bands.
 - **Classic tablet view.** In portrait, open SF12 full screen and swipe right to Spectrogram. It should stay upright from its first frame. Autumn leaves composite should still turn.
 - **[Light & Ink](https://modecollapse.ragesoss.com/mode-collapse/light-ink/)** from Stray Signals 0.17.0. Check the still app icon on a phone.
@@ -41,6 +42,7 @@ Only tried in Chrome on a computer, at a phone's size and with a made-up microph
 
 ## Faults
 
+- **Audio under load.** In Chromium with a simulated touch screen, Golden Land in techno had intermittent audio underruns with The painted scroll and in sound-only mode on a busy machine. A later run with one to three painters had none. Compare both displays over a long session on the target device. Where supported, `modeCollapse.status().dropouts` counts underruns since the page opened.
 - **Listening preview, unconfirmed.** The fiddle and accompaniment can sound uneven in pitch and rhythm across multiple bars of the first pass of Mode Collapse. The listener heard it only in the preview. The fixed gap on an early Play was a separate problem. With instruments loaded, Aestus Lagoon and the same random choices, the preview and the published player (b2855ab) scheduled the same 451 notes over 32 bars in Chromium. Check on the affected device with the artwork running and paused. Note the bar, audio underruns and whether the recorded instruments have loaded.
 - **Dawn:** Stop in its first 10 seconds makes it louder for about 2.5 s before it fades. Probably `lineto` in Csound.
 - **genres.md:** the link to Esa Lilja's paper on distortion (`iipc.utu.fi/MHM/Lilja2.pdf`) is dead.
