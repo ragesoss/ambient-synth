@@ -47,11 +47,11 @@ On wide screens the tunes sit in a grid. On phones the same sleeves appear in a 
 
 ## One sleeve per melody
 
-[Unravel by Stray Signals](https://github.com/ragesoss/stray-signals/blob/v0.19.0/covers/README.md) gives each written melody a print. The tune's contour, timing and intervals shape the image. [The score input](../../tools/sleeves.py) keeps pickups before beat zero and pitches in cents. The band, key chosen for playback and Evolve leave the print alone.
+[Unravel by Stray Signals](https://github.com/ragesoss/stray-signals/blob/v0.20.0/covers/README.md) gives each written melody a print. The tune's contour, timing and intervals shape the image. [The score input](../../tools/sleeves.py) keeps pickups before beat zero and pitches in cents. The band, key chosen for playback and Evolve leave the print alone.
 
-Music and Tune notes share the same 256 × 256 WebP. The site and offline archive contain only [finished covers](../../web/covers/). The filenames identify the written edition. A new or changed score gets the original ring drawing until its print is ready.
+Music and Tune notes share the same [256 × 256 WebP](../../web/covers/). The filenames identify both the Spindle model and the written edition. A new or changed score gets the ring drawing until its print is ready. With Playwright and Chrome as for the browser tests, run `node tools/covers.cjs`. The tool uses the [vendored renderer](../../web/unravel-0.20.0) for missing prints, one at a time. Review the images, remove superseded editions and run `python3 -m pytest tests/test_sleeves.py tests/test_release.py`.
 
-To evaluate new prints locally, read the [terms for the separate generator](https://github.com/ragesoss/stray-signals/blob/v0.19.0/covers/README.md#credits-and-terms). Its use is limited to noncommercial research or evaluation. With Playwright and Chrome as for the browser tests, run `node tools/covers.cjs path/to/stray-signals-unravel-0.19.0.zip` using the [release add-on](https://github.com/ragesoss/stray-signals/releases/tag/v0.19.0). The tool verifies the ZIP and renders only missing prints, one at a time. Review the images, remove superseded editions and run `python3 -m pytest tests/test_sleeves.py`. Ordinary site builds use the checked-in images directly.
+Choose **Unravel** in Gallery for a live print. A [shared link](https://modecollapse.ragesoss.com/golden-land-o-dreams-techno/unravel/) can choose it too. It stays out of random openings and swipes. The [player](../../web/cover.js) loads the worker only for a playing score. The written edition supplies the opening and the score at Play is the comparison for changes. Selecting Unravel mid-tune gives it the previous turn and the part of this turn already heard, including steps through rests, bass and chord attacks. Leaving the picture, Stop, Wheel and reduced motion release the worker. The offline archive includes the entire kit.
 
 ### Pictures that remember the last pass
 

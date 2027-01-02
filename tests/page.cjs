@@ -487,8 +487,8 @@ const HOOK = () => {
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#artChips button")].map((b) => b.dataset.value)), all);
       for (const name of all) {
         await pick(page, name); assert.deepEqual(await seen(page), ART(name));
-        if (name === "Light & Ink") {
-          assert.equal(await page.innerText("#artCredit"), "Light & Ink by Sage Ross · Stray Signals · BSD 2-Clause");
+        if (name === "Light & Ink" || name === "Unravel") {
+          assert.equal(await page.innerText("#artCredit"), name + " by Sage Ross · Stray Signals · BSD 2-Clause");
           assert.match(await page.locator("#placard").textContent(), /Original work by Sage Ross/);
           continue;
         }

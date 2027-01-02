@@ -374,6 +374,10 @@ h3 { font-size: 14px; margin: 0; font-weight: 650; }
 .tile.sel img { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--home); } .tile.sel b { color: var(--home); } @media (hover: hover) { .tile:not(.sel):hover img { box-shadow: 0 0 0 2px var(--muted); } }
 .stagebody.show-art > :not(.look) { visibility: hidden; pointer-events: none; } .stagebody:not(.show-art) :is(.art, #artCredit, #stepper) { display: none; }
 .art { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; border-radius: 10px; background: radial-gradient(ellipse at center, #102024, #080d11 74%); }
+#art .coverNote { position:absolute; z-index:1; bottom:24%; left:50%; transform:translateX(-50%); padding:10px 16px;
+  border-radius:12px; background:#101617ed; color:#f7f4ec; pointer-events:none; text-align:center; }
+#art .coverStill { z-index:1; pointer-events:none }
+#art:has(.coverStill) canvas { width:100%; height:100% }
 /* Preserve the native proportions of complete prints, including on a phone. */
 #art.framed canvas { object-fit: contain !important; background: var(--surround); }
 /* Licium Waves clips the threads to the middle 884 units of a 1024 square.

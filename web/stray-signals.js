@@ -1,5 +1,5 @@
 /*!
-Stray Signals 0.19.0
+Stray Signals 0.20.0
 Original project code · BSD-2-Clause
 
 SF12 · Igor Spasić · Gȧrt
@@ -727,7 +727,7 @@ Stray Signals converted the swatches and their selection order to JavaScript.
 */
 
 // package.json
-var version = "0.19.0";
+var version = "0.20.0";
 
 // design/unison/palette.js
 var pc = (n2) => (n2 % 12 + 12) % 12;

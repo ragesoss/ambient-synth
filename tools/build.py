@@ -232,10 +232,13 @@ def main(commit: str | None = None, preview: tuple[str, str] | None = None) -> N
     with zipfile.ZipFile(ROOT / "licences" / "stray-signals-source.zip") as source:
         for name in ("redsky/palettes.js", "upstream/palettes/colors.js"):
             app[name] = source.read(name)
-    # Copy only the stills for these editions. No cover renderer in the player or build.
-    prints = {}
+    # Keep the shelf independent of both the score data and the opt-in worker.
+    kit = "unravel-0.20.0"
+    shutil.copytree(web / kit, SITE / kit)
+    editions, prints = {}, {}
     (SITE / "covers").mkdir()
-    for tune, _, file in sleeves.catalogue(ROOT):
+    for tune, score, file in sleeves.catalogue(ROOT):
+        editions[tune["name"]] = score
         notes_in_tune = tune["pickup"] + tune["melody"]
         cover = web / "covers" / file
         if cover.is_file():
@@ -245,6 +248,7 @@ def main(commit: str | None = None, preview: tuple[str, str] | None = None) -> N
         else:
             prints[tune["name"]] = sleeves.sleeve(notes_in_tune)
     app["prints.js"] = module(prints=prints)
+    app["editions.js"] = module(editions=editions)
     # single notes, for other pages (web/notes.js): their orchestra, and their voices with where everything is
     levels = json.loads((ROOT / "tools" / "levels.json").read_text())
     table = {name: {"instrument": v["instrument"], "kind": v["kind"], "level": float(f"{10 ** (levels[name] / 20):.6g}"),

@@ -21,6 +21,7 @@ const TAKES = {
   Constraints: ["mode-collapse", 14, , "pattern=p7"], Kaleidoblot: ["mode-collapse", 49],
   Fractals: ["red-wing", 9, "#00231f", "pattern=Candle+flame"], Systems: ["mode-collapse-dub", 9, , "pattern=Electronics"],
   "Light & Ink": ["mode-collapse", 8.7, FITS], Spectrogram: ["red-wing", 10.5, FITS],
+  Unravel: ["mode-collapse", 2, "#101617", "prints=still"],
   "The painted scroll": ["mode-collapse", 9, FITS, "colorBy=chord"],
 };
 (async () => {

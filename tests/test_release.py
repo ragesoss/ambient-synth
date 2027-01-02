@@ -67,7 +67,14 @@ def test_preview_identifies_itself_and_keeps_links_in_the_test_site(tmp_path, mo
     assert not list(site.glob("app-*/monitor.js"))
     assert not list(site.glob("app-*/preview.js"))
     assert {p.name for p in (site / "covers").iterdir()} == {p.name for p in (build.ROOT / "web/covers").glob("*.webp")}
-    assert not any(p.suffix == ".onnx" or "unravel" in p.name or p.name.startswith("ort-wasm") for p in site.rglob("*"))
+    assert not any(p.suffix == ".onnx" or p.name.startswith("ort-wasm") for p in site.rglob("*"))
+    # The complete optional add-on, including the model and notices, works offline.
+    kit = site / "unravel-0.20.0"
+    manifest = kit / "SHA256SUMS"
+    assert hashlib.sha256(manifest.read_bytes()).hexdigest() == "d6deb50be0a3ec41c659b449f752ef5914b5c3b63f2c7efaf2224666b548580e"
+    for line in manifest.read_text().splitlines():
+        digest, name = line.split("  ")
+        assert hashlib.sha256((kit / name).read_bytes()).hexdigest() == digest, name
 
 
 def test_preview_cannot_be_a_release_or_use_an_invalid_id(tmp_path, monkeypatch):

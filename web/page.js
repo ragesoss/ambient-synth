@@ -397,7 +397,9 @@ async function renderScore(s) {
   if (!changed("score", [source, s.edition, st.tones, st.harmony.size, st.harmony.plain, s.own])) return;
   const request = ++scoreRequest;
   if (scoreSource !== source) {
-    take.clear(); art?.setScore(null);
+    take.clear();
+    // Keep the cover's worker while a different band takes the same tune.
+    if (!scoreSource || !PICKED[source] || PICKED[scoreSource]?.[0] !== PICKED[source][0]) art?.setScore(null);
     scoreSource = source; panels.melody.scrollTop = 0;
     box.hidden = true; intro.hidden = false;
   }
@@ -1952,7 +1954,7 @@ function drawField(now, L, dt) {
 // the wheel comes back
 let art = null, gallery, last;  // gallery: art.js; last: the picture seen last
 const LAST_KEY = "ambient.picture";
-function kept() { try { const name = localStorage.getItem(LAST_KEY); return gallery.studies.includes(name) ? name : null; } catch (e) { return null; } }
+function kept() { try { const name = localStorage.getItem(LAST_KEY); return name !== gallery.UNRAVEL && gallery.studies.includes(name) ? name : null; } catch (e) { return null; } }
 async function buildArt() {
   try { gallery = await import("./art.js"); }
   catch (e) {  // Leave a known picture in the address so a reload can try again.
@@ -2033,7 +2035,14 @@ function fill(yes) {
 }
 function hush(yes) { for (const e of [$("art"), $("phone")]) e?.classList.toggle("quiet", yes); }
 function stir() { hush(false); quietAt = performance.now() + 3500; }
-function step(by) { const all = gallery.studies, at = all.indexOf(art.study); see(at < 0 ? all.at(by > 0 ? 0 : -1) : all[(at + by + all.length) % all.length]); stir(); }
+function step(by) {
+  // The cover renderer is an explicit choice, never an incidental swipe.
+  const all = gallery.studies, at = all.indexOf(art.study);
+  let i = at < 0 ? (by > 0 ? 0 : all.length - 1) : (at + by + all.length) % all.length;
+  if (all[i] === gallery.UNRAVEL) i = (i + by + all.length) % all.length;
+  see(all[i]);
+  stir();
+}
 let groundAt = 0;
 function tendGround(t) {  // each frame: what is beside a picture that is not as wide as a phone on its side has the picture's own colour, at its edge
   const box = $("art"); if (t < groundAt || !onPhone() || box.classList.contains("framed") || !whole() || !box.querySelector("canvas") || box.classList.contains("spread")) return;
@@ -2101,9 +2110,11 @@ function placeSide() {
 // It says how it is made, as Stray Signals does, and how our music draws it (placards.js)
 function buildPlacard(name) {
   const p = gallery.placardFor(name), { credit } = gallery.studyInfo(name), of = p.collection && gallery.collectionInfo(p.collection)?.placard, link = (to, text) => `<a href="${esc(to)}" target="_blank" rel="noopener">${esc(text)}</a>`;
-  const size = ({ byLanguage }) => Object.entries(byLanguage).map(([language, lines], i) => `${lines} ${i ? "" : "lines "}of ${esc(language)}`).join(" and "), { original, adaptation, shared } = p.code;
+  const size = ({ byLanguage }) => Object.entries(byLanguage).map(([language, lines], i) => `${lines} ${i ? "" : "lines "}of ${esc(language)}`).join(" and "), { original, adaptation, shared } = p.code ?? {};
   const made = adaptation ? `${credit.relation === "interpretation" ? "Made anew" : "Adapted"} by Stray Signals: ${size(adaptation)}${shared ? ", for this and others" : ""} (${link("licences/stray-signals-source.zip", "source")})` : `Made anew here, with none of that code (${link(credit.source, "source")})`;
-  const code = credit.relation === "original"
+  const code = name === gallery.UNRAVEL
+    ? `Original work by ${link(p.href, p.artist)} for Stray Signals. ${link("unravel-0.20.0/spindle/NOTICES.md", "Spindle credits and terms")}.`
+    : credit.relation === "original"
     ? `Original work by ${link(p.href, p.artist)} for Stray Signals. ${size(adaptation)} (${link("licences/stray-signals-source.zip", "source")}).`
     : `${esc(p.artist)}: ${original.files.length ? `${size(original)} (${original.files.map((f) => link(f.href, f.name)).join(", ")})` : `none published, but ${link(p.href, "how it is made")}`}. ${made}.`;
   $("placardBtn").textContent = `About ${p.title}`;

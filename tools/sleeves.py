@@ -18,7 +18,7 @@ def catalogue(root):
         tune = json.loads(path.read_text(encoding="utf-8"))
         score = edition(tune)
         digest = hashlib.sha256(json.dumps(score, separators=(",", ":")).encode()).hexdigest()[:12]
-        yield tune, score, f"{path.stem}-{digest}.webp"
+        yield tune, score, f"{path.stem}-spindle-v1-8000-{digest}.webp"
 
 
 # Paper and three inks. The melody chooses among them.

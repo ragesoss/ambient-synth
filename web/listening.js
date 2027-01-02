@@ -568,6 +568,14 @@ export function startListening(player) {
     }
     if (action === "about") showAbout();
     if (action === "gallery") {
+      const cover = $("pictures").querySelector('[data-picture="Unravel"] img');
+      if (cover && external) cover.src = path(gallery.UNRAVEL);
+      else if (cover) {
+        const tune = song.tune;
+        import("./prints.js").then(({ prints }) => {
+          if (!external && song.tune === tune) cover.src = prints[tune]?.image || path(gallery.UNRAVEL);
+        }).catch(() => {});
+      }
       $("gallery").showModal();
       $("pictures").querySelector('[aria-pressed=true]')?.scrollIntoView({block:"center"});
     }
@@ -592,9 +600,10 @@ export function startListening(player) {
     tile.dataset.picture = name;
     tile.innerHTML = '<img src="' + path(name) + '" alt="' + info.seen + '" loading="lazy"><span class="tick">' +
       icon("check") + '</span><b>' + name + '</b><small>' + info.by + '</small>';
+    if (name === gallery.UNRAVEL) tile.querySelector("small").textContent += " · Live cover, 2.6 MB";
     tile.onclick = () => {
       $("gallery").close();
-      if (name !== picture) player.see(name);
+      if (name !== picture || (name === gallery.UNRAVEL && canvas.querySelector(".coverStill[data-failed]"))) player.see(name);
       view(false);
     };
     $("pictures").append(tile);

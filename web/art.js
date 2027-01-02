@@ -4,11 +4,13 @@
 import { mountStudy, studies as theirs, studyInfo as theirInfo, placardFor as theirPlacard, collectionInfo } from "./stray-signals.js";
 import { position, noteLength } from "./melody.js";
 import * as spectrogram from "./spectrogram.js";
+import * as cover from "./cover.js";
 import * as scroll from "./scroll.js";
 export { scroll };
 export { collectionInfo };
 // Pictures of our own, that are not in the collection. Each has its INFO, as studyInfo() of the collection says it, and a mount(). They are given the sound, and what the notes are in
-const OWN = new Map([spectrogram].map((its) => [its.INFO.name, its])), all = [...theirs, ...OWN.keys()];
+export const UNRAVEL = cover.INFO.name;
+const OWN = new Map([cover, spectrogram].map((its) => [its.INFO.name, its])), all = [...theirs, ...OWN.keys()];
 const BLOT = "Kaleidoblot", AFIELD_DRIFT = 0.36;
 export const INK = "Light & Ink";
 const INKS = [
@@ -53,8 +55,8 @@ export const missing = (name) => NEEDS_CARD.has(name) && (inSoftware() || !webgl
 export const artistOf = (name) => placardFor(name).artist;
 const shown = all.filter((name) => !Object.hasOwn(INSTEAD, name) && !missing(name)), artists = [...new Set(shown.map(artistOf))];
 export const studies = artists.flatMap((artist) => shown.filter((name) => artistOf(name) === artist));
-// The paired logos are an explicit choice in the gallery or a shared link.
-export const openings = studies.filter(name => name !== INK);
+// The logos and the extra download for Unravel are explicit choices.
+export const openings = studies.filter(name => name !== INK && name !== UNRAVEL);
 export { HEARD, OURS } from "./placards.js";  // what is said there is how it is done here
 
 // Most pictures are drawn by a worker, from a file beside this one, that Stray Signals asks for whenever one is begun. But a page may be open for days, and when there is
@@ -150,6 +152,7 @@ const STAYS = new Set(["Substrate", "Harmonium"]);
 // pitches matters. Extend its paper into the margins. A changing or divided
 // background gets a dark surround. Fields of marks can run to the screen edge.
 export const FRAMES = new Map([
+  [UNRAVEL, "#101617"],
   [scroll.title, "#101617"],
   ["SF12", "#cac4a2"], ["Overtone", "#cac4a2"], ["Harmongraph", "#101617"],
   ["Licium Waves", "#1b2a2e"], ["Pale Circles", "#1a1a1a"], ["Rects Over", "#2a2727"],
@@ -488,7 +491,7 @@ export class Art {
   // Start with the score at Play. During a take, a written edit reaches the
   // print only when the player gets there. Stop returns to the latest score.
   #score = null; #opening = null; #bound = null; #running = false;
-  #remembers = false; #catchUp = false; #leads = []; #step = null;
+  #remembers = false; #catchUp = false; #previous = []; #turn = []; #step = null;
   get melody() { return this.#view?.melody ?? null; }
   setScore(data, key) {
     const s = data?.current, start = this.#opening;
@@ -504,7 +507,7 @@ export class Art {
   }
   #begin() {
     this.#opening = this.#score;
-    this.#leads = []; this.#step = null;
+    this.#previous = []; this.#turn = []; this.#step = null;
     this.#bind();
   }
   #bind() {
@@ -516,21 +519,28 @@ export class Art {
   }
   // Changing pictures mid-tune (or changing renderer) starts a fresh clock.
   // Only the last pass and this one can still contribute notes to the print.
+  // Unravel also hears the clocks through rests and the accompaniment.
+  #prefix() { return this.#previous.concat(this.#turn); }
   #remember(e) {
     if (e.ghost) return;
-    if (e.kind === "melody" && e.line?.bar >= 0) this.#leads.push(e);
-    if (e.kind !== "step" || !(e.bar >= 0)) return;
-    const score = this.#opening, span = score.written.beats, pass = Math.floor(position(score, e) / span);
-    if (this.#step && pass !== Math.floor(position(score, this.#step) / span)) {
-      this.#leads = this.#leads.filter(n => position(score, n.line) >= (pass - 1) * span);
+    if (e.kind === "step" && e.bar >= 0) {
+      const score = this.#opening, span = score.written.beats, pass = Math.floor(position(score, e) / span);
+      if (this.#step && pass !== Math.floor(position(score, this.#step) / span)) {
+        this.#previous = this.#turn;
+        this.#turn = [];
+      }
+      this.#step = e;
+    } else if (!(e.kind === "melody" && e.line?.bar >= 0) && !["bass", "bassheld", "chord", "stab"].includes(e.kind)) {
+      return;
     }
-    this.#step = e;
+    this.#turn.push(e);
   }
   // Notes heard while the tab was hidden are too old for a gesture, but
   // still belong to the tune when the picture comes back.
   skipped(e) {
     if (!this.#opening) return;
     this.#remember(e);
+    if (this.study === UNRAVEL) this.#view?.skipped();
     if (this.#bound) this.#catchUp = true;
   }
 
@@ -611,7 +621,7 @@ export class Art {
     const name = this.study; this.#timed = null;
     const onError = () => { if (this.study !== name) return; if (name !== LEAVES || onPage) { this.#failed(name); return; } onPage = true; this.#mount(); };
     try {
-      this.#view = OWN.get(name)?.mount(this.#root, { onError, sound: this.#sound, still: this.#still.matches }) ??
+      this.#view = OWN.get(name)?.mount(this.#root, { onError, sound: this.#sound, still: this.#still.matches, prefix: () => this.#prefix() }) ??
         mount(this.#root, name, { onError, quality: "playback", ...(BY_CARD.has(name) && inSoftware() ? { renderer: "canvas" } : {}), values: this.#named });
       if (name === INK) this.#view.canvas.dataset.ready = "true";  // drawn synchronously
     } catch (e) { queueMicrotask(onError); }
@@ -669,6 +679,11 @@ export class Art {
     if (this.study === INK) return this.#ink(now, events, key, held, reset);
     if (this.#badge) this.#ink(now, events, key, held, reset);
     if (!this.#view) return [];
+    if (this.study === UNRAVEL) {
+      this.#view.frame(now, events, { score: this.#opening, name: this.#tune,
+        wheel: document.documentElement.classList.contains("wheel-open") }, this.values);
+      return [];
+    }
     if (now != null && !this.#root.clientWidth) {  // on a phone another tab may be in front
       if (this.#bound) this.#catchUp = true;
       return [];
@@ -728,7 +743,7 @@ export class Art {
     if (!this.#pace) {
       let pulses = given;
       if (this.#catchUp) {
-        const past = this.#step ? [...this.#leads, this.#step] : this.#leads;
+        const past = this.#prefix().filter(e => e.kind === "melody" || e === this.#step);
         pulses = signals(past, null, false, this.#bound).concat(given);
         this.#catchUp = false;
       }

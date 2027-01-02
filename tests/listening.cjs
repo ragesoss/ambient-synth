@@ -518,6 +518,120 @@ const made = require("./made.cjs");
         assert.equal(await q.locator('[aria-label="Hold Shuksan"]').getAttribute("aria-pressed"), "true");
       } finally { await fresh.close(); }
     },
+    "Unravel uses the written print until Play, keeps one worker and releases it on exit": async () => {
+      const fresh = await b.newContext({ viewport:{width:1024,height:768}, hasTouch:true });
+      const q = await fresh.newPage(), extra = [];
+      q.on("pageerror", e => errors.push(e.message));
+      q.on("request", r => { if (r.url().includes("/unravel-")) extra.push(r.url()); });
+      await q.addInitScript(() => {
+        window.workers = window.peak = window.opened = 0;
+        window.Worker = class extends Worker {
+          constructor(url, options) {
+            const cover = String(url).includes("/unravel-");
+            if (cover && window.failCover) throw Error("No worker available");
+            super(url, options);
+            if (!cover) return;
+            this.cover = true;
+            window.peak = Math.max(peak, ++window.workers);
+            this.addEventListener("message", ({data}) => {
+              if (data.opening) {
+                window.opened++;
+                const a = document.querySelector(".coverStill").getContext("2d").getImageData(0,0,256,256).data;
+                window.difference = a.reduce((n, x, i) => n + Math.abs(x - data.opening[i]), 0) / a.length;
+              }
+            });
+          }
+          terminate() {
+            if (this.cover) window.workers--;
+            super.terminate();
+          }
+        };
+      });
+      try {
+        await q.goto(ours.url + "golden-land-o-dreams-techno/harmonium/");
+        await q.evaluate(() => modeCollapse.ready);
+        await q.tap("#choices [data-action=gallery]");
+        await q.waitForSelector('[data-picture="Unravel"] img[src*="golden-land-o-dreams-spindle-"]');
+        await q.tap('[data-picture="Unravel"]');
+        await q.waitForSelector("#art .coverStill[data-ready]");
+        assert.equal((await q.evaluate(() => modeCollapse.status())).picture, "Unravel");
+        assert.deepEqual(extra, []);
+        await q.emulateMedia({reducedMotion:"reduce"});
+        await q.tap("#play");
+        await q.waitForFunction(() => modeCollapse.status().playing);
+        await q.waitForTimeout(500);
+        assert.deepEqual(extra, []);
+        await q.emulateMedia({reducedMotion:"no-preference"});
+        await q.waitForFunction(() => window.opened && document.querySelector('#art canvas[aria-label="Evolving cover"][data-ready]'));
+        assert(await q.evaluate(() => difference < 6 && workers === 1));
+        const command = async (name,value) => assert((await q.evaluate(([a,v]) => modeCollapse.command(a,v), [name,value])).ok);
+        await command("genre","dub");
+        await q.waitForFunction(() => modeCollapse.status().genre === "dub");
+        await q.waitForTimeout(500);
+        assert(await q.evaluate(() => workers === 1 && opened === 1));
+        await command("display","wheel");
+        await q.waitForFunction(() => !workers);
+        await command("display","art");
+        await q.waitForFunction(() => opened === 2);
+        await command("picture","Harmonium");
+        assert.equal(await q.evaluate(() => workers), 0);
+        await q.evaluate(() => { window.failCover = true; });
+        await command("picture","Unravel");
+        await q.waitForSelector("#art .coverStill[data-ready]");
+        await q.waitForFunction(() => document.querySelector(".coverNote")?.textContent.includes("unavailable"));
+        assert(await q.evaluate(() => !workers && peak === 1 && modeCollapse.status().playing && !modeCollapse.status().fault));
+        await q.evaluate(() => { window.failCover = false; });
+        await q.tap("#dock [data-action=gallery]");
+        await q.tap('[data-picture="Unravel"]');
+        await q.waitForFunction(() => opened === 3 && workers === 1);
+        await command("stop");
+        await q.waitForFunction(() => !workers);
+        await q.waitForSelector("#art .coverStill[data-ready]");
+      } finally { await fresh.close(); }
+    },
+    "Unravel hears variations before it opens, ignores future notes and comes home on a faithful repeat": async () => {
+      const q = await context.newPage();
+      try {
+        await q.goto(ours.url + "?study=Harmonium");
+        await q.evaluate(() => modeCollapse.ready);
+        const checks = await q.evaluate(async () => {
+          const app = JSON.parse(document.getElementById("baked").textContent).paths.app;
+          const { Art } = await import(new URL(app + "/art.js", document.baseURI));
+          const box = document.createElement("div");
+          document.body.append(box);
+          const art = new Art(box, name => { throw Error(name); });
+          const line = { name:"Test", beats:4, metre:4, notes:[{beat:0,beats:1,midi:60}] };
+          const step = (bar,k,t) => ({kind:"step",t,bar,k});
+          const note = (bar,midi,t) => ({kind:"melody",t,line:{bar,k:0,midi,length:4}});
+          const live = () => box.querySelector('canvas[aria-label="Evolving cover"][data-ready]');
+          const pixels = () => live().toDataURL();
+          const wait = async until => {
+            const end = performance.now() + 4000;
+            while (!until()) {
+              if (performance.now() > end) throw Error("Cover did not update");
+              await new Promise(resolve => setTimeout(resolve,20));
+            }
+          };
+          try {
+            art.tune = "Mode Collapse";
+            art.setScore({current:line},0);
+            art.frame(0.5,[step(0,0,0),note(0,65,0),step(0,4,0.5)],{});
+            art.show("Unravel");
+            await wait(() => { art.frame(1,[],{}); return live(); });
+            await wait(() => box.querySelector('canvas[aria-hidden="true"]'));
+            const different = pixels(), played = art.melody.played.notes;
+            art.frame(2,[note(1,60,4)],{});
+            const early = pixels();
+            art.frame(4,[step(1,0,4),note(1,60,4)],{});
+            await wait(() => pixels() !== different);
+            const home = pixels();
+            art.frame(5,[step(1,8,5)],{});
+            return [played[0][2], early === different, home === pixels(), art.melody.played.notes[0][2]];
+          } finally { art.show(null); box.remove(); }
+        });
+        assert.deepEqual(checks, [1700,true,true,1200]);
+      } finally { await q.close(); }
+    },
     "Light & Ink stays out of random openings, and the tab follows the M during play": async () => {
       const fresh = await b.newContext();
       const q = await fresh.newPage();
@@ -531,7 +645,8 @@ const made = require("./made.cjs");
           return { pool:openings, choices:modeCollapse.menu().pictures, selected:modeCollapse.status().picture };
         });
         assert(pool.includes(selected) && choices.includes("Light & Ink"));
-        assert.deepEqual(pool, choices.filter(name => name !== "Light & Ink"));
+        assert(choices.includes("Unravel"));
+        assert.deepEqual(pool, choices.filter(name => !["Light & Ink","Unravel"].includes(name)));
         await q.click("#choices [data-action=gallery]");
         await q.click('[data-picture="Light & Ink"]');
         await q.waitForSelector("#art.ink canvas");
@@ -960,13 +1075,16 @@ const made = require("./made.cjs");
       assert.equal(await p.evaluate(() => requests), 0);
       assert(await p.isHidden("#wheel"));
       assert(await p.isVisible("#art canvas"));
+      assert.equal(await p.evaluate(() => performance.getEntriesByType("resource").filter(r => r.name.includes("/covers/")).length), 0);
       await click("#choices [data-action=gallery]");
       assert(await root.locator(".picture").count() > 10);
+      await wait('[data-picture="Unravel"] img[src*="mode-collapse-spindle-"]');
       await click('[data-picture="Aestus Lagoon"]');
       await p.evaluate(() => { window.original = document.querySelector("#art canvas"); });
     },
     "a draft can be discarded, and the sleeve and credits stay with the composition": async () => {
-      assert.equal(await p.evaluate(() => performance.getEntriesByType("resource").filter(r => r.name.includes("/covers/")).length), 0);
+      const requested = await p.evaluate(() => performance.getEntriesByType("resource").filter(r => r.name.includes("/covers/")).map(r => r.name));
+      assert(requested.every(url => url.includes("/covers/mode-collapse-spindle-")));
       await click("#choices [data-action=music]");
       await wait("#pick[open]");
       const prints = root.locator("#tunes img.cover");

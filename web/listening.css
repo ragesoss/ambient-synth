@@ -62,6 +62,7 @@ h1 { font:italic 400 clamp(110px,min(12vw,19vh),220px)/1.05 var(--serif) }
 #tap { background:linear-gradient(#0003,transparent 18%,transparent 79%,#0004); cursor:default }
 #dock,#views,#pocket { position:absolute; display:flex; align-items:center }
 #notesToggle,.close { padding:0 }
+.close svg { pointer-events:none }
 #dock { left:50%; bottom:32px; transform:translateX(-50%); gap:19px; border-radius:99px; padding:10px 21px; background:#0e1418d9; border:1px solid #ffffff40; backdrop-filter:blur(24px); box-shadow:0 6px 30px #0003 }
 #silence { height:54px; min-width:54px; width:54px; padding:0 }
 #dock button:not(.evolve,#silence) { flex-direction:column; font-size:12px; gap:2px }

@@ -5,9 +5,13 @@ const SPECTRUM = INFO.choices[0];  // its voices, and their colours
 const link = (preset, text) => `<a href="#${preset}">${text}</a>`;
 const WAYS = "The tonic's is another each time the music begins, by chance, or the one that you choose under Voices. There you can also stay with one, or have them in random order.";
 // What is said first if a recording moves it (recording.js), or the microphone (live)
-export const HEARD = (name, live = false) => (name === "Spectrogram" ? `<b>Now it is ${live ? "what your microphone hears" : "a recording of yours"}.</b> It is drawn from the sound, as ever. But nobody has told this page who plays what in it, and so it is coloured by how loud it is, and where the bars lie is a guess.`
+export const HEARD = (name, live = false) => (name === "Unravel" ? "Choose a written tune in Music to draw a cover." : name === "Spectrogram" ? `<b>Now it is ${live ? "what your microphone hears" : "a recording of yours"}.</b> It is drawn from the sound, as ever. But nobody has told this page who plays what in it, and so it is coloured by how loud it is, and where the bars lie is a guess.`
   : `<b>Now ${live ? "what your microphone hears" : "a recording of yours"} draws it.</b> Nobody has told this page its notes. So they are guessed from the sound: where one begins in the bass, in the middle, or as a drum or a plucked string does, and how high it is; which chord there is, which key, and where the beat may be. It is not known where a bar or a phrase begins. What follows is how it goes with our own music, where all of that is known.`);
 export const OURS = {
+  Unravel: [
+    "Each new note takes the place of the one on the page. Play a phrase differently and the print changes. Play it as written again and the marks of that variation disappear.",
+    "The bass and chords colour the ink. A rest can erase a note. Listen for changes that come back in the same place on the next pass.",
+    "Unravel loads about 2.6 MB on first playback and uses extra memory. Use Art controls for longer holds or the written cover alone. Reduced motion keeps the cover still."],
   "The painted scroll": [
     "Follow a ridge from the bare paper on the right. The melody picks out details in ink, and a bass note can pull wet colour across a slope.",
     "By phrase listens to all five voices for a turn in the music. By chord gives each new chord one of four palettes in turn. The same chord brings its colours back, even when the band rearranges the notes.",
